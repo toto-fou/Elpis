@@ -1,18 +1,12 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/observability/moniteur.ts — moniteur de fond : CPU, RAM, débit disque, charge et ressources du process toutes les 2 s, 300 points gardés (BackgroundMonitor). */
+import { cpus, loadavg } from "node:os";
+
 import { bestEffort, fixedText, isAbsent, localTime } from "@elpis/common";
 
 import type { Journal } from "../journal";
-import {
-  chargeUneMinute,
-  cpuCountLogical,
-  diskIoCounters,
-  MesureCpu,
-  RACINES_SYSTEME,
-  SondeProcessus,
-  virtualMemory,
-} from "./sondes";
-import type { CompteursEs, Enrouleur, Racines } from "./sondes";
+import { diskIoCounters, MesureCpu, openFiles, processStatus, virtualMemory } from "./sondes";
+import type { CompteursEs } from "./sondes";
 
 export interface PointSysteme {
   readonly time: string;
@@ -34,31 +28,24 @@ function monotone(): number {
   return performance.now() / 1000;
 }
 
-/** Une mesure en échec ne casse pas le tour : la valeur par défaut est gardée. */
-function auMieux<T>(sonde: string, f: () => T, defaut: T): T {
-  return bestEffort(`[observability] system metric ${sonde}`, f, isAbsent) ?? defaut;
+/** Une mesure en échec ne casse pas le tour : 0 est gardé. */
+function auMieux(sonde: string, f: () => number): number {
+  return bestEffort(`[observability] system metric ${sonde}`, f, isAbsent) ?? 0;
 }
 
 export class MoniteurFond {
   readonly history: PointSysteme[] = [];
-  private readonly racines: Racines;
-  private readonly enrouleur: Enrouleur | undefined;
+  private readonly root: string | undefined;
   private readonly cpu: MesureCpu;
-  private readonly nbCpu: number;
-  private readonly proc: SondeProcessus | null;
+  private readonly nbCpu = cpus().length || 1;
   private readonly journal: Journal | undefined;
   private minuterie: NodeJS.Timeout | null = null;
   private precedentDisque: CompteursEs | null = null;
   private precedentTemps = 0;
 
-  constructor(
-    o: { racines?: Racines; journal?: Journal; pid?: number | "self"; enrouleur?: Enrouleur } = {},
-  ) {
-    this.racines = o.racines ?? RACINES_SYSTEME;
-    this.enrouleur = o.enrouleur;
-    this.cpu = new MesureCpu(this.racines);
-    this.nbCpu = auMieux("cpu count", () => cpuCountLogical(this.racines), null) ?? 1;
-    this.proc = auMieux("process probe", () => new SondeProcessus(o.pid ?? process.pid, this.racines), null);
+  constructor(o: { root?: string; journal?: Journal } = {}) {
+    this.root = o.root;
+    this.cpu = new MesureCpu(o.root);
     this.journal = o.journal;
   }
 
@@ -71,7 +58,7 @@ export class MoniteurFond {
     if (this.minuterie !== null) return;
     try {
       this.cpu.pourcentage();
-      this.precedentDisque = diskIoCounters(this.racines, this.enrouleur);
+      this.precedentDisque = diskIoCounters(this.root);
     } catch {
       this.precedentDisque = null;
     }
@@ -91,7 +78,7 @@ export class MoniteurFond {
       this.echantillonner(this.precedentDisque, this.precedentTemps);
       this.precedentTemps = monotone();
       try {
-        this.precedentDisque = diskIoCounters(this.racines, this.enrouleur);
+        this.precedentDisque = diskIoCounters(this.root);
       } catch {
         this.precedentDisque = null;
       }
@@ -104,26 +91,20 @@ export class MoniteurFond {
   echantillonner(precedentDisque: CompteursEs | null, precedentTemps: number, quand = new Date()): void {
     let dt = monotone() - precedentTemps;
     if (dt <= 0) dt = 2.0;
-    const cpu = Number(fixedText(this.cpu.pourcentage(), 1));
-    const ram = Number(fixedText(virtualMemory(this.racines).percent, 1));
-    const disque = diskIoCounters(this.racines, this.enrouleur);
-    let [lecture, ecriture] = [0.0, 0.0];
-    if (disque && precedentDisque) {
-      lecture = Number(fixedText((disque.read_bytes - precedentDisque.read_bytes) / dt / MIO, 2));
-      ecriture = Number(fixedText((disque.write_bytes - precedentDisque.write_bytes) / dt / MIO, 2));
-    }
-    const charge = Number(fixedText((chargeUneMinute() / this.nbCpu) * 100, 1));
-    const p = this.proc;
+    const cpu = this.cpu.pourcentage();
+    const disque = diskIoCounters(this.root);
+    const debit = (sens: keyof CompteursEs): number =>
+      disque && precedentDisque ? Number(fixedText((disque[sens] - precedentDisque[sens]) / dt / MIO, 2)) : 0;
     this.history.push({
       time: localTime(quand),
       cpu,
-      ram,
-      disk_read: lecture,
-      disk_write: ecriture,
-      load: charge,
-      rss_mb: p ? auMieux("rss", () => Number(fixedText(p.rss() / MIO, 1)), 0.0) : 0.0,
-      num_fds: p ? auMieux("fds", () => p.numFds(), 0) : 0,
-      num_threads: p ? auMieux("threads", () => p.numThreads(), 0) : 0,
+      ram: virtualMemory().percent,
+      disk_read: debit("read_bytes"),
+      disk_write: debit("write_bytes"),
+      load: Number(fixedText(((loadavg()[0] ?? 0) / this.nbCpu) * 100, 1)),
+      rss_mb: auMieux("rss", () => Number(fixedText(processStatus("VmRSS") / 1024, 1))),
+      num_fds: auMieux("fds", openFiles),
+      num_threads: auMieux("threads", () => processStatus("Threads")),
     });
     if (this.history.length > HISTORIQUE_MAX) this.history.shift();
   }

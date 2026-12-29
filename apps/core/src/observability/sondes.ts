@@ -1,105 +1,45 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/observability/sondes.ts — mesures système lues dans /proc et /sys avec la sémantique de psutil 7 (CPU, mémoire, disques, process, cœurs, fréquence). */
-import { existsSync, lstatSync, readdirSync, readFileSync, statfsSync, statSync } from "node:fs";
-import { endianness, loadavg } from "node:os";
-import path from "node:path";
+/** apps/core/src/observability/sondes.ts — system figures: those of Node when it has them, else /proc and /sys (CPU load, disk traffic, cores, frequency), read under `root` ("" on a real machine). */
+import { existsSync, readdirSync, readFileSync, statfsSync } from "node:fs";
+import { freemem, totalmem } from "node:os";
 
-import { bestEffort, fixedText, integerFromText, isAbsent } from "@elpis/common";
+import { bestEffort, fixedText, isAbsent } from "@elpis/common";
 
-export interface Racines {
-  readonly proc: string;
-  readonly sys: string;
+const SECTOR_BYTES = 512;
+
+function read(file: string): string {
+  return readFileSync(file, "latin1").trim();
 }
 
-export const RACINES_SYSTEME: Racines = { proc: "/proc", sys: "/sys" };
-
-/** `SC_CLK_TCK` : 100 sur Linux (USER_HZ fixé par l'ABI). */
-const CLOCK_TICKS = 100;
-const DISK_SECTOR_SIZE = 512;
-
-const CHAMPS_CPU = [
-  "user",
-  "nice",
-  "system",
-  "idle",
-  "iowait",
-  "irq",
-  "softirq",
-  "steal",
-  "guest",
-  "guest_nice",
-];
-
-function lireTexte(chemin: string): string {
-  return readFileSync(chemin, "latin1");
+function sum(values: readonly number[]): number {
+  return values.reduce((total, v) => total + v, 0);
 }
 
-/** The lines of a text file, line ends kept, no empty line after the last end. */
-function textLines(texte: string): string[] {
-  return texte === "" ? [] : texte.split(/(?<=\n)/u);
+/** `part` of `whole` in percent, to one decimal. */
+function percentOf(part: number, whole: number): number {
+  return whole === 0 ? 0 : Number(fixedText((part / whole) * 100, 1));
 }
 
-/** `bytes.split()` : découpe sur les blancs ASCII. */
-function mots(ligne: string): string[] {
-  return ligne.split(/[ \t\n\r\v\f]+/u).filter((m) => m !== "");
-}
-
-/** Integer parse of a /proc field (digits, optional sign); throws otherwise. */
-function entierProc(texte: string | undefined): number {
-  const n = texte === undefined ? undefined : integerFromText(texte, { trim: false, unbounded: true });
-  if (n === undefined) throw new Error(`not an integer: ${String(texte)}`);
-  return n;
-}
-
-interface TempsCpu {
-  readonly champs: readonly string[];
-  readonly valeurs: readonly number[];
-}
-
-/** `cpu_times()` : première ligne de `stat`, chaque champ divisé par CLOCK_TICKS (7 à 10 champs selon le noyau). */
-export function cpuTimes(r: Racines = RACINES_SYSTEME): TempsCpu {
-  const premiere = lireTexte(path.join(r.proc, "stat")).split("\n", 1)[0] ?? "";
-  const valeurs = mots(premiere).slice(1);
-  const n = Math.min(CHAMPS_CPU.length, Math.max(7, valeurs.length));
-  const champs = CHAMPS_CPU.slice(0, n);
-  return { champs, valeurs: champs.map((_c, i) => Number(valeurs[i] ?? Number.NaN) / CLOCK_TICKS) };
-}
-
-function champ(t: TempsCpu, nom: string): number {
-  const i = t.champs.indexOf(nom);
-  return i < 0 ? 0 : (t.valeurs[i] ?? 0);
-}
-
-/** `_cpu_tot_time` : `sum()` compensé des champs, moins `guest` et `guest_nice` déjà comptés dans user/nice. */
-function totalCpu(t: TempsCpu): number {
-  return t.valeurs.reduce((total, v) => total + v, 0) - champ(t, "guest") - champ(t, "guest_nice");
-}
-
-/** `cpu_percent` entre deux relevés : écarts négatifs ramenés à 0, `iowait` compté comme inactif, arrondi à 0,1. */
-function pourcentageCpu(t1: TempsCpu, t2: TempsCpu): number {
-  const delta: TempsCpu = {
-    champs: t2.champs,
-    valeurs: t2.valeurs.map((v, i) => Math.max(0, v - (t1.valeurs[i] ?? 0))),
-  };
-  const tout = totalCpu(delta);
-  const occupe = tout - champ(delta, "idle") - champ(delta, "iowait");
-  if (tout === 0) return 0.0;
-  return Number(fixedText((occupe / tout) * 100, 1));
-}
-
-/** `cpu_percent(interval=None)` d'un appelant : écart depuis son relevé précédent (le premier compare deux relevés immédiats). */
+/** CPU load of the machine since the caller's previous reading (the first compares two immediate ones); waiting for a disk counts as idle, a counter that goes back as 0. */
 export class MesureCpu {
-  private precedent: TempsCpu | null = null;
-  private readonly racines: Racines;
+  private previous: number[] | null = null;
+  private readonly root: string;
 
-  constructor(r: Racines = RACINES_SYSTEME) {
-    this.racines = r;
+  constructor(root = "") {
+    this.root = root;
+  }
+
+  /** user, nice, system, idle, iowait, irq, softirq, steal (guest time is already in the first two). */
+  private times(): number[] {
+    return read(`${this.root}/proc/stat`).split("\n", 1).join().split(/\s+/u).slice(1, 9).map(Number);
   }
 
   pourcentage(): number {
-    const t1 = this.precedent ?? cpuTimes(this.racines);
-    this.precedent = cpuTimes(this.racines);
-    return pourcentageCpu(t1, this.precedent);
+    const before = this.previous ?? this.times();
+    this.previous = this.times();
+    const spent = this.previous.map((v, i) => Math.max(0, v - (before[i] ?? 0)));
+    const all = sum(spent);
+    return percentOf(all - (spent[3] ?? 0) - (spent[4] ?? 0), all);
   }
 }
 
@@ -109,187 +49,11 @@ export interface MemoireVirtuelle {
   used: number;
 }
 
-const pages = new Map<string, number>();
-
-/** `AT_PAGESZ` du vecteur auxiliaire (`getpagesize()`), mots de 64 bits en petit-boutiste ; `null` s'il est illisible. */
-function pageAuxv(r: Racines): number | null {
-  if (endianness() !== "LE" || !["x64", "arm64", "riscv64", "loong64", "ppc64"].includes(process.arch))
-    return null;
-  return (
-    bestEffort(
-      "[observability] read auxv",
-      () => {
-        const b = readFileSync(path.join(r.proc, "self", "auxv"));
-        for (let i = 0; i + 16 <= b.length; i += 16) {
-          const type = b.readBigUInt64LE(i);
-          if (type === 0n) break;
-          if (type === 6n) return Number(b.readBigUInt64LE(i + 8));
-        }
-        return null;
-      },
-      isAbsent,
-    ) ?? null
-  );
-}
-
-/** Taille d'une page du process (`getpagesize()` par auxv, sinon `KernelPageSize` de smaps), 4096 à défaut ; lue une fois par racine. */
-export function taillePage(r: Racines = RACINES_SYSTEME): number {
-  const connue = pages.get(r.proc);
-  if (connue !== undefined) return connue;
-  let taille = pageAuxv(r);
-  if (taille === null) {
-    const smaps = lireBrut(path.join(r.proc, "self", "smaps"));
-    const m = smaps === null ? null : /^KernelPageSize:\s+(\d+)\s+kB$/mu.exec(smaps);
-    taille = m ? Number(m[1]) * 1024 : 4096;
-  }
-  pages.set(r.proc, taille);
-  return taille;
-}
-
-/** `usage_percent(used, total, round_)`. */
-function usagePercent(used: number, total: number, chiffres: number | null = null): number {
-  if (total === 0) return 0.0;
-  const ret = (used / total) * 100;
-  return chiffres === null ? ret : Number(fixedText(ret, chiffres));
-}
-
-function lireMeminfo(r: Racines): Map<string, number> {
-  const mems = new Map<string, number>();
-  for (const ligne of textLines(lireTexte(path.join(r.proc, "meminfo")))) {
-    const f = mots(ligne);
-    if (f.length === 0) throw new Error("a /proc/meminfo line holds no field");
-    mems.set(f[0] as string, entierProc(f[1]) * 1024);
-  }
-  return mems;
-}
-
-function exiger(mems: Map<string, number>, cle: string): number {
-  const v = mems.get(cle);
-  if (v === undefined) throw new Error(`missing key: ${cle}`);
-  return v;
-}
-
-/** `calculate_avail_vmem` : estimation de l'ancien noyau (filigranes bas de `zoneinfo`), repli libre + cache. */
-function memoireDisponibleEstimee(mems: Map<string, number>, r: Racines): number {
-  const free = exiger(mems, "MemFree:");
-  const repli = free + (mems.get("Cached:") ?? 0);
-  const actifs = mems.get("Active(file):");
-  const inactifs = mems.get("Inactive(file):");
-  const slab = mems.get("SReclaimable:");
-  if (actifs === undefined || inactifs === undefined || slab === undefined) return repli;
-  const zoneinfo = bestEffort(
-    "[observability] read zoneinfo",
-    () => lireTexte(path.join(r.proc, "zoneinfo")),
-    isAbsent,
-  );
-  if (zoneinfo === undefined) return repli;
-  let bas = 0;
-  for (const brute of textLines(zoneinfo)) {
-    const ligne = brute.trim();
-    if (ligne.startsWith("low")) bas += entierProc(mots(ligne)[1]);
-  }
-  bas *= taillePage(r);
-  let avail = free - bas;
-  let cache = actifs + inactifs;
-  cache -= Math.min(cache / 2, bas);
-  avail += cache;
-  avail += slab - Math.min(slab / 2.0, bas);
-  return Math.trunc(avail);
-}
-
-/** `virtual_memory()` : comme `free` (disponible = MemAvailable), utilisé = total − disponible, pourcentage arrondi à 0,1. */
-export function virtualMemory(r: Racines = RACINES_SYSTEME): MemoireVirtuelle {
-  const mems = lireMeminfo(r);
-  const total = exiger(mems, "MemTotal:");
-  const free = exiger(mems, "MemFree:");
-  let avail = mems.get("MemAvailable:");
-  if (avail === undefined || avail === 0) avail = memoireDisponibleEstimee(mems, r);
-  if (avail < 0) avail = 0;
-  else if (avail > total) avail = free;
-  return { total, percent: usagePercent(total - avail, total, 1), used: total - avail };
-}
-
-/** `is_storage_device` : disque entier (ou virtuel) présent dans /sys/block, pas une partition. */
-function estPeripheriqueStockage(nom: string, r: Racines = RACINES_SYSTEME): boolean {
-  return existsSync(path.join(r.sys, "block", nom.replaceAll("/", "!")));
-}
-
-/** Sectors, then bytes, read and written. */
-type CompteursDisque = [number, number];
-
-function* lignesDiskstats(texte: string): Generator<[string, ...CompteursDisque]> {
-  for (const ligne of textLines(texte.replace(/\r\n?/gu, "\n"))) {
-    const f = mots(ligne);
-    const n = f.length;
-    if (n === 7) yield [f[2] as string, entierProc(f[4]), entierProc(f[6])];
-    else if (n === 14 || n === 15 || n >= 18)
-      yield [f[n === 15 ? 3 : 2] as string, entierProc(f[5]), entierProc(f[9])];
-    else throw new Error(`not sure how to interpret line ${JSON.stringify(ligne)}`);
-  }
-}
-
-/** `DirEntry.is_dir()` de `os.walk` : un lien vers un dossier compte comme dossier. */
-function estDossier(p: string): boolean {
-  return bestEffort("[observability] stat entry", () => statSync(p).isDirectory(), isAbsent) ?? false;
-}
-
-function* lignesSysBlock(r: Racines): Generator<[string, ...CompteursDisque]> {
-  const parcourir = function* (dossier: string): Generator<string> {
-    const entrees = bestEffort("[observability] list block folder", () => readdirSync(dossier), isAbsent);
-    if (entrees === undefined) return;
-    if (entrees.some((e) => e === "stat" && !estDossier(path.join(dossier, e)))) yield dossier;
-    for (const e of entrees) {
-      const p = path.join(dossier, e);
-      const estDir = bestEffort(
-        "[observability] lstat block entry",
-        () => lstatSync(p).isDirectory(),
-        isAbsent,
-      );
-      if (estDir === true) yield* parcourir(p);
-    }
-  };
-  for (const bloc of readdirSync(path.join(r.sys, "block"))) {
-    for (const racine of parcourir(path.join(r.sys, "block", bloc))) {
-      const f = mots(lireTexte(path.join(racine, "stat")).trim());
-      if (f.length < 10) throw new Error(`a block device stat line holds ${f.length} values, 10 expected`);
-      yield [path.basename(racine), entierProc(f[2]), entierProc(f[6])];
-    }
-  }
-}
-
-/** `_WrapNumbers` : un compteur qui redescend (débordement) est prolongé par l'ancienne valeur. */
-export class Enrouleur {
-  private cache: Map<string, CompteursDisque> | null = null;
-  private readonly rappels = new Map<string, number>();
-
-  appliquer(entree: Map<string, CompteursDisque>): Map<string, CompteursDisque> {
-    if (this.cache === null) {
-      this.cache = entree;
-      return entree;
-    }
-    for (const cle of [...this.rappels.keys()]) {
-      if (!entree.has(cle.slice(0, cle.lastIndexOf("#")))) this.rappels.delete(cle);
-    }
-    const sortie = new Map<string, CompteursDisque>();
-    for (const [disque, valeurs] of entree) {
-      const anciennes = this.cache.get(disque);
-      if (anciennes === undefined) {
-        sortie.set(disque, valeurs);
-        continue;
-      }
-      sortie.set(
-        disque,
-        valeurs.map((v, i) => {
-          const cle = `${disque}#${i}`;
-          if (v < (anciennes[i] ?? 0))
-            this.rappels.set(cle, (this.rappels.get(cle) ?? 0) + (anciennes[i] ?? 0));
-          return v + (this.rappels.get(cle) ?? 0);
-        }) as CompteursDisque,
-      );
-    }
-    this.cache = entree;
-    return sortie;
-  }
+/** Memory of the machine: used = total less what the kernel says is available. */
+export function virtualMemory(): MemoireVirtuelle {
+  const total = totalmem();
+  const used = total - freemem();
+  return { total, percent: percentOf(used, total), used };
 }
 
 export interface CompteursEs {
@@ -297,188 +61,40 @@ export interface CompteursEs {
   write_bytes: number;
 }
 
-const enrouleurDisques = new Enrouleur();
-
-/** `disk_io_counters()` : totaux des disques entiers (partitions écartées), octets = secteurs × 512 ; `null` sans disque. */
-export function diskIoCounters(
-  r: Racines = RACINES_SYSTEME,
-  enrouleur: Enrouleur = enrouleurDisques,
-): CompteursEs | null {
-  const fichier = path.join(r.proc, "diskstats");
-  let source: Iterable<[string, ...CompteursDisque]>;
-  if (existsSync(fichier)) source = lignesDiskstats(lireTexte(fichier));
-  else if (existsSync(path.join(r.sys, "block"))) source = lignesSysBlock(r);
-  else throw new Error(`${fichier} nor /sys/block are available on this system`);
-  const brut = new Map<string, CompteursDisque>();
-  for (const [nom, read, written] of source)
-    if (estPeripheriqueStockage(nom, r)) brut.set(nom, [read * DISK_SECTOR_SIZE, written * DISK_SECTOR_SIZE]);
-  if (brut.size === 0) return null;
-  const total: CompteursEs = { read_bytes: 0, write_bytes: 0 };
-  for (const [read, written] of enrouleur.appliquer(brut).values()) {
-    total.read_bytes += read;
-    total.write_bytes += written;
-  }
-  return total;
+/** Bytes read and written by the whole disks (no partition) since the machine started; `null` without a disk. */
+export function diskIoCounters(root = ""): CompteursEs | null {
+  const disks = read(`${root}/proc/diskstats`)
+    .split("\n")
+    .map((line) => line.trim().split(/\s+/u))
+    .filter(([, , name]) => name && existsSync(`${root}/sys/block/${name.replaceAll("/", "!")}`));
+  const bytes = (field: number): number => sum(disks.map((d) => Number(d[field]) * SECTOR_BYTES));
+  return disks.length ? { read_bytes: bytes(5), write_bytes: bytes(9) } : null;
 }
 
-/** `boot_time()` : ligne `btime` de `stat`. */
-export function bootTime(r: Racines = RACINES_SYSTEME): number {
-  for (const ligne of textLines(lireTexte(path.join(r.proc, "stat")))) {
-    if (ligne.startsWith("btime")) return Number(mots(ligne.trim())[1]);
-  }
-  throw new Error(`line 'btime' not found in ${path.join(r.proc, "stat")}`);
+/** Entries of a folder of /sys/devices/system/cpu that `pattern` keeps; none if the folder is missing. */
+function cpuFolders(root: string, sub: string, pattern: RegExp): string[] {
+  const folder = `${root}/sys/devices/system/cpu${sub}`;
+  const names = bestEffort("[observability] list cpu folders", () => readdirSync(folder), isAbsent) ?? [];
+  return names.filter((n) => pattern.test(n)).map((n) => `${folder}/${n}`);
 }
 
-/** Mesures d'un process (`psutil.Process`) : RSS, descripteurs, threads, date de création. */
-export class SondeProcessus {
-  private readonly dossier: string;
-  private readonly racines: Racines;
-  private creation: number | null = null;
-
-  constructor(pid: number | "self" = process.pid, r: Racines = RACINES_SYSTEME) {
-    this.racines = r;
-    this.dossier = path.join(r.proc, String(pid));
-  }
-
-  /** `memory_info().rss` : pages résidentes de `statm` × taille de page. */
-  rss(): number {
-    const f = mots(lireTexte(path.join(this.dossier, "statm")).split("\n", 1)[0] ?? "");
-    return entierProc(f[1]) * taillePage(this.racines);
-  }
-
-  numFds(): number {
-    return readdirSync(path.join(this.dossier, "fd")).length;
-  }
-
-  numThreads(): number {
-    const m = /Threads:\t(\d+)/u.exec(lireTexte(path.join(this.dossier, "status")));
-    if (!m) throw new Error("a process status holds no Threads line");
-    return Number(m[1]);
-  }
-
-  /** `create_time()` : `starttime` (22e champ de `stat`, en ticks depuis le démarrage) / CLOCK_TICKS + `btime`. */
-  createTime(): number {
-    if (this.creation === null) {
-      const data = lireTexte(path.join(this.dossier, "stat"));
-      const champs = mots(data.slice(data.lastIndexOf(")") + 2));
-      this.creation = Number(champs[19] ?? Number.NaN) / CLOCK_TICKS;
-    }
-    return this.creation + bootTime(this.racines);
-  }
+/** Physical cores: the distinct groups of sibling threads; `null` if the topology is not readable. */
+export function cpuCountCores(root = ""): number | null {
+  const lists = cpuFolders(root, "", /^cpu\d/u).map((cpu) => `${cpu}/topology/core_cpus_list`);
+  return new Set(lists.filter((f) => existsSync(f)).map(read)).size || null;
 }
 
-/** Plages d'UC en ligne (`0-3,6`) : leur nombre. */
-export function compterPlagesCpu(texte: string): number {
-  let n = 0;
-  for (const morceau of texte.trim().split(",")) {
-    if (!morceau) continue;
-    const [a, b] = morceau.split("-").map(Number);
-    if (a === undefined || Number.isNaN(a)) continue;
-    n += b === undefined || Number.isNaN(b) ? 1 : b - a + 1;
-  }
-  return n;
-}
-
-/** `cpu_count()` : UC logiques en ligne (`SC_NPROCESSORS_ONLN`), lignes `cpuN` de `stat` à défaut ; `null` si inconnu. */
-export function cpuCountLogical(r: Racines = RACINES_SYSTEME): number | null {
-  const enLigne = lireBrut(path.join(r.sys, "devices", "system", "cpu", "online"));
-  if (enLigne !== null && compterPlagesCpu(enLigne) >= 1) return compterPlagesCpu(enLigne);
-  const n = bestEffort(
-    "[observability] count cpus",
-    () =>
-      textLines(lireTexte(path.join(r.proc, "stat"))).filter((l) => /^cpu\d/u.test(l.split(" ")[0] ?? ""))
-        .length,
-    isAbsent,
-  );
-  return n !== undefined && n >= 1 ? n : null;
-}
-
-function dossiersCpu(r: Racines, suffixe: string[]): string[] {
-  const base = path.join(r.sys, "devices", "system", "cpu");
-  const entrees = bestEffort("[observability] list cpu folders", () => readdirSync(base), isAbsent) ?? [];
-  return entrees
-    .filter((e) => /^cpu[0-9]/u.test(e))
-    .sort()
-    .map((e) => path.join(base, e, ...suffixe))
-    .filter((p) => existsSync(p));
-}
-
-/** `cpu_count(logical=False)` : listes de cœurs distinctes de la topologie, sinon `physical id` × `cpu cores` de cpuinfo. */
-export function cpuCountCores(r: Racines = RACINES_SYSTEME): number | null {
-  const fichiers = dossiersCpu(r, ["topology", "core_cpus_list"]);
-  const listes = new Set<string>();
-  for (const f of fichiers.length ? fichiers : dossiersCpu(r, ["topology", "thread_siblings_list"]))
-    listes.add(lireTexte(f).trim());
-  if (listes.size) return listes.size;
-  const parSocle = new Map<number, number>();
-  let courant = new Map<string, number>();
-  for (const brute of textLines(lireTexte(path.join(r.proc, "cpuinfo")))) {
-    const ligne = brute.trim().toLowerCase();
-    if (!ligne) {
-      const socle = courant.get("physical id");
-      const coeurs = courant.get("cpu cores");
-      if (socle !== undefined && coeurs !== undefined) parSocle.set(socle, coeurs);
-      courant = new Map();
-    } else if (ligne.startsWith("physical id") || ligne.startsWith("cpu cores")) {
-      const i = ligne.indexOf("\t:");
-      if (i < 0) throw new Error("a /proc/cpuinfo line holds no value");
-      courant.set(ligne.slice(0, i), entierProc(ligne.slice(i + 2).trim()));
-    }
-  }
-  let total = 0;
-  for (const c of parSocle.values()) total += c;
-  return total >= 1 ? total : null;
-}
-
-function frequencesCpuinfo(r: Racines): number[] {
-  return textLines(lireTexte(path.join(r.proc, "cpuinfo")))
-    .filter((l) => l.toLowerCase().startsWith("cpu mhz"))
-    .map((l) => Number(l.slice(l.indexOf(":") + 1).trim()));
-}
-
-/** `bcat(chemin, fallback=None)` / `cat(...)` : contenu brut, `null` s'il est illisible. */
-function lireBrut(chemin: string): string | null {
-  return bestEffort("[observability] read system file", () => lireTexte(chemin), isAbsent) ?? null;
-}
-
-/** Frequency of each CPU in MHz: sysfs (`policyN` or `cpuN/cpufreq`) when present, else the "cpu MHz" of cpuinfo. */
-function frequencesParCpu(r: Racines): number[] {
-  const sysCpu = path.join(r.sys, "devices", "system", "cpu");
-  const avecSysfs =
-    existsSync(path.join(sysCpu, "cpufreq", "policy0")) || existsSync(path.join(sysCpu, "cpu0", "cpufreq"));
-  const cpuinfo = frequencesCpuinfo(r);
-  if (!avecSysfs) return cpuinfo;
-  let chemins: string[] = [];
-  try {
-    chemins = readdirSync(path.join(sysCpu, "cpufreq"))
-      .filter((e) => /^policy[0-9]/u.test(e))
-      .map((e) => path.join(sysCpu, "cpufreq", e));
-  } catch {
-    chemins = [];
-  }
-  if (!chemins.length) chemins = dossiersCpu(r, ["cpufreq"]);
-  const numero = (p: string): number => Number(/[0-9]+/u.exec(p.slice(sysCpu.length))?.[0] ?? 0);
-  chemins.sort((a, b) => numero(a) - numero(b));
-  return chemins.map((p, i) => {
-    let courant: string | number | null =
-      chemins.length === cpuinfo.length
-        ? (cpuinfo[i] ?? 0) * 1000
-        : lireBrut(path.join(p, "scaling_cur_freq"));
-    if (courant === null) {
-      courant = lireBrut(path.join(p, "cpuinfo_cur_freq"));
-      if (courant === null) {
-        if (lireBrut(path.join(sysCpu, `cpu${i}`, "online")) === "0\n") return 0;
-        throw new Error("can't find current frequency file");
-      }
-    }
-    return Math.trunc(Number(courant)) / 1000;
-  });
-}
-
-/** Mean frequency of the CPUs in MHz; `null` without a measure. */
-export function cpuFreq(r: Racines = RACINES_SYSTEME): number | null {
-  const liste = frequencesParCpu(r);
-  return liste.length === 0 ? null : liste.reduce((somme, f) => somme + f, 0) / liste.length;
+/** Mean frequency in MHz: "cpu MHz" of cpuinfo, or sysfs when cpuinfo does not give one value per frequency policy; `null` without a measure. */
+export function cpuFreq(root = ""): number | null {
+  const lines = read(`${root}/proc/cpuinfo`).matchAll(/^cpu mhz[^:]*:(.*)$/gimu);
+  const cpus = [...lines].map((m) => Number(m[1]));
+  const policies = cpuFolders(root, "/cpufreq", /^policy\d/u);
+  // A CPU switched off keeps its policy, whose reading fails (EBUSY): it counts for 0.
+  const mhzOf = (p: string): number =>
+    (bestEffort("[observability] cpu frequency", () => Number(read(`${p}/scaling_cur_freq`)), isAbsent) ??
+      0) / 1000;
+  const mhz = !policies.length || policies.length === cpus.length ? cpus : policies.map(mhzOf);
+  return mhz.length ? sum(mhz) / mhz.length : null;
 }
 
 export interface UsageDisque {
@@ -487,27 +103,19 @@ export interface UsageDisque {
   percent: number;
 }
 
-/** Calcul de `disk_usage` sur les champs de statvfs (blocs × taille de bloc). */
-export function usageDisqueDepuis(
-  blocs: number,
-  libres: number,
-  disponibles: number,
-  taille: number,
-): UsageDisque {
-  const total = blocs * taille;
-  const libresRoot = libres * taille;
-  const libresUtilisateur = disponibles * taille;
-  const used = total - libresRoot;
-  return { total, used, percent: usagePercent(used, used + libresUtilisateur, 1) };
-}
-
-/** `disk_usage(chemin)` : espace vu par un utilisateur ordinaire ; blocs comptés en `f_bsize` (Node n'expose pas `f_frsize`, égal sur ext4/xfs/btrfs). */
+/** Space of a file system as an ordinary user sees it. */
 export function diskUsage(chemin = "/"): UsageDisque {
-  const s = statfsSync(chemin);
-  return usageDisqueDepuis(s.blocks, s.bfree, s.bavail, s.bsize);
+  const { blocks, bfree, bavail, bsize } = statfsSync(chemin);
+  const used = (blocks - bfree) * bsize;
+  return { total: blocks * bsize, used, percent: percentOf(used, used + bavail * bsize) };
 }
 
-/** `os.getloadavg()[0]`. */
-export function chargeUneMinute(): number {
-  return loadavg()[0] ?? 0;
+/** A figure of this process: resident memory (kB) or number of threads. */
+export function processStatus(key: "VmRSS" | "Threads"): number {
+  return Number(new RegExp(`^${key}:\\s+(\\d+)`, "mu").exec(read("/proc/self/status"))?.[1]);
+}
+
+/** Files and sockets this process holds open. */
+export function openFiles(): number {
+  return readdirSync("/proc/self/fd").length;
 }

@@ -23,7 +23,7 @@ import type { ImageRequest, ImagePreferences } from "./formats.ts";
 import { setImagesApi } from "./sharing.ts";
 import type { DisplayedImage, ViewerInfo } from "./sharing.ts";
 import { t } from "../../platform/i18n";
-import { log } from "../../platform/log";
+import { safely, log } from "../../platform/log";
 
 export interface ToastOptions {
   duration?: number;
@@ -72,7 +72,7 @@ function pendingDeletes(): Set<string> {
     w.__elpisImageDeleteFlush = true;
     window.addEventListener("pagehide", () => {
       for (const id of pendingSet) {
-        try {
+        safely("[images] pending delete not sent at page unload", () => {
           void fetch(`/api/images/${encodeURIComponent(id)}`, {
             method: "DELETE",
             credentials: "same-origin",
@@ -80,9 +80,7 @@ function pendingDeletes(): Set<string> {
           }).catch((err: unknown) => {
             log.debug("[images] pending delete not sent at page unload", err);
           });
-        } catch (err) {
-          log.debug("[images] pending delete not sent at page unload", err);
-        }
+        });
       }
       pendingSet.clear();
     });
@@ -302,11 +300,9 @@ export function createImages(api: ChatImagesApi, refs: ImagesRefs, ctx: ImagesCo
     imageViewer.value = null;
     const el = viewerReturnFocus;
     viewerReturnFocus = null;
-    try {
+    safely("[images] viewer focus not restored", () => {
       if (el && el.focus) el.focus();
-    } catch (err) {
-      log.debug("[images] viewer focus not restored", err);
-    }
+    });
   }
   function imageViewerStep(delta: number): void {
     const v = imageViewer.value;

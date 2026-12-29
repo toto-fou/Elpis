@@ -52,11 +52,7 @@ export function createOverview(b: BaseAdmin) {
   async function loadOverview(refresh?: unknown): Promise<void> {
     overviewLoading.value = true;
     try {
-      const r = await http.request(
-        "/api/admin/overview" + (refresh === true ? "?refresh=1" : ""),
-        {},
-        { schema: viewSchema },
-      );
+      const r = await http.get("/api/admin/overview" + (refresh === true ? "?refresh=1" : ""), viewSchema);
       if (r.type === "ok") {
         const d = r.value;
         overview.value = {
@@ -172,7 +168,7 @@ export function createOverview(b: BaseAdmin) {
   }
   async function loadRestartStatus(): Promise<void> {
     if (!b.isAdmin()) return;
-    const r = await http.request("/api/admin/restart-status", {}, { schema: schemaReponseEtatRedemarrage });
+    const r = await http.get("/api/admin/restart-status", schemaReponseEtatRedemarrage);
     if (r.type === "ok") {
       e.restartPaths.value = new Set(r.value.paths);
       e.restartPending.value = r.value.pending;

@@ -11,9 +11,6 @@ export interface Act {
   speed?: number;
   takes?: boolean;
   putsBack?: boolean;
-  returns?: boolean;
-  takeDelay?: number;
-  side?: string;
   zzz?: boolean;
   target?: number;
   charging?: boolean;
@@ -25,10 +22,8 @@ export interface Act {
   rear?: number;
   sweep?: boolean;
   smoke?: boolean;
-  breath?: boolean;
   character?: string | null;
   fade?: boolean;
-  pivot?: boolean;
   holster?: boolean;
   refill?: boolean;
   rejoin?: boolean;
@@ -274,14 +269,3 @@ const GANG_SCENARIOS: Record<string, Scenario> = {
   },
 };
 Object.assign(SCENARIOS, GANG_SCENARIOS);
-
-export const RANDOM_SCENARIOS = [
-  "vol",
-  "salut",
-  "sieste",
-  "chantier",
-  "ronde",
-  "pouvoir",
-  "souffle",
-  "foudre",
-];

@@ -15,7 +15,7 @@ import { ELPIS_LOGO, logoUrl } from "../common/logo";
 import type { SessionAccount, SessionManager } from "./session";
 import { httpsUrl, browserEnv, setupSso } from "./sso";
 import type { SsoEnv } from "./sso";
-import { log } from "../../platform/log";
+import { safelyOrWarn, log } from "../../platform/log";
 
 export type DisplayedUser = SessionAccount;
 
@@ -240,12 +240,8 @@ export function setupAuth(refs: AuthRefs, ctx: CtxAuth, dep: AuthDeps) {
     try {
       const r = await http.request(
         "/api/login-lite",
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(loginForm.value),
-        },
-        { schema: schemaReponseConnexion, ignore401: true },
+        { method: "POST" },
+        { json: loginForm.value, schema: schemaReponseConnexion, ignore401: true },
       );
       if (r.type === "ok") {
         const data = r.value;
@@ -289,11 +285,7 @@ export function setupAuth(refs: AuthRefs, ctx: CtxAuth, dep: AuthDeps) {
     if (!newPasswordForce.value) return;
     isLoading.value = true;
     try {
-      const r = await http.request(
-        "/api/users/change-password",
-        { method: "POST" },
-        { json: { new_password: newPasswordForce.value } },
-      );
+      const r = await http.post("/api/users/change-password", { new_password: newPasswordForce.value });
       if (r.type === "ok") {
         mustChangePassword.value = false;
         newPasswordForce.value = "";
@@ -317,7 +309,7 @@ export function setupAuth(refs: AuthRefs, ctx: CtxAuth, dep: AuthDeps) {
 
   async function createUserAdmin(): Promise<void> {
     if (!newUserForm.value.username || !newUserForm.value.password) return;
-    const r = await http.request("/api/admin/users/new", { method: "POST" }, { json: newUserForm.value });
+    const r = await http.post("/api/admin/users/new", newUserForm.value);
     if (r.type === "ok") {
       showToast(t("auth:toast.user_created"));
       showNewUserModal.value = false;
@@ -328,23 +320,8 @@ export function setupAuth(refs: AuthRefs, ctx: CtxAuth, dep: AuthDeps) {
     }
   }
 
-  async function changeUserRole(userId: number | string, role: string): Promise<void> {
-    const r = await http.request(
-      "/api/admin/users/" + String(userId) + "/role",
-      { method: "POST" },
-      { json: { role } },
-    );
-    if (r.type === "ok") showToast(t("auth:toast.role_updated"));
-    else reportFailure(showToast, r, t("auth:errors.role_change_failed"), { detail: true });
-    runInBackground(ctx.loadUsers);
-  }
-
   function attempt(fn: () => unknown): void {
-    try {
-      fn();
-    } catch (err) {
-      log.warn("[auth] logout cleanup step failed", err);
-    }
+    safelyOrWarn("[auth] logout cleanup step failed", () => fn());
   }
 
   /** After the local sign-out, goes to the provider if the server returns an https address; a navigation failure undoes nothing. */
@@ -407,7 +384,6 @@ export function setupAuth(refs: AuthRefs, ctx: CtxAuth, dep: AuthDeps) {
     ...sso,
     submitForcePasswordChange,
     createUserAdmin,
-    changeUserRole,
     logout,
   };
 }

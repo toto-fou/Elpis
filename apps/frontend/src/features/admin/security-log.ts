@@ -179,7 +179,7 @@ export function createSecurityLog(b: BaseAdmin) {
   async function loadLogState(): Promise<void> {
     if (!isAdmin()) return;
     const me = ++stateSequence;
-    const r = await http.request("/api/admin/audit/status", {}, { schema: schemaEtatJournal });
+    const r = await http.get("/api/admin/audit/status", schemaEtatJournal);
     if (me !== stateSequence) return;
     failureState.value = r.type !== "ok";
     if (r.type === "ok") state.value = r.value;
@@ -412,10 +412,10 @@ export function createSecurityLog(b: BaseAdmin) {
       return;
     }
     verification.value = { status: "running" };
-    const r = await http.request(
+    const r = await http.post(
       "/api/admin/audit/verify",
-      { method: "POST" },
-      { json: { from: days.from, to: days.to }, schema: schemaVerificationJournal },
+      { from: days.from, to: days.to },
+      schemaVerificationJournal,
     );
     if (r.type === "ok") verification.value = { status: "result", result: r.value, ...days };
     else if (r.type === "network")

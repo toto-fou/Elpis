@@ -42,7 +42,7 @@ export function createChatRender(
     configureEnrichment({
       // A server refusal returns its body (`{ok: false, detail}`): the reference shows this detail.
       readJson: async (url) => {
-        const r = await http.request(url, {}, { schema: z.unknown() });
+        const r = await http.get(url, z.unknown());
         if (r.type === "ok") return r.value;
         if ("error" in r && r.error.raw !== null && typeof r.error.raw === "object") return r.error.raw;
         throw new Error("chart reference not loaded: " + r.type);

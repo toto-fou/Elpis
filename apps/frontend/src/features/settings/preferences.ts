@@ -10,7 +10,7 @@ import type { SettingsContext, AppSettings, VueApi } from "./types";
 import { formatNumber } from "../../platform/format";
 import { t } from "../../platform/i18n";
 import type { TextKey } from "../../platform/i18n";
-import { log } from "../../platform/log";
+import { safely } from "../../platform/log";
 
 const COMPACTION_PCT_DEFAULT = 70;
 const COMPACTION_TOKENS_DEFAULT = 80000;
@@ -129,11 +129,7 @@ export function createPreferences(
   function persistVoiceReply(): Promise<void> {
     const val = !!settings.value.voice_reply_enabled;
     if (!val) {
-      try {
-        ctx.stopSpeaking?.();
-      } catch (err) {
-        log.debug("[settings] speech not stopped", err);
-      }
+      safely("[settings] speech not stopped", () => ctx.stopSpeaking?.());
     }
     return persistVoice("voice_reply_enabled", val, "settings:preferences.label.voice_reply");
   }

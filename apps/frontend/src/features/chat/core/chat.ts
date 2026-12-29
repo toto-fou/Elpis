@@ -58,7 +58,7 @@ import { createRuns } from "./runs";
 import { createViewSegments } from "./view-segments";
 import type { ChatContext, Dict, ChatRootRefs } from "./types";
 import { createStreamView } from "./stream-view";
-import { log } from "../../../platform/log";
+import { safely, log } from "../../../platform/log";
 import type { SessionTask } from "../tools/types";
 
 /** Chat modules the root provides. */
@@ -435,11 +435,7 @@ export function setupChat(
 
   // Session cleanup: a deliberate departure stops the turn, a plain expiry lets the run finish.
   function resetOnLogout(explicit?: boolean): void {
-    try {
-      voice.cancelVoice();
-    } catch (err) {
-      log.debug("[chat] voice cancel on logout", err);
-    }
+    safely("[chat] voice cancel on logout", () => voice.cancelVoice());
     if (explicit) generation.stopGeneration();
     else {
       e.abortController.value?.abort();
@@ -465,11 +461,7 @@ export function setupChat(
     e.todoList.value = [];
     e.queueStatus.value = null;
     jobs.jobsReset();
-    try {
-      sse.disconnectSystemEvents();
-    } catch (err) {
-      log.debug("[chat] system events disconnect on logout", err);
-    }
+    safely("[chat] system events disconnect on logout", () => sse.disconnectSystemEvents());
   }
 
   function startChatTitleEdit(): void {

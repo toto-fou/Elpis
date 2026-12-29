@@ -9,7 +9,7 @@ import { restoredCaptures } from "../../features/chat/history/history";
 import { toolSegments } from "../../features/chat/tools/segments";
 import type { ChatMessageData } from "../../features/chat/core/types";
 import { t } from "../../platform/i18n";
-import { log } from "../../platform/log";
+import { safely, safelyOrWarn, log } from "../../platform/log";
 import { sessionKey } from "./tab-purge";
 import type { TabAccount } from "./tab-purge";
 
@@ -125,22 +125,18 @@ export function createTabSession(dep: TabSessionDeps) {
       dep.currentChatId.value = data.chatId || null;
       if (chat?.currentChatTitle) chat.currentChatTitle.value = data.title || "";
       // Tool toggles first: the panel does not take the empty start-up state for a choice to save.
-      try {
+      safely("[app] saved tool selection not applied", () => {
         if (Array.isArray(data.tools) && chat?.applyChatTools) chat.applyChatTools(data.tools);
-      } catch (err) {
-        log.debug("[app] saved tool selection not applied", err);
-      }
+      });
       // Tasks: a fully settled list does not come back.
-      try {
+      safely("[app] saved task list unreadable", () => {
         const td: unknown[] = Array.isArray(data.todos) ? data.todos : [];
         const open = td.some((t) => {
           const s = t && typeof t === "object" ? (t as { status?: unknown }).status : undefined;
           return !!t && s !== "completed" && s !== "cancelled";
         });
         if (chat?.todoList) chat.todoList.value = open ? td : [];
-      } catch (err) {
-        log.debug("[app] saved task list unreadable", err);
-      }
+      });
       // Interleaved text/tools view rebuilt from tool_history, as when a chat loads.
       let previousHistory: unknown[] | null = null;
       dep.messages.value = data.messages.map((m) => {
@@ -156,7 +152,7 @@ export function createTabSession(dep: TabSessionDeps) {
         const meta = parsed?.success ? parsed.data : null;
         if (meta) msg.tool_meta = meta;
         else delete msg.tool_meta;
-        try {
+        safelyOrWarn("[app] tab session restored without tool segments", () => {
           if (m.role === "assistant" && Array.isArray(m.tool_history) && m.tool_history.length) {
             const segs = toolSegments.parseToolHistorySegments(m.tool_history, {
               prevHistory: previousHistory,
@@ -177,9 +173,7 @@ export function createTabSession(dep: TabSessionDeps) {
             }
             previousHistory = m.tool_history;
           }
-        } catch (err) {
-          log.warn("[app] tab session restored without tool segments", err);
-        }
+        });
         return msg;
       });
       sessionStorage.removeItem(key);
@@ -189,11 +183,7 @@ export function createTabSession(dep: TabSessionDeps) {
       if (data.chatId) void chat?.loadChat?.(data.chatId, { force: true, resumed: true });
     } catch (err) {
       log.warn("[app] tab session snapshot unreadable", err);
-      try {
-        sessionStorage.removeItem(key);
-      } catch (errPurge) {
-        log.debug("[app] unreadable tab session snapshot not purged", errPurge);
-      }
+      safely("[app] unreadable tab session snapshot not purged", () => sessionStorage.removeItem(key));
       dep.showToast(t("shell:tab_session.restore_failed"), "error");
     }
   }

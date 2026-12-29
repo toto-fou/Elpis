@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/app/root/tab-purge.ts — what a tab keeps of an account (resume snapshot of the chat, web previews), emptied at sign-out from either page. */
-import { log } from "../../platform/log";
+import { safely } from "../../platform/log";
 
 const SESSION_KEY = "elpis_chat_session";
 
@@ -18,17 +18,11 @@ export function sessionKey(u: TabAccount | null | undefined): string {
 
 /** Purges the outgoing account's snapshot, what its web previews keep, and the account-less historical key. */
 export function purgeSession(account: TabAccount | null | undefined): void {
-  try {
+  safely("[app] tab session snapshot not purged", () => {
     sessionStorage.removeItem(sessionKey(account));
     // Written by `features/web-preview/wrapper.ts`.
     for (const key of Object.keys(sessionStorage))
       if (key.startsWith("elpis.webview.")) sessionStorage.removeItem(key);
-  } catch (err) {
-    log.debug("[app] tab session snapshot not purged", err);
-  }
-  try {
-    sessionStorage.removeItem(SESSION_KEY);
-  } catch (err) {
-    log.debug("[app] legacy tab session snapshot not purged", err);
-  }
+  });
+  safely("[app] legacy tab session snapshot not purged", () => sessionStorage.removeItem(SESSION_KEY));
 }

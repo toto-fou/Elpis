@@ -2,7 +2,7 @@
 /** apps/frontend/src/utils/office-model.ts — pure logic of the editor's viewers: view mode, binary detection, grid windows, LRU. */
 import type { TextKey } from "../platform/i18n";
 import { t } from "../platform/i18n";
-import { log } from "../platform/log";
+import { safelyOrWarn } from "../platform/log";
 
 export type ViewMode = "image" | "office" | "docx" | "hex" | "monaco";
 export type OfficeKind = "docx" | "pptx" | "xlsx" | "pdf";
@@ -283,11 +283,7 @@ export function createLru<V>(max: number, onEvict?: (key: string, value: V) => v
         const ov = map.get(oldest) as V;
         map.delete(oldest);
         if (onEvict) {
-          try {
-            onEvict(oldest, ov);
-          } catch (err) {
-            log.warn("[office] eviction callback failed", err);
-          }
+          safelyOrWarn("[office] eviction callback failed", () => onEvict(oldest, ov));
         }
       }
     },

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/editor/viewers.ts — editor viewers without a Monaco model: image, hex, read-only, and Office/PDF previews. */
 import { t } from "../../platform/i18n";
-import { log } from "../../platform/log";
+import { safely } from "../../platform/log";
 import { computed, ref, watch } from "vue";
 import type { ComputedRef, Ref } from "vue";
 import { schemaErreurApi, schemaReponsePreparerApercu } from "@elpis/contracts";
@@ -136,11 +136,9 @@ export function setupEditorViewers(refs: ViewerRefs, ctx: ViewerContext, r: View
   function _applyActiveReadOnly(): void {
     const ed = refs.monacoRef.instance;
     if (!ed) return;
-    try {
-      ed.updateOptions({ readOnly: _isReadOnlyTab(activeTabPath.value) });
-    } catch (err) {
-      log.debug("[editor] read-only update skipped:", err);
-    }
+    safely("[editor] read-only update skipped:", () =>
+      ed.updateOptions({ readOnly: _isReadOnlyTab(activeTabPath.value) }),
+    );
   }
   watch(activeTabPath, () => _applyActiveReadOnly());
 
@@ -299,11 +297,7 @@ export function setupEditorViewers(refs: ViewerRefs, ctx: ViewerContext, r: View
     }
     const cur = officeDocs.value[path] ?? null;
     if (data && data.key) {
-      try {
-        r.setMtime(path, data.mtime);
-      } catch (err) {
-        log.debug("[editor] base mtime not set:", err);
-      }
+      safely("[editor] base mtime not set:", () => r.setMtime(path, data.mtime));
       const same = !!(cur && cur.status === "ready" && cur.key === data.key && cur.view === data.view);
       if (same && !o.reload) return;
       setDoc(path, {

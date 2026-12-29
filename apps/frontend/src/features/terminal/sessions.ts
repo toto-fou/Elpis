@@ -17,7 +17,7 @@ import { failureMessage, reportFailure, valueOrNull } from "../../platform/http/
 import type { ApiResult } from "../../platform/http/result";
 import { t } from "../../platform/i18n";
 import type { TextKey } from "../../platform/i18n";
-import { log } from "../../platform/log";
+import { safely, log } from "../../platform/log";
 import { captureSession } from "../auth/session-guard";
 import type { SessionManager } from "../auth/session";
 import { TerminalConnection, quotaMessage } from "./connection";
@@ -180,11 +180,10 @@ export function setupEditorTerminal(
   function applyTerminalTheme(theme: ITheme | null): void {
     currentTheme = theme;
     for (const st of _termStatesBySid.values()) {
-      try {
-        st.term.options.theme = theme ?? OPTIONS_XTERM.theme ?? {};
-      } catch (err) {
-        log.debug("[terminal] terminal already disposed:", err);
-      }
+      safely(
+        "[terminal] terminal already disposed:",
+        () => (st.term.options.theme = theme ?? OPTIONS_XTERM.theme ?? {}),
+      );
     }
   }
 
@@ -213,7 +212,7 @@ export function setupEditorTerminal(
   // Container start shared by the editor and terminal openings; a failure allows a retry.
   let sandboxInit: Promise<boolean> | null = null;
   async function probeSandbox(): Promise<z.infer<typeof schemaReponseBacMoi> | null> {
-    return valueOrNull(await http.request("/api/sandbox/me", {}, { schema: schemaReponseBacMoi }));
+    return valueOrNull(await http.get("/api/sandbox/me", schemaReponseBacMoi));
   }
   async function startSandbox(): Promise<boolean> {
     let probe: z.infer<typeof schemaReponseBacMoi> | null;
@@ -235,11 +234,7 @@ export function setupEditorTerminal(
       error: null,
     };
     try {
-      const res = await http.request(
-        "/api/sandbox/me",
-        { method: "POST" },
-        { json: { mode: "docker" }, schema: schemaReponseChoixBac },
-      );
+      const res = await http.post("/api/sandbox/me", { mode: "docker" }, schemaReponseChoixBac);
       if (res.type !== "ok") throw new Error(startFailureMessage(res));
       const data = res.value;
       const o = terminalInitOverlay.value;
@@ -255,7 +250,7 @@ export function setupEditorTerminal(
       const start = Date.now();
       while (Date.now() - start < 60000) {
         await wait(800);
-        const res2 = await http.request("/api/sandbox/me", {}, { schema: schemaReponseBacMoi });
+        const res2 = await http.get("/api/sandbox/me", schemaReponseBacMoi);
         if (res2.type === "network" || res2.type === "expired" || res2.type === "stale")
           throw new Error(startFailureMessage(res2));
         if (res2.type !== "ok") continue;
@@ -311,18 +306,14 @@ export function setupEditorTerminal(
 
   const urlSessions = "/api/terminal/sessions";
   async function listSessions(): Promise<z.infer<typeof schemaReponseSessionsTerminal> | null> {
-    return valueOrNull(await http.request(urlSessions, {}, { schema: schemaReponseSessionsTerminal }));
+    return valueOrNull(await http.get(urlSessions, schemaReponseSessionsTerminal));
   }
   async function createSession(
     name?: string,
   ): Promise<
     Partial<z.infer<typeof schemaReponseCreerSessionTerminal>> & { error?: string; message?: string }
   > {
-    const res = await http.request(
-      urlSessions,
-      { method: "POST" },
-      { json: name ? { name } : {}, schema: schemaReponseCreerSessionTerminal },
-    );
+    const res = await http.post(urlSessions, name ? { name } : {}, schemaReponseCreerSessionTerminal);
     if (res.type === "ok") return res.value;
     if (res.type === "rejected" && res.status === 429) return { error: "limit" };
     // Session ended or stale reply: already announced by the session guard.
@@ -333,14 +324,14 @@ export function setupEditorTerminal(
   }
   /** Removal of a session row; its caller counts a 404 as removed, so that a failure never drops the tab. */
   function _apiDeleteSession(sid: string): Promise<ApiResult<undefined>> {
-    return http.request(urlSessions + "/" + encodeURIComponent(sid), { method: "DELETE" });
+    return http.delete(urlSessions + "/" + encodeURIComponent(sid));
   }
   function renameSession(sid: string, name: string): Promise<ApiResult<undefined>> {
-    return http.request(urlSessions + "/" + encodeURIComponent(sid), { method: "PATCH" }, { json: { name } });
+    return http.patch(urlSessions + "/" + encodeURIComponent(sid), { name });
   }
 
   function resizeLegacy(rows: number, cols: number): void {
-    void http.request("/api/terminal/resize", { method: "POST" }, { json: { rows, cols } }).then((res) => {
+    void http.post("/api/terminal/resize", { rows, cols }).then((res) => {
       if (res.type !== "ok")
         log.warnThrottled("terminal:history resize failed", "[terminal] history resize failed:", res.type);
     });
@@ -402,18 +393,10 @@ export function setupEditorTerminal(
     // Panel still hidden: grid 0 × 0, refitted on tab change.
     setTimeout(() => {
       if (_termStatesBySid.get(sid) !== state) return;
-      try {
-        fitAddon.fit();
-      } catch (err) {
-        log.debug("[terminal] terminal fit skipped:", err);
-      }
+      safely("[terminal] terminal fit skipped:", () => fitAddon.fit());
     }, 100);
     state.resizeObserver = new ResizeObserver(() => {
-      try {
-        fitAddon.fit();
-      } catch (err) {
-        log.debug("[terminal] terminal fit skipped:", err);
-      }
+      safely("[terminal] terminal fit skipped:", () => fitAddon.fit());
     });
     state.resizeObserver.observe(container);
     return state;
@@ -435,11 +418,7 @@ export function setupEditorTerminal(
     st.resizeTimer = null;
     st.resizeObserver?.disconnect();
     st.resizeObserver = null;
-    try {
-      st.owned.dispose();
-    } catch (err) {
-      log.debug("[terminal] terminal already released:", err);
-    }
+    safely("[terminal] terminal already released:", () => st.owned.dispose());
     _termStatesBySid.delete(sid);
   }
 
@@ -449,15 +428,13 @@ export function setupEditorTerminal(
     state.inputDropWarned = true;
     // "Reconnecting" only if a resume is coming (not after a final close).
     const resuming = state.sid === SID_LEGACY || termSessionState(state.sid) !== "closed";
-    try {
+    safely("[terminal] terminal already disposed:", () =>
       state.term?.write(
         "\r\n\x1b[33m── " +
           t(resuming ? "terminal:session.lost_reconnecting" : "terminal:session.lost_reopen") +
           "\x1b[0m\r\n",
-      );
-    } catch (err) {
-      log.debug("[terminal] terminal already disposed:", err);
-    }
+      ),
+    );
   }
 
   function _sendInputFor(state: TerminalState, data: string): void {
@@ -468,7 +445,7 @@ export function setupEditorTerminal(
       warnKeystrokesLost(state);
       return;
     }
-    void http.request("/api/terminal/input", { method: "POST" }, { json: { data } }).then((res) => {
+    void http.post("/api/terminal/input", { data }).then((res) => {
       if (res.type === "ok") state.inputDropWarned = false;
       else {
         log.warnThrottled("terminal:input request failed", "[terminal] input request failed:", res.type);
@@ -500,21 +477,13 @@ export function setupEditorTerminal(
         {
           status: (s) => setStatus(state.sid, s),
           output: (octets) => {
-            try {
-              state.term.write(octets);
-            } catch (err) {
-              log.debug("[terminal] terminal already disposed:", err);
-            }
+            safely("[terminal] terminal already disposed:", () => state.term.write(octets));
             // Terminal lull: a command may have touched open files (no quota: echo on each keystroke).
             r.checkDiskSoon(1500);
           },
           size: () => ({ rows: state.term.rows, cols: state.term.cols }),
           write: (t) => {
-            try {
-              state.term.write(t);
-            } catch (err) {
-              log.debug("[terminal] terminal already disposed:", err);
-            }
+            safely("[terminal] terminal already disposed:", () => state.term.write(t));
           },
           opened: () => {
             state.inputDropWarned = false;
@@ -563,11 +532,9 @@ export function setupEditorTerminal(
         return;
       }
       if (payload === "[EOF]") {
-        try {
-          state.term.write("\r\n\x1b[90m" + t("terminal:session.ended_reconnecting") + "\x1b[0m\r\n");
-        } catch (err) {
-          log.debug("[terminal] terminal already disposed:", err);
-        }
+        safely("[terminal] terminal already disposed:", () =>
+          state.term.write("\r\n\x1b[90m" + t("terminal:session.ended_reconnecting") + "\x1b[0m\r\n"),
+        );
         state.sse = null;
         sse.close();
         setTimeout(() => {
@@ -582,11 +549,7 @@ export function setupEditorTerminal(
         state.term.write(octets);
         r.checkDiskSoon(1500);
       } catch {
-        try {
-          state.term.write(payload);
-        } catch (err) {
-          log.debug("[terminal] terminal already disposed:", err);
-        }
+        safely("[terminal] terminal already disposed:", () => state.term.write(payload));
       }
     };
     sse.addEventListener("quota", () => {
@@ -704,19 +667,13 @@ export function setupEditorTerminal(
         if (termActiveSid.value) await mountAndConnect(termActiveSid.value);
       } else {
         setTimeout(() => {
-          try {
-            st.fitAddon.fit();
-          } catch (err) {
-            log.debug("[terminal] terminal fit skipped:", err);
-          }
+          safely("[terminal] terminal fit skipped:", () => st.fitAddon.fit());
           refs.monacoRef.instance?.layout();
           setTimeout(() => {
-            try {
+            safely("[terminal] terminal focus skipped:", () => {
               st.term.focus();
               st.term.refresh(0, st.term.rows - 1);
-            } catch (err) {
-              log.debug("[terminal] terminal focus skipped:", err);
-            }
+            });
           }, 80);
         }, 50);
       }
@@ -728,17 +685,11 @@ export function setupEditorTerminal(
     setTimeout(() => {
       const st = sid ? _termStatesBySid.get(sid) : undefined;
       if (!st) return;
-      try {
-        st.fitAddon.fit();
-      } catch (err) {
-        log.debug("[terminal] terminal fit skipped:", err);
-      }
-      try {
+      safely("[terminal] terminal fit skipped:", () => st.fitAddon.fit());
+      safely("[terminal] terminal focus skipped:", () => {
         st.term.focus();
         if (refresh) st.term.refresh(0, st.term.rows - 1);
-      } catch (err) {
-        log.debug("[terminal] terminal focus skipped:", err);
-      }
+      });
     }, delay);
   }
 
@@ -764,11 +715,7 @@ export function setupEditorTerminal(
     termActiveSid.value = fresh.id;
     await mountAndConnect(fresh.id);
     setTimeout(() => {
-      try {
-        _termStatesBySid.get(fresh.id)?.term.focus();
-      } catch (err) {
-        log.debug("[terminal] terminal focus skipped:", err);
-      }
+      safely("[terminal] terminal focus skipped:", () => _termStatesBySid.get(fresh.id)?.term.focus());
     }, 120);
   }
 
@@ -816,12 +763,10 @@ export function setupEditorTerminal(
     termRenameValue.value = s.name || "";
     void nextTick(() => {
       const el = document.querySelector<HTMLInputElement>(`[data-term-rename-sid="${escapeSelector(sid)}"]`);
-      try {
+      safely("[terminal] rename field focus skipped:", () => {
         el?.focus();
         el?.select();
-      } catch (err) {
-        log.debug("[terminal] rename field focus skipped:", err);
-      }
+      });
     });
   }
 
@@ -874,7 +819,7 @@ export function setupEditorTerminal(
     termSessionStatus.value = {};
     termMultiSession.value = true;
     showTerminal.value = false;
-    const res = await http.request("/api/terminal/kill", { method: "POST" });
+    const res = await http.post("/api/terminal/kill");
     if (res.type !== "ok") log.warn("[terminal] terminal kill request failed:", res.type);
   }
 

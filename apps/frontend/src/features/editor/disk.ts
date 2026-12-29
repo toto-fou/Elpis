@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/editor/disk.ts — tab sync with the sandbox disk: base (mtime, sha256, format) of each tab, polling of external changes (`/check-mtimes`), reload, conflict and assistant-copy banners. */
 import { t } from "../../platform/i18n";
-import { log } from "../../platform/log";
+import { safely, log } from "../../platform/log";
 import { computed, nextTick, reactive, ref } from "vue";
 import type { ComputedRef, Ref } from "vue";
 
@@ -174,14 +174,12 @@ export function setupEditorDisk<Model extends TextModel>(
   /** Aligns the model's line ending with the disk's (`pushEOL`: undoable). */
   function _syncModelEol(model: TextModel | null | undefined, eol: string | null | undefined): void {
     if (!model || (eol !== "lf" && eol !== "crlf")) return;
-    try {
+    safely("[editor] end-of-line change skipped:", () => {
       const ends = r.lineEndings();
       const wanted = eol === "crlf" ? ends.CRLF : ends.LF;
       const current = model.getEOL() === "\r\n" ? ends.CRLF : ends.LF;
       if (current !== wanted) model.pushEOL(wanted);
-    } catch (err) {
-      log.debug("[editor] end-of-line change skipped:", err);
-    }
+    });
   }
   /** The model exactly reflects the described disk version: reference, precondition base, format, conflict cleared. */
   function _adoptDisk(path: string, disk: DiskRead & { mtime?: number | null; sha?: string | null }): void {
@@ -202,24 +200,21 @@ export function setupEditorDisk<Model extends TextModel>(
       );
     if (paths.length === 0) return;
     // Silent poll: a failure is logged by the client, the next one resumes.
-    const reply = await http.request(
+    const reply = await http.post(
       "/api/sandbox/check-mtimes",
-      { method: "POST" },
       {
-        json: {
-          files: paths.map((p) => {
-            const mt = fileMtimes.value[p];
-            const f: { path: string; mtime: number; sha256?: string } = {
-              path: p,
-              mtime: typeof mt === "number" ? mt : -1,
-            };
-            const sha = fileShas[p];
-            if (sha) f.sha256 = sha;
-            return f;
-          }),
-        },
-        schema: checkSchema,
+        files: paths.map((p) => {
+          const mt = fileMtimes.value[p];
+          const f: { path: string; mtime: number; sha256?: string } = {
+            path: p,
+            mtime: typeof mt === "number" ? mt : -1,
+          };
+          const sha = fileShas[p];
+          if (sha) f.sha256 = sha;
+          return f;
+        }),
       },
+      checkSchema,
     );
     if (reply.type !== "ok") return;
     const data = reply.value;

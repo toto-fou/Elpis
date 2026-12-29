@@ -107,7 +107,7 @@ export function createSettingsDocument(
     void dep.loadAppSkins();
     const account = user.value?.username ?? null;
     try {
-      const r = await ctx.http.request("/api/settings", {}, { schema: schemaDocument });
+      const r = await ctx.http.get("/api/settings", schemaDocument);
       if (r.type !== "ok") {
         // A network cut at startup is already reported elsewhere: no extra message.
         const message = r.type === "network" ? null : failureMessage(r, settingsMessage());

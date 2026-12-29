@@ -4,7 +4,7 @@ import type { Ref } from "vue";
 
 import { t } from "../../platform/i18n";
 import type { TextKey } from "../../platform/i18n";
-import { log } from "../../platform/log";
+import { safely } from "../../platform/log";
 import { reducedMotion } from "../../platform/motion";
 import { skinLabel } from "../../utils/look-names";
 import { foldText, fuzzyMatch } from "../../utils/pure-utils";
@@ -282,13 +282,10 @@ export function createPalette(b: BaseAdmin, navigation: SurfaceNavigation) {
   function closePalette(keepFocus?: unknown): void {
     if (!paletteOpen.value) return;
     paletteOpen.value = false;
-    if (keepFocus !== true && returnTarget instanceof HTMLElement) {
-      try {
-        returnTarget.focus({ preventScroll: true });
-      } catch (err) {
-        log.debug("[admin-palette] focus failed", err);
-      }
-    }
+    if (keepFocus !== true)
+      safely("[admin-palette] focus failed", () => {
+        if (returnTarget instanceof HTMLElement) returnTarget.focus({ preventScroll: true });
+      });
     returnTarget = null;
   }
 
@@ -306,11 +303,7 @@ export function createPalette(b: BaseAdmin, navigation: SurfaceNavigation) {
     if (!el) return false;
     for (let d = el.closest("details"); d; d = d.parentElement?.closest("details") ?? null) d.open = true;
     el.scrollIntoView({ block: "center", behavior: reducedMotion() ? "auto" : "smooth" });
-    try {
-      el.focus({ preventScroll: true });
-    } catch (err) {
-      log.debug("[admin-palette] focus failed", err);
-    }
+    safely("[admin-palette] focus failed", () => el.focus({ preventScroll: true }));
     const row = el.closest(".adm-row") ?? el;
     row.classList.add("adm-flash");
     setTimeout(() => row.classList.remove("adm-flash"), 1600);

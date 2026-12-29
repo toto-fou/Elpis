@@ -2,7 +2,7 @@
 /** apps/frontend/src/features/mascot/home.ts — home screen scene: the word ELPIS (or KIKI) in pixel art and the mascot playing around it, drawn on a canvas at integer scale. */
 import { TYPEFACES, DEFAULT_WORD as ELPIS_WORD, WORDS, LETTER_HEIGHT, DEFAULT_TYPEFACE } from "./typefaces";
 import type { Glyph, Typeface } from "./typefaces";
-import { SCENARIOS, RANDOM_SCENARIOS } from "./scenes";
+import { SCENARIOS } from "./scenes";
 import type { Act, Scenario } from "./scenes";
 import { t } from "../../platform/i18n";
 import { log } from "../../platform/log";
@@ -12,7 +12,6 @@ interface SpriteData {
   format?: "sprite";
   palette?: Record<string, readonly number[]>;
   anims: Record<string, string[][]>;
-  cadre?: string;
   cadence?: Record<string, number>;
 }
 
@@ -24,7 +23,6 @@ interface AtlasData {
   perso: readonly [number, number];
   anims: Record<string, number[]>;
   grandir?: number;
-  points?: Record<string, unknown>;
   points_images?: Record<string, ReadonlyArray<readonly [number, number]>>;
   unefois?: string[];
   associes?: string[];
@@ -42,7 +40,6 @@ interface ReadyCharacter {
   cadence: Record<string, number> | null;
   smooth?: boolean;
   grow?: number;
-  points?: Record<string, unknown>;
   pointsImages?: Record<string, ReadonlyArray<readonly [number, number]>>;
   once?: Set<string>;
   linked?: string[];
@@ -122,7 +119,6 @@ interface PaintedImage {
 interface Pivot {
   img: PaintedImage;
   t0: number;
-  type: "pivot" | "fondu";
 }
 
 interface Point {
@@ -145,22 +141,10 @@ const NOMINAL_SIDE = 22;
 const DEFAULT_WORD_SCALE = 1;
 const DEFAULT_CHARACTER_SCALE = 0.78;
 
-const CHARACTERS: readonly string[] = ["boite_or", "fantome", "flamme", "elpis"];
-
 const LETTER_FALL = 0.55,
   LETTER_OFFSET = 0.16;
 
 const ease = (u: number): number => 1 - Math.pow(1 - u, 3);
-
-function drawChoice(): { typeface: string; scenario: string; character: string } {
-  const h = Math.floor(Math.random() * 4294967296);
-  const scenarios = RANDOM_SCENARIOS;
-  return {
-    typeface: DEFAULT_TYPEFACE,
-    scenario: scenarios[(h >>> 9) % scenarios.length] ?? "repos",
-    character: CHARACTERS[(h >>> 18) % CHARACTERS.length] ?? "elpis",
-  };
-}
 
 const _cache = new Map<string, Promise<ReadyCharacter>>();
 
@@ -203,27 +187,24 @@ async function _prepare(data: CharacterData | null, base: string, name: string):
   const h = bottom - top + 1,
     w = right - left + 1;
 
-  const wide = d.cadre === "large";
-  const side = wide ? h : Math.max(h, w);
-  const lw = wide ? w : side,
-    lh = side;
-  const dy = wide ? 0 : (side - h) >> 1,
-    dx = wide ? 0 : (side - w) >> 1;
+  const side = Math.max(h, w);
+  const dy = (side - h) >> 1,
+    dx = (side - w) >> 1;
 
   const anims: Record<string, HTMLCanvasElement[]> = {};
   for (const [anim, frames] of Object.entries(d.anims)) {
     anims[anim] = frames.map((fr) => {
       const c = document.createElement("canvas");
-      c.width = lw;
-      c.height = lh;
+      c.width = side;
+      c.height = side;
       const g = c.getContext("2d") as CanvasRenderingContext2D;
-      const img = g.createImageData(lw, lh);
+      const img = g.createImageData(side, side);
       for (let y = 0; y < h; y++)
         for (let x = 0; x < w; x++) {
           const ch = fr[top + y]?.[left + x] ?? EMPTY;
           const rgb = ch !== EMPTY ? pal[ch] : undefined;
           if (!rgb) continue;
-          const i = ((dy + y) * lw + dx + x) * 4;
+          const i = ((dy + y) * side + dx + x) * 4;
           img.data[i] = rgb[0] ?? 0;
           img.data[i + 1] = rgb[1] ?? 0;
           img.data[i + 2] = rgb[2] ?? 0;
@@ -233,7 +214,7 @@ async function _prepare(data: CharacterData | null, base: string, name: string):
       return c;
     });
   }
-  return { anims, side, width: lw, cellW: lw, cellH: lh, cadence: d.cadence || null };
+  return { anims, side, width: side, cellW: side, cellH: side, cadence: d.cadence || null };
 }
 
 async function _prepareAtlas(d: AtlasData, base: string, name: string): Promise<ReadyCharacter> {
@@ -274,7 +255,6 @@ async function _prepareAtlas(d: AtlasData, base: string, name: string): Promise<
     cellH: ch,
     smooth: true,
     grow: Number(d.grandir) || 1,
-    points: d.points || {},
     pointsImages: d.points_images || {},
     once: new Set(d.unefois || []),
     linked: d.associes || [],
@@ -287,13 +267,10 @@ export function showHome(host: HTMLElement, options: HomeOptions = {}): HomeScen
 
   const WORD = WORDS[String(options.word || "").toLowerCase()] || ELPIS_WORD;
 
-  const sort = drawChoice();
-  const auto = (v: string | undefined): boolean => !v || v === "auto";
-  const characterName: string =
-    (auto(options.character) ? sort.character : options.character) ?? sort.character;
-  const typefaceKey = (auto(options.typeface) ? sort.typeface : options.typeface) ?? sort.typeface;
+  const characterName = options.character || "elpis";
+  const typefaceKey = !options.typeface || options.typeface === "auto" ? DEFAULT_TYPEFACE : options.typeface;
   const typeface: Typeface = TYPEFACES[typefaceKey] ?? (TYPEFACES["bloc"] as Typeface);
-  const startName: string = (auto(options.scenario) ? sort.scenario : options.scenario) ?? sort.scenario;
+  const startName = options.scenario || "repos";
 
   const onDoneCb = typeof options.onDone === "function" ? options.onDone : null;
 
@@ -593,14 +570,11 @@ export function showHome(host: HTMLElement, options: HomeOptions = {}): HomeScen
   function flownLetter(t: number, e: SceneState): Point | null {
     if (!renderedAct) return null;
 
-    const tGrab = flightAct ? flightAct.t + (flightAct.takeDelay ?? 0.55) : 0;
-    const tRendered = renderedAct.returns ? renderedAct.t : renderedAct.t + 0.55;
+    const tGrab = flightAct ? flightAct.t + 0.55 : 0;
+    const tRendered = renderedAct.t + 0.55;
     if (t < tGrab || t >= tRendered + RETURN_TIME) return null;
 
-    const inFront = flightAct && flightAct.side === "droite";
-    const groundX = inFront
-      ? e.x - LETTER_WIDTH / 2 + e.R.width * 0.59
-      : e.x - LETTER_WIDTH / 2 - e.R.width * 0.59;
+    const groundX = e.x - LETTER_WIDTH / 2 - e.R.width * 0.59;
     const groundY = e.R.ground - LETTER_HEIGHT;
 
     if (flightAct && t < tGrab + FALL) {
@@ -612,10 +586,6 @@ export function showHome(host: HTMLElement, options: HomeOptions = {}): HomeScen
     }
     if (t < tRendered) return { x: groundX, y: groundY };
 
-    if (renderedAct.returns) {
-      const u = Math.min(1, (t - tRendered) / LETTER_FALL);
-      return { x: e.R.socketX, y: e.R.socketY - (1 - ease(u)) * (LETTER_HEIGHT + 6) };
-    }
     const u = ease((t - tRendered) / RETURN_TIME);
     return { x: groundX + (e.R.socketX - groundX) * u, y: groundY + (e.R.socketY - groundY) * u };
   }
@@ -692,7 +662,7 @@ export function showHome(host: HTMLElement, options: HomeOptions = {}): HomeScen
     return currentCharacter().once?.has(animName) ? Math.min(n - 1, i) : i % n;
   }
 
-  function sprite(animName: string, cx: number, groundY: number, t: number, scaleX = 1): void {
+  function sprite(animName: string, cx: number, groundY: number, t: number): void {
     const frames = currentCharacter().anims[animName];
     currentMouth = null;
     if (!frames || !frames.length) return;
@@ -711,8 +681,7 @@ export function showHome(host: HTMLElement, options: HomeOptions = {}): HomeScen
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = "high";
     }
-    const lx = Math.max(1, Math.round(tl * scaleX));
-    ctx.drawImage(f, Math.round(cx * k - lx / 2), Math.round(groundY * k - size), lx, size);
+    ctx.drawImage(f, Math.round(cx * k - tl / 2), Math.round(groundY * k - size), tl, size);
     ctx.imageSmoothingEnabled = false;
 
     lastImage = {
@@ -854,36 +823,6 @@ export function showHome(host: HTMLElement, options: HomeOptions = {}): HomeScen
             u > 0.6 ? "#f0d089" : "#fff6d8",
           );
         }
-      }
-    }
-  }
-
-  function breatheOut(
-    t: number,
-    e: SceneState,
-    R: Landmarks,
-    index: number,
-    force: number,
-    kind: string,
-  ): void {
-    const hot: readonly [string, string, string] =
-      kind === "feu" ? ["#fff6c8", "#ffa824", "#e23e1c"] : ["#ffffff", "#ffe24a", "#8fd0ff"];
-    const mouth = { x: e.x + 1.5, y: R.ground + e.y - R.side * 0.92 };
-    const target = {
-      x: R.wordX + index * (LETTER_WIDTH + LETTER_GAP) + LETTER_WIDTH / 2,
-      y: R.wordY + LETTER_HEIGHT * 0.6,
-    };
-    const N = 26;
-    for (let i = 0; i <= N; i++) {
-      const u = i / N;
-      const px = mouth.x + (target.x - mouth.x) * u;
-      const py = mouth.y + (target.y - mouth.y) * u;
-
-      const width = (0.8 + 5.4 * u) * force;
-      const wave = Math.sin(t * 13 + i * 0.7) * 1.3 * u;
-      for (let d = -width; d <= width; d += 0.5) {
-        const r = Math.abs(d) / (width || 1);
-        pixel(px + wave + d * 0.35, py + d, r < 0.34 ? hot[0] : r < 0.72 ? hot[1] : hot[2]);
       }
     }
   }
@@ -1208,9 +1147,8 @@ export function showHome(host: HTMLElement, options: HomeOptions = {}): HomeScen
       while (i + 1 < ACTS.length && ACTS[i + 1]!.t <= t) i++;
       const wanted = ACTS[i] && "perso" in ACTS[i]! ? (ACTS[i]!.character ?? null) : sceneCharacter;
       if (wanted !== wantedCharacter) {
-        const tr = ACTS[i] && (ACTS[i]!.pivot ? "pivot" : ACTS[i]!.fade ? "fondu" : null);
-        if (tr && lastImage && t - lastImage.tScene >= 0 && t - lastImage.tScene < 0.25)
-          pivot = { img: lastImage, t0: t, type: tr };
+        if (ACTS[i]?.fade && lastImage && t - lastImage.tScene >= 0 && t - lastImage.tScene < 0.25)
+          pivot = { img: lastImage, t0: t };
         wantedCharacter = wanted;
         applyCharacter();
       }
@@ -1222,8 +1160,6 @@ export function showHome(host: HTMLElement, options: HomeOptions = {}): HomeScen
     const power = e.act.burst ? characterPower() : null;
 
     const struck = !power ? null : power === "espoir" ? bloom(t, e) : struckLetters(t);
-
-    const breathActive = e.act.breath ? characterPower() : null;
 
     function electrifiedOf(n: number): number {
       let hot = 0;
@@ -1237,19 +1173,14 @@ export function showHome(host: HTMLElement, options: HomeOptions = {}): HomeScen
 
     const tip = breathTip(t, R);
 
-    const burningScenario = characterPower() === "feu" && ACTS.some((a) => a.breath || a.sweep);
+    const burningScenario = characterPower() === "feu" && ACTS.some((a) => a.sweep);
 
     function reached(n: number): number {
       if (tip <= -1e8) return 0;
       const xg = R.wordX + n * (LETTER_WIDTH + LETTER_GAP);
       return Math.max(0, Math.min(1, (tip - xg) / (LETTER_WIDTH * 0.75)));
     }
-    function burnOf(n: number): number {
-      if (!burningScenario) return 0;
-      if (tip > -1e8) return reached(n);
-      if (e.act.target !== n) return 0;
-      return e.act.breath ? Math.min(1, (t - e.act.t) / 1.9) : characterPower() ? 1 : 0;
-    }
+    const burnOf = (n: number): number => (burningScenario ? reached(n) : 0);
 
     WORD.forEach((c, n) => {
       let x = R.wordX + n * (LETTER_WIDTH + LETTER_GAP);
@@ -1306,11 +1237,10 @@ export function showHome(host: HTMLElement, options: HomeOptions = {}): HomeScen
       if (typeface.highlights) glyph(typeface.highlights[latest] as Glyph, volley.x, volley.y, tints.or);
     }
     if (e.act.rear) {
-      const p = e.act.breath ? e.act.rear * Math.min(1, e.u * 4) : e.act.rear * e.u;
-      tiltedSprite(anim(actAnim(e)), e.x, R.ground + e.y, t - e.act.t, p);
+      tiltedSprite(anim(actAnim(e)), e.x, R.ground + e.y, t - e.act.t, e.act.rear * e.u);
     } else {
       const u = pivot ? (t - pivot.t0) / PIVOT_DURATION : 1;
-      if (pivot && pivot.type === "fondu" && u >= 0 && u < 1) {
+      if (pivot && u >= 0 && u < 1) {
         const p = pivot.img;
         ctx.globalAlpha = 1 - u;
         ctx.imageSmoothingEnabled = p.smooth;
@@ -1318,40 +1248,21 @@ export function showHome(host: HTMLElement, options: HomeOptions = {}): HomeScen
         ctx.globalAlpha = u;
         sprite(anim(actAnim(e)), e.x, R.ground + e.y, t - e.act.t);
         ctx.globalAlpha = 1;
-      } else if (pivot && pivot.type === "pivot" && u >= 0 && u < 0.5) {
-        const p = pivot.img,
-          lx = Math.max(1, Math.round(p.tl * (1 - 2 * u)));
-        ctx.imageSmoothingEnabled = p.smooth;
-        ctx.drawImage(p.f, Math.round(p.cx * k - lx / 2), Math.round(p.groundY * k - p.size), lx, p.size);
-        ctx.imageSmoothingEnabled = false;
       } else {
-        if (pivot && (u >= 1 || u < 0)) pivot = null;
-        sprite(
-          anim(actAnim(e)),
-          e.x,
-          R.ground + e.y,
-          t - e.act.t,
-          pivot && pivot.type === "pivot" ? Math.max(0.02, 2 * u - 1) : 1,
-        );
+        pivot = null;
+        sprite(anim(actAnim(e)), e.x, R.ground + e.y, t - e.act.t);
       }
     }
 
-    if (breathActive) {
-      const f = Math.min(1, e.u * 5) * Math.min(1, (1 - e.u) * 4 + 0.35);
-      breatheOut(t, e, R, e.act.target ?? 0, f, breathActive);
-    }
     if (e.act.sweep && characterPower()) {
       const muzzle = { x: e.x + R.width * 0.4, y: R.ground + e.y - R.side * 0.58 };
       const f = Math.min(1, e.u * 6) * Math.min(1, (1 - e.u) * 5 + 0.3);
       horizontalBreath(t, muzzle, tip, f, characterPower());
     }
-    if (e.act.smoke) {
-      if (tip > -1e8)
-        WORD.forEach((_, n) => {
-          if (burnOf(n) > 0.5 && n % 2 === 0) smoke(t, R, n);
-        });
-      else smoke(t, R, e.act.target ?? 0);
-    }
+    if (e.act.smoke)
+      WORD.forEach((_, n) => {
+        if (burnOf(n) > 0.5 && n % 2 === 0) smoke(t, R, n);
+      });
     if (shots.length) shotEffects(t, e, R);
     if (e.act.charging) chargeUp(t, e, R, e.u);
     if (e.act.aura) aura(t, e, R, Math.min(1, 0.5 + e.u));
@@ -1410,7 +1321,7 @@ export function showHome(host: HTMLElement, options: HomeOptions = {}): HomeScen
   function restFrame(t: number): { key: string; wait: number } | null {
     if (t < DURATION + 2 || leaving || currentLoop || first || pivot || !character) return null;
     // Letters burnt or gilded by a breath: their embers and their shaking follow time.
-    if (characterPower() && ACTS.some((a) => a.breath || a.sweep)) return null;
+    if (characterPower() && ACTS.some((a) => a.sweep)) return null;
     const e = state(t);
     if (CONTINUOUS_EFFECTS.some((c) => e.act[c])) return null;
     const name = anim(actAnim(e));
@@ -1592,17 +1503,7 @@ export function showHome(host: HTMLElement, options: HomeOptions = {}): HomeScen
 }
 
 // Effects of the current act that move as long as it lasts: the scene is not at rest.
-const CONTINUOUS_EFFECTS = [
-  "zzz",
-  "burst",
-  "breath",
-  "sweep",
-  "smoke",
-  "charging",
-  "aura",
-  "thunder",
-  "rear",
-] as const;
+const CONTINUOUS_EFFECTS = ["zzz", "burst", "sweep", "smoke", "charging", "aura", "thunder", "rear"] as const;
 
 const CADENCE: Record<string, number> = {
   eclair: 90,

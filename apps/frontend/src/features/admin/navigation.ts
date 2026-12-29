@@ -6,7 +6,7 @@ import type { BaseAdmin } from "./state";
 import { loadersOf, type PageAdmin } from "./registry";
 import { loadingOf } from "./load-tracking";
 import { t } from "../../platform/i18n";
-import { log } from "../../platform/log";
+import { safely, safelyOrWarn } from "../../platform/log";
 
 const DEFAULT_PAGE = "overview";
 
@@ -39,14 +39,12 @@ export function createNavigation(b: BaseAdmin) {
   /** Replaces the address without a new history entry. */
   const rewriteAnchor = (page: string, tab: string): void => {
     if (!nav.pages[page]?.tabs.length) return;
-    try {
+    safely("[admin-navigation] history unavailable", () => {
       if (location.hash !== anchorOf(page, tab)) history.replaceState(null, "", anchorOf(page, tab));
-    } catch (err) {
-      log.debug("[admin-navigation] history unavailable", err);
-    }
+    });
   };
   // Deep link: admin.html#<page>[/<tab>] (or an old id, through the aliases); admin-only page refused to the others.
-  try {
+  safelyOrWarn("[admin-navigation] unreadable address, landing page used", () => {
     const hash = typeof location !== "undefined" && location.hash ? location.hash.slice(1) : "";
     const deepLink = nav.resolveLink(hash);
     if (deepLink && !(b.refs.user.value && refusee(deepLink.page))) {
@@ -59,9 +57,7 @@ export function createNavigation(b: BaseAdmin) {
       // Unknown account: the anchor stays intact, the account rewrites it without a new history entry.
       if (b.refs.user.value) rewriteAnchor(deepLink.page, activeTab(deepLink.page));
     }
-  } catch (err) {
-    log.warn("[admin-navigation] unreadable address, landing page used", err);
-  }
+  });
 
   /** Tabs the role can open; a bar only makes sense from two. */
   function openableTabs(page: string): readonly { id: string; label: string }[] {
@@ -161,13 +157,11 @@ export function createNavigation(b: BaseAdmin) {
       e.adminMeOpen.value = false;
       e.adminChangesOpen.value = false;
       if (page && b.refs.user.value) {
-        try {
+        safely("[admin-navigation] history unavailable", () => {
           const current = nav.resolveLink(location.hash.slice(1));
           const sameLink = current?.page === tab && (!tabId || current.tab === tabId);
           if (!sameLink) history.pushState(null, "", "#" + tab + (tabId ? "/" + tabId : ""));
-        } catch (err) {
-          log.debug("[admin-navigation] history unavailable", err);
-        }
+        });
       }
       if (previous && previous[0] === tab) return;
       void ctx.nextTick().then(() => {
@@ -193,11 +187,9 @@ export function createNavigation(b: BaseAdmin) {
       return;
     }
     if (otherPage && links.adminDirtyCount()) {
-      try {
-        history.pushState(null, "", "#" + adminTab.value);
-      } catch (err) {
-        log.debug("[admin-navigation] history unavailable", err);
-      }
+      safely("[admin-navigation] history unavailable", () =>
+        history.pushState(null, "", "#" + adminTab.value),
+      );
       if (!(await links.adminConfirmLeave())) return;
     }
     rewriteAnchor(dest.page, wanted);

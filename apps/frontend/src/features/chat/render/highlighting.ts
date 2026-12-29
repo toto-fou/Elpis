@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/chat/render/highlighting.ts — deferred highlighting of code blocks: one block per idle time slice, visible blocks first, bounded language detection, language + text cache, selection kept. */
 import { ensureVendor } from "../../../platform/vendor.ts";
-import { log } from "../../../platform/log";
+import { safely } from "../../../platform/log";
 
 export interface Highlighter {
   getLanguage(name: string): unknown;
@@ -123,11 +123,7 @@ function point(root: Node, n: number): [Node, number] {
 function resetSelection(code: HTMLElement, [a, f]: [Edge, Edge]): void {
   const [an, ao] = a.inside === null ? [a.node, a.offset] : point(code, a.inside);
   const [fn, fo] = f.inside === null ? [f.node, f.offset] : point(code, f.inside);
-  try {
-    window.getSelection()?.setBaseAndExtent(an, ao, fn, fo);
-  } catch (err) {
-    log.debug("[chat] selection restore skipped", err);
-  }
+  safely("[chat] selection restore skipped", () => window.getSelection()?.setBaseAndExtent(an, ao, fn, fo));
 }
 
 function highlightBlock(code: HTMLElement, hl: Highlighter): void {
@@ -186,11 +182,7 @@ function coldLanguage(hl: Highlighter, code: HTMLElement): string | null {
 
 function warm(hl: Highlighter, lang: string): void {
   warmed.add(lang);
-  try {
-    hl.highlight("", { language: lang });
-  } catch (err) {
-    log.debug("[chat] grammar warm-up failed", err);
-  }
+  safely("[chat] grammar warm-up failed", () => hl.highlight("", { language: lang }));
 }
 
 function slice(deadline: Pick<IdleDeadline, "timeRemaining">): void {

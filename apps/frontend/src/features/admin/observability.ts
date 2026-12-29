@@ -112,17 +112,12 @@ export function createObservability(b: BaseAdmin) {
     try {
       const [rSummary, rErrors] = await Promise.all([
         withSummary
-          ? http.request(
+          ? http.get(
               `/api/admin/observability/tool-summary?hours=${hours}&limit=500${fresh ? "&fresh=1" : ""}`,
-              {},
-              { schema: objectSchema },
+              objectSchema,
             )
           : Promise.resolve(null),
-        http.request(
-          `/api/admin/observability/tool-failures?${requestErrors(hours)}`,
-          {},
-          { schema: objectSchema },
-        ),
+        http.get(`/api/admin/observability/tool-failures?${requestErrors(hours)}`, objectSchema),
       ]);
       let reloadEmptyPage = false;
       const summaryOk = rSummary?.type === "ok";

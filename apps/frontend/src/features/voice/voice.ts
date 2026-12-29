@@ -7,7 +7,7 @@ import type { Ref } from "vue";
 import type { HttpClient } from "../../platform/http/client";
 import { failureMessage } from "../../platform/http/result";
 import { t } from "../../platform/i18n";
-import { log } from "../../platform/log";
+import { safely, log } from "../../platform/log";
 
 import { voiceCompat } from "./compat.ts";
 import type { VoiceDiagnostic } from "./compat.ts";
@@ -410,7 +410,7 @@ export function createVoice(refs: VoiceRefs, ctx: VoiceContext) {
 
   /** Server limits, re-read at each start: a change in the console applies without reloading. */
   async function loadCaps(): Promise<{ maxUtteranceSec: number; sampleRate: number }> {
-    const r = await http.request("/api/voice/status", {}, { schema: schemaReponseEtatVoix });
+    const r = await http.get("/api/voice/status", schemaReponseEtatVoix);
     if (r.type === "ok") {
       return {
         maxUtteranceSec: Number(r.value.max_utterance_sec) || 30,
@@ -467,13 +467,7 @@ export function createVoice(refs: VoiceRefs, ctx: VoiceContext) {
       startInProgress = false;
     }
     if (voiceState.value !== "stopped" && ctx.announce) ctx.announce(t("chat:voice.on"));
-    if (inputRef?.value?.focus) {
-      try {
-        inputRef.value.focus();
-      } catch (err) {
-        log.debug("[voice] input focus skipped:", err);
-      }
-    }
+    safely("[voice] input focus skipped:", () => inputRef?.value?.focus?.());
   }
 
   async function stopped(emitRest: boolean): Promise<void> {

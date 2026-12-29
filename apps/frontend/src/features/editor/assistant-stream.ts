@@ -4,7 +4,7 @@ import { nextTick } from "vue";
 import type { Ref } from "vue";
 import type * as M from "monaco-editor";
 
-import { log } from "../../platform/log";
+import { safely, log } from "../../platform/log";
 import { minimalEdit } from "./model-writing";
 import { showModel } from "./models";
 import type { CodeEditor, EditorContext, EditorState, StreamState, Model } from "./state";
@@ -84,11 +84,9 @@ export function setupEditorAssistantWrites(
     m.pushEditOperations([], edits, () => null);
   };
   const stopUndo = (m: Model | undefined): void => {
-    try {
+    safely("[editor] undo stop skipped:", () => {
       if (m && !m.isDisposed()) m.pushStackElement();
-    } catch (err) {
-      log.debug("[editor] undo stop skipped:", err);
-    }
+    });
   };
 
   /** Highlights the changed lines for 3 s (setting "highlight edited lines"). */
@@ -215,15 +213,13 @@ export function setupEditorAssistantWrites(
     disk._adoptDisk(path, d);
     isEditorDirty.value = false;
     if (span) _flashChangedLines(m, span);
-    try {
+    safely("[editor] reveal skipped:", () => {
       const cur = monacoRef.instance;
       if (cur && cur.getModel() === m) {
         if (span) cur.revealLineInCenter(span.startLine);
         else cur.revealPositionInCenter({ lineNumber: 1, column: 1 });
       }
-    } catch (err) {
-      log.debug("[editor] reveal skipped:", err);
-    }
+    });
     preview.refreshPreview();
     if (path.toLowerCase().endsWith(".html")) preview.previewPath.value = path;
   }
@@ -247,20 +243,14 @@ export function setupEditorAssistantWrites(
     if (stream.userGrabbed || !ed) return;
     const m = models[stream.path];
     if (!m || m.isDisposed() || ed.getModel() !== m) return;
-    try {
+    safely("[editor] reveal skipped:", () => {
       internalAction(stream);
       ed.revealPosition({ lineNumber: stream.curLine, column: stream.curCol });
-    } catch (err) {
-      log.debug("[editor] reveal skipped:", err);
-    }
+    });
   }
   function releaseStream(path: string, stream: StreamState | undefined): void {
     if (!stream) return;
-    try {
-      stream._scrollDisp?.dispose();
-    } catch (err) {
-      log.debug("[editor] scroll listener already disposed:", err);
-    }
+    safely("[editor] scroll listener already disposed:", () => stream._scrollDisp?.dispose());
     stream._scrollDisp = null;
     stream.active = false;
     if (writeStreams[path] === stream) delete writeStreams[path];
@@ -271,12 +261,10 @@ export function setupEditorAssistantWrites(
     // Only the written tab loses its "modified" mark.
     if (activeTabPath.value === stream.path) isEditorDirty.value = false;
     followScroll(stream);
-    try {
+    safely("[editor] reveal skipped:", () => {
       internalAction(stream);
       monacoRef.instance?.revealPositionInCenter({ lineNumber: startLine, column: startCol });
-    } catch (err) {
-      log.debug("[editor] reveal skipped:", err);
-    }
+    });
   }
 
   /** Prepares the stream write of a full file (`append`: at the end); false if impossible. */
@@ -553,13 +541,11 @@ export function setupEditorAssistantWrites(
       if (activeTabPath.value === path) isEditorDirty.value = false;
       l.scheduleDirtyRefresh();
       l.scheduleScmRefresh(path);
-      try {
+      safely("[editor] flash skipped:", () => {
         const end = Math.min(Math.max(stream.curLine, stream.startLineStream || 1), m.getLineCount());
         const begin = Math.max(1, Math.min(stream.startLineStream || 1, end));
         _flashChangedLines(m, { startLine: begin, endLine: end });
-      } catch (err) {
-        log.debug("[editor] flash skipped:", err);
-      }
+      });
       if (activeTabPath.value === path || preview.previewPath.value === path) preview.refreshPreview();
       if (activeTabPath.value === path && path.toLowerCase().endsWith(".html"))
         preview.previewPath.value = path;

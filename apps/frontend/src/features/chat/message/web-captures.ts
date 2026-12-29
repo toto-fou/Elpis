@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/chat/message/web-captures.ts — web capture carousel of an assistant message and release of their blob URLs (ported from `chat/_webshot.js`). */
 import type { Ref } from "vue";
-import { log } from "../../../platform/log";
+import { safely } from "../../../platform/log";
 
 interface CaptureMutable {
   blobUrl?: string | null;
@@ -15,6 +15,11 @@ interface MessageCaptures {
   [key: string]: unknown;
 }
 
+/** Frees the image of a capture, if it has one. */
+export function revokeBlob(url: string | null | undefined): void {
+  if (url) safely("[chat] blob URL already revoked", () => URL.revokeObjectURL(url));
+}
+
 /** Revokes the blob URLs of the captures of the given messages (1 to 2 MB each). */
 export function revokeCaptures(messages: readonly unknown[]): void {
   for (const m of messages) {
@@ -22,11 +27,7 @@ export function revokeCaptures(messages: readonly unknown[]): void {
     if (!Array.isArray(caps)) continue;
     for (const s of caps) {
       if (s && s.blobUrl) {
-        try {
-          URL.revokeObjectURL(s.blobUrl);
-        } catch (err) {
-          log.debug("[chat] blob URL already revoked", err);
-        }
+        revokeBlob(s.blobUrl);
         s.blobUrl = null;
       }
     }
@@ -48,11 +49,7 @@ export function setupChatWebshot(_vue: unknown, refs: { messages: Ref<readonly u
   }
 
   function _revokeAllWebShotBlobs(): void {
-    try {
-      revokeCaptures(messages.value);
-    } catch (err) {
-      log.debug("[chat] capture revoke skipped while list is replaced", err);
-    }
+    safely("[chat] capture revoke skipped while list is replaced", () => revokeCaptures(messages.value));
   }
 
   function webShotPrev(msg: MessageCaptures | null | undefined): void {

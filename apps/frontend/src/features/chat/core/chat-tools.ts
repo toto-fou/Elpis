@@ -169,11 +169,7 @@ export function createChatTools(c: ChatCore, session: SessionManager) {
     lastSignature = p.chatId + "|" + p.tools.join(",");
     const sessionActive = captureSession(session);
     void ctx.http
-      .request(
-        "/api/saved/chats/" + encodeURIComponent(p.chatId) + "/tools",
-        { method: "PUT" },
-        { json: { tools: p.tools } },
-      )
+      .put("/api/saved/chats/" + encodeURIComponent(p.chatId) + "/tools", { tools: p.tools })
       .then((res) => {
         if (res.type !== "ok") reportUnregisteredTools(res, sessionActive);
       });
@@ -229,11 +225,9 @@ export function createChatTools(c: ChatCore, session: SessionManager) {
       e.planMode.value = !!on;
       return true;
     }
-    const res = await ctx.http.request(
-      "/api/saved/chats/" + encodeURIComponent(id) + "/plan-mode",
-      { method: "PUT" },
-      { json: { plan_mode: !!on } },
-    );
+    const res = await ctx.http.put("/api/saved/chats/" + encodeURIComponent(id) + "/plan-mode", {
+      plan_mode: !!on,
+    });
     const isDone = res.type === "ok";
     // Another chat may have been opened meanwhile: the mode shown is its own.
     if (r.currentChatId.value !== id) return isDone;
@@ -262,10 +256,7 @@ export function createChatTools(c: ChatCore, session: SessionManager) {
 
   async function loadManifestServers(): Promise<void> {
     try {
-      const list = readList(
-        await ctx.http.request("/api/mcp/manifest-servers", {}, { schema: schemaBody }),
-        "servers",
-      );
+      const list = readList(await ctx.http.get("/api/mcp/manifest-servers", schemaBody), "servers");
       if (!list) return;
       const servers = list.filter((s): s is ManifestServer => isObject(s) && typeof s["name"] === "string");
       e.manifestServers.value = servers;
@@ -282,10 +273,7 @@ export function createChatTools(c: ChatCore, session: SessionManager) {
   // Visible categories of the registry; existing toggles are kept, vanished ones removed; `false` when they could not be read.
   async function loadMcpUserCategories(): Promise<boolean> {
     try {
-      const list = readList(
-        await ctx.http.request("/api/mcp/categories", {}, { schema: schemaBody }),
-        "categories",
-      );
+      const list = readList(await ctx.http.get("/api/mcp/categories", schemaBody), "categories");
       if (list) {
         const cats = list.filter((x): x is McpCategory => isObject(x) && typeof x["name"] === "string");
         e.mcpUserCategories.value = cats;

@@ -3,7 +3,7 @@
 import { formatNumber } from "../../platform/format";
 import { t } from "../../platform/i18n";
 import type { TextKey } from "../../platform/i18n";
-import { log } from "../../platform/log";
+import { safely, log } from "../../platform/log";
 import { ref } from "vue";
 
 import { schemaReponsePreControleEnvoi } from "@elpis/contracts";
@@ -132,16 +132,8 @@ export function createSandboxImport(dep: ImportDeps) {
     const ctl = current;
     if (!ctl || ctl.cancelled) return;
     ctl.cancelled = true;
-    try {
-      ctl.xhr?.abort();
-    } catch (err) {
-      log.debug("[editor] upload abort skipped:", err);
-    }
-    try {
-      ctl.fetchAbort?.abort();
-    } catch (err) {
-      log.debug("[editor] pre-check abort skipped:", err);
-    }
+    safely("[editor] upload abort skipped:", () => ctl.xhr?.abort());
+    safely("[editor] pre-check abort skipped:", () => ctl.fetchAbort?.abort());
   }
 
   // Removes the `.part` of an interrupted file, a second time 2.5 s later (chunk processed after the abandon).
@@ -149,7 +141,7 @@ export function createSandboxImport(dep: ImportDeps) {
     const url =
       "/api/sandbox/upload-chunk?path=" + encodeURIComponent(rel) + "&upload_id=" + encodeURIComponent(id);
     // Cleanup without follow-up: a failure is logged by the client, the server ends up purging the chunks.
-    const go = (): void => void dep.http.request(url, { method: "DELETE" });
+    const go = (): void => void dep.http.delete(url);
     go();
     setTimeout(go, 2500);
   }

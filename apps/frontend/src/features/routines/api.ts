@@ -25,33 +25,25 @@ export interface WebhookFilterBody {
 }
 
 type Id = number | string;
-const POST = { method: "POST" };
 const routine = (id: Id, action = ""): string => `/api/routines/${encodeURIComponent(String(id))}${action}`;
 
 export function createRoutinesApi(http: HttpClient) {
   return {
-    list: () => http.request("/api/routines", {}, { schema: routinesResponseSchema }),
-    runs: (id: Id, limit = 50) =>
-      http.request(routine(id, `/runs?limit=${limit}`), {}, { schema: routineRunsResponseSchema }),
-    skills: () => http.request("/api/skills", {}, { schema: schemaReponseListeSkills }),
+    list: () => http.get("/api/routines", routinesResponseSchema),
+    runs: (id: Id, limit = 50) => http.get(routine(id, `/runs?limit=${limit}`), routineRunsResponseSchema),
+    skills: () => http.get("/api/skills", schemaReponseListeSkills),
     save: (id: Id | null, json: unknown): Promise<ApiResult<unknown>> =>
-      id === null
-        ? http.request("/api/routines", POST, { json, schema: routineCreatedSchema })
-        : http.request(routine(id), { method: "PUT" }, { json }),
-    remove: (id: Id) => http.request(routine(id), { method: "DELETE" }),
+      id === null ? http.post("/api/routines", json, routineCreatedSchema) : http.put(routine(id), json),
+    remove: (id: Id) => http.delete(routine(id)),
     setEnabled: (id: Id, enable: boolean) =>
-      http.request(routine(id, enable ? "/enable" : "/disable"), POST, { schema: routineEnabledSchema }),
-    runNow: (id: Id) => http.request(routine(id, "/run-now"), POST, { schema: routineLaunchSchema }),
+      http.post(routine(id, enable ? "/enable" : "/disable"), undefined, routineEnabledSchema),
+    runNow: (id: Id) => http.post(routine(id, "/run-now"), undefined, routineLaunchSchema),
     stopRun: (id: Id, runId: Id) =>
-      http.request(routine(id, `/runs/${encodeURIComponent(String(runId))}/stop`), POST, {
-        schema: runStopSchema,
-      }),
-    rotateWebhook: (id: Id) =>
-      http.request(routine(id, "/webhook/rotate"), POST, { schema: webhookRotationSchema }),
-    disableWebhook: (id: Id) =>
-      http.request(routine(id, "/webhook/disable"), POST, { schema: webhookDisabledSchema }),
+      http.post(routine(id, `/runs/${encodeURIComponent(String(runId))}/stop`), undefined, runStopSchema),
+    rotateWebhook: (id: Id) => http.post(routine(id, "/webhook/rotate"), undefined, webhookRotationSchema),
+    disableWebhook: (id: Id) => http.post(routine(id, "/webhook/disable"), undefined, webhookDisabledSchema),
     setWebhookFilter: (id: Id, json: WebhookFilterBody) =>
-      http.request(routine(id, "/webhook/filter"), POST, { json, schema: webhookFilterResponseSchema }),
+      http.post(routine(id, "/webhook/filter"), json, webhookFilterResponseSchema),
   };
 }
 

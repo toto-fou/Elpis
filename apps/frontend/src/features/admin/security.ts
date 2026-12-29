@@ -26,11 +26,7 @@ export function createSecurity(b: BaseAdmin) {
   const httpsRedirectUrl = ref("");
 
   async function loadSecurityOverview(): Promise<void> {
-    const r = await http.request(
-      "/api/admin/security/sessions",
-      {},
-      { schema: schemaConsoleSessionsResponse },
-    );
+    const r = await http.get("/api/admin/security/sessions", schemaConsoleSessionsResponse);
     if (r.type === "ok") securityOverview.value = r.value;
     else reportReadFailure(ctx, r, t("admin:security.sessions.unavailable"));
   }
@@ -56,7 +52,7 @@ export function createSecurity(b: BaseAdmin) {
   }
 
   async function loadHttpsStatus(): Promise<void> {
-    const r = await http.request("/api/admin/security/https", {}, { schema: schemaHttpsStatusResponse });
+    const r = await http.get("/api/admin/security/https", schemaHttpsStatusResponse);
     if (r.type === "ok") httpsStatus.value = r.value;
     else reportReadFailure(ctx, r, t("admin:security.https.status_unavailable"));
   }
@@ -87,11 +83,7 @@ export function createSecurity(b: BaseAdmin) {
     );
     if (!confirmed) return;
     await whileBusy(httpsBusy, async () => {
-      const r = await http.request(
-        "/api/admin/security/https",
-        { method: "POST" },
-        { json: { enabled: activation }, schema: objectSchema },
-      );
+      const r = await http.post("/api/admin/security/https", { enabled: activation }, objectSchema);
       if (r.type === "ok") {
         const data = r.value;
         realignHttpsForm(activation);
@@ -139,11 +131,7 @@ export function createSecurity(b: BaseAdmin) {
     }
     httpsBusy.value = true;
     try {
-      const r = await http.request(
-        "/api/admin/security/listen",
-        { method: "POST" },
-        { json: { listen }, schema: objectSchema },
-      );
+      const r = await http.post("/api/admin/security/listen", { listen }, objectSchema);
       if (r.type === "ok" && httpsStatus.value) {
         httpsStatus.value = { ...httpsStatus.value, listen };
         if (r.value["ok"] === false) showToast(t(MANUAL_RESTART), "error");

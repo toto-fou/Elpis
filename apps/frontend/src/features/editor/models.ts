@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/editor/models.ts — Monaco model registry of the editor: creation (stable URI per path), sharing an existing model, release (detached from editors, then `dispose`). */
-import { log } from "../../platform/log";
+import { safely, log } from "../../platform/log";
 import { markRaw } from "vue";
 
 interface RegistryModel {
@@ -43,11 +43,7 @@ interface RegistryDeps<M extends RegistryModel> {
 /** Shows `m` in the editor, `null` empties it, `undefined` leaves it as it is; an editor already disposed is left alone. */
 export function showModel<M>(editor: { setModel(m: M | null): void } | null, m: M | null | undefined): void {
   if (m === undefined) return;
-  try {
-    editor?.setModel(m);
-  } catch (err) {
-    log.debug("[editor] editor already disposed:", err);
-  }
+  safely("[editor] editor already disposed:", () => editor?.setModel(m));
 }
 
 /** Legacy scheme (`personal://`) kept: the URIs of models already created stay the same. */
@@ -85,16 +81,14 @@ export class ModelRegistry<M extends RegistryModel> {
   dispose(path: string): void {
     const m = this.table[path];
     if (!m) return;
-    try {
+    safely("[editor] model already disposed:", () => {
       const { instance, instance2, diff } = this.#deps.editors();
       if (instance && instance.getModel() === m) instance.setModel(null);
       const dm = diff ? diff.getModel() : null;
       if (diff && dm && (dm.original === m || dm.modified === m)) diff.setModel(null);
       if (instance2 && instance2.getModel() === m) instance2.setModel(null);
       if (!m.isDisposed()) m.dispose();
-    } catch (err) {
-      log.debug("[editor] model already disposed:", err);
-    }
+    });
     delete this.table[path];
   }
 

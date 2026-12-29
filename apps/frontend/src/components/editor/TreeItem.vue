@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: MIT -->
 <!-- apps/frontend/src/components/editor/TreeItem.vue — recursive row of the file tree (and of the Git tree): selection, keyboard, drag-and-drop, Git badges; replaces the x-template `tree-item-template`. -->
 <script setup lang="ts">
-import { log } from "../../platform/log";
+import { safely } from "../../platform/log";
 import { computed, nextTick, ref, watch } from "vue";
 
 import { t } from "../../platform/i18n";
@@ -57,11 +57,9 @@ watch(
     if (!tree.revealPath || tree.revealPath !== props.item.path) return;
     tree.revealPath = "";
     void nextTick(() => {
-      try {
-        rowRef.value?.scrollIntoView({ block: "nearest", inline: "nearest" });
-      } catch (err) {
-        log.debug("[editor] row scroll into view skipped:", err);
-      }
+      safely("[editor] row scroll into view skipped:", () =>
+        rowRef.value?.scrollIntoView({ block: "nearest", inline: "nearest" }),
+      );
     });
   },
   { immediate: true },

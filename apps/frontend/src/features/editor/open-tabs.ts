@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/editor/open-tabs.ts — editor tabs: opening (text, viewers, .docx), switching, closing (modifications and backup copy protected), per-tab view states, tab menu, overflow, Alt+←/→ navigation. */
 import { t } from "../../platform/i18n";
-import { log } from "../../platform/log";
+import { safely, log } from "../../platform/log";
 import { computed, nextTick, watch } from "vue";
 import type { Ref } from "vue";
 
@@ -63,12 +63,10 @@ export function setupEditorTabs(
     const cur = ed.getModel();
     if (!cur || cur.isDisposed() || cur !== models[path]) return;
     if (e.writeStreams[path]?.active) return;
-    try {
+    safely("[editor] view state not saved:", () => {
       const vs = ed.saveViewState();
       if (vs) tabViewStates[path] = vs;
-    } catch (err) {
-      log.debug("[editor] view state not saved:", err);
-    }
+    });
   }
 
   function _restoreViewStateFor(path: string): boolean {
@@ -122,11 +120,9 @@ export function setupEditorTabs(
   function _refreshDirtyTabs(): void {
     const n = new Set<string>();
     for (const t of openTabs.value) {
-      try {
+      safely("[editor] dirty check on disposed model:", () => {
         if (_tabIsDirty(t.path)) n.add(t.path);
-      } catch (err) {
-        log.debug("[editor] dirty check on disposed model:", err);
-      }
+      });
     }
     const cur = e.dirtyTabs.value;
     if (n.size !== cur.size || [...n].some((p) => !cur.has(p))) e.dirtyTabs.value = n;
@@ -247,7 +243,7 @@ export function setupEditorTabs(
     if (!p) return null;
     let line = 1;
     let col = 1;
-    try {
+    safely("[editor] cursor position unreadable:", () => {
       const ed = monacoRef.instance;
       if (ed && ed.getModel() === models[p]) {
         const pos = ed.getPosition();
@@ -256,9 +252,7 @@ export function setupEditorTabs(
           col = pos.column;
         }
       }
-    } catch (err) {
-      log.debug("[editor] cursor position unreadable:", err);
-    }
+    });
     return { path: p, line, col };
   }
   function _pushNav(): void {
@@ -282,13 +276,11 @@ export function setupEditorTabs(
     const ed = monacoRef.instance;
     if (ed && ed.getModel() === models[pos.path]) {
       const p = { lineNumber: pos.line, column: pos.col };
-      try {
+      safely("[editor] cursor move skipped:", () => {
         ed.setPosition(p);
         ed.revealPositionInCenterIfOutsideViewport(p);
         ed.focus();
-      } catch (err) {
-        log.debug("[editor] cursor move skipped:", err);
-      }
+      });
     }
   }
   async function navBack(): Promise<void> {
@@ -379,13 +371,11 @@ export function setupEditorTabs(
     if (mode === "docx") {
       await openDocx(path);
       if (modelOk(path) && activeTabPath.value === path) {
-        try {
+        safely("[editor] editor already disposed:", () => {
           const m = models[path];
           if (m) ed.setModel(m);
           ed.updateOptions({ readOnly: true });
-        } catch (err) {
-          log.debug("[editor] editor already disposed:", err);
-        }
+        });
       }
       l.robustLayout();
       return;
@@ -506,11 +496,7 @@ export function setupEditorTabs(
 
   /** .docx: text extracted by the server, tab read-only. */
   async function openDocx(path: string): Promise<void> {
-    const r = await http.request(
-      sandboxUrl("read-docx?path=") + encodeURIComponent(path),
-      {},
-      { schema: docxSchema },
-    );
+    const r = await http.get(sandboxUrl("read-docx?path=") + encodeURIComponent(path), docxSchema);
     if (r.type === "ok") {
       const text = r.value.text || "";
       originalFileContent[path] = text;
@@ -563,14 +549,12 @@ export function setupEditorTabs(
       await openFile(path, true);
       return;
     }
-    try {
+    safely("[editor] editor already disposed:", () => {
       const m = models[path];
       if (m) monacoRef.instance?.setModel(m);
       _restoreViewStateFor(path);
       if (e.isDiffView.value) l.updateDiffView();
-    } catch (err) {
-      log.debug("[editor] editor already disposed:", err);
-    }
+    });
     if (path.toLowerCase().endsWith(".html")) s.preview.previewPath.value = path;
     l.robustLayout();
     l.scheduleLint(path);
@@ -645,11 +629,7 @@ export function setupEditorTabs(
       } else {
         activeTabPath.value = null;
         showModel(monacoRef.instance, null);
-        try {
-          monacoRef.diff?.setModel(null);
-        } catch (err) {
-          log.debug("[editor] diff editor already disposed:", err);
-        }
+        safely("[editor] diff editor already disposed:", () => monacoRef.diff?.setModel(null));
       }
     }
     if (path === e.splitTabPath.value && e.splitMode.value === "code") {

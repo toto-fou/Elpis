@@ -72,10 +72,9 @@ export function setupAdminRuns(http: HttpClient) {
     const me = ++accountsSeq;
     loadingStart();
     try {
-      const ra = await http.request(
+      const ra = await http.get(
         `/api/admin/runs/accounts?hours=${admRunsScope.value}${fresh ? "&fresh=1" : ""}`,
-        {},
-        { schema: schemaReponseExecutionsParCompte },
+        schemaReponseExecutionsParCompte,
       );
       if (me !== accountsSeq) return;
       if (ra.type === "ok") admRunsAccounts.value = ra.value.items;
@@ -93,11 +92,7 @@ export function setupAdminRuns(http: HttpClient) {
     admRunsScope.value = readPeriod();
     if (withTotal) staleTotal = true;
     try {
-      const rl = await http.request(
-        `/api/admin/runs?${qs(withTotal)}`,
-        {},
-        { schema: schemaReponseExecutionsConsole },
-      );
+      const rl = await http.get(`/api/admin/runs?${qs(withTotal)}`, schemaReponseExecutionsConsole);
       if (me !== listSeq) return;
       if (rl.type === "ok") {
         admRunsItems.value = rl.value.items;

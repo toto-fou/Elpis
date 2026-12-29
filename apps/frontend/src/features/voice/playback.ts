@@ -3,7 +3,7 @@
 import type { HttpClient } from "../../platform/http/client";
 import { failureMessage } from "../../platform/http/result";
 import { t } from "../../platform/i18n";
-import { log } from "../../platform/log";
+import { safely, log } from "../../platform/log";
 
 interface ReaderContext {
   http: HttpClient;
@@ -81,27 +81,14 @@ export function createVoicePlayer(ctx: ReaderContext): VoicePlayer {
   }
 
   function abandonAll(): void {
-    for (const e of file) {
-      if (e.abandon) {
-        try {
-          e.abandon.abort();
-        } catch (err) {
-          log.debug("[voice] playback abort skipped:", err);
-        }
-      }
-    }
+    for (const e of file) safely("[voice] playback abort skipped:", () => e.abandon?.abort());
     file = [];
   }
 
   function released(): void {
-    if (currentUrl) {
-      try {
-        URL.revokeObjectURL(currentUrl);
-      } catch (err) {
-        log.debug("[voice] object URL already released:", err);
-      }
-      currentUrl = null;
-    }
+    const url = currentUrl;
+    if (url) safely("[voice] object URL already released:", () => URL.revokeObjectURL(url));
+    currentUrl = null;
   }
 
   function feed(): void {
@@ -224,11 +211,9 @@ export function createVoicePlayer(ctx: ReaderContext): VoicePlayer {
       abandonAll();
       if (!audio || audio.paused) {
         // `play()` may still be pending: the clip has not started but `pump()` already awaits it.
-        try {
+        safely("[voice] audio element already released:", () => {
           if (audio) audio.pause();
-        } catch (err) {
-          log.debug("[voice] audio element already released:", err);
-        }
+        });
         finishSet();
         setPlaying(false);
         return;
@@ -249,11 +234,7 @@ export function createVoicePlayer(ctx: ReaderContext): VoicePlayer {
           if (audio.volume <= 0.001) {
             clearInterval(timer);
             fadeTimer = null;
-            try {
-              audio.pause();
-            } catch (err) {
-              log.debug("[voice] audio element already released:", err);
-            }
+            safely("[voice] audio element already released:", () => audio?.pause());
             audio.volume = 1;
             finishSet();
             released();

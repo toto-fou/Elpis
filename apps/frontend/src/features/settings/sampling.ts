@@ -9,7 +9,7 @@ import { z } from "zod";
 import type { HttpClient } from "../../platform/http/client";
 import { failureMessage } from "../../platform/http/result";
 import { t } from "../../platform/i18n";
-import { log } from "../../platform/log.ts";
+import { safely, log } from "../../platform/log.ts";
 import { asObject, asStringArray, isObject } from "../../utils/json-read.ts";
 
 const THINKING_BUDGET_DEFAULT = 8192;
@@ -242,11 +242,7 @@ export function setupSampling(vue: SamplingVueApi, refs: SamplingRefs, ctx: Samp
   if (migration) samplingOverride.value = readOverride(migration);
 
   function forgetLegacyStorage(): void {
-    try {
-      storage().removeItem(STORAGE_KEY);
-    } catch (err) {
-      log.debug("[settings] old sampling storage not cleared", err);
-    }
+    safely("[settings] old sampling storage not cleared", () => storage().removeItem(STORAGE_KEY));
   }
 
   function _cleanSamplingOverride(): CompactOverride | null {
@@ -266,11 +262,7 @@ export function setupSampling(vue: SamplingVueApi, refs: SamplingRefs, ctx: Samp
     if (text === lastWritten) return;
     lastWritten = text;
     settings.value.sampling_override = clean;
-    const r = await ctx.http.request(
-      "/api/settings",
-      { method: "PUT" },
-      { json: { sampling_override: clean } },
-    );
+    const r = await ctx.http.put("/api/settings", { sampling_override: clean });
     if (r.type === "ok") forgetLegacyStorage();
     else {
       lastWritten = "";
@@ -348,12 +340,11 @@ export function setupSampling(vue: SamplingVueApi, refs: SamplingRefs, ctx: Samp
     const engineKey = engineOf();
     effectiveParamsLoading.value = true;
     try {
-      const r = await ctx.http.request(
+      const r = await ctx.http.get(
         `/api/llm/models/${encodeURIComponent(id)}/effective-params?task=chat` +
           (degraded ? "&degraded=1" : "") +
           (engineKey ? "&engine=" + encodeURIComponent(engineKey) : ""),
-        {},
-        { schema: z.unknown() },
+        z.unknown(),
       );
       if (read !== lastRead) return;
       const parsed = r.type === "ok" ? readParams(r.value) : null;

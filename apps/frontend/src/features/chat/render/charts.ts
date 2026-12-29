@@ -7,7 +7,7 @@ import { formatValue, HEIGHT, prepare, TOKENS, themeObject } from "./chart-optio
 import type { ChartFormats, RawOption, RenderOptions, Table, Tokens } from "./chart-option.ts";
 import { activeLanguage, t } from "../../../platform/i18n.ts";
 import type { TextKey } from "../../../platform/i18n.ts";
-import { log } from "../../../platform/log";
+import { safely, log } from "../../../platform/log";
 import { addLayer } from "../../../utils/layers";
 
 interface EchartsChart {
@@ -239,11 +239,7 @@ export function render(host: Host, raw: RawOption, opts: RenderOptions = {}): Ec
   host.__raw = raw;
   host.__opts = opts;
   if (host.__chart) {
-    try {
-      host.__chart.dispose();
-    } catch (err) {
-      log.debug("[chat] chart already disposed", err);
-    }
+    safely("[chat] chart already disposed", () => host.__chart?.dispose());
     host.__chart = null;
   }
   if (el.render === "kpi") {
@@ -281,17 +277,11 @@ export function render(host: Host, raw: RawOption, opts: RenderOptions = {}): Ec
 }
 
 function release(host: Host): void {
-  try {
-    host.__chart?.dispose();
-  } catch (err) {
-    log.debug("[chat] chart already disposed", err);
-  }
-  try {
+  safely("[chat] chart already disposed", () => host.__chart?.dispose());
+  safely("[chat] chart observer already disconnected", () => {
     host.__ro?.disconnect();
     vue?.unobserve(host);
-  } catch (err) {
-    log.debug("[chat] chart observer already disconnected", err);
-  }
+  });
   host.__chart = null;
   host.__ro = null;
   live.delete(host);

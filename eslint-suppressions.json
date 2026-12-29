@@ -29,7 +29,7 @@
   },
   "apps/core/src/admin/routes-identite.ts": {
     "elpis/feature-door": {
-      "count": 2
+      "count": 1
     }
   },
   "apps/core/src/admin/routes-images.ts": {
@@ -38,11 +38,6 @@
     }
   },
   "apps/core/src/admin/routes-integrations.ts": {
-    "elpis/feature-door": {
-      "count": 1
-    }
-  },
-  "apps/core/src/admin/routes-llm.ts": {
     "elpis/feature-door": {
       "count": 1
     }
@@ -188,7 +183,7 @@
   },
   "apps/core/src/llm/routes.ts": {
     "elpis/feature-door": {
-      "count": 2
+      "count": 1
     },
     "elpis/layer-order": {
       "count": 2

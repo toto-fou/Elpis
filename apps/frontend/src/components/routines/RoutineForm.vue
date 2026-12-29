@@ -11,6 +11,11 @@ import { categoryLabel } from "../../utils/tool-categories";
 defineProps<{ waitsAt?: string | undefined }>();
 
 const rt = useRoutinesDomain();
+const LABEL = "text-xs font-semibold text-slate-700 block mb-1.5";
+const OVERLAY = "peer absolute inset-0 opacity-0 cursor-pointer";
+const TOOL_ROW =
+  "relative flex items-center gap-2 px-2 py-1.5 rounded-md hover:bg-slate-50 cursor-pointer min-w-0";
+const SKILL_ROW = "flex items-center gap-2 p-1 rounded hover:bg-slate-50 cursor-pointer flex-1 min-w-0";
 
 // Only categories that have at least one tool are offered to a routine.
 const localCategories = computed(() =>
@@ -29,9 +34,7 @@ async function toSkillAssistant(): Promise<void> {
     <section v-if="rt.routineEditTab === 'task'" class="space-y-5" data-routine-section="task">
       <h4 class="text-[17px] font-semibold text-slate-900">{{ t("routines:tabs.task") }}</h4>
       <div>
-        <label for="routine-name" class="text-xs font-semibold text-slate-700 block mb-1.5">{{
-          t("routines:form.name")
-        }}</label>
+        <label for="routine-name" :class="LABEL">{{ t("routines:form.name") }}</label>
         <input
           id="routine-name"
           v-model="rt.routineForm.name"
@@ -40,9 +43,7 @@ async function toSkillAssistant(): Promise<void> {
         />
       </div>
       <div>
-        <label class="text-xs font-semibold text-slate-700 block mb-1.5">{{
-          t("routines:form.task.task_prompt")
-        }}</label>
+        <label :class="LABEL">{{ t("routines:form.task.task_prompt") }}</label>
         <textarea
           v-model="rt.routineForm.task_prompt"
           rows="8"
@@ -51,7 +52,7 @@ async function toSkillAssistant(): Promise<void> {
         ></textarea>
       </div>
       <div>
-        <label class="text-xs font-semibold text-slate-700 block mb-1.5"
+        <label :class="LABEL"
           >{{ t("routines:form.task.system_prompt") }}
           <span class="text-slate-400">{{ t("routines:form.task.optional") }}</span></label
         >
@@ -263,9 +264,7 @@ async function toSkillAssistant(): Promise<void> {
 
           <div v-if="rt.webhookEnabled" class="space-y-2.5">
             <div>
-              <label class="text-xs font-semibold text-slate-700 block mb-1.5">{{
-                t("routines:form.webhook.url")
-              }}</label>
+              <label :class="LABEL">{{ t("routines:form.webhook.url") }}</label>
               <div class="flex items-center gap-1.5">
                 <code
                   class="text-[11px] font-mono bg-slate-50 border border-slate-200 rounded px-1.5 py-1 truncate flex-1 min-w-0"
@@ -283,9 +282,7 @@ async function toSkillAssistant(): Promise<void> {
             </div>
             <div class="grid gap-2 sm:grid-cols-3">
               <div>
-                <label class="text-xs font-semibold text-slate-700 block mb-1.5">{{
-                  t("routines:form.webhook.events")
-                }}</label>
+                <label :class="LABEL">{{ t("routines:form.webhook.events") }}</label>
                 <!-- raw local state (parsed on save): a derived field re-normalised every keystroke and evicted the -->
                 <input
                   v-model="rt.webhookEventsInput"
@@ -295,9 +292,7 @@ async function toSkillAssistant(): Promise<void> {
                 />
               </div>
               <div>
-                <label class="text-xs font-semibold text-slate-700 block mb-1.5">{{
-                  t("routines:form.webhook.branch")
-                }}</label>
+                <label :class="LABEL">{{ t("routines:form.webhook.branch") }}</label>
                 <input
                   v-model="rt.webhookFilterForm.branch"
                   placeholder="—"
@@ -305,9 +300,7 @@ async function toSkillAssistant(): Promise<void> {
                 />
               </div>
               <div>
-                <label class="text-xs font-semibold text-slate-700 block mb-1.5">{{
-                  t("routines:form.webhook.repo")
-                }}</label>
+                <label :class="LABEL">{{ t("routines:form.webhook.repo") }}</label>
                 <input
                   v-model="rt.webhookFilterForm.repo"
                   :placeholder="t('routines:form.webhook.repo_placeholder')"
@@ -333,9 +326,7 @@ async function toSkillAssistant(): Promise<void> {
         </div>
         <div class="grid gap-2 sm:grid-cols-2">
           <div>
-            <label class="text-xs font-semibold text-slate-700 block mb-1.5">{{
-              t("routines:form.chain.after")
-            }}</label>
+            <label :class="LABEL">{{ t("routines:form.chain.after") }}</label>
             <select v-model="rt.routineForm.trigger_after_id" class="set-select set-control--sm w-full">
               <option :value="null">{{ t("routines:form.chain.none") }}</option>
               <option
@@ -348,9 +339,7 @@ async function toSkillAssistant(): Promise<void> {
             </select>
           </div>
           <div>
-            <label class="text-xs font-semibold text-slate-700 block mb-1.5">{{
-              t("routines:form.chain.if")
-            }}</label>
+            <label :class="LABEL">{{ t("routines:form.chain.if") }}</label>
             <select
               v-model="rt.routineForm.trigger_after_on"
               :disabled="!rt.routineForm.trigger_after_id"
@@ -368,9 +357,7 @@ async function toSkillAssistant(): Promise<void> {
       <h4 class="text-[17px] font-semibold text-slate-900">{{ t("routines:tabs.tools") }}</h4>
       <div class="grid grid-cols-2 gap-3">
         <div>
-          <label class="text-xs font-semibold text-slate-700 block mb-1.5">{{
-            t("routines:form.task.server")
-          }}</label>
+          <label :class="LABEL">{{ t("routines:form.task.server") }}</label>
           <select
             v-model="rt.routineForm.connector_id"
             class="set-select w-full"
@@ -385,9 +372,7 @@ async function toSkillAssistant(): Promise<void> {
           </select>
         </div>
         <div>
-          <label class="text-xs font-semibold text-slate-700 block mb-1.5">{{
-            t("routines:form.task.model")
-          }}</label>
+          <label :class="LABEL">{{ t("routines:form.task.model") }}</label>
           <select v-model="rt.routineForm.model" class="set-select w-full">
             <option value="">
               {{
@@ -403,18 +388,12 @@ async function toSkillAssistant(): Promise<void> {
         </div>
       </div>
       <label class="relative flex items-center gap-2 cursor-pointer w-fit">
-        <input
-          v-model="rt.routineForm.thinking_mode"
-          type="checkbox"
-          class="peer absolute inset-0 opacity-0 cursor-pointer"
-        />
+        <input v-model="rt.routineForm.thinking_mode" type="checkbox" :class="OVERLAY" />
         <div class="set-switch-track peer-checked:bg-blue-600 peer-checked:border-blue-600"></div>
         <span class="text-xs text-slate-600">{{ t("routines:form.task.thinking_mode") }}</span>
       </label>
       <div>
-        <label class="text-xs font-semibold text-slate-700 block mb-1.5">{{
-          t("routines:form.tools.mcp_servers")
-        }}</label>
+        <label :class="LABEL">{{ t("routines:form.tools.mcp_servers") }}</label>
         <div class="border border-slate-200 rounded-lg p-3 space-y-3">
           <!-- Local tools -->
           <div>
@@ -425,15 +404,11 @@ async function toSkillAssistant(): Promise<void> {
               {{ t("routines:form.tools.no_local") }}
             </div>
             <div v-else class="grid gap-0.5 sm:grid-cols-2" data-mcp-local>
-              <label
-                v-for="cat in localCategories"
-                :key="cat.name"
-                class="relative flex items-center gap-2 px-2 py-1.5 rounded-md hover:bg-slate-50 cursor-pointer min-w-0"
-              >
+              <label v-for="cat in localCategories" :key="cat.name" :class="TOOL_ROW">
                 <input
                   type="checkbox"
                   :checked="rt.isLocalCatOn(cat.name)"
-                  class="peer absolute inset-0 opacity-0 cursor-pointer"
+                  :class="OVERLAY"
                   @change="rt.toggleRoutineLocalCat(cat.name)"
                 />
                 <i class="ph text-base text-slate-400 shrink-0" :class="cat.icon || 'ph-package'"></i>
@@ -451,15 +426,11 @@ async function toSkillAssistant(): Promise<void> {
               {{ t("routines:form.tools.no_external") }}
             </div>
             <div v-else class="grid gap-0.5 sm:grid-cols-2" data-mcp-external>
-              <label
-                v-for="srv in rt.pinnedServers"
-                :key="srv.id"
-                class="relative flex items-center gap-2 px-2 py-1.5 rounded-md hover:bg-slate-50 cursor-pointer min-w-0"
-              >
+              <label v-for="srv in rt.pinnedServers" :key="srv.id" :class="TOOL_ROW">
                 <input
                   type="checkbox"
                   :checked="rt.isExternalOn(srv.id)"
-                  class="peer absolute inset-0 opacity-0 cursor-pointer"
+                  :class="OVERLAY"
                   @change="rt.toggleRoutineExternal(srv)"
                 />
                 <span class="text-xs text-slate-700 truncate flex-1">{{ srv.name }}</span>
@@ -471,7 +442,7 @@ async function toSkillAssistant(): Promise<void> {
         </div>
       </div>
       <div>
-        <label class="text-xs font-semibold text-slate-700 block mb-1.5">
+        <label :class="LABEL">
           {{ t("routines:form.skills.title") }}
           <span class="text-slate-400">{{ t("routines:form.task.optional") }}</span>
           <!-- &nbsp;: Vue (condense mode) drops the blank node between spans -->
@@ -541,10 +512,7 @@ async function toSkillAssistant(): Promise<void> {
                   ></i>
                 </button>
                 <span v-else class="w-5 shrink-0"></span>
-                <label
-                  :title="node.skill.description || ''"
-                  class="flex items-center gap-2 p-1 rounded hover:bg-slate-50 cursor-pointer flex-1 min-w-0"
-                >
+                <label :title="node.skill.description || ''" :class="SKILL_ROW">
                   <input
                     type="checkbox"
                     :checked="rt.isRoutineSkillOn(node.skill.id || node.skill.name)"
@@ -570,10 +538,7 @@ async function toSkillAssistant(): Promise<void> {
                   class="flex items-center gap-1"
                   :style="{ paddingLeft: 0.25 + (c.depth || 1) * 1.5 + 'rem' }"
                 >
-                  <label
-                    :title="c.description || ''"
-                    class="flex items-center gap-2 p-1 rounded hover:bg-slate-50 cursor-pointer flex-1 min-w-0"
-                  >
+                  <label :title="c.description || ''" :class="SKILL_ROW">
                     <input
                       type="checkbox"
                       :checked="rt.isRoutineSkillOn(c.id || c.name)"
@@ -625,9 +590,7 @@ async function toSkillAssistant(): Promise<void> {
         </div>
         <div class="grid gap-2 sm:grid-cols-3">
           <div>
-            <label class="text-xs font-semibold text-slate-700 block mb-1.5">{{
-              t("routines:form.history.runs_kept")
-            }}</label>
+            <label :class="LABEL">{{ t("routines:form.history.runs_kept") }}</label>
             <input
               v-model.number="rt.routineForm.runs_keep"
               type="number"
@@ -640,9 +603,7 @@ async function toSkillAssistant(): Promise<void> {
             />
           </div>
           <div>
-            <label class="text-xs font-semibold text-slate-700 block mb-1.5">{{
-              t("routines:form.history.notifications")
-            }}</label>
+            <label :class="LABEL">{{ t("routines:form.history.notifications") }}</label>
             <select
               v-model="rt.routineForm.notify_on"
               class="set-select set-control--sm w-full"
@@ -654,9 +615,7 @@ async function toSkillAssistant(): Promise<void> {
             </select>
           </div>
           <div>
-            <label class="text-xs font-semibold text-slate-700 block mb-1.5">{{
-              t("routines:form.history.notifications_kept")
-            }}</label>
+            <label :class="LABEL">{{ t("routines:form.history.notifications_kept") }}</label>
             <input
               v-model.number="rt.routineForm.notify_keep"
               type="number"

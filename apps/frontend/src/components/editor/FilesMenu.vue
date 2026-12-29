@@ -4,6 +4,7 @@
 import { ref } from "vue";
 
 import DropdownMenu from "./DropdownMenu.vue";
+import DropdownRow from "./DropdownRow.vue";
 import { useEditorDomain } from "../../features/editor/domain";
 import { t } from "../../platform/i18n";
 
@@ -28,48 +29,38 @@ const REVEAL_KEY = "Alt L";
       </button>
     </template>
 
-    <button role="menuitem" class="ed2-menu__item" @click="ed.createFolder()">
-      <i class="ph ph-folder-plus" aria-hidden="true"></i
-      ><span class="ed2-menu__libelle">{{ t("editor:files_menu.new_folder") }}</span>
-    </button>
-    <button role="menuitem" class="ed2-menu__item" @click="ed.triggerSandboxImport('file')">
-      <i class="ph ph-upload-simple" aria-hidden="true"></i
-      ><span class="ed2-menu__libelle">{{ t("editor:files_menu.import_files") }}</span>
-    </button>
-    <button role="menuitem" class="ed2-menu__item" @click="ed.triggerSandboxImport('folder')">
-      <i class="ph ph-folder-open" aria-hidden="true"></i
-      ><span class="ed2-menu__libelle">{{ t("editor:files_menu.import_folder") }}</span>
-    </button>
+    <DropdownRow icon="ph-folder-plus" @click="ed.createFolder()">
+      {{ t("editor:files_menu.new_folder") }}
+    </DropdownRow>
+    <DropdownRow icon="ph-upload-simple" @click="ed.triggerSandboxImport('file')">
+      {{ t("editor:files_menu.import_files") }}
+    </DropdownRow>
+    <DropdownRow icon="ph-folder-open" @click="ed.triggerSandboxImport('folder')">
+      {{ t("editor:files_menu.import_folder") }}
+    </DropdownRow>
 
     <div class="ed2-menu__sep"></div>
-    <button
-      role="menuitemcheckbox"
-      class="ed2-menu__item"
+    <DropdownRow
+      :icon="ed.showHiddenFiles ? 'ph-eye' : 'ph-eye-slash'"
+      :checked="ed.showHiddenFiles"
       :title="t('editor:files_menu.hidden_title')"
-      :aria-checked="ed.showHiddenFiles ? 'true' : 'false'"
       @click="ed.toggleHiddenFiles()"
     >
-      <i class="ph" :class="ed.showHiddenFiles ? 'ph-eye' : 'ph-eye-slash'" aria-hidden="true"></i
-      ><span class="ed2-menu__libelle">{{ t("editor:files_menu.hidden") }}</span>
-      <i v-if="ed.showHiddenFiles" class="ph ph-check" aria-hidden="true"></i>
-    </button>
-    <button
-      role="menuitem"
-      class="ed2-menu__item"
+      {{ t("editor:files_menu.hidden") }}
+    </DropdownRow>
+    <DropdownRow
+      icon="ph-crosshair"
+      :keys="REVEAL_KEY"
       :disabled="!ed.activeTabPath"
       @click="ed.revealActiveInTree()"
     >
-      <i class="ph ph-crosshair" aria-hidden="true"></i
-      ><span class="ed2-menu__libelle">{{ t("editor:files_menu.reveal") }}</span
-      ><kbd class="ed2-kbd">{{ REVEAL_KEY }}</kbd>
-    </button>
-    <button role="menuitem" class="ed2-menu__item" @click="ed.collapseAllFolders()">
-      <i class="ph ph-arrows-in-line-vertical" aria-hidden="true"></i
-      ><span class="ed2-menu__libelle">{{ t("editor:files_menu.collapse_all") }}</span>
-    </button>
-    <button role="menuitem" class="ed2-menu__item" @click="ed.loadSandboxFiles()">
-      <i class="ph ph-arrow-clockwise" aria-hidden="true"></i
-      ><span class="ed2-menu__libelle">{{ t("editor:files_menu.refresh") }}</span>
-    </button>
+      {{ t("editor:files_menu.reveal") }}
+    </DropdownRow>
+    <DropdownRow icon="ph-arrows-in-line-vertical" @click="ed.collapseAllFolders()">
+      {{ t("editor:files_menu.collapse_all") }}
+    </DropdownRow>
+    <DropdownRow icon="ph-arrow-clockwise" @click="ed.loadSandboxFiles()">
+      {{ t("editor:files_menu.refresh") }}
+    </DropdownRow>
   </DropdownMenu>
 </template>

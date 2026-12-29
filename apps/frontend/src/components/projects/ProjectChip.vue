@@ -69,22 +69,15 @@ function onKey(e: KeyboardEvent): void {
         class="menu-ancre-gauche absolute bottom-full left-0 mb-2 w-56 max-h-72 overflow-y-auto bg-white border border-slate-200 rounded-xl shadow-xl z-[100] p-1.5 space-y-0.5"
         @keydown="onKey"
       >
-        <button type="button" role="menuitem" :class="MENU_ITEM" @click="pick(null)">
+        <button v-bind="MENU_ITEM" @click="pick(null)">
           <span class="flex-1 truncate">{{ t("projects:none") }}</span>
           <i v-if="p.chatProject === null" class="ph ph-check text-blue-600" aria-hidden="true"></i>
         </button>
-        <button
-          v-for="x in p.projects"
-          :key="x.id"
-          type="button"
-          role="menuitem"
-          :class="MENU_ITEM"
-          @click="pick(x.id)"
-        >
+        <button v-for="x in p.projects" :key="x.id" v-bind="MENU_ITEM" @click="pick(x.id)">
           <span class="flex-1 truncate">{{ x.name }}</span>
           <i v-if="p.chatProject === x.id" class="ph ph-check text-blue-600" aria-hidden="true"></i>
         </button>
-        <button type="button" role="menuitem" :class="MENU_ITEM" @click="create">
+        <button v-bind="MENU_ITEM" @click="create">
           <i class="ph ph-plus text-slate-500" aria-hidden="true"></i> {{ t("projects:new_menu") }}
         </button>
       </div>

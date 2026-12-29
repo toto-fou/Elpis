@@ -17,6 +17,7 @@ import {
 import type { HelpSection, MountedSection } from "../../../features/settings/help-render";
 import { useDomain } from "../../../utils/domain";
 import { foldText } from "../../../utils/pure-utils";
+import ModalWindow from "../../common/ModalWindow.vue";
 
 const m = useDomain(COMMON_MODALS_KEY);
 const scroller = ref<HTMLElement | null>(null);
@@ -151,140 +152,133 @@ function click(ev: MouseEvent): void {
 
 <template>
   <Transition name="modal">
-    <div
+    <ModalWindow
       v-if="m.showHelpModal"
-      data-a11y-modal
-      role="dialog"
-      aria-modal="true"
+      card="max-w-5xl overflow-hidden flex flex-col h-[90vh] max-h-[860px]"
       :aria-label="t('chat:modals.help.label')"
-      class="fixed inset-0 z-[6000] flex items-center justify-center bg-slate-900/80 p-4"
-      @click.self="m.showHelpModal = false"
+      @close="m.showHelpModal = false"
     >
-      <div
-        class="bg-white rounded-2xl shadow-2xl ring-1 ring-slate-200 w-full max-w-5xl overflow-hidden flex flex-col h-[90vh] max-h-[860px]"
-      >
-        <div class="px-5 py-4 border-b border-slate-100 flex justify-between items-center shrink-0">
-          <div class="flex items-center gap-2.5">
-            <span
-              class="w-7 h-7 rounded-lg bg-slate-100 flex items-center justify-center text-slate-600"
-              aria-hidden="true"
-            >
-              <i class="ph ph-question text-base" aria-hidden="true"></i>
-            </span>
-            <h2 class="text-base font-semibold text-slate-800">{{ t("chat:modals.help.label") }}</h2>
-          </div>
-          <button
-            type="button"
-            :aria-label="t('chat:modals.help.close')"
-            :title="t('common:actions.close')"
-            class="w-8 h-8 shrink-0 rounded-lg hover:bg-slate-100 text-slate-500 hover:text-slate-700 transition-colors flex items-center justify-center"
-            @click="m.showHelpModal = false"
+      <div class="px-5 py-4 border-b border-slate-100 flex justify-between items-center shrink-0">
+        <div class="flex items-center gap-2.5">
+          <span
+            class="w-7 h-7 rounded-lg bg-slate-100 flex items-center justify-center text-slate-600"
+            aria-hidden="true"
           >
-            <i class="ph ph-x text-lg" aria-hidden="true"></i>
-          </button>
+            <i class="ph ph-question text-base" aria-hidden="true"></i>
+          </span>
+          <h2 class="text-base font-semibold text-slate-800">{{ t("chat:modals.help.label") }}</h2>
         </div>
-        <div class="flex-1 min-h-0 flex flex-col md:flex-row">
-          <aside
-            ref="summary"
-            class="w-full md:w-60 shrink-0 bg-slate-50 border-b md:border-b-0 md:border-r border-slate-200 md:overflow-y-auto custom-scrollbar px-3 pb-3 pt-3 md:pt-0"
-            data-aide-sommaire
+        <button
+          type="button"
+          :aria-label="t('chat:modals.help.close')"
+          :title="t('common:actions.close')"
+          class="w-8 h-8 shrink-0 rounded-lg hover:bg-slate-100 text-slate-500 hover:text-slate-700 transition-colors flex items-center justify-center"
+          @click="m.showHelpModal = false"
+        >
+          <i class="ph ph-x text-lg" aria-hidden="true"></i>
+        </button>
+      </div>
+      <div class="flex-1 min-h-0 flex flex-col md:flex-row">
+        <aside
+          ref="summary"
+          class="w-full md:w-60 shrink-0 bg-slate-50 border-b md:border-b-0 md:border-r border-slate-200 md:overflow-y-auto custom-scrollbar px-3 pb-3 pt-3 md:pt-0"
+          data-aide-sommaire
+        >
+          <div class="relative mb-2 bg-slate-50 md:sticky md:top-0 md:z-10 md:pt-3">
+            <i
+              class="ph ph-magnifying-glass absolute left-2 bottom-2 text-slate-400 text-sm"
+              aria-hidden="true"
+            ></i>
+            <input
+              v-model="request"
+              type="search"
+              :placeholder="t('chat:modals.help.search')"
+              :aria-label="t('chat:modals.help.search')"
+              class="w-full h-8 pl-7 pr-2 text-sm rounded-md border border-slate-200 bg-white text-slate-800 placeholder:text-slate-400"
+              data-aide-recherche
+              @keydown.enter="found[0] && pick(found[0].id)"
+            />
+          </div>
+          <select
+            class="md:hidden w-full h-8 text-sm rounded-md border border-slate-200 bg-white text-slate-800"
+            :aria-label="t('chat:modals.help.section')"
+            :value="section?.id"
+            @change="pick(($event.target as HTMLSelectElement).value)"
           >
-            <div class="relative mb-2 bg-slate-50 md:sticky md:top-0 md:z-10 md:pt-3">
-              <i
-                class="ph ph-magnifying-glass absolute left-2 bottom-2 text-slate-400 text-sm"
-                aria-hidden="true"
-              ></i>
-              <input
-                v-model="request"
-                type="search"
-                :placeholder="t('chat:modals.help.search')"
-                :aria-label="t('chat:modals.help.search')"
-                class="w-full h-8 pl-7 pr-2 text-sm rounded-md border border-slate-200 bg-white text-slate-800 placeholder:text-slate-400"
-                data-aide-recherche
-                @keydown.enter="found[0] && pick(found[0].id)"
-              />
-            </div>
-            <select
-              class="md:hidden w-full h-8 text-sm rounded-md border border-slate-200 bg-white text-slate-800"
-              :aria-label="t('chat:modals.help.section')"
-              :value="section?.id"
-              @change="pick(($event.target as HTMLSelectElement).value)"
-            >
-              <template v-for="g in groups" :key="g.title">
-                <optgroup v-if="g.title" :label="g.title">
-                  <option v-for="s in g.entries" :key="s.id" :value="s.id">{{ s.title }}</option>
-                </optgroup>
-                <template v-else>
-                  <option v-for="s in g.entries" :key="s.id" :value="s.id">{{ s.title }}</option>
-                </template>
+            <template v-for="g in groups" :key="g.title">
+              <optgroup v-if="g.title" :label="g.title">
+                <option v-for="s in g.entries" :key="s.id" :value="s.id">{{ s.title }}</option>
+              </optgroup>
+              <template v-else>
+                <option v-for="s in g.entries" :key="s.id" :value="s.id">{{ s.title }}</option>
               </template>
-            </select>
-            <p v-if="!groups.length && !preparing" class="text-xs text-slate-500 px-2.5 py-1.5" role="status">
-              {{ t("chat:modals.help.none") }}
-            </p>
-            <nav class="hidden md:block" :aria-label="t('chat:modals.help.contents')">
-              <div v-for="g in groups" :key="g.title" class="mb-2">
-                <div v-if="g.title" class="text-xs font-semibold text-slate-500 px-2.5 mb-1.5 mt-1">
-                  {{ g.title }}
-                </div>
-                <button
-                  v-for="s in g.entries"
-                  :key="s.id"
-                  type="button"
-                  :aria-current="section?.id === s.id ? 'page' : undefined"
-                  :class="
-                    section?.id === s.id
-                      ? 'bg-white text-blue-600 shadow-sm font-medium'
-                      : 'text-slate-600 hover:bg-white/60 hover:text-slate-800'
-                  "
-                  class="w-full text-left px-2.5 py-1.5 rounded-md text-sm transition-colors mb-0.5"
-                  data-aide-entree
-                  @click="pick(s.id)"
-                >
-                  {{ s.title }}
-                </button>
+            </template>
+          </select>
+          <p v-if="!groups.length && !preparing" class="text-xs text-slate-500 px-2.5 py-1.5" role="status">
+            {{ t("chat:modals.help.none") }}
+          </p>
+          <nav class="hidden md:block" :aria-label="t('chat:modals.help.contents')">
+            <div v-for="g in groups" :key="g.title" class="mb-2">
+              <div v-if="g.title" class="text-xs font-semibold text-slate-500 px-2.5 mb-1.5 mt-1">
+                {{ g.title }}
               </div>
-            </nav>
-          </aside>
+              <button
+                v-for="s in g.entries"
+                :key="s.id"
+                type="button"
+                :aria-current="section?.id === s.id ? 'page' : undefined"
+                :class="
+                  section?.id === s.id
+                    ? 'bg-white text-blue-600 shadow-sm font-medium'
+                    : 'text-slate-600 hover:bg-white/60 hover:text-slate-800'
+                "
+                class="w-full text-left px-2.5 py-1.5 rounded-md text-sm transition-colors mb-0.5"
+                data-aide-entree
+                @click="pick(s.id)"
+              >
+                {{ s.title }}
+              </button>
+            </div>
+          </nav>
+        </aside>
+        <div
+          ref="scroller"
+          class="flex-1 min-w-0 overflow-y-auto custom-scrollbar relative p-6 md:px-10 md:py-8"
+        >
           <div
-            ref="scroller"
-            class="flex-1 min-w-0 overflow-y-auto custom-scrollbar relative p-6 md:px-10 md:py-8"
+            v-if="preparing"
+            class="absolute inset-0 flex flex-col items-center justify-center bg-white z-10 text-slate-400"
           >
-            <div
-              v-if="preparing"
-              class="absolute inset-0 flex flex-col items-center justify-center bg-white z-10 text-slate-400"
+            <i class="ph ph-spinner-gap animate-spin text-4xl mb-3" aria-hidden="true"></i>
+            <p class="font-medium text-sm">{{ t("chat:modals.help.loading") }}</p>
+          </div>
+          <div ref="body" class="markdown-body aide-guide max-w-3xl mx-auto" @click="click"></div>
+          <div
+            v-if="placed && (previous || next)"
+            class="max-w-3xl mx-auto mt-10 pt-4 border-t border-slate-100 flex justify-between gap-4 text-sm"
+          >
+            <button
+              v-if="previous"
+              type="button"
+              class="min-w-0 flex items-center gap-1.5 text-slate-500 hover:text-slate-800 transition-colors"
+              @click="pick(previous.id)"
             >
-              <i class="ph ph-spinner-gap animate-spin text-4xl mb-3" aria-hidden="true"></i>
-              <p class="font-medium text-sm">{{ t("chat:modals.help.loading") }}</p>
-            </div>
-            <div ref="body" class="markdown-body aide-guide max-w-3xl mx-auto" @click="click"></div>
-            <div
-              v-if="placed && (previous || next)"
-              class="max-w-3xl mx-auto mt-10 pt-4 border-t border-slate-100 flex justify-between gap-4 text-sm"
+              <i class="ph ph-arrow-left shrink-0" aria-hidden="true"></i>
+              <span class="truncate">{{ previous.title }}</span>
+            </button>
+            <span v-else></span>
+            <button
+              v-if="next"
+              type="button"
+              class="min-w-0 flex items-center gap-1.5 text-slate-500 hover:text-slate-800 transition-colors"
+              @click="pick(next.id)"
             >
-              <button
-                v-if="previous"
-                type="button"
-                class="min-w-0 flex items-center gap-1.5 text-slate-500 hover:text-slate-800 transition-colors"
-                @click="pick(previous.id)"
-              >
-                <i class="ph ph-arrow-left shrink-0" aria-hidden="true"></i>
-                <span class="truncate">{{ previous.title }}</span>
-              </button>
-              <span v-else></span>
-              <button
-                v-if="next"
-                type="button"
-                class="min-w-0 flex items-center gap-1.5 text-slate-500 hover:text-slate-800 transition-colors"
-                @click="pick(next.id)"
-              >
-                <span class="truncate">{{ next.title }}</span>
-                <i class="ph ph-arrow-right shrink-0" aria-hidden="true"></i>
-              </button>
-            </div>
+              <span class="truncate">{{ next.title }}</span>
+              <i class="ph ph-arrow-right shrink-0" aria-hidden="true"></i>
+            </button>
           </div>
         </div>
       </div>
-    </div>
+    </ModalWindow>
   </Transition>
 </template>

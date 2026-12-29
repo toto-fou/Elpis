@@ -3,6 +3,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 
+import SwitchRow from "../SwitchRow.vue";
 import { readChatPreferences, DISPLAY_SETTINGS } from "../../../features/settings/chat-display";
 import type { DisplaySetting } from "../../../features/settings/chat-display";
 import { useSettingsDomain } from "../../../features/settings/domain";
@@ -61,24 +62,14 @@ function choose(r: DisplaySetting, value: string): void {
       </div>
 
       <div class="bg-slate-50 rounded-xl">
-        <label class="set-row cursor-pointer hover:bg-white/60 transition-colors rounded-xl">
-          <i class="ph ph-terminal-window text-slate-400 text-lg w-5"></i>
-          <div class="flex-1 min-w-0">
-            <div class="text-sm text-slate-800">{{ t("settings:chat.live_terminal.label") }}</div>
-            <div class="text-xs text-slate-500">
-              {{ t("settings:chat.live_terminal.help") }}
-            </div>
-          </div>
-          <div class="relative inline-flex items-center shrink-0">
-            <input
-              v-model="settings.settings.live_shell_enabled"
-              type="checkbox"
-              class="sr-only peer"
-              @change="settings.persistLiveShell"
-            />
-            <div class="set-switch-track peer-checked:bg-blue-600 peer-checked:border-blue-600"></div>
-          </div>
-        </label>
+        <SwitchRow
+          v-model="settings.settings.live_shell_enabled"
+          class="rounded-xl"
+          icon="ph-terminal-window"
+          :label="t('settings:chat.live_terminal.label')"
+          :help="t('settings:chat.live_terminal.help')"
+          @change="settings.persistLiveShell"
+        />
       </div>
 
       <div class="bg-slate-50 rounded-xl">
@@ -185,19 +176,13 @@ function choose(r: DisplaySetting, value: string): void {
       </div>
 
       <div class="bg-slate-50 rounded-xl">
-        <label class="set-row cursor-pointer hover:bg-white/60 transition-colors rounded-xl">
-          <i class="ph ph-browser text-slate-400 text-lg w-5"></i>
-          <div class="flex-1 min-w-0">
-            <div class="text-sm text-slate-800">{{ t("settings:chat.screenshots.label") }}</div>
-            <div class="text-xs text-slate-500">
-              {{ t("settings:chat.screenshots.help") }}
-            </div>
-          </div>
-          <div class="relative inline-flex items-center shrink-0">
-            <input v-model="settings.settings.web_step_screenshots" type="checkbox" class="sr-only peer" />
-            <div class="set-switch-track peer-checked:bg-blue-600 peer-checked:border-blue-600"></div>
-          </div>
-        </label>
+        <SwitchRow
+          v-model="settings.settings.web_step_screenshots"
+          class="rounded-xl"
+          icon="ph-browser"
+          :label="t('settings:chat.screenshots.label')"
+          :help="t('settings:chat.screenshots.help')"
+        />
       </div>
     </template>
 
@@ -206,72 +191,34 @@ function choose(r: DisplaySetting, value: string): void {
         v-if="settings.features.voice_stt || settings.features.voice_tts"
         class="bg-slate-50 rounded-xl overflow-hidden divide-y divide-slate-200/70"
       >
-        <label
+        <SwitchRow
           v-if="settings.features.voice_stt"
-          class="set-row cursor-pointer hover:bg-white/60 transition-colors"
-        >
-          <i class="ph ph-microphone text-slate-400 text-lg w-5"></i>
-          <div class="flex-1 min-w-0">
-            <div class="text-sm text-slate-800">{{ t("settings:chat.voice.dictation.label") }}</div>
-            <div class="text-xs text-slate-500">
-              {{ t("settings:chat.voice.dictation.help") }}
-            </div>
-          </div>
-          <div class="relative inline-flex items-center shrink-0">
-            <input
-              v-model="settings.settings.voice_input_enabled"
-              type="checkbox"
-              :disabled="!settings.voiceMicSupported"
-              class="sr-only peer"
-              @change="settings.persistVoiceInput"
-            />
-            <div class="set-switch-track peer-checked:bg-blue-600 peer-checked:border-blue-600"></div>
-          </div>
-        </label>
-        <label
+          v-model="settings.settings.voice_input_enabled"
+          icon="ph-microphone"
+          :label="t('settings:chat.voice.dictation.label')"
+          :help="t('settings:chat.voice.dictation.help')"
+          :disabled="!settings.voiceMicSupported"
+          @change="settings.persistVoiceInput"
+        />
+        <SwitchRow
           v-if="settings.features.voice_tts"
-          class="set-row cursor-pointer hover:bg-white/60 transition-colors"
-        >
-          <i class="ph ph-speaker-high text-slate-400 text-lg w-5"></i>
-          <div class="flex-1 min-w-0">
-            <div class="text-sm text-slate-800">{{ t("settings:chat.voice.reply.label") }}</div>
-            <div class="text-xs text-slate-500">
-              {{ t("settings:chat.voice.reply.help") }}
-            </div>
-          </div>
-          <div class="relative inline-flex items-center shrink-0">
-            <input
-              v-model="settings.settings.voice_reply_enabled"
-              type="checkbox"
-              :disabled="!settings.voiceReadSupported"
-              class="sr-only peer"
-              @change="settings.persistVoiceReply"
-            />
-            <div class="set-switch-track peer-checked:bg-blue-600 peer-checked:border-blue-600"></div>
-          </div>
-        </label>
+          v-model="settings.settings.voice_reply_enabled"
+          icon="ph-speaker-high"
+          :label="t('settings:chat.voice.reply.label')"
+          :help="t('settings:chat.voice.reply.help')"
+          :disabled="!settings.voiceReadSupported"
+          @change="settings.persistVoiceReply"
+        />
 
-        <label
+        <SwitchRow
           v-if="settings.features.voice_tts && settings.settings.voice_reply_enabled"
-          class="set-row set-row--sub cursor-pointer hover:bg-white/60 transition-colors"
-        >
-          <i class="ph ph-wrench text-slate-400 text-lg w-5"></i>
-          <div class="flex-1 min-w-0">
-            <div class="text-sm text-slate-800">{{ t("settings:chat.voice.tools.label") }}</div>
-            <div class="text-xs text-slate-500">
-              {{ t("settings:chat.voice.tools.help") }}
-            </div>
-          </div>
-          <div class="relative inline-flex items-center shrink-0">
-            <input
-              v-model="settings.settings.voice_reply_tools_enabled"
-              type="checkbox"
-              class="sr-only peer"
-              @change="settings.persistVoiceReplyTools"
-            />
-            <div class="set-switch-track peer-checked:bg-blue-600 peer-checked:border-blue-600"></div>
-          </div>
-        </label>
+          v-model="settings.settings.voice_reply_tools_enabled"
+          class="set-row--sub"
+          icon="ph-wrench"
+          :label="t('settings:chat.voice.tools.label')"
+          :help="t('settings:chat.voice.tools.help')"
+          @change="settings.persistVoiceReplyTools"
+        />
 
         <p
           v-if="settings.features.voice_stt && !settings.voiceMicSupported"

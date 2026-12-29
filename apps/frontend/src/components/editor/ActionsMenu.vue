@@ -5,12 +5,14 @@ import { computed } from "vue";
 
 import CompareBlock from "./CompareBlock.vue";
 import DropdownMenu from "./DropdownMenu.vue";
+import DropdownRow from "./DropdownRow.vue";
 import { useEditorDomain } from "../../features/editor/domain";
 import { t } from "../../platform/i18n";
 
 const ed = useEditorDomain();
 const code = computed(() => ed.editorMode === "code");
 const file = computed(() => code.value && !!ed.activeTabPath && !ed.activeIsViewer);
+const splitOn = (mode: string): boolean => ed.splitView && ed.splitMode === mode;
 
 /** Closes the menu before switching: it disappears with the interface and would not close on its own. */
 function classicEditor(): void {
@@ -41,30 +43,25 @@ const KEYS = { save: "Ctrl S", saveAll: "Ctrl Alt S", terminal: "Ctrl `", shortc
     </template>
 
     <div class="ed2-menu__titre">{{ t("editor:toolbar.source_file") }}</div>
-    <button
-      role="menuitem"
-      class="ed2-menu__item"
+    <DropdownRow
+      icon="ph-floppy-disk"
+      :keys="KEYS.save"
       :disabled="!file || ed.isTypingEffect"
       @click="ed.saveEditorContent()"
     >
-      <i class="ph ph-floppy-disk" aria-hidden="true"></i
-      ><span class="ed2-menu__libelle">{{ t("common:actions.save") }}</span
-      ><kbd class="ed2-kbd">{{ KEYS.save }}</kbd>
-    </button>
-    <button role="menuitem" class="ed2-menu__item" :disabled="!ed.dirtyTabs.size" @click="ed.saveAllTabs()">
-      <i class="ph ph-floppy-disk-back" aria-hidden="true"></i
-      ><span class="ed2-menu__libelle">{{ t("editor:shortcuts.editing.save_all") }}</span
-      ><kbd class="ed2-kbd">{{ KEYS.saveAll }}</kbd>
-    </button>
-    <button
-      v-if="file && ed.canRunActive()"
-      role="menuitem"
-      class="ed2-menu__item"
-      @click="ed.runActiveFile()"
+      {{ t("common:actions.save") }}
+    </DropdownRow>
+    <DropdownRow
+      icon="ph-floppy-disk-back"
+      :keys="KEYS.saveAll"
+      :disabled="!ed.dirtyTabs.size"
+      @click="ed.saveAllTabs()"
     >
-      <i class="ph ph-play" aria-hidden="true"></i
-      ><span class="ed2-menu__libelle">{{ t("editor:actions_menu.run") }}</span>
-    </button>
+      {{ t("editor:shortcuts.editing.save_all") }}
+    </DropdownRow>
+    <DropdownRow v-if="file && ed.canRunActive()" icon="ph-play" @click="ed.runActiveFile()">
+      {{ t("editor:actions_menu.run") }}
+    </DropdownRow>
 
     <template v-if="file">
       <div class="ed2-menu__sep"></div>
@@ -73,59 +70,42 @@ const KEYS = { save: "Ctrl S", saveAll: "Ctrl Alt S", terminal: "Ctrl `", shortc
 
     <div class="ed2-menu__sep"></div>
     <div class="ed2-menu__titre">{{ t("editor:shortcuts.groups.view") }}</div>
-    <button
+    <DropdownRow
       v-if="code"
-      role="menuitemcheckbox"
-      class="ed2-menu__item"
-      :aria-checked="ed.showTerminal ? 'true' : 'false'"
+      icon="ph-terminal-window"
+      :keys="KEYS.terminal"
+      :checked="ed.showTerminal"
       @click="ed.toggleTerminal()"
     >
-      <i class="ph ph-terminal-window" aria-hidden="true"></i
-      ><span class="ed2-menu__libelle">{{ t("editor:shortcuts.view.terminal") }}</span
-      ><kbd class="ed2-kbd">{{ KEYS.terminal }}</kbd>
-    </button>
-    <button
-      v-if="file"
-      role="menuitemcheckbox"
-      class="ed2-menu__item"
-      :aria-checked="ed.splitView && ed.splitMode === 'code' ? 'true' : 'false'"
-      @click="ed.toggleSplit()"
-    >
-      <i class="ph ph-columns" aria-hidden="true"></i
-      ><span class="ed2-menu__libelle">{{ t("editor:actions_menu.split") }}</span>
-      <i v-if="ed.splitView && ed.splitMode === 'code'" class="ph ph-check" aria-hidden="true"></i>
-    </button>
-    <button
+      {{ t("editor:shortcuts.view.terminal") }}
+    </DropdownRow>
+    <DropdownRow v-if="file" icon="ph-columns" :checked="splitOn('code')" @click="ed.toggleSplit()">
+      {{ t("editor:actions_menu.split") }}
+    </DropdownRow>
+    <DropdownRow
       v-if="code && (ed.isCurrentFileMd || ed.isCurrentFileSvg)"
-      role="menuitemcheckbox"
-      class="ed2-menu__item"
-      :aria-checked="ed.splitView && ed.splitMode === 'render' ? 'true' : 'false'"
+      icon="ph-eye"
+      :checked="splitOn('render')"
       @click="ed.toggleSplitRender()"
     >
-      <i class="ph ph-eye" aria-hidden="true"></i
-      ><span class="ed2-menu__libelle">{{
+      {{
         ed.isCurrentFileMd ? t("editor:actions_menu.preview_markdown") : t("editor:actions_menu.preview_svg")
-      }}</span>
-      <i v-if="ed.splitView && ed.splitMode === 'render'" class="ph ph-check" aria-hidden="true"></i>
-    </button>
-    <button
+      }}
+    </DropdownRow>
+    <DropdownRow
       v-if="code && ed.settings.enable_preview && !ed.activeIsViewer"
-      role="menuitemcheckbox"
-      class="ed2-menu__item"
-      :aria-checked="ed.splitView && ed.splitMode === 'preview' ? 'true' : 'false'"
+      icon="ph-browsers"
+      :checked="splitOn('preview')"
       @click="ed.toggleSplitPreview()"
     >
-      <i class="ph ph-browsers" aria-hidden="true"></i
-      ><span class="ed2-menu__libelle">{{ t("editor:actions_menu.preview_beside") }}</span>
-      <i v-if="ed.splitView && ed.splitMode === 'preview'" class="ph ph-check" aria-hidden="true"></i>
-    </button>
+      {{ t("editor:actions_menu.preview_beside") }}
+    </DropdownRow>
 
     <div class="ed2-menu__sep"></div>
     <div class="ed2-menu__titre">{{ t("editor:actions_menu.sandbox") }}</div>
-    <button role="menuitem" class="ed2-menu__item" @click="ed.openHistoryPanel()">
-      <i class="ph ph-clock-counter-clockwise" aria-hidden="true"></i
-      ><span class="ed2-menu__libelle">{{ t("editor:actions_menu.session_history") }}</span>
-    </button>
+    <DropdownRow icon="ph-clock-counter-clockwise" @click="ed.openHistoryPanel()">
+      {{ t("editor:actions_menu.session_history") }}
+    </DropdownRow>
     <button
       v-if="code"
       role="menuitem"
@@ -141,14 +121,11 @@ const KEYS = { save: "Ctrl S", saveAll: "Ctrl Alt S", terminal: "Ctrl `", shortc
     </button>
 
     <div class="ed2-menu__sep"></div>
-    <button role="menuitem" class="ed2-menu__item" @click="ed.openShortcutsModal()">
-      <i class="ph ph-keyboard" aria-hidden="true"></i
-      ><span class="ed2-menu__libelle">{{ t("editor:actions_menu.shortcuts") }}</span
-      ><kbd class="ed2-kbd">{{ KEYS.shortcuts }}</kbd>
-    </button>
-    <button role="menuitem" class="ed2-menu__item" @click="classicEditor">
-      <i class="ph ph-squares-four" aria-hidden="true"></i
-      ><span class="ed2-menu__libelle">{{ t("editor:actions_menu.classic_editor") }}</span>
-    </button>
+    <DropdownRow icon="ph-keyboard" :keys="KEYS.shortcuts" @click="ed.openShortcutsModal()">
+      {{ t("editor:actions_menu.shortcuts") }}
+    </DropdownRow>
+    <DropdownRow icon="ph-squares-four" @click="classicEditor">
+      {{ t("editor:actions_menu.classic_editor") }}
+    </DropdownRow>
   </DropdownMenu>
 </template>

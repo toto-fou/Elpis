@@ -24,6 +24,7 @@ const LABELS = {
   url: "editor:clone.source_url",
   nouveau: "editor:clone.source_new",
 } as const satisfies Record<Source, TextKey>;
+const LINK = { type: "button", class: "text-blue-600 hover:underline font-medium" } as const;
 
 const ed = useEditorDomain();
 const tabs = ref<HTMLElement | null>(null);
@@ -309,8 +310,7 @@ function toToken(): void {
                 }}</span>
                 <button
                   v-if="ed.gitCloneReposError || ed.gitCloneRepos.length"
-                  type="button"
-                  class="text-blue-600 hover:underline font-medium"
+                  v-bind="LINK"
                   data-vers-url
                   @click="chooseSource('url')"
                 >
@@ -480,12 +480,7 @@ function toToken(): void {
                 </i18next>
                 <template v-if="!ed.gitCloneCreds.open">
                   ·
-                  <button
-                    type="button"
-                    class="text-blue-600 hover:underline font-medium"
-                    data-saisir
-                    @click="ed.gitCloneCreds.open = true"
-                  >
+                  <button v-bind="LINK" data-saisir @click="ed.gitCloneCreds.open = true">
                     {{ t("editor:clone.other_credentials") }}
                   </button>
                 </template>
@@ -506,23 +501,13 @@ function toToken(): void {
                 </i18next>
                 <template v-if="repoAccess.state === 'to-verify'">
                   ·
-                  <button
-                    type="button"
-                    class="text-blue-600 hover:underline font-medium"
-                    data-verifier
-                    @click="openAccounts"
-                  >
+                  <button v-bind="LINK" data-verifier @click="openAccounts">
                     {{ t("editor:clone.git_accounts") }}
                   </button>
                 </template>
                 <template v-if="!ed.gitCloneCreds.open">
                   ·
-                  <button
-                    type="button"
-                    class="text-blue-600 hover:underline font-medium"
-                    data-saisir
-                    @click="ed.gitCloneCreds.open = true"
-                  >
+                  <button v-bind="LINK" data-saisir @click="ed.gitCloneCreds.open = true">
                     {{ t("editor:clone.enter_credentials") }}
                   </button>
                 </template>
@@ -533,12 +518,7 @@ function toToken(): void {
                   :translation="t('editor:clone.no_account_public_or')"
                 >
                   <template #action
-                    ><button
-                      type="button"
-                      class="text-blue-600 hover:underline font-medium"
-                      data-saisir
-                      @click="ed.gitCloneCreds.open = true"
-                    >
+                    ><button v-bind="LINK" data-saisir @click="ed.gitCloneCreds.open = true">
                       {{ t("editor:clone.enter_credentials") }}
                     </button></template
                   >

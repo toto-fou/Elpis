@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/common/src/legacy/json-lecture.ts — Python's `json.loads`: one entry point, three modes (values, body, native). */
+/** packages/common/src/legacy/json-lecture.ts — Python's `json.loads`, of a text or of the bytes of a body. */
 import { estCleEntiere } from "../ordre";
 import { objetNu, poserCle } from "./dict";
 import { FlottantPy, versFlottantPy } from "./json";
@@ -487,8 +487,6 @@ export function pyJsonLoadsOctets(octets: Uint8Array): unknown {
   return lireCorps(texteJsonPy(octets));
 }
 
-const NOMBRE_JSON = /-?(?:0|[1-9]\d*)(\.\d+)?([eE][-+]?\d+)?/y;
-
 /** Reviver de `JSON.parse` : la source d'un nombre dit s'il est flottant (`1.0`) ou entier exact (`9007199254740993`). */
 function versValeurPy(_cle: string, valeur: unknown, contexte?: { source?: string }): unknown {
   if (typeof valeur !== "number") return valeur;
@@ -500,8 +498,8 @@ function versValeurPy(_cle: string, valeur: unknown, contexte?: { source?: strin
   return BigInt(source);
 }
 
-/** Mode « valeurs » : entier exact (bigint au-delà de 2^53), flottant entier ou non fini en `FlottantPy` ; `JSON.parse` sauf NaN, clé entière ou imbrication profonde. */
-function lireValeurs(texte: string): unknown {
+/** `json.loads(text)`: exact integers (bigint beyond 2^53), integral or non-finite floats as `FlottantPy`; `JSON.parse` except for NaN, an integer key or deep nesting. */
+export function pyJsonLoads(texte: string): unknown {
   let valeur: unknown;
   try {
     valeur = JSON.parse(texte, versValeurPy);
@@ -510,115 +508,6 @@ function lireValeurs(texte: string): unknown {
     return decoderJsonPy(texte, true);
   }
   return CLE_CHIFFRE.test(texte) && aUneCleEntiere(valeur) ? decoderJsonPy(texte, true) : valeur;
-}
-
-/** Grammaire de `json.loads` (JSON plus NaN, Infinity et -Infinity), pour ce que JSON.parse refuse. */
-function analyserNatif(t: string): unknown {
-  let i = 0;
-  const echec = (): never => {
-    throw new SyntaxError(`invalid JSON at position ${i}`);
-  };
-  const blancs = (): void => {
-    while (t[i] === " " || t[i] === "\t" || t[i] === "\n" || t[i] === "\r") i++;
-  };
-  const attendre = (c: string): void => {
-    if (t[i] !== c) echec();
-    i++;
-  };
-  const chaine = (): string => {
-    attendre('"');
-    let s = "";
-    for (;;) {
-      const c = t[i];
-      if (c === undefined || c.charCodeAt(0) < 0x20) return echec();
-      i++;
-      if (c === '"') return s;
-      if (c !== "\\") {
-        s += c;
-        continue;
-      }
-      const e = t[i] ?? "";
-      const simple = Object.hasOwn(ECHAPPEMENTS, e) ? ECHAPPEMENTS[e] : undefined;
-      if (simple !== undefined) {
-        s += simple;
-        i++;
-      } else if (e === "u" && /^[0-9a-fA-F]{4}$/.test(t.slice(i + 1, i + 5))) {
-        s += String.fromCharCode(Number.parseInt(t.slice(i + 1, i + 5), 16));
-        i += 5;
-      } else {
-        return echec();
-      }
-    }
-  };
-  const valeur = (): unknown => {
-    const c = t[i];
-    if (c === '"') return chaine();
-    if (c === "{") {
-      i++;
-      const objet: Record<string, unknown> = {};
-      blancs();
-      if (t[i] === "}") {
-        i++;
-        return objet;
-      }
-      for (;;) {
-        blancs();
-        const cle = chaine();
-        blancs();
-        attendre(":");
-        blancs();
-        poserCle(objet, cle, valeur());
-        blancs();
-        if (t[i] === "}") {
-          i++;
-          return objet;
-        }
-        attendre(",");
-      }
-    }
-    if (c === "[") {
-      i++;
-      const liste: unknown[] = [];
-      blancs();
-      if (t[i] === "]") {
-        i++;
-        return liste;
-      }
-      for (;;) {
-        blancs();
-        liste.push(valeur());
-        blancs();
-        if (t[i] === "]") {
-          i++;
-          return liste;
-        }
-        attendre(",");
-      }
-    }
-    for (const [mot, v] of [
-      ["null", null],
-      ["true", true],
-      ["false", false],
-      ["NaN", Number.NaN],
-      ["Infinity", Infinity],
-      ["-Infinity", -Infinity],
-    ] as const) {
-      if (t.startsWith(mot, i)) {
-        i += mot.length;
-        return v;
-      }
-    }
-    NOMBRE_JSON.lastIndex = i;
-    const m = NOMBRE_JSON.exec(t);
-    if (m === null) return echec();
-    i = NOMBRE_JSON.lastIndex;
-    return Number(m[0]);
-  };
-  blancs();
-  const resultat = valeur();
-  blancs();
-  if (i !== t.length) echec();
-  return resultat;
 }
 
 /** Un objet de `racine` a-t-il une clé entière (que `JSON.parse` a rangée en tête) ? */
@@ -636,51 +525,10 @@ function aUneCleEntiere(racine: unknown): boolean {
   return false;
 }
 
-/** Mode « natif » : objets de `JSON.parse` ; l'analyseur maison pour ce qu'il refuse (NaN, Infinity) ou pour l'ordre des clés entières. */
-function lireNatif(texte: string): unknown {
-  let valeur: unknown;
-  try {
-    valeur = JSON.parse(texte);
-  } catch {
-    return analyserNatif(texte);
-  }
-  if (!CLE_CHIFFRE.test(texte) || !aUneCleEntiere(valeur)) return valeur;
-  try {
-    return analyserNatif(texte);
-  } catch {
-    return valeur;
-  }
-}
-
-type ModeJsonLoads = "valeurs" | "corps" | "natif";
-
-const LECTEURS: Readonly<Record<ModeJsonLoads, (texte: string) => unknown>> = {
-  valeurs: lireValeurs,
-  corps: lireCorps,
-  natif: lireNatif,
-};
-
-/** `json.loads(texte)`, NaN et ±Infinity admis ; le mode choisit la forme des nombres, des objets et des erreurs. */
-export function pyJsonLoads(texte: string, options: { mode?: ModeJsonLoads } = {}): unknown {
-  return LECTEURS[options.mode ?? "valeurs"](texte);
-}
-
-/** Nombre lu par `JSON.parse`, rendu comme `pyJsonLoads` d'après son texte source (bigint, `FlottantPy`). */
-function nombrePy(valeur: number, source: string): unknown {
-  if (/[.eE]/.test(source))
-    return Number.isInteger(valeur) || !Number.isFinite(valeur) ? new FlottantPy(valeur) : valeur;
-  if (source.replace("-", "").length > 4300) throw new RangeError("integer over 4300 digits");
-  return Number.isSafeInteger(valeur) ? valeur + 0 : BigInt(source);
-}
-
-/** `pyJsonLoads` analysé en natif (lots d'images de 160 Mo) ; NaN, ±Infinity, erreurs et entiers géants repassent par `pyJsonLoads`. */
+/** `pyJsonLoads` without the walk that restores the order of integer keys (image batches of 160 MB); NaN, ±Infinity, errors and giant integers go through `pyJsonLoads`. */
 export function chargerJsonPy(texte: string): unknown {
   try {
-    return JSON.parse(texte, (_cle: string, valeur: unknown, contexte?: { source?: string }) => {
-      if (typeof valeur !== "number") return valeur;
-      if (contexte?.source === undefined) throw new RangeError("source text unavailable");
-      return nombrePy(valeur, contexte.source);
-    }) as unknown;
+    return JSON.parse(texte, versValeurPy);
   } catch {
     return pyJsonLoads(texte);
   }

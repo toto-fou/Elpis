@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/mcp-tools/src/http.ts — service MCP en HTTP : porte d'origine, portée `/mcp|/sse/<famille>`, Bearer, transport HTTP streamable (sessions) et SSE (`/messages/`), comme local_mcp_server.py sous uvicorn. */
+/** packages/mcp-tools/src/http.ts — MCP service over HTTP: origin gate, `/mcp|/sse/<family>` scope, Bearer, streamable HTTP transport (sessions) and SSE (`/messages/`). */
 import { randomUUID } from "node:crypto";
 import type { IncomingMessage, OutgoingHttpHeaders, ServerResponse } from "node:http";
 
@@ -17,7 +17,6 @@ import { VERSION_PROTOCOLE_DEFAUT, VERSIONS_PROTOCOLE } from "./serveur";
 import type { ServeurOutils, SessionOutils } from "./serveur";
 
 export const HTTP_MOUNT_PATH = "/mcp";
-export const SSE_MOUNT_PATH = "/sse";
 export const MESSAGES_PATH = "/messages/";
 const PING_MS = 15_000;
 const TERMINEES_MAX = 4096;
@@ -38,9 +37,6 @@ export interface OptionsServiceHttp {
   readonly http?: string | null;
   /** Montage SSE et chemin des messages (`null` : non servi). */
   readonly sse?: string | null;
-  readonly messages?: string;
-  /** Porte d'origine sur tous les chemins (service seul) ou sur les montages MCP seulement (hôte d'outils). */
-  readonly porteSurTout?: boolean;
   readonly limiteCorps?: number;
   readonly pingMs?: number;
   /** Session HTTP sans flux ouvert ni requête depuis ce délai : terminée à la prochaine ouverture. */
@@ -358,8 +354,7 @@ export class ServiceMcpHttp {
   private readonly verificateur: VerificateurJetons | null;
   readonly http: string | null;
   readonly sse: string | null;
-  readonly messages: string;
-  private readonly porteSurTout: boolean;
+  readonly messages = MESSAGES_PATH;
   private readonly limiteCorps: number;
   private readonly pingMs: number;
   private readonly inactiveMs: number;
@@ -373,8 +368,6 @@ export class ServiceMcpHttp {
     this.verificateur = o.verificateur ?? null;
     this.http = o.http === undefined ? HTTP_MOUNT_PATH : o.http;
     this.sse = o.sse === undefined ? null : o.sse;
-    this.messages = o.messages ?? MESSAGES_PATH;
-    this.porteSurTout = o.porteSurTout ?? false;
     this.limiteCorps = o.limiteCorps ?? 64 * 1024 * 1024;
     this.pingMs = o.pingMs ?? PING_MS;
     this.inactiveMs = o.sessionInactiveMs ?? SESSION_INACTIVE_MS;
@@ -403,7 +396,6 @@ export class ServiceMcpHttp {
   }
 
   private couvre(chemin: string): boolean {
-    if (this.porteSurTout) return true;
     const messages = trimEndChars(this.messages, "/");
     return [...this.bases(), messages].some((p) => chemin === p || chemin.startsWith(p + "/"));
   }
@@ -460,8 +452,8 @@ export class ServiceMcpHttp {
     }
     const jeton = o.jeton ?? (await this.authentifier(req, res));
     if (jeton === false) return true;
-    if (route === "http") await this.traiterHttp(req, res, famille, jeton, o.corps, cible.requete);
-    else if (route === "sse") this.ouvrirSse(req, res, famille, jeton);
+    if (route === "http") await this.traiterHttp(req, res, famille, jeton, o.corps);
+    else if (route === "sse") this.ouvrirSse(res, famille);
     else await this.posterMessage(req, res, jeton, o.corps, cible.requete);
     return true;
   }
@@ -526,7 +518,6 @@ export class ServiceMcpHttp {
     famille: string | null,
     jeton: JetonAcces | null,
     corps: Buffer | undefined,
-    _requete: string,
   ): Promise<void> {
     const id = entete(req, "mcp-session-id");
     const existante = id === undefined ? undefined : this.sessions.get(id);
@@ -717,12 +708,7 @@ export class ServiceMcpHttp {
   }
 
   /** `connect_sse` : session SSE dont la portée est fixée par ce GET. */
-  private ouvrirSse(
-    req: IncomingMessage,
-    res: ServerResponse,
-    famille: string | null,
-    _jeton: JetonAcces | null,
-  ): void {
+  private ouvrirSse(res: ServerResponse, famille: string | null): void {
     const sid = randomUUID().replaceAll("-", "");
     const flux = new FluxSse(
       res,

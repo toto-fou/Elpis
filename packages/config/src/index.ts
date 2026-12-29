@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/config/src/index.ts — entry point of @elpis/config: `config` object, reload, test override and the functions of config.py. */
+/** packages/config/src/index.ts — entry point of @elpis/config: `config` object, reload, test override, live reads of config.json. */
 import { config, remplacerConfig } from "./instance";
 import type { Settings } from "./settings";
 import { invalidateConfigCache, resetCaches } from "./live";
@@ -20,11 +20,9 @@ export {
   UNREADABLE,
   UNREADABLE_FORM,
 } from "./config-file-schema";
-export type { ConfigFallback, OriginsAsWritten } from "./config-file-schema";
 export {
   BUDGET_DEFAUTS,
   errorLabelOf,
-  isTextPath,
   parseContextConfig,
   readTextNode,
   textNodeAt,
@@ -37,7 +35,6 @@ export type {
   ErrorLabel,
   TextNode,
   TextPath,
-  ToolEntry,
   ValeursBudget,
 } from "./context-config-schema";
 export type { ConfigFile, ExecutorsSection, NetworkProfileEntry } from "./config-file-schema";
@@ -46,23 +43,17 @@ export * from "./contexte";
 export {
   buildIdFrom,
   isValidBuildId,
-  builtinLocalMcpFrom,
-  builtinLocalMcpUrlFrom,
   computeSettings,
   DB_BACKENDS_RETIRED,
   HOT_RELOAD_PATHS,
   HOT_RELOAD_PREFIXES,
-  parseClientTokenFamilies,
-  parseClientTokens,
   propagateEnv,
   retiredBackendMessage,
   llamaEngineType,
   llamaChatUrl,
-  WEAK_SESSION_SECRETS,
 } from "./settings";
 export type { DesktopTarget, Settings } from "./settings";
-export { deepFreeze, readJsonFile, resolveConfigJsonPath, resolveRel } from "./raw";
-export type { Dict, Env } from "./raw";
+export { deepFreeze, readJsonFile, resolveRel } from "./raw";
 export * from "./live";
 export { promptFolders, promptSource } from "./system-prompts";
 

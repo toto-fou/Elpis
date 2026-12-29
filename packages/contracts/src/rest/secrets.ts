@@ -153,13 +153,6 @@ export const schemaCorpsResolutionSecret = z.strictObject({
   chat_id: z.string().max(200).nullable().optional(),
   run: z.string().max(200).nullable().optional(),
 });
-export const schemaReponseResolutionSecret = z.object({
-  name: z.string(),
-  username: z.string().nullable(),
-  secret: z.string(),
-  tls: z.enum(["strict", "insecure"]),
-  version: entier,
-});
 /** Ids des secrets attachés à une conversation : `secrets` du corps d'un tour (remplace l'ensemble, ids invalides écartés) et `PUT /api/chats/:chat_id/secrets`. */
 export const schemaIdsSecretsAttaches = z.array(entier.positive()).max(SECRETS_ATTACHES_MAX);
 /** Remplacement de l'ensemble attaché : secrets du compte, `web-login` ou `http-auth`, vérifiés ; `[]` détache tout. */

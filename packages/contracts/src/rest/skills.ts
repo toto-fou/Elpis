@@ -30,7 +30,6 @@ export const schemaResumeSkill = z.object({
 export type ResumeSkill = z.infer<typeof schemaResumeSkill>;
 export const schemaReponseListeSkills = z.object({ skills: z.array(schemaResumeSkill), count: entier });
 export const schemaSkill = schemaResumeSkill.extend({ body: z.string() });
-export type Skill = z.infer<typeof schemaSkill>;
 
 export const schemaReponseFichierSkill = z.object({ id: z.string(), path: z.string(), content: z.string() });
 

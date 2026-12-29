@@ -2,21 +2,14 @@
 /** packages/contracts/src/rest/routes/mcp.ts — REST route contracts of the mcp domain. */
 import * as mcp from "../mcp";
 import { schemaOk } from "../commun";
-import { c } from "../contrat";
-import type { ContratRoute } from "../contrat";
+import { contracts } from "../contrat";
 
-export const routes: readonly ContratRoute[] = [
-  c("mcp", "GET", "/api/mcp/categories", mcp.schemaReponseCategoriesMcp),
-  c("mcp", "GET", "/api/mcp/manifest-servers", mcp.schemaReponseManifesteMcp),
-  c("mcp", "GET", "/api/mcp/shared-servers", mcp.schemaReponseServeursPartages),
-  c("mcp", "POST", "/api/mcp/shared-servers", mcp.schemaReponseServeurPartage, mcp.schemaCorpsServeurPartage),
-  c(
-    "mcp",
-    "PUT",
-    "/api/mcp/shared-servers/:server_id",
-    mcp.schemaReponseServeurPartage,
-    mcp.schemaCorpsServeurPartage,
-  ),
-  c("mcp", "DELETE", "/api/mcp/shared-servers/:server_id", schemaOk),
-  c("mcp", "POST", "/api/mcp/test", mcp.schemaReponseTestMcp, mcp.schemaCorpsTestMcp),
-];
+export const routes = contracts("mcp", {
+  "GET /api/mcp/categories": mcp.schemaReponseCategoriesMcp,
+  "GET /api/mcp/manifest-servers": mcp.schemaReponseManifesteMcp,
+  "GET /api/mcp/shared-servers": mcp.schemaReponseServeursPartages,
+  "POST /api/mcp/shared-servers": [mcp.schemaReponseServeurPartage, mcp.schemaCorpsServeurPartage],
+  "PUT /api/mcp/shared-servers/:server_id": [mcp.schemaReponseServeurPartage, mcp.schemaCorpsServeurPartage],
+  "DELETE /api/mcp/shared-servers/:server_id": schemaOk,
+  "POST /api/mcp/test": [mcp.schemaReponseTestMcp, mcp.schemaCorpsTestMcp],
+});

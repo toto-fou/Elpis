@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/auth/src/groupes.ts — groupes de comptes : création, liste, appartenance et vue d'administration (accounts/groups.py). */
+/** packages/auth/src/groupes.ts — groups of accounts: creation, list, membership and the administration view. */
 import { readEach, readOne } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { groupConcat } from "@elpis/db";

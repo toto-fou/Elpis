@@ -10,7 +10,6 @@
     "./pixels": "./src/pixels.ts"
   },
   "dependencies": {
-    "@elpis/common": "*",
     "@elpis/http": "*",
     "jpeg-js": "0.4.4",
     "pngjs": "7.0.0"

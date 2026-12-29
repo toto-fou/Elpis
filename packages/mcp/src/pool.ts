@@ -264,7 +264,6 @@ export interface OptionsPool {
   relisteIncompletS?: number;
   delaiPoigneeS?: number;
   inactiviteS?: number;
-  intervalleNettoyageS?: number;
   drainageS?: number;
 }
 
@@ -288,7 +287,6 @@ const log = (): ReturnType<typeof journalDe> => journalDe("MCP_POOL");
 /** Pool de connexions MCP persistantes, unique pour le process ; les cycles de vie se sérialisent par clé, jamais entre serveurs. */
 export class PoolMcp {
   readonly IDLE_TIMEOUT_SEC: number;
-  readonly CLEANUP_INTERVAL_SEC: number;
   private readonly pool = new Map<string, Entree>();
   private readonly verrousCles = new Map<string, VerrouAsyncio>();
   private readonly fermetures = new Set<Promise<void>>();
@@ -303,7 +301,6 @@ export class PoolMcp {
     this.options = options;
     this.delaiPoigneeS = options.delaiPoigneeS ?? MCP_HANDSHAKE_TIMEOUT_S;
     this.IDLE_TIMEOUT_SEC = options.inactiviteS ?? IDLE_TIMEOUT_SEC;
-    this.CLEANUP_INTERVAL_SEC = options.intervalleNettoyageS ?? CLEANUP_INTERVAL_SEC;
     this.drainageS = options.drainageS ?? DRAINAGE_S;
   }
 
@@ -798,7 +795,7 @@ export class PoolMcp {
   /** Ferme les connexions non persistantes inactives depuis plus de `IDLE_TIMEOUT_SEC`, jamais une entrée occupée. */
   private async boucleNettoyage(arret: AbortSignal): Promise<void> {
     while (!this.ferme && !arret.aborted) {
-      await dormir(this.CLEANUP_INTERVAL_SEC * 1000, arret);
+      await dormir(CLEANUP_INTERVAL_SEC * 1000, arret);
       try {
         await this.passeNettoyage();
       } catch (e) {

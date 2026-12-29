@@ -50,7 +50,6 @@ export const schemaChat = z.object({
   /** Ids des secrets attachés à la conversation (`meta_json.secrets`), hérités par ses sous-agents ; absent si jamais réglé. */
   secrets: z.array(entier).optional(),
 });
-export type Chat = z.infer<typeof schemaChat>;
 
 export const schemaCorpsNouveauChat = z.object({
   plan_mode: z.boolean().optional(),

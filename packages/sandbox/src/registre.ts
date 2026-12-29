@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
-/** packages/sandbox/src/registre.ts — the process's sandboxes by account (`get_user_sandbox`), the current account's sandbox from the envelope (exec_bridge, routes_lifecycle). */
-import { HttpError, realpathLenient, warnThrottled } from "@elpis/common";
+/** packages/sandbox/src/registre.ts — the process's sandboxes by account, the current account's sandbox from the envelope. */
+import { realpathLenient, warnThrottled } from "@elpis/common";
 import { config, safeSandboxName } from "@elpis/config";
 import {
   current,
@@ -13,7 +13,6 @@ import {
 import type { AgentBac } from "./agent";
 import { loadAdminConfig, UserSandbox } from "./container";
 import { ensureWorkSubdir } from "./work";
-import { warnClass } from "./absence";
 
 const bacs = new Map<string, UserSandbox>();
 
@@ -144,21 +143,4 @@ export async function bacDeLOutil(
 /** `agent_for` : client de l'agent du bac du compte. */
 export async function agentFor(uid: number): Promise<AgentBac> {
   return (await bacDuCompte(uid)).agent;
-}
-
-/** `ensure_container_running` : 503 si le conteneur ne tourne pas (sans le démarrer). */
-export async function ensureContainerRunning(uid: number): Promise<void> {
-  const sb = await bacDuCompte(uid);
-  let enMarche: boolean;
-  try {
-    enMarche = (await sb.status(AbortSignal.timeout(5_000))).running;
-  } catch (e) {
-    warnClass("[sandbox] container status unavailable, treated as stopped", e);
-    enMarche = false;
-  }
-  if (!enMarche)
-    throw new HttpError(
-      503,
-      "Sandbox container not started. Open the terminal to start it (POST /api/sandbox/me).",
-    );
 }

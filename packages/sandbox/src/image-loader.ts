@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/sandbox/src/image-loader.ts — loading of the sandbox image from its offline archive (executors/_image_loader.py): process state, background `docker load`, bounded wait. */
+/** packages/sandbox/src/image-loader.ts — loading of the sandbox image from its offline archive: process state, background `docker load`, bounded wait. */
 import { statSync } from "node:fs";
 
 import { fixedText, journalDe, safeSlice } from "@elpis/common";

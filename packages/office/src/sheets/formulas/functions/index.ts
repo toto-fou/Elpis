@@ -10,7 +10,7 @@ import { LOOKUP } from "./lookup";
 import { NUMBERS } from "./numbers";
 import { TEXTS } from "./text";
 
-export type { Argument, Compute, Situation } from "./arguments";
+export type { Compute, Situation } from "./arguments";
 
 export const COMPUTED: Functions = {
   ...NUMBERS,

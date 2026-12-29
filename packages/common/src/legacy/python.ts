@@ -34,9 +34,8 @@ function estBlancPy(code: number): boolean {
   );
 }
 
-/** `s.strip()` ou `s.strip(caracteres)`. */
-export function stripPy(s: string, caracteres?: string): string {
-  if (caracteres !== undefined) return rstripPy(lstripPy(s, caracteres), caracteres);
+/** `s.strip()`. */
+export function stripPy(s: string): string {
   let debut = 0;
   let fin = s.length;
   while (debut < fin && estBlancPy(s.charCodeAt(debut))) debut++;
@@ -70,32 +69,9 @@ export function rstripPy(s: string, caracteres?: string): string {
   return s.slice(0, fin);
 }
 
-/** `s.split(sep, maxsplit)` : sans séparateur, morceaux non vides entre blancs Unicode ; séparateur vide → ValueError. */
-export function splitPy(s: string, sep: string | null = null, maxsplit = -1): string[] {
-  if (sep === "") throw new ErreurPython("ValueError", "empty separator");
-  if (sep !== null) {
-    const morceaux: string[] = [];
-    let reste = s;
-    for (
-      let i = reste.indexOf(sep);
-      i >= 0 && (maxsplit < 0 || morceaux.length < maxsplit);
-      i = reste.indexOf(sep)
-    ) {
-      morceaux.push(reste.slice(0, i));
-      reste = reste.slice(i + sep.length);
-    }
-    return [...morceaux, reste];
-  }
-  if (maxsplit < 0) return s.split(BLANCS).filter((m) => m !== "");
-  const morceaux: string[] = [];
-  let reste = lstripPy(s);
-  while (reste !== "" && morceaux.length < maxsplit) {
-    const m = BLANCS.exec(reste);
-    if (m === null) break;
-    morceaux.push(reste.slice(0, m.index));
-    reste = lstripPy(reste.slice(m.index));
-  }
-  return reste === "" ? morceaux : [...morceaux, reste];
+/** `s.split()`: the non-empty pieces between Unicode blanks. */
+export function splitPy(s: string): string[] {
+  return s.split(BLANCS).filter((m) => m !== "");
 }
 
 const DEMI_PAIRES = /[\ud800-\udfff]/;
@@ -120,25 +96,6 @@ export function prefixePy(s: string, n: number): string {
     compte++;
   }
   return s.slice(0, fin);
-}
-
-const FINS_DE_LIGNE: ReadonlySet<number> = new Set([
-  0x0a, 0x0b, 0x0c, 0x0d, 0x1c, 0x1d, 0x1e, 0x85, 0x2028, 0x2029,
-]);
-
-/** `s.splitlines()` : toutes les fins de ligne de Python (`\r\n` compte pour une), sans ligne vide finale. */
-export function splitlinesPy(s: string): string[] {
-  const lignes: string[] = [];
-  let debut = 0;
-  for (let i = 0; i < s.length; i++) {
-    const code = s.charCodeAt(i);
-    if (!FINS_DE_LIGNE.has(code)) continue;
-    lignes.push(s.slice(debut, i));
-    if (code === 0x0d && s.charCodeAt(i + 1) === 0x0a) i++;
-    debut = i + 1;
-  }
-  if (debut < s.length) lignes.push(s.slice(debut));
-  return lignes;
 }
 
 type Plages = readonly (readonly [number, number])[];

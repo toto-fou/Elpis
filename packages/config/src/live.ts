@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/config/src/live.ts — config.json read live (raw cache and typed view), atomic write, hot reloads and the public functions of config.py. */
+/** packages/config/src/live.ts — config.json read live (raw cache and typed view), atomic write, hot reloads and the public functions of the package. */
 import { randomInt } from "node:crypto";
 import {
   chmodSync,
@@ -31,15 +31,8 @@ import { copyJson, parseConfigFile } from "./config-file-schema";
 import type { ConfigFile } from "./config-file-schema";
 import { envInt } from "./env";
 import { config } from "./instance";
-import {
-  builtinLocalMcpFrom,
-  builtinLocalMcpUrlFrom,
-  compressionHotSettings,
-  desktopHotSettings,
-  engineHotSettings,
-  memoryHotSettings,
-} from "./settings";
-import type { BuiltinLocalMcp, DesktopTarget } from "./settings";
+import { compressionHotSettings, desktopHotSettings, engineHotSettings, memoryHotSettings } from "./settings";
+import type { DesktopTarget } from "./settings";
 import { forgetReportedFallbacks, reportConfigFallbacks } from "./report";
 
 export interface CookieAttributes {
@@ -201,18 +194,6 @@ export function safeSandboxName(username: string | null | undefined): string {
   return INTERNAL_NAMES.test(name) ? `${name}.compte` : name;
 }
 
-export function builtinLocalMcp(): BuiltinLocalMcp {
-  return builtinLocalMcpFrom(
-    config.LOCAL_MCP_HOST,
-    config.LOCAL_MCP_PORT,
-    config.LOCAL_MCP_SERVERS_RAW?.["local-tools"],
-  );
-}
-
-export function builtinLocalMcpUrl(): string {
-  return builtinLocalMcpUrlFrom(builtinLocalMcp());
-}
-
 const TEMP_NAME_CHARS = "abcdefghijklmnopqrstuvwxyz0123456789_";
 
 /** `tempfile.mkstemp`: `<prefix>XXXXXXXX<suffix>` created exclusively, in 0600. */
@@ -297,16 +278,6 @@ export function getDesktopTargets(reload = true): DesktopTarget[] {
     bestEffort("[config] desktop targets reload", () => reloadDesktopConfigFromDisk(), isExpectedReadError);
   }
   return [...config.DESKTOP_TARGETS];
-}
-
-/** Named target, else the one marked `default`, else the first; `null` without a target. */
-export function getDesktopTarget(name = "", reload = true): DesktopTarget | null {
-  const targets = getDesktopTargets(reload);
-  if (name) {
-    for (const target of targets) if (target.name === name) return target;
-  }
-  for (const target of targets) if (target.default) return target;
-  return targets[0] ?? null;
 }
 
 /** Recomputes COMPRESSION_*, COMPACTION_* (but per_run_max) and PRUNE_* (but every_iters), env first; true when reread. */

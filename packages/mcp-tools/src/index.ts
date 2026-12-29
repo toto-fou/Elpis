@@ -15,18 +15,17 @@ export {
   creerVerificateur,
   erreurConfigJetons,
   jetonDelegue,
-  liaisonPermise,
   SCOPE_LOCAL_TOOLS,
   TOOLS_CLIENT_PREFIX,
   TOOLS_TOKEN_PREFIX,
   VerificateurJetons,
 } from "./jetons";
 export type { IdentiteJeton, PortIntrospection, ResolveurJetonPersonnel } from "./jetons";
-export { HTTP_MOUNT_PATH, MESSAGES_PATH, ServiceMcpHttp, SSE_MOUNT_PATH } from "./http";
+export { HTTP_MOUNT_PATH, MESSAGES_PATH, ServiceMcpHttp } from "./http";
 export type { OptionsRequete, OptionsServiceHttp, TransformationEntetes } from "./http";
 export * from "./memoire";
 export * from "./goldens";
-export { jsonText, parseRelayedJson } from "./json-text";
+export { jsonText } from "./json-text";
 export { published, publishedSchema } from "./published-schema";
 export { maybe, outcome, publishedTool, results, servedTool, success } from "./published-tool";
 export type { PublishedTool, ToolFamily } from "./published-tool";

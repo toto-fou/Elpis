@@ -155,22 +155,8 @@ export async function refusRemplissage(
     : null;
 }
 
-interface Capacite {
-  unlimited: boolean;
-  quota_bytes: number;
-  used_bytes: number;
-  remaining_bytes: number | null;
-  limit_bytes: number | null;
-  max_pct: number;
-}
-
 /** `_import_capacity` : capacité offerte à un import (`fresh` : usage exact, sans le cache de la jauge). */
-export async function capaciteImport(
-  rappel: FilesCallback,
-  uid: number,
-  racine: string,
-  fresh: boolean,
-): Promise<Capacite> {
+export async function capaciteImport(rappel: FilesCallback, uid: number, racine: string, fresh: boolean) {
   const qMb = await quotaMb(rappel, uid);
   const maxPct = sandboxImportMaxPct();
   let quotaBytes: number;

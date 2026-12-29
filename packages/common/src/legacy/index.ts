@@ -10,12 +10,11 @@ export {
   iterPy,
   lire,
   nomTypePy,
-  objetNu,
   ouPy,
   poserCle,
   texteOu,
 } from "./dict";
-export { decoderUtf8Py, estFichierPy } from "./fichiers";
+export { decoderUtf8Py } from "./fichiers";
 export { FlottantPy, pyJsonDumps, versFlottantPy } from "./json";
 export {
   chargerJsonPy,
@@ -42,7 +41,6 @@ export {
   prefixePy,
   reprPy,
   rstripPy,
-  splitlinesPy,
   splitPy,
   stripPy,
   strPy,

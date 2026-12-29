@@ -20,7 +20,6 @@ const specialKind = z.enum(["fifo", "socket", "char_device", "block_device"]);
 
 /** `{"error", "message"}`: a refusal of the agent in the middle of a stream or of an archive. */
 export const errorFrameSchema = z.object({ error: z.string(), message: z.string() });
-export type ErrorFrame = z.infer<typeof errorFrameSchema>;
 
 /** `GET /v1/hello`: only the version is read. A handshake must read the hello of any agent version (an older one is relaunched), so nothing else is required. */
 export const helloSchema = z.object({ version: z.string() });

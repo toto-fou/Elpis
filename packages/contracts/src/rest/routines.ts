@@ -32,7 +32,6 @@ export const routineSchema = z.object({
   connector_id: entier.nullable(),
   webhook_has_secret: z.boolean(),
 });
-export type Routine = z.infer<typeof routineSchema>;
 /** The list adds the last run and the number of runs running and waiting. */
 export const listedRoutineSchema = routineSchema.extend({
   last_run: z.looseObject({}).nullable(),

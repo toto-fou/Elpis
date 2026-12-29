@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/db/src/dialecte.ts — fragments SQL qui diffèrent entre SQLite et PostgreSQL (port de shared_infra/db/_dialect.py). */
+/** packages/db/src/dialecte.ts — SQL fragments that differ between SQLite and PostgreSQL. */
 
 export type Dialecte = "sqlite" | "postgres";
 
@@ -50,20 +50,11 @@ export function bytesOrder(expr: string, d: Dialecte): string {
   return d === "postgres" ? `${expr} COLLATE "C"` : expr;
 }
 
-export function nullsFirst(expr: string, d: Dialecte, desc = false): string {
-  void d;
-  return `${expr} ${desc ? "DESC" : "ASC"} NULLS FIRST`;
-}
-
 export function jsonGet(col: string, cle: string, d: Dialecte): string {
   if (!/^[\p{L}\p{N}_]+$/u.test(cle) || !/[\p{L}\p{N}]/u.test(cle)) {
     throw new ErreurDialecte(`unexpected JSON key: ${cle}`);
   }
   return d === "postgres" ? `(CAST(${col} AS JSONB) ->> '${cle}')` : `json_extract(${col}, '$.${cle}')`;
-}
-
-export function jsonGetNum(col: string, cle: string, d: Dialecte): string {
-  return d === "sqlite" ? jsonGet(col, cle, d) : castFloat(jsonGet(col, cle, d), d);
 }
 
 export function jsonGetParam(col: string, d: Dialecte): string {

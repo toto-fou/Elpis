@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/sandbox/src/cycle.ts — per-account lifecycle lock (`_lifecycle_lock`): process queue, then `<SANDBOX_DIR>/.lifecycle_locks/u<uid>.lock` shared with the Python services. */
+/** packages/sandbox/src/cycle.ts — per-account lifecycle lock: process queue, then `<SANDBOX_DIR>/.lifecycle_locks/u<uid>.lock` shared between processes. */
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 

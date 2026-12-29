@@ -3,7 +3,6 @@
 export * from "./app";
 export { installerLecteurCorps } from "./corps";
 export { corpsLu, installerCorpsBorne } from "./corps-borne";
-export type { Borne } from "./corps-borne";
 export * from "./corps-relaye";
 export * from "./cors";
 export * from "./entetes";

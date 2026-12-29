@@ -13,7 +13,6 @@ import {
   warnThrottled,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { safeSandboxName } from "@elpis/config";
 
 import { parsePwToolResult, parseSessionId, parseVerb } from "./tool-call-schema";
 import type { PwToolResult } from "./tool-call-schema";
@@ -44,11 +43,6 @@ export function pwOwnerEnfant(
   const u = (username || "").trim() || "guest";
   const e = (enfantId || "").trim() || "-";
   return "s_" + empreinte(`${u}\u0000task\u0000${e}`);
-}
-
-/** Propriétaire que les outils `pw_*` transmettent pour un compte : `pw_owner(safe_sandbox_name(compte))`. */
-export function proprietaire(compte: string | null | undefined): string {
-  return pwOwner(safeSandboxName(compte ?? null));
 }
 
 /** Synonymes du verbe de chaque outil `pw_*` (le nom canonique `action` l'emporte). */

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/sandbox/src/docker.ts — local Docker CLI (`shutil.which("docker")`, bounded calls, killed on overrun) and container names/labels (shared_infra/sandbox/naming.py). */
+/** packages/sandbox/src/docker.ts — local Docker CLI (looked up in PATH, bounded calls, killed on overrun) and container names/labels. */
 import { spawn } from "node:child_process";
 
 import { which } from "./outils-hote";

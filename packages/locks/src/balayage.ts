@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/locks/src/balayage.ts — fichiers-verrous `flock` périmés (shared_infra/ops/maintenance.py `_sweep_stale_lock_files`) : retirés après 24 h quand plus personne ne les tient, d'après `/proc/locks`. */
+/** packages/locks/src/balayage.ts — stale `flock` lock files: removed after 24 h when nobody holds them any more, from `/proc/locks`. */
 import { lstat, readdir, readFile, unlink } from "node:fs/promises";
 import path from "node:path";
 
@@ -25,20 +25,18 @@ export async function inodesVerrouilles(source = "/proc/locks"): Promise<Set<str
   return inodes;
 }
 
-/** Retire les fichiers de `dossier` (ceux que `garder` retient) plus vieux que `maxAgeS` dont le `flock` est libre ; chacun est revérifié (date, inode) juste avant. */
+/** Removes the files of `dossier` older than `maxAgeS` whose `flock` is free; each is checked again (date, inode) just before. */
 export async function retirerVerrousLibres(
   dossier: string,
   maxAgeS: number,
   verrouilles: ReadonlySet<string>,
   maintenant: number,
-  garder: (nom: string) => boolean = () => true,
 ): Promise<number> {
   const noms = await bestEffort("locks: listing of the lock directory", async () => readdir(dossier), ABSENT);
   if (noms === undefined) return 0;
   let retires = 0;
   const limite = maintenant - maxAgeS;
   for (const nom of noms) {
-    if (!garder(nom)) continue;
     const fichier = path.join(dossier, nom);
     try {
       const st = await lstat(fichier, { bigint: true });

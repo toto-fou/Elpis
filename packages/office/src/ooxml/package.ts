@@ -119,7 +119,7 @@ const NAMED_LINKS = new Set(
 
 export class OfficePackage {
   /** The file it was opened from, with the parts that were not read yet. */
-  private source: { archive: ArchiveZip; file: Buffer; entries: Map<string, ZipEntry> } | null = null;
+  private source: { archive: ArchiveZip; entries: Map<string, ZipEntry> } | null = null;
   /** The names of its parts, by their spelling. */
   private spellings = new Map<string, string>();
   private readonly bytes = new Map<string, Uint8Array>();
@@ -152,7 +152,7 @@ export class OfficePackage {
           .filter((entry) => !entry.nom.endsWith("/"))
           .map((entry) => [entry.nom.replace(/^\/+/u, ""), entry]),
       );
-      opened.source = { archive, file: Buffer.from(file.buffer, file.byteOffset, file.byteLength), entries };
+      opened.source = { archive, entries };
       opened.spellings = new Map([...entries.keys()].map((name) => [spelling(name), name]));
     } catch (error) {
       if (error instanceof ErreurZip) throw refuse(error.message);
@@ -199,10 +199,7 @@ export class OfficePackage {
   private untouched(name: string): Uint8Array | undefined {
     const entry = this.source?.entries.get(name);
     if (!this.source || entry?.methode !== 8 || this.changed.has(name)) return undefined;
-    const { file } = this.source;
-    const start =
-      entry.decalage + 30 + file.readUInt16LE(entry.decalage + 26) + file.readUInt16LE(entry.decalage + 28);
-    return file.subarray(start, start + entry.tailleCompressee);
+    return this.source.archive.packed(entry);
   }
 
   private forget(name: string): void {

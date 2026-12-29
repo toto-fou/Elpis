@@ -2,13 +2,7 @@
 /** packages/common/src/url.ts — `urlsplit` / `urlunsplit` URL splitting and joining (the JS URL class normalizes, this does not). */
 import { isIP } from "node:net";
 
-export interface SplitUrl {
-  scheme: string;
-  netloc: string;
-  path: string;
-  query: string;
-  fragment: string;
-}
+export type SplitUrl = ReturnType<typeof urlsplit>;
 
 const SCHEME_CHARS = /^[A-Za-z0-9+\-.]+$/;
 const USES_NETLOC = new Set([
@@ -99,7 +93,7 @@ function checkNetloc(netloc: string): void {
 }
 
 /** `urlsplit(url)`; throws `RangeError` on an invalid URL. */
-export function urlsplit(input: string): SplitUrl {
+export function urlsplit(input: string) {
   let url = stripLeadingC0(input).replace(/[\t\r\n]/g, "");
   let scheme = "";
   let netloc = "";

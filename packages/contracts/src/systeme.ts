@@ -54,7 +54,6 @@ export const schemaMoteurDeclare = z.object({
   chargement: z.boolean(),
   contexte: z.boolean(),
 });
-export type MoteurDeclare = z.infer<typeof schemaMoteurDeclare>;
 const nombreNul = z.number().nullable();
 /** Charge lue sur les métriques du moteur ; `null` = non exposée. */
 export const schemaChargeMoteur = z.object({

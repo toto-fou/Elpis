@@ -4,7 +4,7 @@ import { estDict, readEach, readOne, stringifyExactInts, warnThrottled, trimEndC
 import type { Dict } from "@elpis/common";
 import { IMPORT_KEPT, parseGitCredential } from "./files";
 import type { GitScope } from "@elpis/sandbox/shared";
-import type { GitCredential } from "./files";
+import type { CallbackAccount, GitCredential } from "./files";
 import { creerIdentite, IDENTITY_HEADER, sign, sousAgentEnDict } from "@elpis/security";
 import type { SousAgentHote } from "@elpis/security";
 import { request } from "undici";
@@ -44,19 +44,8 @@ const CREDENTIAL_TIMEOUT_MS = 30_000;
 const IMPORT_TIMEOUT_MS = 30_000;
 const CACHE_MAX = 1024;
 
-interface IntrospectedToken {
-  user_id: number;
-  username: string;
-  kind: string;
-  families: string[];
-}
-
-interface RemoteIdentity {
-  user_id: number;
-  username: string;
-  network_profile_id: string;
-  is_admin: boolean;
-}
+type IntrospectedToken = z.infer<typeof introspectReplySchema>;
+type RemoteIdentity = z.infer<typeof identityReplySchema>;
 
 interface CallbackOptions {
   /** Core URL (`TOOLHOST_APP_URL` / `toolhost.json › app_url`), trailing slash removed. */
@@ -552,12 +541,7 @@ export class CallbackClient {
 }
 
 /** Account of an envelope signed by the host for a callback on behalf of a user; conversation and sub-agent of the tool call, when there is one. */
-export interface SignedAccount {
-  readonly user_id: number;
-  readonly username: string;
-  readonly chat_id?: string;
-  readonly subagent?: SousAgentHote | null;
-}
+export type SignedAccount = CallbackAccount;
 
 /** Account of a git token read, caller included; `null` without id or name. */
 function gitAccount(account: SignedAccount): SignedAccount | null {
@@ -589,12 +573,7 @@ export type VaultReply<T> =
   | null;
 
 /** Secret resolved for the host: SECRET, neither logged nor kept beyond the call. */
-export interface ResolvedSecret {
-  readonly name: string;
-  readonly username: string | null;
-  readonly secret: string;
-  readonly tls: "strict" | "insecure";
-}
+export type ResolvedSecret = Readonly<z.infer<typeof resolvedSecretReplySchema>>;
 
 /** Secret applicable to an origin (no value): origins of its scope and sub-agent policy to bind the session. */
 export interface ApplicableSecret {
@@ -614,11 +593,7 @@ export interface HandedAxRow {
 }
 
 /** Outcome of a row imported by the core. */
-export interface IssueAx {
-  readonly status: string;
-  readonly reason: string;
-  readonly name: string;
-}
+export type IssueAx = Readonly<z.infer<typeof axImportLineSchema>>;
 
 /** `d` read by `schema`; `null` when the reply is missing, and (traced by the issue paths, never the content) when it does not fit. */
 function readReply<T>(schema: z.ZodType<T>, d: unknown): T | null {

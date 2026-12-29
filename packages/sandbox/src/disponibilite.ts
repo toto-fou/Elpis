@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/sandbox/src/disponibilite.ts — cache « conteneur en marche » nourri par un seul `docker events` (executors/_readiness.py) : `ensureRunning` saute l'inspect par exec quand le flux est sain. */
+/** packages/sandbox/src/disponibilite.ts — « container running » cache fed by a single `docker events`: `ensureRunning` skips the inspect per exec when the stream is healthy. */
 import { spawn } from "node:child_process";
 import type { ChildProcess } from "node:child_process";
 import { createInterface } from "node:readline";

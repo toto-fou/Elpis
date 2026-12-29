@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/sandbox/src/image.ts — container image: shipped image, third-party image of config.json, offline archive (`_user_sandbox.py`, `_image_loader.py`). */
+/** packages/sandbox/src/image.ts — container image: shipped image, third-party image of config.json, offline archive. */
 import { statSync } from "node:fs";
 import path from "node:path";
 

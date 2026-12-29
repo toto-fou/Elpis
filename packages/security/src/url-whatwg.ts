@@ -4,8 +4,6 @@ import { domainToASCII } from "node:url";
 
 import { adresseIpOuNul, hostname, port, urlsplit } from "@elpis/common";
 
-import { traceFailure } from "./trace";
-
 // Caractères qui terminent ou interdisent un hôte pour WHATWG (avec les contrôles, l'espace et DEL) : `domainToASCII` couperait le nom sans le dire.
 const DELIMITEURS_HOTE: ReadonlySet<string> = new Set("#%/:<>?@[\\]^|");
 
@@ -37,14 +35,4 @@ export function cibleNonAmbigue(url: string): URL | null {
   return memeHote(hostname(p) ?? "", hw) && (port(p) ?? defaut) === (w.port ? Number(w.port) : defaut)
     ? w
     : null;
-}
-
-/** URL http(s) dont WHATWG lit le même hôte et le même port que `urlsplit`. */
-export function urlNonAmbigue(url: string): boolean {
-  try {
-    return cibleNonAmbigue(url) !== null;
-  } catch (e) {
-    traceFailure("url-whatwg: unparsable URL", e, (x) => x instanceof RangeError);
-    return false;
-  }
 }

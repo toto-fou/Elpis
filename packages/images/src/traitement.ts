@@ -9,7 +9,7 @@ import { journal } from "@elpis/http";
 import { ImageError, IMAGE_FORMATS, sniffMime } from "./base";
 import { dimensionsImage } from "./dimensions";
 import type { FormatImage } from "./dimensions";
-import { OPERATIONS, tailleVignette as taillePillow } from "./pixels";
+import { OPERATIONS } from "./pixels";
 import type { Operation, ReponsePixels, RequetePixels } from "./pixels";
 
 export const SOURCE_MAX_BYTES = 20 * 1024 * 1024;
@@ -214,10 +214,6 @@ export async function prepareMask(
     throw invalid("Mask: unreadable.", 400, e);
   }
 }
-
-/** Taille de `Image.thumbnail((côté, côté))` : rapport gardé, chaque côté arrondi au plus juste (≥ 1), jamais agrandie. */
-export const tailleVignette = (w: number, h: number, cote = THUMB_SIDE): [number, number] =>
-  taillePillow(w, h, cote);
 
 /** Vignette WebP (qualité 80) de la grille et de la galerie ; `null` si l'image ne se décode pas. */
 export async function vignette(data: Uint8Array): Promise<Uint8Array | null> {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/browser/src/ax-actions.ts — mémoire AX écrite par les outils pw_* (port de shared_infra/memory/ax/actions.py, selectors.py, tree.search_nodes, transitions.find_path) ; plus aucun identifiant de site (coffre « Secrets »). */
+/** packages/browser/src/ax-actions.ts — AX memory written by the pw_* tools: actions, selectors, node search, path between two pages; no site credential any more (« Secrets » vault). */
 import { estDict, readEach, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { ciLike } from "@elpis/db";
@@ -63,14 +63,13 @@ export function extractSelectorsFromKwargs(kw: Dict): [string, string][] {
   return out;
 }
 
-/** `infer_region` : région sémantique du résultat de pw_act (ou du rôle de repli), `body` sinon. */
-export function inferRegion(result: unknown, fallbackRole = ""): string {
+/** Semantic region of a pw_act result, else `body`. */
+export function inferRegion(result: unknown): string {
   if (!estDict(result)) return "body";
   for (const cle of ["region", "region_tag", "ancestor", "closest_landmark"]) {
     const v = result[cle];
     if (typeof v === "string" && REGIONS.has(v.toLowerCase())) return v.toLowerCase();
   }
-  if (fallbackRole && REGIONS.has(fallbackRole.toLowerCase())) return fallbackRole.toLowerCase();
   return "body";
 }
 

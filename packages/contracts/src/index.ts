@@ -51,7 +51,6 @@ export * from "./rest/prompts";
 export * from "./rest/reglages";
 export { DECALAGE_MAX, schemaOk } from "./rest/commun";
 export { nestedDeeperThan } from "./rest/nesting";
-export type { ReponseOk } from "./rest/commun";
 export * from "./rest/registre";
 export * from "./rest/toolhost-registry";
 export * from "./rest/bac-fichiers";

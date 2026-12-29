@@ -2,27 +2,31 @@
 /** apps/core/src/ops/zip-disque.ts — .zip archives on disk: writing (small members in one call, large ones streamed with their local header rewritten, stored when they do not compress, zip64) and member-by-member reading. */
 import { open } from "node:fs/promises";
 import type { FileHandle } from "node:fs/promises";
-import { crc32, createDeflateRaw, deflateRawSync, inflateRawSync } from "node:zlib";
+import { crc32, createDeflateRaw, deflateRawSync } from "node:zlib";
 
 import {
+  archiveEnd,
   bestEffort,
-  decoderNom,
+  centralHeader,
+  dataPosition,
+  dosDateTime,
   ErreurZip,
-  finArchive,
+  findDirectory,
+  localHeader,
+  localNameLength,
+  memberContent,
   membresDuRepertoire,
-  NOMS_COMPRESSION,
+  zip64End,
+  zip64Extra,
 } from "@elpis/common";
-import type { DateHeureZip, MembreZip } from "@elpis/common";
+import type { DateHeureZip, MembreZip, WrittenMember } from "@elpis/common";
 
 export const ZIP64_LIMIT = 2 ** 31 - 1;
 const ZIP_FILECOUNT_LIMIT = 2 ** 16 - 1;
 const ZIP64_VERSION = 45;
 const DEFAULT_VERSION = 20;
-const SIG_LOCAL = 0x04034b50;
-const SIG_CENTRAL = 0x02014b50;
-const SIG_FIN = 0x06054b50;
-const SIG_FIN64 = 0x06064b50;
-const SIG_LOCALISATEUR64 = 0x07064b50;
+/** Value of a 32-bit field whose real value is in the zip64 extra field. */
+const IN_ZIP64 = 0xffffffff;
 const QUEUE_MAX = 65535 + 22 + 20 + 56;
 const STOCKE = 0;
 const DEFLATE = 8;
@@ -53,55 +57,17 @@ interface InfoZip {
   tailleAnnoncee?: number;
 }
 
-interface Ecrit {
+interface Ecrit extends WrittenMember {
   /** `ZipInfo.extract_version` relevé par `FileHeader(zip64)` : 45 dès que l'en-tête local est en zip64. */
   version: number;
-  /** 0 stored, 8 deflated. */
-  methode: number;
-  nom: Buffer;
-  drapeaux: number;
-  dosHeure: number;
-  dosDate: number;
-  crc: number;
-  tailleCompressee: number;
-  taille: number;
-  decalage: number;
-  attributsExternes: number;
   commentaire: Buffer;
-}
-
-function dos(d: DateHeureZip): [number, number] {
-  const [an, mois, jour, heure, minute, seconde] = d;
-  if (an < 1980) throw new Error("ZIP does not support timestamps before 1980");
-  if (an > 2107) throw new Error("'H' format requires 0 <= number <= 65535");
-  return [(heure << 11) | (minute << 5) | Math.floor(seconde / 2), ((an - 1980) << 9) | (mois << 5) | jour];
 }
 
 /** `ZipInfo.FileHeader(zip64)` : en-tête local, extra zip64 (tailles) quand il est demandé. */
 function enTeteLocal(e: Ecrit, zip64: boolean): Buffer {
-  const extra = zip64 ? Buffer.alloc(20) : Buffer.alloc(0);
-  let [taille, compressee] = [e.taille, e.tailleCompressee];
-  if (zip64) {
-    extra.writeUInt16LE(1, 0);
-    extra.writeUInt16LE(16, 2);
-    extra.writeBigUInt64LE(BigInt(taille), 4);
-    extra.writeBigUInt64LE(BigInt(compressee), 12);
-    [taille, compressee] = [0xffffffff, 0xffffffff];
-  }
-  const t = Buffer.alloc(30);
-  t.writeUInt32LE(SIG_LOCAL, 0);
-  t.writeUInt8(zip64 ? ZIP64_VERSION : DEFAULT_VERSION, 4);
-  t.writeUInt8(0, 5);
-  t.writeUInt16LE(e.drapeaux, 6);
-  t.writeUInt16LE(e.methode, 8);
-  t.writeUInt16LE(e.dosHeure, 10);
-  t.writeUInt16LE(e.dosDate, 12);
-  t.writeUInt32LE(e.crc, 14);
-  t.writeUInt32LE(compressee, 18);
-  t.writeUInt32LE(taille, 22);
-  t.writeUInt16LE(e.nom.length, 26);
-  t.writeUInt16LE(extra.length, 28);
-  return Buffer.concat([t, e.nom, extra]);
+  if (!zip64) return localHeader(e, e.version);
+  const sizes = zip64Extra([e.taille, e.tailleCompressee]);
+  return localHeader({ ...e, taille: IN_ZIP64, tailleCompressee: IN_ZIP64 }, e.version, sizes);
 }
 
 interface OptionsEcrivain {
@@ -195,7 +161,8 @@ export class EcrivainZip {
     source: AsyncIterable<Uint8Array> | Iterable<Uint8Array>,
   ): Promise<number> {
     const nomTexte = ((i) => (i >= 0 ? info.nom.slice(0, i) : info.nom))(info.nom.indexOf("\0"));
-    const [dosHeure, dosDate] = dos(info.dateHeure);
+    const date = dosDateTime(info.dateHeure);
+    if (info.dateHeure[0] > 2107) throw new Error("'H' format requires 0 <= number <= 65535");
     const ascii = /^\p{ASCII}*$/u.test(nomTexte);
     const zip64 = (info.forceZip64 ?? false) || (info.tailleAnnoncee ?? 0) * 1.05 > ZIP64_LIMIT;
     const e: Ecrit = {
@@ -204,8 +171,7 @@ export class EcrivainZip {
       // Own memory, never a slice of Buffer's shared pool: kept until the central directory, a slice would keep its whole pool slab.
       nom: Buffer.alloc(Buffer.byteLength(nomTexte, "utf8"), nomTexte, "utf8"),
       drapeaux: ascii ? 0 : 0x800,
-      dosHeure,
-      dosDate,
+      ...date,
       crc: 0,
       tailleCompressee: 0,
       taille: 0,
@@ -329,72 +295,31 @@ export class EcrivainZip {
       if (this.casse) throw this.casse;
       const debut = this.position;
       for (const e of this.ecrits) {
-        const extra: bigint[] = [];
-        let [taille, compressee, decalage] = [e.taille, e.tailleCompressee, e.decalage];
+        const beyond: number[] = [];
+        const header = { ...e };
         if (e.taille > ZIP64_LIMIT || e.tailleCompressee > ZIP64_LIMIT) {
-          extra.push(BigInt(e.taille), BigInt(e.tailleCompressee));
-          [taille, compressee] = [0xffffffff, 0xffffffff];
+          beyond.push(e.taille, e.tailleCompressee);
+          header.taille = IN_ZIP64;
+          header.tailleCompressee = IN_ZIP64;
         }
         if (e.decalage > ZIP64_LIMIT) {
-          extra.push(BigInt(e.decalage));
-          decalage = 0xffffffff;
+          beyond.push(e.decalage);
+          header.decalage = IN_ZIP64;
         }
-        const x = Buffer.alloc(extra.length ? 4 + 8 * extra.length : 0);
-        if (extra.length) {
-          x.writeUInt16LE(1, 0);
-          x.writeUInt16LE(8 * extra.length, 2);
-          extra.forEach((v, i) => x.writeBigUInt64LE(v, 4 + 8 * i));
-        }
-        const version = Math.max(extra.length ? ZIP64_VERSION : 0, e.version);
-        const c = Buffer.alloc(46);
-        c.writeUInt32LE(SIG_CENTRAL, 0);
-        c.writeUInt8(version, 4);
-        c.writeUInt8(3, 5);
-        c.writeUInt8(version, 6);
-        c.writeUInt8(0, 7);
-        c.writeUInt16LE(e.drapeaux, 8);
-        c.writeUInt16LE(e.methode, 10);
-        c.writeUInt16LE(e.dosHeure, 12);
-        c.writeUInt16LE(e.dosDate, 14);
-        c.writeUInt32LE(e.crc, 16);
-        c.writeUInt32LE(compressee, 20);
-        c.writeUInt32LE(taille, 24);
-        c.writeUInt16LE(e.nom.length, 28);
-        c.writeUInt16LE(x.length, 30);
-        c.writeUInt16LE(e.commentaire.length, 32);
-        c.writeUInt32LE(e.attributsExternes >>> 0, 38);
-        c.writeUInt32LE(decalage, 42);
-        await this.ecrire(Buffer.concat([c, e.nom, x, e.commentaire]));
+        const version = beyond.length ? ZIP64_VERSION : e.version;
+        await this.ecrire(centralHeader(header, version, zip64Extra(beyond), e.commentaire));
       }
       const fin = this.position;
       let [nombre, taille, decalage] = [this.ecrits.length, fin - debut, debut];
       if (nombre > ZIP_FILECOUNT_LIMIT || decalage > ZIP64_LIMIT || taille > ZIP64_LIMIT) {
-        const r = Buffer.alloc(56 + 20);
-        r.writeUInt32LE(SIG_FIN64, 0);
-        r.writeBigUInt64LE(44n, 4);
-        r.writeUInt16LE(45, 12);
-        r.writeUInt16LE(45, 14);
-        r.writeBigUInt64LE(BigInt(nombre), 24);
-        r.writeBigUInt64LE(BigInt(nombre), 32);
-        r.writeBigUInt64LE(BigInt(taille), 40);
-        r.writeBigUInt64LE(BigInt(decalage), 48);
-        r.writeUInt32LE(SIG_LOCALISATEUR64, 56);
-        r.writeBigUInt64LE(BigInt(fin), 64);
-        r.writeUInt32LE(1, 72);
-        await this.ecrire(r);
+        await this.ecrire(zip64End(nombre, taille, decalage, fin));
         [nombre, taille, decalage] = [
           Math.min(nombre, 0xffff),
           Math.min(taille, 0xffffffff),
           Math.min(decalage, 0xffffffff),
         ];
       }
-      const f = Buffer.alloc(22);
-      f.writeUInt32LE(SIG_FIN, 0);
-      f.writeUInt16LE(nombre, 8);
-      f.writeUInt16LE(nombre, 10);
-      f.writeUInt32LE(taille, 12);
-      f.writeUInt32LE(decalage, 16);
-      await this.ecrire(f);
+      await this.ecrire(archiveEnd(nombre, taille, decalage));
       await this.vider();
     } finally {
       await this.fichier.close();
@@ -449,18 +374,8 @@ export class LecteurZip {
       const taille = (await f.stat()).size;
       const debutQueue = Math.max(0, taille - QUEUE_MAX);
       const queue = await lirePosition(f, debutQueue, taille - debutQueue);
-      const fin = finArchive(queue);
-      if (fin === null) throw new ErreurZip("BadZipFile", "File is not a zip file");
-      let concat = debutQueue + fin.position - fin.taille - fin.decalage;
-      if (fin.zip64) concat -= 56 + 20;
-      const debut = fin.decalage + concat;
-      if (debut < 0) throw new ErreurZip("BadZipFile", "Bad offset for central directory");
-      const membres = membresDuRepertoire(await lirePosition(f, debut, fin.taille), fin.taille, concat);
-      let finDecalage = debut;
-      for (const m of membres.toSorted((a, b) => a.decalage - b.decalage).reverse()) {
-        m.finDecalage = finDecalage;
-        finDecalage = m.decalage;
-      }
+      const directory = findDirectory(queue, debutQueue);
+      const membres = membresDuRepertoire(await lirePosition(f, directory.start, directory.size), directory);
       return new LecteurZip(f, membres);
     } catch (e) {
       await f.close();
@@ -470,62 +385,10 @@ export class LecteurZip {
 
   /** `ZipFile.read(info)`. */
   async lire(m: MembreZip): Promise<Buffer> {
-    const h = m.decalage;
-    const tete = await lirePosition(this.fichier, h, 30);
-    if (h < 0 || tete.length < 30) throw new ErreurZip("BadZipFile", "Truncated file header");
-    if (tete.readUInt32LE(0) !== SIG_LOCAL)
-      throw new ErreurZip("BadZipFile", "Bad magic number for file header");
-    const [ln, lx] = [tete.readUInt16LE(26), tete.readUInt16LE(28)];
-    const brut = await lirePosition(this.fichier, h + 30, ln);
-    if (m.drapeaux & 0x20) throw new ErreurZip("NotImplementedError", "compressed patched data (flag bit 5)");
-    if (m.drapeaux & 0x40) throw new ErreurZip("NotImplementedError", "strong encryption (flag bit 6)");
-    if (decoderNom(brut, (tete.readUInt16LE(6) & 0x800) !== 0) !== m.nomOrigine)
-      throw new ErreurZip(
-        "BadZipFile",
-        `File name in directory ${JSON.stringify(m.nomOrigine)} and header differ.`,
-      );
-    const position = h + 30 + ln + lx;
-    if (position + m.tailleCompressee > m.finDecalage && m.finDecalage !== m.decalage)
-      throw new ErreurZip(
-        "BadZipFile",
-        `Overlapped entries: ${JSON.stringify(m.nomOrigine)} (possible zip bomb)`,
-      );
-    if (m.drapeaux & 0x1)
-      throw new ErreurZip(
-        "RuntimeError",
-        `File ${JSON.stringify(m.nom)} is encrypted, password required for extraction`,
-      );
-    if (m.methode !== 0 && m.methode !== 8) {
-      if (m.methode === 12 || m.methode === 14)
-        throw new ErreurZip(
-          "NotImplementedError",
-          `compression type ${m.methode} not supported by this port`,
-        );
-      const libelle = NOMS_COMPRESSION[m.methode];
-      throw new ErreurZip(
-        "NotImplementedError",
-        libelle === undefined
-          ? "That compression method is not supported"
-          : `compression type ${m.methode} (${libelle})`,
-      );
-    }
-    const compresse = await lirePosition(this.fichier, position, m.tailleCompressee);
-    if (compresse.length < m.tailleCompressee) throw new ErreurZip("EOFError", "");
-    let donnees: Buffer;
-    if (m.methode === 0) donnees = compresse.subarray(0, m.taille);
-    else {
-      try {
-        donnees = inflateRawSync(compresse, { maxOutputLength: Math.max(1, m.taille) }).subarray(0, m.taille);
-      } catch (e) {
-        throw new ErreurZip(
-          "BadZipFile",
-          `Bad CRC-32 for file ${JSON.stringify(m.nom)} (${(e as Error).message})`,
-        );
-      }
-    }
-    if (crc32(donnees) >>> 0 !== m.crc)
-      throw new ErreurZip("BadZipFile", `Bad CRC-32 for file ${JSON.stringify(m.nom)}`);
-    return Buffer.from(donnees);
+    const head = await lirePosition(this.fichier, m.decalage, 30);
+    const name = await lirePosition(this.fichier, m.decalage + 30, localNameLength(m, head));
+    const position = dataPosition(m, head, name);
+    return memberContent(m, await lirePosition(this.fichier, position, m.tailleCompressee));
   }
 
   async fermer(): Promise<void> {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/files/ecritures.ts — écritures de l'éditeur dans le bac, faites par son agent (sandbox/exec_bridge.py : agent_http, sandbox_write_*, mkdir, delete, rename, copy, clear, stat_mtime) ; refus de l'agent traduits en erreurs HTTP de l'éditeur. */
+/** apps/toolhost/src/files/ecritures.ts — editor writes in the sandbox, made by its agent (chunk, folder, deletion, rename, copy, emptying); refusals of the agent as HTTP errors of the editor. */
 import { HttpError, journalDe, trimChars } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { RESTART_SANDBOX, estErreurAgent } from "@elpis/sandbox";
@@ -7,7 +7,6 @@ import type { ErreurAgent } from "@elpis/sandbox";
 import { stripWorkPrefix } from "@elpis/security";
 
 import type { AgentClient } from "./agent";
-import type { StatEntry } from "./agent-frames-schema";
 
 /** Refus de l'agent → réponse HTTP de l'éditeur (mêmes statuts et messages que les scripts d'avant ; le front s'y fie). */
 const HTTP_AGENT: ReadonlyMap<string, readonly [number, unknown]> = new Map<
@@ -70,20 +69,6 @@ export function validateRelPath(rel: unknown): string {
   return rp;
 }
 
-/** `sandbox_write_text` : écriture atomique d'un texte (un lien sous /work est suivi, un dossier à ce nom refusé, le mode gardé). */
-export async function sandboxWriteText(agent: AgentClient, rel: string, contenu: string): Promise<void> {
-  const rp = validateRelPath(rel);
-  if (!contenu.isWellFormed()) throw new HttpError(400, "Invalid content (character that cannot be encoded)");
-  const data = Buffer.from(contenu, "utf-8");
-  await parAgent(agent, "Save", (a) => a.write(rp, data, { parents: true }));
-}
-
-/** `sandbox_write_bytes` : écriture atomique d'octets (mêmes règles). */
-export async function sandboxWriteBytes(agent: AgentClient, rel: string, data: Uint8Array): Promise<void> {
-  const rp = validateRelPath(rel);
-  await parAgent(agent, "Upload", (a) => a.write(rp, data, { parents: true }));
-}
-
 /** `sandbox_append_chunk` : un morceau d'un import par morceaux (`truncate` : 1er morceau) ; rend la taille du fichier provisoire. */
 export async function sandboxAppendChunk(
   agent: AgentClient,
@@ -141,22 +126,4 @@ export async function sandboxClear(agent: AgentClient, uid: number): Promise<num
   if (r.failed > 0)
     journalDe("sandbox").warn(`[sandbox] emptying of sandbox ${uid}: ${r.failed} entry(ies) not deleted`);
   return r.removed;
-}
-
-/** `sandbox_stat_mtime` : mtime (s, comme `st_mtime`) par l'agent ; `null` sur toute erreur. */
-export async function sandboxStatMtime(agent: AgentClient, rel: string): Promise<number | null> {
-  const rp = validateRelPath(rel);
-  let entrees: StatEntry[];
-  try {
-    entrees = await agent.stat([rp]);
-  } catch (e) {
-    if (estErreurAgent(e)) return null;
-    throw e;
-  }
-  if (entrees.length !== 1) return null;
-  const e = entrees[0];
-  if (e === undefined || !("mtime_ns" in e)) return null;
-  const b = BigInt(e.mtime_ns);
-  const s = b >= 0n ? b / 1_000_000_000n : -((-b + 999_999_999n) / 1_000_000_000n);
-  return Number(s) + Number(b - s * 1_000_000_000n) * 1e-9;
 }

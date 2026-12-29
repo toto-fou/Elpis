@@ -95,7 +95,6 @@ export const schemaChronologie = z.object({
   events: z.array(schemaEtapeChronologie),
   children: z.array(schemaExecution),
 });
-export type Chronologie = z.infer<typeof schemaChronologie>;
 
 /** File downloaded from `/api/runs/:id/export`: complete timelines, secrets masked. */
 export const schemaExportExecution = schemaChronologie.extend({

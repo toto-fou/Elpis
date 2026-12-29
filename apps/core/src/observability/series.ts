@@ -9,7 +9,7 @@ import type { TextKey } from "@elpis/i18n";
 import { journal } from "../journal";
 import { t } from "../language";
 import { storedLabel } from "./figures-schema";
-import { heureLocale, zoneNommee } from "./fuseau";
+import { namedZone, serverZone } from "./fuseau";
 import type { Zone } from "./fuseau";
 
 const log = journal("metrics");
@@ -30,26 +30,23 @@ export function resolveTz(nom: string = config.METRICS_TIMEZONE): Fuseau {
   const cle = (nom || "").trim();
   if (cle) {
     try {
-      return { zone: zoneNommee(cle), decalageFixe: 0, nom: cle, serveur: false };
+      return { zone: namedZone(cle), decalageFixe: 0, nom: cle, serveur: false };
     } catch {
       log.warn(`[metrics] unknown time zone ${JSON.stringify(cle)} — falling back to the server zone`);
     }
   }
-  const ici = heureLocale(Date.now() / 1000);
-  return { zone: null, decalageFixe: ici.decalage, nom: ici.abbr || "local", serveur: true };
+  const { offset, name } = serverZone(Date.now() / 1000);
+  return { zone: null, decalageFixe: offset, nom: name || "local", serveur: true };
 }
 
-/** Heure murale (secondes « locales » depuis 1970) et repli d'un instant UTC. */
-function versMural(f: Fuseau, t: number): [number, 0 | 1] {
-  if (f.zone === null) return [t + f.decalageFixe, 0];
-  const i = f.zone.versLocal(Math.floor(t));
-  return [t + i.decalage, i.fold];
+/** Heure murale (secondes « locales » depuis 1970) d'un instant UTC. */
+function versMural(f: Fuseau, t: number): number {
+  return t + (f.zone?.at(Math.floor(t)).offset ?? f.decalageFixe);
 }
 
 /** `datetime.timestamp()` d'une heure murale. */
 function versUtc(f: Fuseau, mural: number, fold: 0 | 1): number {
-  if (f.zone === null) return mural - f.decalageFixe;
-  return mural - f.zone.decalageMural(Math.floor(mural), fold);
+  return mural - (f.zone?.wallOffset(Math.floor(mural), fold) ?? f.decalageFixe);
 }
 
 function jour(mural: number): string {
@@ -82,8 +79,9 @@ export function planBuckets(
   const start = since;
   if (end <= start) end = start + 1;
   const base = { tzName: fuseau.nom, isServerTz: fuseau.serveur, fuseau };
+  const mural = versMural(fuseau, start);
+  const fold = fuseau.zone?.fold(Math.floor(start)) ?? 0;
   if (granularity === "day") {
-    const [mural, fold] = versMural(fuseau, start);
     let courant = Math.floor(mural / DAY) * DAY;
     let replis: 0 | 1 = fold;
     const edges: number[] = [];
@@ -96,7 +94,6 @@ export function planBuckets(
     }
     return { ...base, granularity: "day", edges, keys, labels: [...keys], origin: edges[0] ?? start };
   }
-  const [mural, fold] = versMural(fuseau, start);
   const origin = versUtc(fuseau, Math.floor(mural / HOUR) * HOUR, fold);
   let n = Math.max(1, Math.floor((end - origin) / HOUR) + 1);
   n = Math.min(n, 24 * 31);
@@ -106,7 +103,7 @@ export function planBuckets(
     granularity: "hour",
     edges,
     keys: edges.map((_e, i) => i),
-    labels: edges.map((e) => heure(versMural(fuseau, e)[0])),
+    labels: edges.map((e) => heure(versMural(fuseau, e))),
     origin,
   };
 }
@@ -121,7 +118,7 @@ function expressionSeau(plan: PlanSeaux, tsCol: string, x: Executeur): [string, 
       const params = plan.edges.slice(1).flatMap((e, i): Valeur[] => [e, String(plan.keys[i])]);
       return [`CASE ${quand.join(" ")} ELSE ? END`, [...params, String(plan.keys[plan.keys.length - 1])]];
     }
-    const off = plan.fuseau.zone ? plan.fuseau.zone.versLocal(Math.floor(Date.now() / 1000)).decalage : 0;
+    const off = plan.fuseau.zone?.at(Math.floor(Date.now() / 1000)).offset ?? 0;
     return [utcStrftime("%Y-%m-%d", `${tsCol} + ?`, x.dialecte), [off]];
   }
   return [castInt(`(${tsCol} - ?) / ${HOUR}`, x.dialecte), [plan.origin]];

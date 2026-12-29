@@ -5,6 +5,7 @@ import { log } from "../../platform/log";
 import { computed, nextTick, watch } from "vue";
 import type { Ref } from "vue";
 
+import { reportFailure } from "../../platform/http/result";
 import { isViewerMode } from "../../utils/office-model";
 import { applyEdit, replaceContent } from "./model-writing";
 import type { EditorContext, EditorState } from "./state";
@@ -16,7 +17,7 @@ import type { EditorLinks, OpenOptions, EditorServices } from "./links";
 import { fileMeta } from "./file-meta";
 import { togglePin, homonymHints, positionMenu } from "./tabs";
 import type { FileMeta, EditorTab } from "./tabs";
-import { reportFailure, withAdvice } from "./failure";
+import { withAdvice } from "./failure";
 import { docxSchema } from "./sandbox-schemas";
 
 interface Position {

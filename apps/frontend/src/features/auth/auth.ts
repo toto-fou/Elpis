@@ -8,7 +8,7 @@ import { z } from "zod";
 import type { HttpClient } from "../../platform/http/client";
 import { setLanguageConfig, t } from "../../platform/i18n";
 import { PRODUCT_VERSION } from "../../platform/version";
-import { failureMessage } from "../../platform/http/result";
+import { reportFailure } from "../../platform/http/result";
 import type { ApiResult } from "../../platform/http/result";
 import { ELPIS_LOGO, logoUrl } from "../common/logo";
 import type { SessionAccount, SessionManager } from "./session";
@@ -296,12 +296,6 @@ export function setupAuth(refs: AuthRefs, ctx: CtxAuth, dep: AuthDeps) {
     }
   }
 
-  /** Message of a failed account action: the server's detail, otherwise `fallback`; nothing after a session end (already announced). */
-  function reportFailure(r: ApiResult<unknown>, fallback: string): void {
-    const message = failureMessage(r, fallback, { detail: true });
-    if (message !== null) showToast(message, "error");
-  }
-
   async function submitForcePasswordChange(): Promise<void> {
     if (!newPasswordForce.value) return;
     isLoading.value = true;
@@ -325,7 +319,7 @@ export function setupAuth(refs: AuthRefs, ctx: CtxAuth, dep: AuthDeps) {
         newPasswordForce.value = "";
         showToast(t("auth:toast.reconnect"), "warning");
       } else {
-        reportFailure(r, t("auth:errors.password_change_failed"));
+        reportFailure(showToast, r, t("auth:errors.password_change_failed"), { detail: true });
       }
     } finally {
       isLoading.value = false;
@@ -341,7 +335,7 @@ export function setupAuth(refs: AuthRefs, ctx: CtxAuth, dep: AuthDeps) {
       newUserForm.value = { username: "", password: "", role: "user" };
       runInBackground(ctx.loadUsers);
     } else {
-      reportFailure(r, t("auth:errors.user_create_failed"));
+      reportFailure(showToast, r, t("auth:errors.user_create_failed"), { detail: true });
     }
   }
 
@@ -352,7 +346,7 @@ export function setupAuth(refs: AuthRefs, ctx: CtxAuth, dep: AuthDeps) {
       { json: { role } },
     );
     if (r.type === "ok") showToast(t("auth:toast.role_updated"));
-    else reportFailure(r, t("auth:errors.role_change_failed"));
+    else reportFailure(showToast, r, t("auth:errors.role_change_failed"), { detail: true });
     runInBackground(ctx.loadUsers);
   }
 

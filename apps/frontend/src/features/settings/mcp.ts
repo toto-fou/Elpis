@@ -10,7 +10,7 @@ import type { Ref } from "vue";
 import { z } from "zod";
 
 import { asObject } from "../../utils/json-read";
-import { failureMessage, legacyErrorMessage } from "../../platform/http/result";
+import { failureMessage, legacyErrorMessage, reportFailure } from "../../platform/http/result";
 import { normalizeMcpServers } from "./document";
 import type { Persistence } from "./persistence";
 import { cloneValue } from "./types";
@@ -295,8 +295,7 @@ export function createMcp(
       sharedMcpServers.value = r.value.servers;
       return;
     }
-    const message = failureMessage(r, t("settings:mcp.errors.library_unavailable"));
-    if (message !== null) showToast(message, "error");
+    reportFailure(showToast, r, t("settings:mcp.errors.library_unavailable"));
   }
 
   const isSharedVisible = (id: string): boolean => (settings.value.shared_mcp_visible ?? []).includes(id);
@@ -657,11 +656,10 @@ export function createMcp(
           method: "DELETE",
         });
         if (r.type !== "ok") {
-          const message = failureMessage(r, t("settings:mcp.errors.delete_refused"), {
+          reportFailure(showToast, r, t("settings:mcp.errors.delete_refused"), {
             detail: true,
             unconfirmed: t("settings:mcp.errors.delete_unconfirmed"),
           });
-          if (message !== null) showToast(message, "error");
           return;
         }
         await loadSharedMcpServers();

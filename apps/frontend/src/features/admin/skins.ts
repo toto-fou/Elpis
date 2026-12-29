@@ -17,6 +17,7 @@ import { withStylesheets } from "../settings/skin";
 import { log } from "../../platform/log";
 import { t } from "../../platform/i18n";
 import type { TextKey } from "../../platform/i18n";
+import type { PageDialogs } from "../../utils/dialogs";
 
 interface SkinToken {
   k: string;
@@ -83,15 +84,7 @@ interface SkinEditor {
   license?: string;
 }
 
-interface CtxSkinsAdmin {
-  showToast?(message: string, type?: string): void;
-  openConfirm?(
-    title: string,
-    message: string,
-    danger: boolean,
-    label?: string,
-    cancel?: string,
-  ): Promise<boolean>;
+interface CtxSkinsAdmin extends PageDialogs {
   reloadAppSkins?(): unknown;
 }
 

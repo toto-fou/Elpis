@@ -16,6 +16,7 @@ import type { Ref } from "vue";
 import type { HttpClient } from "../../platform/http/client";
 import { valueOrNull } from "../../platform/http/result";
 import { t } from "../../platform/i18n";
+import type { PageDialogs } from "../../utils/dialogs";
 import { accountTarget, scopeLevels } from "../../utils/git-scope";
 
 /** Display name of a Git server type. */
@@ -51,14 +52,9 @@ interface GitForm {
   token: string;
 }
 
-interface GitConnectorsContext {
-  showToast?(message: string, type?: string): void;
-  openConfirm?(title: string, message: string, danger: boolean): Promise<boolean>;
-}
-
 /** `afterChange`: notice that an account (and its vault secret) was created, changed or deleted. */
 export function setupGitConnectors(
-  ctx: GitConnectorsContext | null | undefined,
+  ctx: PageDialogs | null | undefined,
   http: HttpClient,
   afterChange: () => void = () => undefined,
 ) {

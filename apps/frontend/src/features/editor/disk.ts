@@ -6,7 +6,8 @@ import { computed, nextTick, reactive, ref } from "vue";
 import type { ComputedRef, Ref } from "vue";
 
 import type { HttpClient } from "../../platform/http/client";
-import { reportFailure, withAdvice } from "./failure";
+import { reportFailure } from "../../platform/http/result";
+import { withAdvice } from "./failure";
 import { checkSchema } from "./sandbox-schemas";
 import type { Stale } from "./sandbox-schemas";
 

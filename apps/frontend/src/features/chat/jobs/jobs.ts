@@ -7,7 +7,7 @@ import type { Ref } from "vue";
 import type { ChatJobData, ChatWakeData } from "../../auth/system-sse";
 import { serverNowSeconds } from "../../../platform/clock";
 import type { HttpClient } from "../../../platform/http/client";
-import { failureMessage, valueOrNull } from "../../../platform/http/result";
+import { reportFailure, valueOrNull } from "../../../platform/http/result";
 import { t } from "../../../platform/i18n";
 
 import { stopJobs, loadJobs, setWakeEnabled, reportTyping } from "./client";
@@ -89,8 +89,7 @@ export function createJobs(refs: JobsRefs, ctx: JobsContext) {
     const r = await loadJobs(ctx.http, null);
     if (r.type === "ok") return applyReply(r.value, true);
     jobsAll.value ??= [];
-    const message = failureMessage(r, t("chat:jobs.list_failed"));
-    if (message !== null) ctx.showToast(message, "error");
+    reportFailure(ctx.showToast, r, t("chat:jobs.list_failed"));
   }
 
   function plan(ids: readonly string[], on: boolean): void {
@@ -166,10 +165,9 @@ export function createJobs(refs: JobsRefs, ctx: JobsContext) {
   async function stop(body: StopBody): Promise<void> {
     const r = await stopJobs(ctx.http, body);
     if (r.type !== "ok") {
-      const message = failureMessage(r, t("chat:jobs.stop_failed"), {
+      reportFailure(ctx.showToast, r, t("chat:jobs.stop_failed"), {
         unconfirmed: t("chat:jobs.stop_unconfirmed"),
       });
-      if (message !== null) ctx.showToast(message, "error");
       return;
     }
     void reload();
@@ -207,10 +205,7 @@ export function createJobs(refs: JobsRefs, ctx: JobsContext) {
     const wanted = !wakeDisabled.value;
     const r = await setWakeEnabled(ctx.http, id, wanted);
     if (r.type === "ok") wakeDisabled.value = r.value;
-    else {
-      const message = failureMessage(r, t("chat:jobs.wake_failed"));
-      if (message !== null) ctx.showToast(message, "error");
-    }
+    else reportFailure(ctx.showToast, r, t("chat:jobs.wake_failed"));
   }
 
   function openLog(job: ResumeJob): void {

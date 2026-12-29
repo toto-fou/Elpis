@@ -9,11 +9,12 @@ import { nextTick, ref } from "vue";
 import type { Ref } from "vue";
 
 import { decodeText } from "./reading";
-import { reportFailure, withAdvice } from "./failure";
+import { withAdvice } from "./failure";
 import { minimalEdit } from "./model-writing";
 import type { EditorContext, EditorState, Model } from "./state";
 import { setIn } from "./state";
 import type { EditorSettings } from "./instances";
+import { reportFailure } from "../../platform/http/result";
 import type { ApiResult } from "../../platform/http/result";
 import type { EditorLinks, SaveOptions, EditorServices } from "./links";
 import type { SaveSnapshot, SaveOutcome, SaveServiceOptions } from "./save-service";

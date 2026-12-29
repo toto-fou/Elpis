@@ -6,7 +6,7 @@ import { z } from "zod";
 
 import { readLocal, writeLocal } from "../../../platform/browser-storage";
 import type { HttpClient } from "../../../platform/http/client";
-import { failureMessage } from "../../../platform/http/result";
+import { failureMessage, reportFailure } from "../../../platform/http/result";
 import type { ApiResult } from "../../../platform/http/result";
 import { t } from "../../../platform/i18n";
 import { log } from "../../../platform/log";
@@ -724,8 +724,7 @@ export function setupChatModels(vue: VueModels, refs: ModelsRefs, ctx: CtxModels
     if (res.type === "ok") modelPropsData.value = res.value;
     else {
       showModelProps.value = false;
-      const message = failureMessage(res, t("chat:models.props_failed"));
-      if (message !== null) showToast(message, "error");
+      reportFailure(showToast, res, t("chat:models.props_failed"));
     }
     modelPropsLoading.value = false;
   }
@@ -804,12 +803,6 @@ export function setupChatModels(vue: VueModels, refs: ModelsRefs, ctx: CtxModels
     return String(d["error"] || d["hint"] || fallback);
   }
 
-  /** Failure of a load or unload: the screen message, nothing if the session ended. */
-  function reportModel(res: ApiResult<unknown>, fallback: string): void {
-    const message = failureMessage(res, fallback);
-    if (message !== null) showToast(message, "error");
-  }
-
   async function loadLlmModel(modelId: string): Promise<void> {
     if (!modelId) return;
     pollGen++;
@@ -837,7 +830,7 @@ export function setupChatModels(vue: VueModels, refs: ModelsRefs, ctx: CtxModels
             void readModelCtx(modelId);
           } else showToast(t("chat:models.timeout"), "warning");
         } else showToast(modelError(data, t("chat:models.failed")), "error");
-      } else reportModel(res, t("chat:models.load_failed"));
+      } else reportFailure(showToast, res, t("chat:models.load_failed"));
     } finally {
       stopTrack();
       modelLoadingId.value = "";
@@ -880,7 +873,7 @@ export function setupChatModels(vue: VueModels, refs: ModelsRefs, ctx: CtxModels
             ctxInProgress.delete(modelId);
           } else showToast(t("chat:models.timeout"), "warning");
         } else showToast(modelError(data, t("chat:models.unsupported")), "warning");
-      } else reportModel(res, t("chat:models.unload_failed"));
+      } else reportFailure(showToast, res, t("chat:models.unload_failed"));
     } finally {
       isLoadingModel.value = false;
       void loadAvailableModels();
@@ -952,7 +945,8 @@ export function setupChatModels(vue: VueModels, refs: ModelsRefs, ctx: CtxModels
         const level = res.type === "forbidden" ? "warning" : "error";
         const text = String(d["error"] || d["detail"] || t("chat:models.failed"));
         showToast(text, level);
-      } else reportModel(res, isLoaded ? t("chat:models.unload_failed") : t("chat:models.load_failed"));
+      } else
+        reportFailure(showToast, res, t(isLoaded ? "chat:models.unload_failed" : "chat:models.load_failed"));
     } finally {
       stopTrack();
       modelLoadingId.value = "";

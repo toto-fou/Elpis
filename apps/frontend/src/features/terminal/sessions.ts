@@ -13,7 +13,7 @@ import type { ITerminalOptions, ITheme } from "@xterm/xterm";
 import type { z } from "zod";
 
 import type { HttpClient } from "../../platform/http/client";
-import { failureMessage, valueOrNull } from "../../platform/http/result";
+import { failureMessage, reportFailure, valueOrNull } from "../../platform/http/result";
 import type { ApiResult } from "../../platform/http/result";
 import { t } from "../../platform/i18n";
 import type { TextKey } from "../../platform/i18n";
@@ -779,10 +779,9 @@ export function setupEditorTerminal(
     if (idx < 0) return;
     const r = await _apiDeleteSession(sid);
     if (r.type !== "ok" && !(r.type === "rejected" && r.status === 404)) {
-      const message = failureMessage(r, t("terminal:errors.close_failed"), {
+      reportFailure(showToast, r, t("terminal:errors.close_failed"), {
         unconfirmed: t("terminal:errors.close_unconfirmed"),
       });
-      if (message !== null) showToast(message, "error");
       return;
     }
     _unmountSessionPane(sid);
@@ -839,10 +838,9 @@ export function setupEditorTerminal(
       termSessions.value = termSessions.value.map((x) => (x.id === sid ? { ...x, name } : x));
       return;
     }
-    const message = failureMessage(r, t("terminal:errors.rename_failed"), {
+    reportFailure(showToast, r, t("terminal:errors.rename_failed"), {
       unconfirmed: t("terminal:errors.rename_unconfirmed"),
     });
-    if (message !== null) showToast(message, "error");
   }
 
   function termCancelRename(): void {

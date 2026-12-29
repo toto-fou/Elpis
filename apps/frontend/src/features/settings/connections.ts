@@ -14,6 +14,7 @@ import type { HttpClient } from "../../platform/http/client";
 import { valueOrNull } from "../../platform/http/result";
 import type { ApiResult } from "../../platform/http/result";
 import { t } from "../../platform/i18n";
+import type { PageDialogs } from "../../utils/dialogs";
 
 interface ConfigBlock {
   id: string;
@@ -43,11 +44,6 @@ interface ConnectionsState {
   error: string;
   grants: AutorisationOauth[];
   oauthEnabled: boolean;
-}
-
-interface ConnectionsContext {
-  showToast?(message: string, type?: string): void;
-  openConfirm?(title: string, message: string, danger: boolean, label: string): Promise<boolean>;
 }
 
 /** Product names of the clients a token can configure (data, not translated). */
@@ -128,13 +124,11 @@ function emptyState(): ConnectionsState {
 }
 
 function detail<T>(r: ApiResult<T>, fallback: string): string {
-  if (r.type === "rejected" || r.type === "forbidden" || r.type === "server" || r.type === "conflict") {
-    return r.error.detail || fallback;
-  }
+  if ("error" in r) return r.error.detail || fallback;
   return r.type === "invalid" ? fallback : t("settings:errors.network");
 }
 
-export function setupConnections(ctx: ConnectionsContext | null | undefined, http: HttpClient) {
+export function setupConnections(ctx: PageDialogs | null | undefined, http: HttpClient) {
   const toast = (m: string, type?: string): void => ctx?.showToast?.(m, type);
   const cnxState: Ref<ConnectionsState> = ref(emptyState());
   const set = (patch: Partial<ConnectionsState>): void => {

@@ -11,15 +11,11 @@ import { valueOrNull } from "../../platform/http/result";
 import type { ApiResult } from "../../platform/http/result";
 import { t } from "../../platform/i18n";
 import { chatTitle } from "../../utils/chat-title";
+import type { PageDialogs } from "../../utils/dialogs";
 import { log } from "../../platform/log";
 
 export type MemoryKind = "user" | "memory";
 const FILE_KEY: Record<MemoryKind, "user_md" | "memory_md"> = { user: "user_md", memory: "memory_md" };
-
-interface MemoryContext {
-  showToast?(message: string, type?: string): void;
-  openConfirm?(title: string, message: string, danger: boolean, label?: string): Promise<boolean>;
-}
 
 /** What the module reads from the settings composition (`settings.ts`): the settings document, its snapshot, the normal close of the modal. */
 interface MemoryDeps {
@@ -47,15 +43,10 @@ interface MemoryOrigin {
 const cleanEntries = (list: readonly unknown[] | undefined): string[] =>
   (list ?? []).map((e) => String(e ?? "").trim()).filter(Boolean);
 
-function detail(r: ApiResult<unknown>): string | null {
-  if (r.type === "rejected" || r.type === "forbidden" || r.type === "server" || r.type === "conflict") {
-    return r.error.detail ?? "";
-  }
-  return null;
-}
+const detail = (r: ApiResult<unknown>): string | null => ("error" in r ? (r.error.detail ?? "") : null);
 
 /** Reading, editing and erasing of one memory. */
-export function createMemory(ctx: MemoryContext | null | undefined, target: MemoryTarget, http: HttpClient) {
+export function createMemory(ctx: PageDialogs | null | undefined, target: MemoryTarget, http: HttpClient) {
   const query = target.projectId === undefined ? "" : `?project_id=${target.projectId}`;
   const url = (path = ""): string => `/api/memory/state${path}${query}`;
   const toast = (m: string, type?: string): void => ctx?.showToast?.(m, type);
@@ -287,7 +278,7 @@ export type MemoryView = ShallowUnwrapRef<ReturnType<typeof createMemory>>;
 
 /** Settings › Memory: the account's memory and its switch. */
 export function setupMemory(
-  ctx: (MemoryContext & { openChatById?(id: string): unknown }) | null | undefined,
+  ctx: (PageDialogs & { openChatById?(id: string): unknown }) | null | undefined,
   dep: MemoryDeps,
   http: HttpClient,
 ) {
@@ -301,10 +292,8 @@ export function setupMemory(
       body: JSON.stringify({ memory_enabled: val }),
     });
     if (r.type !== "ok") {
-      const rejected =
-        r.type === "rejected" || r.type === "forbidden" || r.type === "server" || r.type === "conflict";
       toast(
-        t(rejected ? "settings:preferences.failed" : "settings:preferences.network", {
+        t("error" in r ? "settings:preferences.failed" : "settings:preferences.network", {
           label: t("settings:memory.label"),
         }),
         "error",

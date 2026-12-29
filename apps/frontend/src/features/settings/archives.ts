@@ -5,8 +5,7 @@ import type { ResumeChat } from "@elpis/contracts";
 import type { Ref } from "vue";
 import { z } from "zod";
 
-import type { ApiResult } from "../../platform/http/result";
-import { failureMessage } from "../../platform/http/result";
+import { reportFailure } from "../../platform/http/result";
 import { t } from "../../platform/i18n";
 import type { SettingsContext, VueApi } from "./types";
 
@@ -20,16 +19,10 @@ export function createArchives(vue: VueApi, ctx: SettingsContext) {
   const archiveSelectMode = ref(false);
   const archiveSelected: Ref<string[]> = ref([]);
 
-  /** Failure message of an action, unless the session ended (already announced) or the response is stale. */
-  function reportFailure(r: ApiResult<unknown>, fallback: string): void {
-    const message = failureMessage(r, fallback);
-    if (message !== null) showToast(message, "error");
-  }
-
   async function loadArchives(): Promise<void> {
     const r = await http.request("/api/saved/chats?archived=1", {}, { schema: schemaListeChats });
     if (r.type === "ok") archivesList.value = r.value.items;
-    else reportFailure(r, t("settings:archives.errors.list_unavailable"));
+    else reportFailure(showToast, r, t("settings:archives.errors.list_unavailable"));
   }
 
   async function restoreArchive(id: string): Promise<void> {
@@ -37,7 +30,7 @@ export function createArchives(vue: VueApi, ctx: SettingsContext) {
     if (r.type === "ok") {
       void loadArchives();
       void ctx.loadChatsList?.();
-    } else reportFailure(r, t("settings:archives.errors.restore_failed"));
+    } else reportFailure(showToast, r, t("settings:archives.errors.restore_failed"));
   }
 
   async function deleteArchive(id: string, title?: string): Promise<void> {
@@ -52,7 +45,7 @@ export function createArchives(vue: VueApi, ctx: SettingsContext) {
     if (r.type === "ok") {
       ctx.leaveDeletedChats?.([id]);
       void loadArchives();
-    } else reportFailure(r, t("settings:archives.errors.delete_failed"));
+    } else reportFailure(showToast, r, t("settings:archives.errors.delete_failed"));
   }
 
   function toggleArchiveSelect(id: string): void {
@@ -100,7 +93,7 @@ export function createArchives(vue: VueApi, ctx: SettingsContext) {
       archiveSelected.value = [];
       archiveSelectMode.value = false;
       void loadArchives();
-    } else reportFailure(r, t("settings:archives.errors.delete_failed"));
+    } else reportFailure(showToast, r, t("settings:archives.errors.delete_failed"));
   }
 
   async function clearSandbox(): Promise<void> {
@@ -116,7 +109,7 @@ export function createArchives(vue: VueApi, ctx: SettingsContext) {
       showToast(t("settings:archives.clear_sandbox.done", { count: r.value.deleted ?? 0 }));
       void ctx.loadSandboxFiles?.();
       void ctx.checkExternalModsSoon?.(0);
-    } else reportFailure(r, t("settings:archives.clear_sandbox.failed"));
+    } else reportFailure(showToast, r, t("settings:archives.clear_sandbox.failed"));
   }
 
   async function clearAllChats(): Promise<void> {
@@ -132,7 +125,7 @@ export function createArchives(vue: VueApi, ctx: SettingsContext) {
       showToast(t("settings:archives.clear_chats.done", { count: r.value.deleted ?? 0 }));
       ctx.leaveDeletedChats?.();
       void ctx.loadChatsList?.();
-    } else reportFailure(r, t("settings:archives.errors.delete_failed"));
+    } else reportFailure(showToast, r, t("settings:archives.errors.delete_failed"));
   }
 
   /** Reset when Settings close. */

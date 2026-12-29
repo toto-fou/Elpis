@@ -14,6 +14,7 @@ import type { HttpClient } from "../../platform/http/client";
 import { valueOrNull } from "../../platform/http/result";
 import { t } from "../../platform/i18n";
 import type { ApiResult } from "../../platform/http/result";
+import type { PageDialogs } from "../../utils/dialogs";
 
 type Connector = ReponseConnecteursLlm["connectors"][number] | ConnecteurLlm;
 type Presets = ReponseConnecteursLlm["presets"];
@@ -34,19 +35,9 @@ interface LlmTestResult {
   hint?: string;
 }
 
-interface LlmConnectorsContext {
-  showToast?(message: string, type?: string): void;
-  openConfirm?(title: string, message: string, danger: boolean): Promise<boolean>;
-}
+const detail = (r: ApiResult<unknown>): string | null => ("error" in r ? r.error.detail : null);
 
-function detail(r: ApiResult<unknown>): string | undefined {
-  if (r.type === "rejected" || r.type === "forbidden" || r.type === "server" || r.type === "conflict") {
-    return r.error.detail ?? undefined;
-  }
-  return undefined;
-}
-
-export function setupLlmConnectors(ctx: LlmConnectorsContext | null | undefined, http: HttpClient) {
+export function setupLlmConnectors(ctx: PageDialogs | null | undefined, http: HttpClient) {
   const toast = (m: string, type?: string): void => ctx?.showToast?.(m, type);
   const llmConnectors: Ref<Connector[]> = ref([]);
   const llmConnShared: Ref<ConnecteurLlm[]> = ref([]);

@@ -40,6 +40,16 @@ interface RegistryDeps<M extends RegistryModel> {
   editors(): AttachedEditors;
 }
 
+/** Shows `m` in the editor, `null` empties it, `undefined` leaves it as it is; an editor already disposed is left alone. */
+export function showModel<M>(editor: { setModel(m: M | null): void } | null, m: M | null | undefined): void {
+  if (m === undefined) return;
+  try {
+    editor?.setModel(m);
+  } catch (err) {
+    log.debug("[editor] editor already disposed:", err);
+  }
+}
+
 /** Legacy scheme (`personal://`) kept: the URIs of models already created stay the same. */
 const SCHEMA = "personal://";
 

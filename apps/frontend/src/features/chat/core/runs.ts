@@ -251,13 +251,7 @@ export function createRuns(c: ChatCore, session: SessionManager) {
     f.pendingReattach = null;
     if (id && !String(id).startsWith("__")) markRunActive(id);
     f.activeGen++;
-    if (run.posted && e.abortController.value) {
-      try {
-        e.abortController.value.abort();
-      } catch (err) {
-        log.debug("[chat] abort already done", err);
-      }
-    }
+    if (run.posted) e.abortController.value?.abort();
     e.abortController.value = null;
     l.closeToolStreamsFor(id || null);
     resetStreamState();

@@ -687,23 +687,26 @@ export function createStreamView(c: ChatCore) {
     return update;
   }
 
+  /** Last step that the first test to find one accepts; -1 without any. */
+  function lastStep(steps: readonly ChatStep[], ...tests: ((s: ChatStep) => boolean)[]): number {
+    for (const test of tests) {
+      const i = steps.findLastIndex(test);
+      if (i >= 0) return i;
+    }
+    return -1;
+  }
+
   // Matching: by call_id (parallel calls), then running name, then last running one.
   function pair(steps: ChatStep[], d: StreamData, update: (s: ChatStep) => ChatStep): void {
-    const name = d.name || "";
-    const attempts: ((s: ChatStep) => boolean)[] = [];
-    if (d.call_id) attempts.push((s) => s.callId === d.call_id && s.status === "running");
-    attempts.push(
-      (s) => s.name === name && s.status === "running",
-      (s) => s.status === "running",
+    const running = (s: ChatStep): boolean => s.status === "running";
+    const i = lastStep(
+      steps,
+      (s) => !!d.call_id && s.callId === d.call_id && running(s),
+      (s) => s.name === (d.name || "") && running(s),
+      running,
     );
-    for (const attempt of attempts)
-      for (let i = steps.length - 1; i >= 0; i--) {
-        const s = steps[i];
-        if (s && attempt(s)) {
-          steps[i] = update(s);
-          return;
-        }
-      }
+    const step = steps[i];
+    if (step) steps[i] = update(step);
   }
 
   // Playwright tool without capture (step captures off, failure): the last thumbnail no longer waits for one.
@@ -956,21 +959,13 @@ export function createStreamView(c: ChatCore) {
     l.patch(turn.idx, { toolSteps: steps });
   }
 
-  function shellStepIndex(steps: ChatStep[], d: StreamData): number {
-    const name = d.name || "";
-    const attempts: ((s: ChatStep) => boolean)[] = [];
-    if (d.call_id) attempts.push((s) => s.callId === d.call_id);
-    attempts.push(
-      (s) => s.name === name && s.status === "running",
-      (s) => s.name === name,
+  const shellStepIndex = (steps: ChatStep[], d: StreamData): number =>
+    lastStep(
+      steps,
+      (s) => !!d.call_id && s.callId === d.call_id,
+      (s) => s.name === (d.name || "") && s.status === "running",
+      (s) => s.name === (d.name || ""),
     );
-    for (const attempt of attempts)
-      for (let i = steps.length - 1; i >= 0; i--) {
-        const s = steps[i];
-        if (s && attempt(s)) return i;
-      }
-    return -1;
-  }
 
   // Live terminal: chunks coalesced per step (no patch here), end applied at once.
   function onShellOutput(turn: Turn): void {

@@ -542,11 +542,7 @@ export function createGeneration(c: ChatCore, session: SessionManager) {
         if (rep.ok && secrets && run.chatId && !run.chatId.startsWith("__")) l.sentSecrets(run.chatId);
         if (run.detached) {
           if (rep.ok) l.markRunActive(run.chatId);
-          try {
-            ctl.abort();
-          } catch (err) {
-            log.debug("[chat] abort already done", err);
-          }
+          ctl.abort();
           return;
         }
         if (rep.ok) l.markRunActive(run.chatId);
@@ -613,11 +609,7 @@ export function createGeneration(c: ChatCore, session: SessionManager) {
         pasteAtBottom();
       }
       if (e.abortController.value) {
-        try {
-          e.abortController.value.abort();
-        } catch (err) {
-          log.debug("[chat] abort already done", err);
-        }
+        e.abortController.value.abort();
         e.abortController.value = null;
         await wait(0);
       }
@@ -777,14 +769,8 @@ export function createGeneration(c: ChatCore, session: SessionManager) {
     // Chat of the run (followed or re-attached), not necessarily the displayed conversation.
     const chatStop = String(f.streamingForChatId || e.followedRunChatId.value || r.currentChatId.value || "");
     cancelSide(chatStop);
-    if (e.abortController.value) {
-      try {
-        e.abortController.value.abort();
-      } catch (err) {
-        log.debug("[chat] abort already done", err);
-      }
-      e.abortController.value = null;
-    }
+    e.abortController.value?.abort();
+    e.abortController.value = null;
     l.stopFollowRun();
     r.isStreaming.value = false;
     e.isThinking.value = false;
@@ -850,14 +836,8 @@ export function createGeneration(c: ChatCore, session: SessionManager) {
     }
     const cid = r.currentChatId.value || "";
     requestStop(cid);
-    if (e.abortController.value) {
-      try {
-        e.abortController.value.abort();
-      } catch (err) {
-        log.debug("[chat] abort already done", err);
-      }
-      e.abortController.value = null;
-    }
+    e.abortController.value?.abort();
+    e.abortController.value = null;
     l.stopThinkFlush();
     l.stopPreContentFlush();
     l.stopStreamFlush();

@@ -6,7 +6,8 @@ import type * as M from "monaco-editor";
 
 import { log } from "../../platform/log";
 import { minimalEdit } from "./model-writing";
-import type { EditorContext, EditorState, StreamState, Model } from "./state";
+import { showModel } from "./models";
+import type { CodeEditor, EditorContext, EditorState, StreamState, Model } from "./state";
 import { setIn } from "./state";
 import type { EditorSettings } from "./instances";
 import { languageOf } from "./languages";
@@ -138,10 +139,8 @@ export function setupEditorAssistantWrites(
     setIn(assistantStash, path, { content: cur, ts: Date.now() });
   }
 
-  /** Editor opened (unless the setting says otherwise), active tab and model ready for an assistant write. */
-  async function _ensureFileInEditor(path: string, initial: string): Promise<Model | null> {
-    if (!settings.value.enable_editor) return null;
-    if (vis.officeIsViewerPath(path)) return null;
+  /** Editor opened on the tab of `path`; `null` when the settings keep it closed or it cannot start. */
+  async function openTab(path: string): Promise<CodeEditor | null> {
     if (!e.showEditor.value) {
       if (settings.value.auto_open_editor_on_write === false) return null;
       e.showEditor.value = true;
@@ -157,6 +156,15 @@ export function setupEditorAssistantWrites(
       openTabs.value.push({ path, name: path.split("/").pop() ?? path });
     activeTabPath.value = path;
     e.editorFilePath.value = path;
+    return ed;
+  }
+
+  /** Tab of the file open and its model ready for an assistant write. */
+  async function _ensureFileInEditor(path: string, initial: string): Promise<Model | null> {
+    if (!settings.value.enable_editor) return null;
+    if (vis.officeIsViewerPath(path)) return null;
+    const ed = await openTab(path);
+    if (!ed) return null;
     if (!modelOk(path)) {
       registry.dispose(path);
       try {
@@ -167,13 +175,7 @@ export function setupEditorAssistantWrites(
       }
     }
     const m = models[path];
-    if (m && modelOk(path)) {
-      try {
-        ed.setModel(m);
-      } catch (err) {
-        log.debug("[editor] editor already disposed:", err);
-      }
-    }
+    if (modelOk(path)) showModel(ed, m);
     l.robustLayout();
     return m && modelOk(path) ? m : null;
   }
@@ -187,21 +189,8 @@ export function setupEditorAssistantWrites(
       await vis.editorRefreshViewer(path);
       return;
     }
-    if (!e.showEditor.value) {
-      if (settings.value.auto_open_editor_on_write === false) return;
-      e.showEditor.value = true;
-      e.showExplorer.value = false;
-      await nextTick();
-      void s.fs.loadSandboxFiles();
-    }
-    await l.initMonaco();
-    const ed = monacoRef.instance;
+    const ed = await openTab(path);
     if (!ed) return;
-    e.editorMode.value = "code";
-    if (!openTabs.value.find((t) => t.path === path))
-      openTabs.value.push({ path, name: path.split("/").pop() ?? path });
-    activeTabPath.value = path;
-    e.editorFilePath.value = path;
     _stashBeforeAssistantWrite(path);
     originalFileContent[path] = content;
     setIn(e.diskConflicts, path, null);
@@ -210,13 +199,7 @@ export function setupEditorAssistantWrites(
       registry.ensure(path, content, languageOf(path));
     }
     const m = models[path];
-    if (m && modelOk(path)) {
-      try {
-        ed.setModel(m);
-      } catch (err) {
-        log.debug("[editor] editor already disposed:", err);
-      }
-    }
+    if (modelOk(path)) showModel(ed, m);
     l.robustLayout();
     if (!m || m.isDisposed()) return;
     disk._syncModelEol(m, d.eol);
@@ -538,11 +521,7 @@ export function setupEditorAssistantWrites(
           } else {
             activeTabPath.value = null;
             e.editorFilePath.value = "";
-            try {
-              monacoRef.instance?.setModel(null);
-            } catch (err) {
-              log.debug("[editor] editor already disposed:", err);
-            }
+            showModel(monacoRef.instance, null);
           }
         }
         isEditorDirty.value = false;

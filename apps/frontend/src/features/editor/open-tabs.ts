@@ -8,7 +8,8 @@ import type { Ref } from "vue";
 import { reportFailure } from "../../platform/http/result";
 import { isViewerMode } from "../../utils/office-model";
 import { applyEdit, replaceContent } from "./model-writing";
-import type { EditorContext, EditorState } from "./state";
+import { showModel } from "./models";
+import type { CodeEditor, EditorContext, EditorState } from "./state";
 import { setIn } from "./state";
 import type { EditorSettings } from "./instances";
 import { languageOf } from "./languages";
@@ -325,6 +326,13 @@ export function setupEditorTabs(
     }
   }
 
+  /** Model of the tab in the editor, at the place it was left, and the diff that goes with it. */
+  function showTab(ed: CodeEditor, path: string): void {
+    showModel(ed, models[path]);
+    _restoreViewStateFor(path);
+    l.updateDiffView();
+  }
+
   /** Viewer, .docx or text; a modified tab is never overwritten (conflict), a read failure removes the tab unless it existed with its model. */
   async function open(path: string, force: boolean, silent: boolean): Promise<void> {
     if (!e.showEditor.value) {
@@ -467,16 +475,7 @@ export function setupEditorTabs(
         else e.openTransientFail.delete(path);
         if (keepOnFailure && modelOk(path)) {
           showToast(_tabIsDirty(path) ? t("editor:open.changes_kept", { message: brief }) : brief, "error");
-          if (activeTabPath.value === path) {
-            try {
-              const m = models[path];
-              if (m) ed.setModel(m);
-            } catch (err) {
-              log.debug("[editor] editor already disposed:", err);
-            }
-            _restoreViewStateFor(path);
-            l.updateDiffView();
-          }
+          if (activeTabPath.value === path) showTab(ed, path);
           l.robustLayout();
           return;
         }
@@ -492,30 +491,15 @@ export function setupEditorTabs(
             ? (openTabs.value[openTabs.value.length - 1]?.path ?? null)
             : null;
           const active = activeTabPath.value;
-          try {
-            if (active && modelOk(active)) {
-              const m = models[active];
-              if (m) ed.setModel(m);
-            } else if (!active) ed.setModel(null);
-          } catch (err) {
-            log.debug("[editor] editor already disposed:", err);
-          }
+          if (!active) showModel(ed, null);
+          else if (modelOk(active)) showModel(ed, models[active]);
         }
         return;
       }
     } catch {
       showToast(t("editor:open.read_interrupted", { name: path.split("/").pop() ?? path }), "error");
     }
-    if (modelOk(path) && activeTabPath.value === path) {
-      try {
-        const m = models[path];
-        if (m) ed.setModel(m);
-      } catch (err) {
-        log.debug("[editor] editor already disposed:", err);
-      }
-      _restoreViewStateFor(path);
-      l.updateDiffView();
-    }
+    if (modelOk(path) && activeTabPath.value === path) showTab(ed, path);
     l.robustLayout();
     if (path.toLowerCase().endsWith(".html")) s.preview.previewPath.value = path;
   }
@@ -660,11 +644,7 @@ export function setupEditorTabs(
         void switchTab(next.path);
       } else {
         activeTabPath.value = null;
-        try {
-          monacoRef.instance?.setModel(null);
-        } catch (err) {
-          log.debug("[editor] editor already disposed:", err);
-        }
+        showModel(monacoRef.instance, null);
         try {
           monacoRef.diff?.setModel(null);
         } catch (err) {

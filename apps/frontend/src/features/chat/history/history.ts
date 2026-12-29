@@ -92,6 +92,10 @@ interface LoadOptions {
 
 export interface HistoryDeps {
   detachFromStream(): void;
+  /** The composer is about to be emptied for another chat. */
+  leaveComposer?: Callback;
+  /** This chat no longer exists: what the server did not take of it goes to the next blank page. */
+  chatGone?: (id: string) => void;
   stopRunForChat?: ((id: string) => unknown) | null;
   attachRun?: (id: string, status: RunStatus) => unknown;
   followRun?: (id: string, opts: { silent: boolean }) => unknown;
@@ -370,6 +374,7 @@ export function createChatHistory(
     callSafe(deps.cancelEditMessage);
     callSafe(deps.closeTaskModal);
     if (sameChat) return;
+    callSafe(deps.leaveComposer);
     if (refs.attachedFiles) refs.attachedFiles.value = [];
     callSafe(deps.resetSlash);
     callSafe(deps.clearPinnedSkills);
@@ -568,6 +573,7 @@ export function createChatHistory(
         probeRun(id, seq, opts);
       } else if (r.type === "rejected" && r.status === 404) {
         forgetChat(id);
+        deps.chatGone?.(id);
         showToast(t("chat:history.not_found"), "error");
         if (preview !== null || opts?.resumed) leaveDeletedChats([id]);
         void loadChatsList();

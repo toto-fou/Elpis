@@ -99,9 +99,9 @@ async function arreterRoutine(base: Base, uid: number, chatId: string): Promise<
 
 async function cancel(dep: DependancesChatControle, req: FastifyRequest): Promise<Dict> {
   const uid = requestAccountId(req);
-  const chatId = parseBody(req, schemaCorpsAnnulation.optional())?.chat_id;
+  const { chat_id: chatId, run_id: runId } = parseBody(req, schemaCorpsAnnulation.optional()) ?? {};
   if (chatId) {
-    markChatCancelled(uid, chatId);
+    markChatCancelled(uid, chatId, runId);
     jobsTour()?.arretUtilisateur(uid, chatId);
     const tache = getActiveChatTask(uid, chatId);
     const court = Array.from(chatId).slice(0, 12).join("");

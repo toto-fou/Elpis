@@ -47,6 +47,7 @@ import { createManualCompaction } from "./manual-compaction";
 import { createToolDeltas } from "./tool-deltas";
 import { createSend } from "./send";
 import { createChatState, createStreamState } from "./state";
+import type { UnsentMessage } from "./state";
 import * as formats from "./formats";
 import { createGeneration } from "./generation";
 import type { ChatCore, ChatLinks } from "./links";
@@ -277,6 +278,11 @@ export function setupChat(
     {
       countActiveJobs: (ids: readonly string[]) => jobs.jobsCountActive(ids),
       detachFromStream: () => void runs.detachFromStream(),
+      leaveComposer: () => send.leaveComposer(),
+      chatGone: (id: string) => {
+        for (const { run } of f.unsent) if (run.chatId === id) run.chatId = null;
+        if (!currentChatId.value && !messages.value.length) send.giveBack("");
+      },
       stopRunForChat: (id: string) => runs.stopRunForChat(id),
       attachRun: (id: string, st: Dict) => runs.attachRun(id, st),
       followRun: (id: string, o: { silent: boolean }) => runs.followRun(id, o),
@@ -334,7 +340,7 @@ export function setupChat(
     closeMentionDropdown: composer.closeMentionDropdown,
     slashEnter: composer.slashEnter,
     pinnedSkills: composer.pinnedSkills,
-    ensureServerChat: (s) => generation.ensureServerChat(s),
+    ensureServerChat: generation.ensureServerChat,
     startNewChat: () => history.startNewChat(),
   });
   const repo = createChatDrop(Vue, { attachedFiles: e.attachedFiles }, ctx);
@@ -450,6 +456,7 @@ export function setupChat(
     }
     runs.stopFollowRun();
     runs.forgetRuns();
+    for (const { run } of f.unsent) run.stopped = true;
     f.unsent = [];
     f.knownRuns.clear();
     e.assistantForm.value = { open: false, id: "", values: {} };
@@ -491,6 +498,12 @@ export function setupChat(
   function cancelChatTitleEdit(): void {
     e.editingChatTitle.value = false;
     e.chatTitleDraft.value = "";
+  }
+
+  /** The tab was reloaded: the messages the server had not accepted wait for their chat to be read again. */
+  function restoreUnsent(left: readonly UnsentMessage[]): void {
+    for (const { text, files, skills, run } of left)
+      f.unsent.push({ text, files, skills, run: { id: run.id, chatId: run.chatId } });
   }
 
   // Secrets changed in Settings › Secrets: menus re-read, chips resynced.
@@ -552,6 +565,8 @@ export function setupChat(
     commitChatTitleEdit,
     cancelChatTitleEdit,
     composerPlaceholder,
+    unsent: () => f.unsent,
+    restoreUnsent,
     resetOnLogout,
   };
 

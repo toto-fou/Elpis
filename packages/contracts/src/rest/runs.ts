@@ -117,7 +117,11 @@ export const schemaEtatGeneration = z.object({
 });
 export const schemaReponseRunsActifs = z.object({ chat_ids: z.array(z.string()) });
 
-export const schemaCorpsAnnulation = z.object({ chat_id: z.string().optional() });
+/** `run_id`: the turn to stop, named by its page: it may still be on its way. */
+export const schemaCorpsAnnulation = z.object({
+  chat_id: z.string().optional(),
+  run_id: z.string().optional(),
+});
 export const schemaReponseAnnulation = z.object({ status: z.literal("cancelled") });
 export const schemaCorpsAnnulationTache = z.object({ child_id: z.string() });
 export const schemaReponseAnnulationTache = z.object({ status: z.literal("cancelled"), active: z.boolean() });

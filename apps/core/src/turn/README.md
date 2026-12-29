@@ -36,7 +36,8 @@ The other chat routes:
   never through system events (verified by the maintainers' tests). The partial is saved. The signal
   reaches the tool host (`notifications/cancelled`): the foreground shell command is killed there in the
   container (see "Subagents" in `docs/subagents.md`); a disconnected client whose run detaches
-  abandons nothing.
+  abandons nothing. The page names the run it stops: asked while the turn is still being prepared, the
+  stop ends it at its start instead of being taken for the one of an earlier turn.
 - **Disconnected client**: the run detaches if it is resumable (`resumable`), if a tool has already run or if
   `llm.detach_run_on_disconnect` is active; otherwise it stops, saving the partial. A Stop always stops it.
   You re-attach with `GET /api/chat/{id}/run/events`, including after a restart

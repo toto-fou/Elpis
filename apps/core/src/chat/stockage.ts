@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/chat/stockage.ts — conversations of an account: reading, writing, meta_json, retention. */
+import { isDeepStrictEqual } from "node:util";
+
 import {
   estDict,
   parseStoredJson,
@@ -318,7 +320,9 @@ export async function clearChatCtxUsage(base: Base, uid: number, chatId: string)
 
 interface FinTour {
   prunedKeys?: readonly unknown[] | null;
+  /** Tools of the turn; not written once the stored ones are no longer `toolsBefore`, those it started from. */
   tools?: readonly unknown[] | null;
+  toolsBefore?: readonly unknown[] | null;
   planModeOff?: boolean;
   cap?: number;
   ctxUsage?: unknown;
@@ -358,7 +362,7 @@ function fusionnerSuffixes(
   meta["llm_user_suffixes"] = Object.fromEntries([...fusion].slice(-SUFFIXES_MAX));
 }
 
-/** `finalize_turn_meta` : écritures de fin de tour en une transaction ; chaque volet absent reste intact. */
+/** End-of-turn writes in one transaction; each part left out stays as it is. */
 export async function finalizeTurnMeta(
   base: Base,
   uid: number,
@@ -370,7 +374,8 @@ export async function finalizeTurnMeta(
   const cap = fin.cap ?? 500;
   return mergeMetaJson(base, uid, chatId, (meta) => {
     if (fin.prunedKeys && fin.prunedKeys.length > 0) fusionnerClesElaguees(meta, fin.prunedKeys, cap);
-    if (tools !== null) meta["tools"] = tools;
+    if (tools !== null && isDeepStrictEqual(meta["tools"] ?? null, fin.toolsBefore ?? null))
+      meta["tools"] = tools;
     if (fin.planModeOff) meta["plan_mode"] = false;
     if (usage !== null) meta["ctx_usage"] = usage;
     const ajouts = fin.userSuffixes && Object.keys(fin.userSuffixes).length > 0 ? fin.userSuffixes : null;

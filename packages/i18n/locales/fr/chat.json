@@ -1423,7 +1423,6 @@
       "background": "Génération en arrière-plan…",
       "session_expired": "Session expirée, reconnexion...",
       "reconnecting": "Reconnexion ({{attempt}}/{{max}})...",
-      "not_saved": "Conversation non enregistrée côté serveur : cette réponse sera perdue si vous rechargez la page. Copiez ce qui vous importe.",
       "stop_failed": "L'arrêt n'a pas pu être demandé au serveur. Réessayez, ou demandez à votre administrateur si le problème persiste.",
       "regenerate_title": "Régénérer cette réponse ?",
       "regenerate": "Régénérer"

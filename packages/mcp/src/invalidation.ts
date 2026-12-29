@@ -1,18 +1,15 @@
 // SPDX-License-Identifier: MIT
-/** packages/mcp/src/invalidation.ts — registre de rappels d'invalidation des caches MCP du process (réglages d'un compte, rechargement du manifeste). */
+/** packages/mcp/src/invalidation.ts — callbacks that invalidate the MCP caches of the process (settings of an account, shared server). */
 import { isDeepStrictEqual } from "node:util";
 
 import type { McpConfig } from "./manifest";
 
-import { forgetManifest } from "./manifest";
 import type { PoolMcp } from "./pool";
 import { deConfiance, journalDe, marquerConfiance } from "./ports";
 
-/** `reglages` : configs résolues (secrets du coffre compris) des serveurs perso d'un compte avant et après sauvegarde ; `partage` : serveur de la bibliothèque écrit (config résolue d'avant, `null` à la création) ; `manifeste` : `mcp.json` relu par l'administration. */
+/** `reglages`: resolved configs (vault secrets included) of an account's own servers before and after a save; `partage`: a server of the library was written (its resolved config before, `null` when it is new). */
 export type EvenementMcp =
-  | { type: "reglages"; avant: McpConfig[]; apres: McpConfig[] }
-  | { type: "partage"; avant: McpConfig | null }
-  | { type: "manifeste" };
+  { type: "reglages"; avant: McpConfig[]; apres: McpConfig[] } | { type: "partage"; avant: McpConfig | null };
 
 export type RappelInvalidation = (e: EvenementMcp) => void | Promise<void>;
 
@@ -85,15 +82,10 @@ export async function invaliderServeursPerso(
   );
 }
 
-/** Abonne le pool : réglages → invalidation ciblée ; serveur partagé → sa connexion d'avant fermée ; manifeste → cache purgé et connexions recyclées (pool toujours utilisable). */
+/** Subscribes the pool: settings close the connections they change, a shared server closes its former one. */
 export function brancherInvalidationPool(pool: PoolMcp): () => void {
   return surInvalidationMcp(async (e) => {
     if (e.type === "reglages") await invaliderServeursPerso(pool, e.avant, e.apres);
-    else if (e.type === "partage") {
-      if (e.avant !== null) await invaliderVariantes(pool, e.avant);
-    } else {
-      forgetManifest();
-      await pool.reset({ keepPersistent: false });
-    }
+    else if (e.avant !== null) await invaliderVariantes(pool, e.avant);
   });
 }

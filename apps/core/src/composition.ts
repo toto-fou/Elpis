@@ -137,7 +137,7 @@ function createContext(eager: EagerContext): { ctx: CoreContext; setEvents: (eve
   return { ctx, setEvents: (events) => void (bus = events) };
 }
 
-/** The features of one process, which loads them alone: the chat never loads the console's code, nor the console the chat's. */
+/** The features of one process, which loads them alone: the chat never loads the console's code, nor the console the conversation engine. */
 async function processModules(mode: ModeApp): Promise<readonly CoreModule[]> {
   return (mode === "admin" ? await import("./modules-admin") : await import("./modules-main")).MODULES;
 }

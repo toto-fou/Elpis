@@ -123,11 +123,6 @@
       "count": 3
     }
   },
-  "apps/core/src/events/routes.ts": {
-    "elpis/layer-order": {
-      "count": 1
-    }
-  },
   "apps/core/src/git/connectors.ts": {
     "elpis/feature-door": {
       "count": 5

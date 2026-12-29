@@ -123,7 +123,7 @@ describe("observabilité branchée", () => {
       evenements,
       journal: journalMuet,
     });
-    const collectees = await sampleOnce(t.base, echantillonsDuProcess(null), 1);
+    const collectees = await sampleOnce(t.base, echantillonsDuProcess(), 1);
     expect(collectees).toMatchObject({
       proc_active_chat_tasks: 0,
       proc_pty_terminals: 0,

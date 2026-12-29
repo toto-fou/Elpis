@@ -392,10 +392,10 @@ describe("textes des alertes du journal", () => {
 
 describe("latence de la boucle d'événements", () => {
   it("mesurée par fenêtre ; jauges de l'échantillon omises tant qu'aucune fenêtre n'est complète", async () => {
-    const noms = (): string[] => echantillonsDuProcess(null).map(([n]) => n);
+    const noms = (): string[] => echantillonsDuProcess().map(([n]) => n);
     expect(noms()).toContain("proc_event_loop_p99_ms");
     const valeur = (nom: string): number | null => {
-      const g = echantillonsDuProcess(null).find(([n]) => n === nom);
+      const g = echantillonsDuProcess().find(([n]) => n === nom);
       return g ? (bestEffort("[test] gauge read", () => g[1]()) ?? null) : null;
     };
     expect(valeur("proc_event_loop_p99_ms")).toBeNull();

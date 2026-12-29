@@ -7,7 +7,7 @@ import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { TextKey } from "@elpis/i18n";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { heureLocale, zoneNommee } from "../../src/observability/fuseau";
+import { namedZone, serverZone } from "../../src/observability/fuseau";
 import {
   aggregateSeries,
   granularityFor,
@@ -55,7 +55,7 @@ function rendu(p: PlanSeaux): PlanRendu {
 }
 
 function fuseau(f: FuseauVecteur): Fuseau {
-  if (typeof f === "string") return { zone: zoneNommee(f, ZONES), decalageFixe: 0, nom: f, serveur: false };
+  if (typeof f === "string") return { zone: namedZone(f, ZONES), decalageFixe: 0, nom: f, serveur: false };
   return { zone: null, decalageFixe: f[0], nom: f[1], serveur: true };
 }
 
@@ -64,38 +64,41 @@ function plan(i: number): PlanSeaux {
   return planBuckets(since, until, gran, fuseau(f));
 }
 describe.each(entrees.zones)("zone %s", (nom) => {
-  const zone = zoneNommee(nom, ZONES);
+  const zone = namedZone(nom, ZONES);
 
-  it("fromutc : décalage, abréviation et repli de chaque instant", () => {
-    const obtenus = (sorties.instants[nom] ?? []).map(([ts]) => {
-      const i = zone.versLocal(ts);
-      return [ts, i.decalage, i.abbr, i.fold];
+  it("offset, abbreviation and repeated hour of each instant", () => {
+    const recorded = sorties.instants[nom] ?? [];
+    const now = recorded.map(([ts]) => {
+      const { offset, name } = zone.at(ts);
+      return [ts, offset, name, zone.fold(ts)];
     });
-    expect(obtenus).toEqual(sorties.instants[nom]);
+    expect(now).toEqual(recorded);
   });
 
-  it("utcoffset d'une heure murale (trous et replis, fold 0 et 1)", () => {
-    const obtenus = (sorties.murales[nom] ?? []).map(([w]) => [
-      w,
-      zone.decalageMural(w, 0),
-      zone.decalageMural(w, 1),
-    ]);
-    expect(obtenus).toEqual(sorties.murales[nom]);
+  it("offset of a wall-clock time (skipped and repeated hours, fold 0 and 1)", () => {
+    const recorded = sorties.murales[nom] ?? [];
+    expect(recorded.map(([w]) => [w, zone.wallOffset(w, 0), zone.wallOffset(w, 1)])).toEqual(recorded);
   });
 });
 
-describe("heure locale de la libc", () => {
+describe("zone of the server", () => {
   it.each(entrees.tz_libc.map((tz, i) => [tz, i] as const))("TZ=%j", (tz, i) => {
-    const obtenus = entrees.ts_libc.map((ts) => {
-      const h = heureLocale(ts, { TZ: tz });
-      return [h.decalage, h.abbr];
+    const now = entrees.ts_libc.map((ts) => {
+      const { offset, name } = serverZone(ts, tz);
+      return [offset, name];
     });
-    expect(obtenus).toEqual(sorties.libc[i]);
+    expect(now).toEqual(sorties.libc[i]);
+  });
+
+  it("a name that says nothing is UTC; a summer time without its dates follows the usual ones, as in the libc", () => {
+    const july = Date.UTC(2026, 6, 10) / 1000;
+    expect(serverZone(july, "Mars/Olympus").offset).toBe(0);
+    expect(serverZone(july, "CET-1CEST")).toEqual({ offset: 7200, name: "CEST" });
   });
 
   it("clé de zone invalide ou inconnue : refusée", () => {
     for (const cle of ["Mars/Olympus", "../etc/passwd", "/etc/localtime", "", "Europe/../Europe/Paris"])
-      expect(() => zoneNommee(cle)).toThrow();
+      expect(() => namedZone(cle)).toThrow();
   });
 
   it("resolve_tz : zone nommée (blancs retirés), sinon le fuseau du serveur", () => {

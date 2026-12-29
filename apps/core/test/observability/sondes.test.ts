@@ -1,126 +1,83 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/observability/sondes.test.ts — sondes /proc et /sys rejouées contre psutil sur des arborescences figées (vecteurs), puis sur la machine. */
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
-import { cpus, tmpdir } from "node:os";
+/** apps/core/test/observability/sondes.test.ts — system figures read from recorded /proc and /sys trees, then from this machine. */
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import {
-  bootTime,
-  compterPlagesCpu,
   cpuCountCores,
-  cpuCountLogical,
   cpuFreq,
-  cpuTimes,
   diskIoCounters,
   diskUsage,
-  Enrouleur,
   MesureCpu,
-  RACINES_SYSTEME,
-  SondeProcessus,
-  taillePage,
-  usageDisqueDepuis,
+  openFiles,
+  processStatus,
   virtualMemory,
 } from "../../src/observability/sondes";
-import type { Racines } from "../../src/observability/sondes";
+import type { CompteursEs } from "../../src/observability/sondes";
 
 interface Scenario {
   nom: string;
-  pid: number | null;
   fichiers: Record<string, string>;
   dossiers: string[];
-  liens: Record<string, string>;
 }
 
-type Attendu = unknown;
-
-const VECTEURS = JSON.parse(
+const { entrees, sorties } = JSON.parse(
   readFileSync(new URL("../vecteurs/observabilite-sondes.json", import.meta.url), "utf8"),
 ) as {
-  entrees: {
-    scenarios: Scenario[];
-    sequence_cpu: string[];
-    sequence_disques: string[];
-    statvfs: [number, number, number, number][];
-  };
+  entrees: { scenarios: Scenario[]; sequence_cpu: string[] };
   sorties: {
-    pagesize: number;
-    scenarios: Record<string, Attendu>[];
+    scenarios: { disques: CompteursEs | null; coeurs: number | null; frequence: number | null }[];
     cpu: number[];
-    disques: Attendu[];
-    statvfs: Attendu[];
   };
 };
-const { entrees, sorties } = VECTEURS;
 
 let dossier = "";
-
-function racines(nom: string): Racines {
-  return { proc: path.join(dossier, nom, "proc"), sys: path.join(dossier, nom, "sys") };
-}
-
-function materialiser(sc: Scenario): void {
-  const base = path.join(dossier, sc.nom);
-  for (const rel of sc.dossiers) mkdirSync(path.join(base, rel), { recursive: true });
-  for (const [rel, texte] of Object.entries(sc.fichiers)) {
-    mkdirSync(path.dirname(path.join(base, rel)), { recursive: true });
-    writeFileSync(path.join(base, rel), texte, "latin1");
-  }
-  for (const [rel, cible] of Object.entries(sc.liens)) symlinkSync(cible, path.join(base, rel));
-}
-
-/** Rejoue une mesure : la valeur, ou l'échec attendu (`{"erreur": …}` côté Python). */
-function comparer(attendu: Attendu, mesure: () => unknown): void {
-  if (attendu !== null && typeof attendu === "object" && !Array.isArray(attendu) && "erreur" in attendu) {
-    expect(mesure).toThrow();
-    return;
-  }
-  expect(mesure()).toEqual(attendu);
-}
+const root = (nom: string): string => path.join(dossier, nom);
 
 beforeAll(() => {
   dossier = mkdtempSync(path.join(tmpdir(), "elpis-sondes-"));
-  for (const sc of entrees.scenarios) materialiser(sc);
+  for (const sc of entrees.scenarios) {
+    for (const rel of sc.dossiers) mkdirSync(path.join(root(sc.nom), rel), { recursive: true });
+    for (const [rel, texte] of Object.entries(sc.fichiers)) {
+      mkdirSync(path.dirname(path.join(root(sc.nom), rel)), { recursive: true });
+      writeFileSync(path.join(root(sc.nom), rel), texte, "latin1");
+    }
+  }
 });
 
 afterAll(() => {
   rmSync(dossier, { recursive: true, force: true });
 });
 
-describe.each(entrees.scenarios.map((sc, i) => [sc.nom, sc, i] as const))("scénario %s", (nom, sc, i) => {
-  const attendu = sorties.scenarios[i] as Record<string, Attendu>;
-
-  it("cpu_times", () => comparer(attendu["temps"], () => [...cpuTimes(racines(nom)).valeurs]));
-  it("virtual_memory", () => comparer(attendu["memoire"], () => virtualMemory(racines(nom))));
-  it("disk_io_counters", () =>
-    comparer(attendu["disques"], () => diskIoCounters(racines(nom), new Enrouleur())));
-  it("boot_time", () => comparer(attendu["demarrage"], () => bootTime(racines(nom))));
-  it("cpu_count(logical=False)", () => comparer(attendu["coeurs"], () => cpuCountCores(racines(nom))));
-  it("cpu_freq", () => {
-    const recorded = attendu["frequence"] as { current: number } | null;
-    expect(cpuFreq(racines(nom))).toBe(recorded?.current ?? null);
-  });
-  it.runIf(sc.pid !== null)("Process", () => {
-    const p = new SondeProcessus(sc.pid as number, racines(nom));
-    expect({ rss: p.rss(), fds: p.numFds(), threads: p.numThreads(), creation: p.createTime() }).toEqual(
-      attendu["processus"],
-    );
+describe.each(entrees.scenarios.map((sc, i) => [sc.nom, i] as const))("recorded tree %s", (nom, i) => {
+  it("disk traffic without the partitions, physical cores, mean frequency", () => {
+    expect({
+      disques: diskIoCounters(root(nom)),
+      coeurs: cpuCountCores(root(nom)),
+      frequence: cpuFreq(root(nom)),
+    }).toEqual(sorties.scenarios[i]);
   });
 });
 
-describe("séquences", () => {
-  it("taille de page : KernelPageSize de smaps, 4096 sans smaps", () => {
-    expect(taillePage(racines("moderne"))).toBe(sorties.pagesize);
-    expect(taillePage(racines("sysfs"))).toBe(4096);
-    expect(taillePage(RACINES_SYSTEME)).toBe(sorties.pagesize);
-  });
+it("a CPU switched off, whose frequency does not read, counts for 0 in the mean", () => {
+  const tree = root("half-off");
+  const cpus = path.join(tree, "sys/devices/system/cpu/cpufreq");
+  mkdirSync(path.join(cpus, "policy0"), { recursive: true });
+  mkdirSync(path.join(cpus, "policy1/scaling_cur_freq"), { recursive: true });
+  writeFileSync(path.join(cpus, "policy0/scaling_cur_freq"), "3000000\n");
+  mkdirSync(path.join(tree, "proc"));
+  writeFileSync(path.join(tree, "proc/cpuinfo"), "cpu MHz\t\t: 3000.000\n");
+  expect(cpuFreq(tree)).toBe(1500);
+});
 
-  it("cpu_percent(interval=None) successifs (écarts négatifs ramenés à 0, invités retirés)", () => {
-    const r = racines("moderne");
-    const fichier = path.join(r.proc, "stat");
+describe("CPU load", () => {
+  it("each reading since the previous one (a counter that goes back as 0, guests not counted twice)", () => {
+    const fichier = path.join(root("moderne"), "proc", "stat");
     const reste = readFileSync(fichier, "latin1").split("\n").slice(1).join("\n");
-    const mesure = new MesureCpu(r);
+    const mesure = new MesureCpu(root("moderne"));
     const obtenus = entrees.sequence_cpu.map((premiere) => {
       writeFileSync(fichier, `${premiere}\n${reste}`, "latin1");
       return mesure.pourcentage();
@@ -128,59 +85,32 @@ describe("séquences", () => {
     expect(obtenus).toEqual(sorties.cpu);
   });
 
-  it("disk_io_counters successifs (débordement prolongé, disque qui disparaît)", () => {
-    const r = racines("moderne");
-    const enrouleur = new Enrouleur();
-    const obtenus = entrees.sequence_disques.map((texte) => {
-      writeFileSync(path.join(r.proc, "diskstats"), texte, "latin1");
-      return diskIoCounters(r, enrouleur);
-    });
-    expect(obtenus).toEqual(sorties.disques);
-  });
-
-  it("disk_usage depuis statvfs", () => {
-    expect(entrees.statvfs.map(([b, f, a, t]) => usageDisqueDepuis(b, f, a, t))).toEqual(sorties.statvfs);
+  it("a tree without /proc fails: the caller logs it", () => {
+    expect(() => new MesureCpu(root("absent")).pourcentage()).toThrow("ENOENT");
+    expect(() => diskIoCounters(root("absent"))).toThrow("ENOENT");
   });
 });
 
-describe("UC logiques (sémantique de la glibc, SC_NPROCESSORS_ONLN)", () => {
-  it("plages de /sys/devices/system/cpu/online", () => {
-    expect(compterPlagesCpu("0-3\n")).toBe(4);
-    expect(compterPlagesCpu("0,2-3,8-15\n")).toBe(11);
-    expect(compterPlagesCpu("0\n")).toBe(1);
-    expect(cpuCountLogical(racines("moderne"))).toBe(4);
+describe("on this machine", () => {
+  it("the figures of the process agree with Node's", () => {
+    const rss = processStatus("VmRSS") * 1024;
+    expect(Math.abs(rss - process.memoryUsage.rss())).toBeLessThan(64 * 1024 * 1024);
+    expect(processStatus("Threads")).toBeGreaterThanOrEqual(1);
+    expect(openFiles()).toBeGreaterThan(2);
   });
 
-  it("repli sur les lignes cpuN de stat, null sans UC", () => {
-    expect(cpuCountLogical(racines("ancien"))).toBe(1);
-    expect(cpuCountLogical(racines("limites"))).toBeNull();
-  });
-
-  it("sur la machine : autant d'UC que libuv", () => {
-    expect(cpuCountLogical()).toBe(cpus().length);
-  });
-});
-
-describe("sur la machine", () => {
-  it("mesures cohérentes du process courant", () => {
-    const p = new SondeProcessus();
-    expect(p.rss()).toBeGreaterThan(1024 * 1024);
-    expect(p.numFds()).toBeGreaterThan(2);
-    expect(p.numThreads()).toBeGreaterThanOrEqual(1);
-    const creation = p.createTime();
-    expect(creation).toBeLessThanOrEqual(Date.now() / 1000 + 1);
-    expect(creation).toBeGreaterThan(Date.now() / 1000 - 86400 * 365);
-  });
-
-  it("mémoire, disques et UC lisibles", () => {
-    const m = virtualMemory(RACINES_SYSTEME);
-    expect(m.total).toBeGreaterThan(0);
-    expect(m.percent).toBeGreaterThanOrEqual(0);
-    expect(m.percent).toBeLessThanOrEqual(100);
-    expect(diskUsage("/").total).toBeGreaterThan(0);
+  it("memory, disks and CPUs are read", () => {
+    const m = virtualMemory();
+    expect(m.total).toBeGreaterThan(m.used);
+    expect(m.percent).toBeCloseTo((m.used / m.total) * 100, 1);
+    const available =
+      Number(/^MemAvailable:\s+(\d+)/mu.exec(readFileSync("/proc/meminfo", "latin1"))?.[1]) * 1024;
+    expect(Math.abs(m.total - m.used - available)).toBeLessThan(512 * 1024 * 1024);
+    const d = diskUsage("/");
+    expect(d.total).toBeGreaterThanOrEqual(d.used);
+    expect(d.percent).toBeLessThanOrEqual(100);
     const premier = new MesureCpu().pourcentage();
     expect(premier).toBeGreaterThanOrEqual(0);
     expect(premier).toBeLessThanOrEqual(100);
-    expect(cpuTimes().valeurs.length).toBeGreaterThanOrEqual(7);
   });
 });

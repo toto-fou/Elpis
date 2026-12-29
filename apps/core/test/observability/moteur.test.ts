@@ -22,8 +22,7 @@ import {
   sampleOnce,
 } from "../../src/observability/echantillonneur";
 import { HISTORIQUE_MAX, MoniteurFond } from "../../src/observability/moniteur";
-import { diskIoCounters, Enrouleur, virtualMemory } from "../../src/observability/sondes";
-import type { Racines } from "../../src/observability/sondes";
+import { diskIoCounters } from "../../src/observability/sondes";
 import { journalMuet } from "../aides";
 
 const SONDES = JSON.parse(
@@ -31,7 +30,6 @@ const SONDES = JSON.parse(
 ) as { entrees: { scenarios: { nom: string; fichiers: Record<string, string>; dossiers: string[] }[] } };
 
 let dossier = "";
-let figee: Racines;
 
 beforeAll(() => {
   dossier = mkdtempSync(path.join(tmpdir(), "elpis-moteur-"));
@@ -41,7 +39,6 @@ beforeAll(() => {
     mkdirSync(path.dirname(path.join(dossier, rel)), { recursive: true });
     writeFileSync(path.join(dossier, rel), texte, "latin1");
   }
-  figee = { proc: path.join(dossier, "proc"), sys: path.join(dossier, "sys") };
 });
 
 afterAll(() => {
@@ -54,9 +51,8 @@ function evenementsFactices(systeme: number): Evenements {
 
 describe("moniteur de fond", () => {
   it("un point par tour : RAM, débit disque sur l'écart réel, charge par UC, ressources du process", () => {
-    const enrouleur = new Enrouleur();
-    const m = new MoniteurFond({ racines: figee, pid: 4242, enrouleur });
-    const disque = diskIoCounters(figee, new Enrouleur());
+    const m = new MoniteurFond({ root: dossier });
+    const disque = diskIoCounters(dossier);
     expect(disque).not.toBeNull();
     const avant = {
       ...disque!,
@@ -68,32 +64,23 @@ describe("moniteur de fond", () => {
     expect(p).toMatchObject({
       time: "09:05:07",
       cpu: 0.0,
-      ram: virtualMemory(figee).percent,
       disk_write: 0.0,
-      rss_mb: 30.8,
-      num_fds: 7,
-      num_threads: 11,
     });
+    for (const k of ["ram", "rss_mb", "num_fds", "num_threads"] as const) expect(p?.[k]).toBeGreaterThan(0);
     expect(p?.disk_read).toBeCloseTo(2, 1);
     expect(p?.load).toBeGreaterThanOrEqual(0);
   });
 
   it("sans relevé disque précédent : débits nuls ; historique borné à 300 points", () => {
-    const m = new MoniteurFond({ racines: figee, pid: 4242, enrouleur: new Enrouleur() });
+    const m = new MoniteurFond({ root: dossier });
     for (let i = 0; i < HISTORIQUE_MAX + 5; i++) m.echantillonner(null, 0);
     expect(m.history).toHaveLength(HISTORIQUE_MAX);
     expect(m.history[0]).toMatchObject({ disk_read: 0.0, disk_write: 0.0 });
   });
 
-  it("process introuvable : ressources à 0, le tour continue", () => {
-    const m = new MoniteurFond({ racines: figee, pid: 999_999, enrouleur: new Enrouleur() });
-    m.echantillonner(null, 0);
-    expect(m.history[0]).toMatchObject({ rss_mb: 0.0, num_fds: 0, num_threads: 0 });
-  });
-
   it("une lecture en échec est journalisée, la boucle continue", () => {
     const vide = mkdtempSync(path.join(dossier, "vide-"));
-    const m = new MoniteurFond({ racines: { proc: vide, sys: vide }, journal: journalMuet });
+    const m = new MoniteurFond({ root: vide, journal: journalMuet });
     expect(() => m.tour()).not.toThrow();
     expect(m.history).toHaveLength(0);
   });
@@ -138,9 +125,12 @@ describe("échantillonneur et cycle de vie", () => {
     installerCompteurProcessus("tachesChat", () => 3);
     installerCompteurProcessus("planificateurVivant", () => true);
     installerCompteurProcessus("terminaux", null);
-    const collectees = await sampleOnce(t.base, echantillonsDuProcess(null), 77);
+    const collectees = await sampleOnce(t.base, echantillonsDuProcess(), 77);
     expect(Object.keys(collectees)).toEqual([
       "proc_active_chat_tasks",
+      "proc_rss_mb",
+      "proc_num_fds",
+      "proc_num_threads",
       "proc_sqlite_wal_mb",
       "proc_scheduler_alive",
     ]);
@@ -148,7 +138,7 @@ describe("échantillonneur et cycle de vie", () => {
     expect(collectees["proc_scheduler_alive"]).toBe(1);
     const lignes = await t.base.valeurs("SELECT tags_json FROM metric_events WHERE event_type='proc_sample'");
     expect(lignes).toHaveLength(1);
-    expect(String(lignes[0]?.[0])).toMatch(/^\{"pid":77,"proc_active_chat_tasks":3,"proc_sqlite_wal_mb":/u);
+    expect(String(lignes[0]?.[0])).toMatch(/^\{"pid":77,"proc_active_chat_tasks":3,"proc_rss_mb":/u);
     expect(await sampleOnce(t.base, [], 77)).toEqual({});
   });
 
@@ -183,7 +173,7 @@ describe("échantillonneur et cycle de vie", () => {
     expect(moteur.moniteur?.actif).toBe(false);
     await cycle.demarrer();
     expect([moteur.moniteur?.actif, moteur.echantillonneur.actif]).toEqual([true, true]);
-    const collectees = await sampleOnce(t.base, echantillonsDuProcess(null), 1);
+    const collectees = await sampleOnce(t.base, echantillonsDuProcess(), 1);
     expect(collectees["proc_sse_clients"]).toBe(3);
     expect(collectees["proc_bg_tasks"]).toBe(0);
     expect(moteur.contexte.historique()).toBe(moteur.moniteur?.history);

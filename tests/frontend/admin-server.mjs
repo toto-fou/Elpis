@@ -189,10 +189,6 @@ http.createServer((req, res) => {
             { category: 'COMPRESSOR_SYSTEM', size_chars: 2031, mtime: 0, exists: true, modified: false },
             { category: 'VISION_READ', size_chars: 224, mtime: 0, exists: true, modified: false },
         ] });
-        if (url === '/api/admin/system-prompts/_preview') return json(res, {
-            user_prompt: '', active_categories: ['CHATBOT_SYSTEM'], available_categories: ['CHATBOT_SYSTEM', 'COMPRESSOR_SYSTEM', 'VISION_READ'],
-            assembled: '# IDENTITY\nTu es un assistant.', messages: [{ role: 'system', content: 'Tu es un assistant.' }],
-            size_chars: 31, approx_tokens: 8, tokens_exact: false });
         if (url.startsWith('/api/admin/system-prompts/')) return json(res, { content: '# IDENTITY\nTu es un assistant.', category: 'CHATBOT_SYSTEM' });
         if (url === '/api/ax/sites') return json(res, { sites: [] });
         // Sauvegarde distante (2026-09-21 : connecteur rsync) — les POST sont

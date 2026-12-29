@@ -35,16 +35,11 @@ describe("contrats REST : intégrations de la console (core réel)", () => {
     await core.appeler("POST", "/api/admin/voice/models", { cookie, corps: { section: "stt" } });
   });
 
-  it("prompts système : liste, modèle, aperçu, lecture, écriture refusée, retour au texte livré sans version modifiée", async () => {
+  it("prompts système : liste, modèle, lecture, écriture refusée, retour au texte livré sans version modifiée", async () => {
     expect(await core.appeler("GET", "/api/admin/system-prompts", { cookie })).toMatchObject({
       items: expect.arrayContaining([expect.objectContaining({ category: "CHATBOT_SYSTEM" })]),
     });
     await core.appeler("GET", "/api/admin/system-prompts/_template", { cookie });
-    expect(
-      await core.appeler("GET", "/api/admin/system-prompts/_preview?categories=fs&user_prompt=bonjour", {
-        cookie,
-      }),
-    ).toMatchObject({ user_prompt: "bonjour", active_categories: ["fs"] });
     expect(await core.appeler("GET", "/api/admin/system-prompts/CHATBOT_SYSTEM", { cookie })).toMatchObject({
       category: "CHATBOT_SYSTEM",
     });

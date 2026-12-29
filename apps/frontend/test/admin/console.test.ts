@@ -281,7 +281,6 @@ const CLES_ANCIENNE_SURFACE = [
   "reloadPrompt",
   "restorePrompt",
   "isPromptModified",
-  "refreshPreview",
   "promptsGrouped",
   "isPromptGroupCollapsed",
   "togglePromptGroup",

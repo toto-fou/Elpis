@@ -155,6 +155,7 @@ const UNUSED_ROUTES: readonly string[] = [
   "GET /api/admin/observability/audit-recent",
   "POST /api/tools/extract-text",
   "PUT /api/saved/chats/{chat_id}/save-messages",
+  "GET /api/admin/system-prompts/_preview",
 ];
 const RETIRED_AFTER_RECORDING: readonly string[] = [
   ...SERVER_PREVIEW_ROUTES,
@@ -415,7 +416,9 @@ describe("inventaire des routes du Python sur l'app composée", () => {
               ecarts.push(`${k} : montée dans ${mode} sans y être servie`);
             continue;
           }
-          if (montee === null) {
+          // The address of a retired route, read as the parameter of another one, is not that route.
+          const asParameter = RETIREES[k] !== undefined && montee?.chemin.includes(":") && !k.includes("{");
+          if (montee === null || asParameter) {
             vus.add("absente");
             continue;
           }

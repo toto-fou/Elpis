@@ -17,7 +17,6 @@ import {
   capabilityWantsRuntimeContext,
   listKnownCategories,
   loadAgentPersona,
-  preview,
   setPromptSettingsForTests,
 } from "../../src/prompts/system";
 import type { SystemInputs } from "../../src/prompts/system";
@@ -128,10 +127,11 @@ describe("assemblage du message système", () => {
     expect(json(await assembleSystemMessages(entrees(e))), json(cas)).toBe(json(messages));
   });
 
-  it.each(V.apercus.map((c, i) => [i, c] as const))("aperçu %i", async (_i, cas) => {
+  it.each(V.apercus.map((c, i) => [i, c] as const))("text %i", async (_i, cas) => {
     const { entrees: e, apercu, ...reste } = cas;
     contexte(reste);
-    expect(await preview(entrees(e)), json(cas)).toBe(apercu);
+    const [message] = await assembleSystemMessages(entrees(e));
+    expect(message?.content ?? "", json(cas)).toBe(apercu);
   });
 });
 

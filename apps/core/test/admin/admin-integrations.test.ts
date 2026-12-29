@@ -67,6 +67,8 @@ const T0 = 1_800_000_000.5;
 const SECRET = "secret-de-test";
 /** The RAG service test route is removed with the RAG. */
 const RAG_SERVICE_TEST = "/api/admin/rag-service/test";
+/** Assembled prompt nothing displayed, retired after the inventory was recorded. */
+const PROMPT_PREVIEW = "/api/admin/system-prompts/_preview";
 const PY_FACTICE = "/opt/python-factice/bin/python";
 const NODE_FACTICE = "/opt/node-factice/bin/node";
 const DEPOT = path.resolve(new URL("../../../..", import.meta.url).pathname);
@@ -286,22 +288,23 @@ describe("famille /api/admin des intégrations, prompts système et manifeste MC
     rmSync(d, { recursive: true, force: true });
   });
 
-  it("inventaire : 10 routes enregistrées et le retour au texte livré, sous la garde admin, rien dans main ; anonyme = 401", async () => {
+  it("inventaire : 9 routes enregistrées et le retour au texte livré, sous la garde admin, rien dans main ; anonyme = 401", async () => {
     const inventaire = JSON.parse(
       readFileSync(new URL("../vecteurs/routes-inventory.json", import.meta.url), "utf-8"),
     ) as { routes: { methodes: string[]; chemin: string; process: string[]; module: string }[] };
     const attendues = inventaire.routes.filter(
       (r) =>
         r.chemin !== RAG_SERVICE_TEST &&
+        r.chemin !== PROMPT_PREVIEW &&
         ([
           "shared_infra/routes/admin/integrations.py",
           "shared_infra/routes/admin/system_prompts.py",
         ].includes(r.module) ||
           (r.module === "shared_infra/mcp/panel.py" && r.chemin.startsWith("/api/admin/"))),
     );
-    expect(attendues).toHaveLength(10);
+    expect(attendues).toHaveLength(9);
     const montees = app.elpis.routes.filter((r) => r.famille === "admin-integrations");
-    expect(montees).toHaveLength(11);
+    expect(montees).toHaveLength(10);
     const revert = montees.find(
       (x) => x.chemin === "/api/admin/system-prompts/:category" && x.methodes[0] === "DELETE",
     );

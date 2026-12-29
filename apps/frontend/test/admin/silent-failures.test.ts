@@ -48,7 +48,6 @@ const LECTURES: [string, (A: Admin) => Promise<unknown>][] = [
   ["HTTPS status", (A) => A.loadHttpsStatus()],
   ["engine options", (A) => A.loadAdmLlmAccessOptions(true)],
   ["shared connectors", (A) => A.loadAdminLlmConnectors()],
-  ["prompt preview", (A) => A.refreshPreview()],
   ["image key state", (A) => A.loadImageAdmin()],
   ["remote backup config", (A) => A.loadRemoteBackup()],
   ["sandbox containers", (A) => A.loadSandboxContainers()],

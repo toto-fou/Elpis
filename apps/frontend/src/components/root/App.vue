@@ -1,19 +1,18 @@
 <!-- SPDX-License-Identifier: MIT -->
 <!-- apps/frontend/src/components/root/App.vue — root of the chat page (index.html): mounts every module, provides the injected domains, lays out the sidebar, the pages and the dialogs. -->
 <script setup lang="ts">
-import { computed, defineAsyncComponent, nextTick, onUnmounted, provide, reactive, watch } from "vue";
+import { computed, defineAsyncComponent, nextTick, onUnmounted, reactive, watch } from "vue";
 import { createRoutinesApi } from "../../features/routines/api";
 import { createRoutines } from "../../features/routines/routines";
-import { provideRoutinesDomain } from "../../features/routines/domain";
+import { ROUTINES_KEY } from "../../features/routines/domain";
 import { createSkillsApi } from "../../features/skills/api";
 import { createSkills } from "../../features/skills/skills";
-import { provideSkillsDomain } from "../../features/skills/domain";
+import { SKILLS_KEY } from "../../features/skills/domain";
 import { createProjects, PROJECTS_KEY } from "../../features/projects/projects";
-import type { ProjectsDomain } from "../../features/projects/projects";
 import { createMascot } from "../../features/mascot/mascot";
 import { createImagesApi } from "../../features/images/api";
 import { createStudio } from "../../features/studio/studio";
-import { provideStudioDomain } from "../../features/studio/domain";
+import { STUDIO_KEY } from "../../features/studio/domain";
 import { loadMonaco } from "../../features/editor/loader";
 import { prewarmEditors } from "../../features/editor/instances";
 import type { MonacoEditors } from "../../features/editor/instances";
@@ -24,16 +23,18 @@ import { createChunks } from "../../platform/deferred";
 import { registerPreloader, listenForIntent } from "../../platform/preload";
 import { whenIdle, runWhenQuiet, setBusyCheck, isBusy } from "../../platform/idle";
 import { isGliding } from "../../features/common/glide";
+import { provideDomains } from "../../utils/domain";
 import { FOCUSABLE_SELECTOR } from "../../utils/focus";
-import { provideEditorDomain } from "../../features/editor/domain";
+import { EDITOR_KEY } from "../../features/editor/domain";
 import { setupEditor } from "../../features/editor/editor";
 import { createAxWindow } from "../../features/chat/modals/ax-memory";
-import { provideSettingsDomain } from "../../features/settings/domain";
+import { SETTINGS_DOMAIN_KEY } from "../../features/settings/domain";
 import { provideChatPreferences } from "../../features/settings/chat-display";
-import { provideModalsDomain } from "../../features/chat/modals/domain";
-import { provideChatDomains } from "../../features/chat/page/domains";
+import { MODALS_DOMAIN_KEY } from "../../features/chat/modals/domain";
+import { CHAT_DOMAIN_KEYS } from "../../features/chat/page/domains";
 import { createRoot } from "../../app/root/root";
-import { provideRootDomains } from "../../app/root/domain";
+import { MENU_KEY } from "../../app/root/context-menu";
+import { CHROME_KEY, LOGIN_KEY } from "../../app/root/domain";
 import ChatSidebar from "../chat/page/ChatSidebar.vue";
 import ChatPage from "../chat/page/ChatPage.vue";
 import RunDetails from "../chat/modals/RunDetails.vue";
@@ -54,6 +55,7 @@ import PromptShareModal from "../settings/PromptShareModal.vue";
 import LoginCards from "./LoginCards.vue";
 import SkinPreview from "../settings/SkinPreview.vue";
 import AppChrome from "./AppChrome.vue";
+import PageMenu from "./PageMenu.vue";
 
 // Each module types its own refs and context: the root passes them the same shared ones.
 type Arg<F extends (...a: never[]) => unknown, I extends number> = Parameters<F>[I];
@@ -107,16 +109,21 @@ const r = createRoot({
   },
 });
 
-provideRootDomains(r);
+provideDomains(
+  r,
+  CHROME_KEY,
+  LOGIN_KEY,
+  MENU_KEY,
+  ...CHAT_DOMAIN_KEYS,
+  EDITOR_KEY,
+  ROUTINES_KEY,
+  SKILLS_KEY,
+  STUDIO_KEY,
+  PROJECTS_KEY,
+  SETTINGS_DOMAIN_KEY,
+  MODALS_DOMAIN_KEY,
+);
 provideChatPreferences(() => r.settings);
-provideChatDomains(r);
-provideEditorDomain(r);
-provideRoutinesDomain(r);
-provideSkillsDomain(r);
-provideStudioDomain(r);
-provide(PROJECTS_KEY, r as unknown as ProjectsDomain);
-provideSettingsDomain(r);
-provideModalsDomain(r, false);
 
 /** Monaco, then an editor and a diff editor off screen, each in its own slice; nothing if the editor is turned off. */
 function warmUpMonaco(slice: (f: () => void) => void): Promise<void> | undefined {
@@ -236,6 +243,7 @@ watch(
 
 <template>
   <AppChrome />
+  <PageMenu />
   <LoginCards />
 
   <div v-if="r.user && !r.mustChangePassword" class="flex h-full w-full relative">

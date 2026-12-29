@@ -61,7 +61,7 @@ import { createStreamView } from "./stream-view";
 import { log } from "../../../platform/log";
 import type { SessionTask } from "../tools/types";
 
-/** Chat modules the root provides: the console embeds only those it mounts. */
+/** Chat modules the root provides. */
 export interface ChatModules {
   sampling(refs: SamplingRefs, ctx: SamplingContext): SamplingSurface;
   voice(refs: VoiceRefs, ctx: VoiceContext): VoiceSurface;

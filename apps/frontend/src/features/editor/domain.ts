@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/editor/domain.ts — editor domain injected into its SFC components: the `setupEditor` surface and the root keys its templates read. */
 import type { GitConnector } from "@elpis/contracts";
-import { inject, onMounted, provide } from "vue";
 import type { InjectionKey, ShallowUnwrapRef } from "vue";
 
-import { log } from "../../platform/log";
+import { useDomain } from "../../utils/domain";
 import type { EditorSurface } from "./editor";
 import type { EditorUi } from "./interface";
 import type { EditorSettings } from "./instances";
@@ -32,40 +31,5 @@ export type EditorDomain = ShallowUnwrapRef<Omit<EditorSurface, `_${string}`>> &
 
 export const EDITOR_KEY: InjectionKey<EditorDomain> = Symbol("elpis:editeur");
 
-/** Root keys, checked complete at compile time; `showEditor` stands for the `setupEditor` surface. */
-const KEYS: Readonly<Record<keyof EditorRoot | "showEditor", true>> = {
-  settings: true,
-  uploadProgress: true,
-  explorerDragOver: true,
-  onExplorerDragOver: true,
-  onExplorerDragLeave: true,
-  handleExplorerDrop: true,
-  cancelSandboxUpload: true,
-  openContextMenu: true,
-  openSettingsTab: true,
-  renderMarkdown: true,
-  gitConnectors: true,
-  loadGitConnectors: true,
-  persistEditorUi: true,
-  showEditor: true,
-};
-
 /** Reads the domain provided by an ancestor; its absence is a mount error. */
-export function useEditorDomain(): EditorDomain {
-  const value = inject(EDITOR_KEY, null);
-  if (value === null) throw new Error("editor domain not provided");
-  return value;
-}
-
-export function missingEditorKeys(root: object): string[] {
-  return Object.keys(KEYS).filter((k) => !(k in root));
-}
-
-/** Provides the domain from the root component; call it in its `setup`. */
-export function provideEditorDomain(root: object): void {
-  provide(EDITOR_KEY, root as EditorDomain);
-  onMounted(() => {
-    const missing = missingEditorKeys(root);
-    if (missing.length) log.warn(`[editor] domain: missing from the root: ${missing.join(", ")}`);
-  });
-}
+export const useEditorDomain = (): EditorDomain => useDomain(EDITOR_KEY);

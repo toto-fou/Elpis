@@ -51,13 +51,15 @@ export const NAMESPACES = [
 ] as const;
 export type Namespace = (typeof NAMESPACES)[number];
 
-/** Namespaces of the console: all but the texts only the server writes (left out of the web build too). */
-export const CONSOLE_NAMESPACES: readonly Namespace[] = NAMESPACES.filter(
-  (n) => n !== "server" && n !== "pages",
-);
+/** Namespaces a page can load: all but the texts only the server writes (left out of the web build too). */
+export const WEB_NAMESPACES: readonly Namespace[] = NAMESPACES.filter((n) => n !== "server" && n !== "pages");
 
-/** Namespaces of the main application: the console's own (`admin`) loads only in the console. */
-export const APP_NAMESPACES: readonly Namespace[] = CONSOLE_NAMESPACES.filter((n) => n !== "admin");
+const CHAT_ONLY: readonly Namespace[] = ["editor", "terminal", "projects", "skills", "studio", "images"];
+/** Namespaces of the console: without the screens only the chat has. */
+export const CONSOLE_NAMESPACES: readonly Namespace[] = WEB_NAMESPACES.filter((n) => !CHAT_ONLY.includes(n));
+
+/** Namespaces of the chat: without the console's own. */
+export const APP_NAMESPACES: readonly Namespace[] = WEB_NAMESPACES.filter((n) => n !== "admin");
 
 /** A catalogue key, always with its namespace (`chat:approval.badge`); a plural goes by its base key. */
 export type TextKey = ParseKeys<typeof NAMESPACES>;

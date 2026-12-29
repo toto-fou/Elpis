@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/secrets/manager.ts — secrets table of one owner (Settings › Secrets for the account, console for the instance): list, ⋯ menu, rotation, verification, edit, creation, delete confirmed in place; domain injected into the table components. */
 import type { CorpsCreationSecret, CorpsMajSecret, Secret } from "@elpis/contracts";
-import { computed, inject, provide, ref } from "vue";
+import { computed, provide, ref } from "vue";
 import type { InjectionKey, UnwrapNestedRefs } from "vue";
 
 import { compareText } from "../../platform/format";
@@ -9,6 +9,7 @@ import { t } from "../../platform/i18n";
 import type { SecretsApi, VaultScope } from "./api";
 import { rightsOf, formFrom, formChanged, emptyForm, formVerdict, visibleInScope } from "./format";
 import type { SecretRights, SecretFormState, CreatableKind } from "./format";
+import { useDomain } from "../../utils/domain";
 
 type PanelMode = "rotation" | "verifier" | "modifier";
 type SecretAction = PanelMode | "gerer";
@@ -304,8 +305,4 @@ export function provideSecrets(g: SecretsDomain): void {
 }
 
 /** Reads the domain provided by the tab or page; its absence is a mount error. */
-export function useSecrets(): SecretsDomain {
-  const g = inject(SECRETS_KEY, null);
-  if (g === null) throw new Error("secrets domain not provided");
-  return g;
-}
+export const useSecrets = (): SecretsDomain => useDomain(SECRETS_KEY);

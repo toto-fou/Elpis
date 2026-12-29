@@ -3,10 +3,11 @@
 <script setup lang="ts">
 import { computed } from "vue";
 
-import { useModalsDomain } from "../../../features/chat/modals/domain";
+import { COMMON_MODALS_KEY } from "../../../features/chat/modals/domain";
 import { t } from "../../../platform/i18n";
+import { useDomain } from "../../../utils/domain";
 
-const m = useModalsDomain();
+const m = useDomain(COMMON_MODALS_KEY);
 const run = computed(() => m.runDetails?.data?.run ?? null);
 </script>
 

@@ -15,7 +15,14 @@ export {
   resolveLanguage,
 } from "./languages";
 export type { Language, LanguageConfig, LanguageStatus } from "./languages";
-export { APP_NAMESPACES, CONSOLE_NAMESPACES, I18N_OPTIONS, NAMESPACES, PARAMETERS } from "./namespaces";
+export {
+  APP_NAMESPACES,
+  CONSOLE_NAMESPACES,
+  I18N_OPTIONS,
+  NAMESPACES,
+  PARAMETERS,
+  WEB_NAMESPACES,
+} from "./namespaces";
 export type { Namespace, TextKey, Translate } from "./namespaces";
 export { formatsFor, formatsIn } from "./format";
 export type { DateInput, Formats } from "./format";

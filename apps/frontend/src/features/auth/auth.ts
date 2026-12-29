@@ -20,34 +20,23 @@ export type DisplayedUser = SessionAccount;
 
 interface AuthRefs {
   readonly user: Ref<DisplayedUser | null>;
-  readonly isAdminView: Ref<boolean>;
-  readonly messages: Ref<unknown[]>;
-  readonly currentChatId: Ref<unknown>;
-  readonly isStreaming: Ref<boolean>;
 }
 
-interface Disposable {
-  dispose(): void;
-}
-
-/** Subset of the root context read by this module; everything is optional (separate console). */
+/** What this module calls of its page; each page gives only what it has. */
 export interface CtxAuth {
   readonly showToast: (message: string, type?: string, options?: { duration?: number }) => void;
   readonly appInfo?: Ref<unknown>;
   readonly adminAppUrl?: Ref<unknown>;
   readonly mainAppUrl?: Ref<unknown>;
   readonly features?: Ref<unknown>;
-  readonly chats?: Ref<unknown[]>;
-  readonly showEditor?: Ref<boolean>;
-  readonly openTabs?: Ref<unknown[]>;
-  readonly models?: Record<string, Disposable>;
   loadSettingsData?(): unknown;
   loadChatsList?(): unknown;
   loadSandboxFiles?(): unknown;
   loadUsers?(): unknown;
+  /** Unsaved files set aside, before the server is asked to end the session. */
   rescueEditorBuffers?(): unknown;
-  resetChatOnLogout?(explicit?: boolean): unknown;
-  resetEditorOnLogout?(): unknown;
+  /** The signed-out account's work leaves the page, its running generation stopped. */
+  purgeWork?(): void;
 }
 
 interface AuthDeps {
@@ -86,7 +75,7 @@ function orDefault(v: unknown, fallbackValue: unknown): unknown {
 }
 
 export function setupAuth(refs: AuthRefs, ctx: CtxAuth, dep: AuthDeps) {
-  const { user, isAdminView, messages, currentChatId, isStreaming } = refs;
+  const { user } = refs;
   const { showToast } = ctx;
   const { session, http } = dep;
   const pageWin = (): ElpisWindow => dep.pageWindow ?? (window as unknown as ElpisWindow);
@@ -199,7 +188,6 @@ export function setupAuth(refs: AuthRefs, ctx: CtxAuth, dep: AuthDeps) {
   }
 
   async function refreshSession(pendingConfig?: Promise<unknown>): Promise<void> {
-    const adminOnly = !!pageWin().__ADMIN_ONLY_MODE__;
     const generation = session.generation;
     const r = await http.request("/api/me-lite", {}, { schema: schemaReponseMoi, ignore401: true });
     // The public configuration is applied before the session, whatever the order of the answers.
@@ -223,15 +211,10 @@ export function setupAuth(refs: AuthRefs, ctx: CtxAuth, dep: AuthDeps) {
       session.open(account);
       user.value = account;
       mustChangePassword.value = false;
-      if (adminOnly) {
-        isAdminView.value = true;
-        runInBackground(ctx.loadSettingsData);
-      } else {
-        const chatsLoad = ctx.loadChatsList?.();
-        runInBackground(ctx.loadSettingsData);
-        runInBackground(ctx.loadSandboxFiles);
-        await chatsLoad;
-      }
+      const chatsLoad = ctx.loadChatsList?.();
+      runInBackground(ctx.loadSettingsData);
+      runInBackground(ctx.loadSandboxFiles);
+      await chatsLoad;
     } else if ("must_change_password" in data) {
       session.requirePasswordChange();
       user.value = null;
@@ -408,20 +391,7 @@ export function setupAuth(refs: AuthRefs, ctx: CtxAuth, dep: AuthDeps) {
     }
     session.end("logout");
     user.value = null;
-    isAdminView.value = false;
-    messages.value = [];
-    if (ctx.chats) ctx.chats.value = [];
-    currentChatId.value = null;
-    if (ctx.showEditor) ctx.showEditor.value = false;
-    if (ctx.openTabs) ctx.openTabs.value = [];
-    const models = ctx.models;
-    if (models) {
-      for (const m of Object.values(models)) attempt(() => m.dispose());
-      for (const k of Object.keys(models)) delete models[k];
-    }
-    attempt(() => ctx.resetChatOnLogout?.(true));
-    attempt(() => ctx.resetEditorOnLogout?.());
-    isStreaming.value = false;
+    attempt(() => ctx.purgeWork?.());
     loginForm.value = { username: "", password: "" };
     loginError.value = "";
     mustChangePassword.value = false;

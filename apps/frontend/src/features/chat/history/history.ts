@@ -121,10 +121,6 @@ export interface HistoryDeps {
   [key: string]: unknown;
 }
 
-interface Globals {
-  __ADMIN_ONLY_MODE__?: boolean;
-}
-
 interface ChatHistoryApi {
   loadChatsList(): Promise<void>;
   startNewChat(): Promise<void>;
@@ -143,8 +139,7 @@ interface ChatHistoryApi {
 }
 
 // `globalThis` rather than `window`: the module also loads in Node (legacy script harness).
-const globals = (): Globals & Partial<Pick<Window, "innerWidth" | "addEventListener">> =>
-  globalThis as unknown as Globals;
+const globals = (): Partial<Pick<Window, "innerWidth" | "addEventListener">> => globalThis;
 /** Wait after which the delete confirms without the background-task count (it stops them anyway). */
 export const TASKS_DELAY_MS = 3000;
 // One unload listener per page, whatever the number of history instances created.
@@ -414,7 +409,6 @@ export function createChatHistory(
   }
 
   async function loadChatsList(): Promise<void> {
-    if (globals().__ADMIN_ONLY_MODE__) return;
     const r = await http.request("/api/saved/chats?archived=0", {}, { schema: schemaBody });
     if (r.type !== "ok") {
       if (r.type !== "stale" && r.type !== "aborted") reportListUnreadable(r);

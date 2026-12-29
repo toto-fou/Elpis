@@ -79,8 +79,8 @@ export function createLogs(b: BaseAdmin) {
   const { vue, ctx } = b;
   const { computed, ref, watch } = vue;
   const logFilters: Ref<LogFilters> = ref(initialFilters());
-  /** Console buffer (the root's when it exists), 800 entries at most. */
-  const liveLogs: Ref<LogEntry[]> = ctx.liveLogs ?? ref([]);
+  /** Log buffer, 800 entries at most. */
+  const liveLogs: Ref<LogEntry[]> = ref([]);
   const logAutoScroll = ref(true);
   const logsConsoleRef: Ref<HTMLElement | null> = ref(null);
   const logsLoading = ref(false);

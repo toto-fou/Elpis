@@ -10,15 +10,10 @@ import { toolSegments } from "../../features/chat/tools/segments";
 import type { ChatMessageData } from "../../features/chat/core/types";
 import { t } from "../../platform/i18n";
 import { log } from "../../platform/log";
+import { sessionKey } from "./tab-purge";
+import type { TabAccount } from "./tab-purge";
 
-const SESSION_KEY = "elpis_chat_session";
 const MAX_AGE_MS = 3600000;
-
-interface SessionAccount {
-  id?: unknown;
-  user_id?: unknown;
-  username?: unknown;
-}
 
 /** What the resume reads and rewrites in the chat. */
 interface TabChat {
@@ -31,17 +26,11 @@ interface TabChat {
 }
 
 interface TabSessionDeps {
-  readonly user: Ref<SessionAccount | null>;
+  readonly user: Ref<TabAccount | null>;
   readonly messages: Ref<ChatMessageData[]>;
   readonly currentChatId: Ref<string | null>;
   showToast(message: string, type?: string): void;
   chat(): TabChat | null;
-}
-
-/** Key of an account's snapshot (another account in the same tab does not take it). */
-export function sessionKey(u: SessionAccount | null | undefined): string {
-  const uid = (u && (u.id ?? u.user_id ?? u.username)) || "anon";
-  return SESSION_KEY + ":" + String(uid as string);
 }
 
 // Same keep rule as the persistence: what the snapshot loses would be erased in the database on the next turn.
@@ -209,23 +198,6 @@ export function createTabSession(dep: TabSessionDeps) {
     }
   }
 
-  /** Purges the outgoing account's snapshot, what its web previews keep, and the account-less historical key. */
-  function purgeSession(account: SessionAccount | null | undefined): void {
-    try {
-      sessionStorage.removeItem(sessionKey(account));
-      // Written by `features/web-preview/wrapper.ts`.
-      for (const key of Object.keys(sessionStorage))
-        if (key.startsWith("elpis.webview.")) sessionStorage.removeItem(key);
-    } catch (err) {
-      log.debug("[app] tab session snapshot not purged", err);
-    }
-    try {
-      sessionStorage.removeItem(SESSION_KEY);
-    } catch (err) {
-      log.debug("[app] legacy tab session snapshot not purged", err);
-    }
-  }
-
   /** Goes back to `/oauth/authorize?…` of this origin once signed in (never an open redirect). */
   function resumeOAuth(): boolean {
     if (!dep.user.value) return false;
@@ -235,5 +207,5 @@ export function createTabSession(dep: TabSessionDeps) {
     return true;
   }
 
-  return { saveSession, restoreSession, purgeSession, resumeOAuth };
+  return { saveSession, restoreSession, resumeOAuth };
 }

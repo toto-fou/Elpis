@@ -148,10 +148,6 @@ const strings = (v: unknown): string[] =>
 const TTL_OK_MS = 30000;
 const TTL_FAIL_MS = 5000;
 
-function isConsoleMode(): boolean {
-  return !!(globalThis as { window?: { __ADMIN_ONLY_MODE__?: boolean } }).window?.__ADMIN_ONLY_MODE__;
-}
-
 /** Context gauge tint; the "blue" step follows the skin accent (warning). */
 export function kvColor(pct: number): string {
   if (pct >= 90) return "red";
@@ -282,7 +278,6 @@ export function setupChatModels(vue: VueModels, refs: ModelsRefs, ctx: CtxModels
   }
 
   async function loadLlmConnectors(): Promise<void> {
-    if (isConsoleMode()) return;
     const sessionActive = captureSession(http.session);
     const res = await http.request("/api/llm/connectors", {}, { schema: schemaBody });
     if (res.type !== "ok") {
@@ -535,19 +530,17 @@ export function setupChatModels(vue: VueModels, refs: ModelsRefs, ctx: CtxModels
   // Model window read once per load, not at each poll.
   async function readModelCtx(modelId: string): Promise<void> {
     if (!modelId) return;
-    if (!isConsoleMode()) {
-      const res = await http.request(
-        "/api/llm/models/" + encodeURIComponent(modelId) + "/props",
-        {},
-        { schema: schemaBody },
-      );
-      if (res.type === "ok") {
-        const n = nCtxOf(res.value);
-        if (n > 0) {
-          ctxModels[modelId] = n;
-          const h = llmHealth.value;
-          if (h) llmHealth.value = { ...h, props: { ...h.props, n_ctx: n } };
-        }
+    const res = await http.request(
+      "/api/llm/models/" + encodeURIComponent(modelId) + "/props",
+      {},
+      { schema: schemaBody },
+    );
+    if (res.type === "ok") {
+      const n = nCtxOf(res.value);
+      if (n > 0) {
+        ctxModels[modelId] = n;
+        const h = llmHealth.value;
+        if (h) llmHealth.value = { ...h, props: { ...h.props, n_ctx: n } };
       }
     }
     ctxInProgress.delete(modelId);
@@ -629,7 +622,6 @@ export function setupChatModels(vue: VueModels, refs: ModelsRefs, ctx: CtxModels
   }
 
   async function loadAvailableModels(): Promise<void> {
-    if (isConsoleMode()) return;
     if (!connectorsSeeded) {
       connectorsSeeded = true;
       void loadLlmConnectors();
@@ -715,7 +707,7 @@ export function setupChatModels(vue: VueModels, refs: ModelsRefs, ctx: CtxModels
   // Token: a stale reply does not close the window of another model.
   let propsSeq = 0;
   async function fetchModelProps(modelId: string, engineKey?: string): Promise<void> {
-    if (!modelId || isConsoleMode()) return;
+    if (!modelId) return;
     const mine = ++propsSeq;
     modelPropsLoading.value = true;
     modelPropsData.value = null;

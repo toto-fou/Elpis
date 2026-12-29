@@ -3,12 +3,13 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from "vue";
 
-import { LOGIN_KEY, rootDomain } from "../../app/root/domain";
+import { LOGIN_KEY } from "../../app/root/domain";
 import { chosenLoginColors } from "../../features/common/login-colors";
 import { t } from "../../platform/i18n";
 import { ELPIS_LOGO } from "../../features/common/logo";
+import { useDomain } from "../../utils/domain";
 
-const a = rootDomain(LOGIN_KEY);
+const a = useDomain(LOGIN_KEY);
 const lc = computed(() => a.loginConfig as Record<string, string | undefined>);
 const colors = computed(() => chosenLoginColors(a.loginConfig));
 /** The administrator's colors take the place of the skin's tokens on the whole card: labels, fields and logo included. */

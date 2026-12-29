@@ -3,7 +3,8 @@
 <script setup lang="ts">
 import { nextTick, ref, watch } from "vue";
 
-import { activeElement, keepInFrame } from "../../features/editor/layers";
+import { keepInFrame } from "../../features/editor/layers";
+import { moveFocus } from "../../utils/focus";
 import { useLayer } from "../../utils/layers";
 import TransitionMenu from "../common/TransitionMenu.vue";
 
@@ -45,21 +46,12 @@ function toggle(): void {
 }
 
 function keyDown(e: KeyboardEvent): void {
-  const l = entries();
-  const i = l.indexOf(activeElement() as HTMLElement);
-  const go = (j: number): void => {
-    e.preventDefault();
-    l[(j + l.length) % l.length]?.focus();
-  };
   if (e.key === "Escape") {
     e.preventDefault();
     e.stopPropagation();
     close();
-  } else if (e.key === "ArrowDown") go(i + 1);
-  else if (e.key === "ArrowUp") go(i < 0 ? -1 : i - 1);
-  else if (e.key === "Home") go(0);
-  else if (e.key === "End") go(-1);
-  else if (e.key === "Tab") close(false);
+  } else if (e.key === "Tab") close(false);
+  else moveFocus(e, entries());
 }
 
 /** A chosen entry closes the menu, except those marked `data-garder`. */

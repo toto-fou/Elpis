@@ -24,34 +24,20 @@ function run(action: (x: Project) => unknown): void {
 
 <template>
   <template v-if="project">
-    <button
-      type="button"
-      role="menuitem"
-      :class="MENU_ITEM"
-      data-menu-action="chat"
-      @click="run((x) => p.startProjectChat(x.id))"
-    >
+    <button v-bind="MENU_ITEM" data-menu-action="chat" @click="run((x) => p.startProjectChat(x.id))">
       <i class="ph ph-plus w-4 text-center shrink-0 text-slate-500" aria-hidden="true"></i
       >{{ t("chat:page.sidebar.new_chat") }}
     </button>
     <button
       v-if="project.folder && p.settings.enable_editor"
-      type="button"
-      role="menuitem"
-      :class="MENU_ITEM"
+      v-bind="MENU_ITEM"
       data-menu-action="editor"
       @click="run((x) => p.openProjectFolder(x.folder))"
     >
       <i class="ph ph-code w-4 text-center shrink-0 text-slate-500" aria-hidden="true"></i
       >{{ t("chat:render.open_in_editor") }}
     </button>
-    <button
-      type="button"
-      role="menuitem"
-      :class="MENU_ITEM"
-      data-menu-action="edit"
-      @click="run((x) => (p.openProject = x.id))"
-    >
+    <button v-bind="MENU_ITEM" data-menu-action="edit" @click="run((x) => (p.openProject = x.id))">
       <i class="ph ph-pencil-simple w-4 text-center shrink-0 text-slate-500" aria-hidden="true"></i
       >{{ t("common:actions.edit") }}
     </button>

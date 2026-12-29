@@ -3,8 +3,7 @@
 <script setup lang="ts">
 import { useAdminDomain } from "../../features/admin/domain";
 import ConsoleCardHead from "./ConsoleCardHead.vue";
-import ConsoleRow from "./ConsoleRow.vue";
-import ConsoleSwitch from "./ConsoleSwitch.vue";
+import ConsoleNumberRow from "./ConsoleNumberRow.vue";
 import ConsoleSwitchRow from "./ConsoleSwitchRow.vue";
 import { t } from "../../platform/i18n";
 import { skinDescription, skinLabel } from "../../utils/look-names";
@@ -75,18 +74,14 @@ const EDITOR_CSS_EXAMPLE = ".elpis-skin-self .ed2--encre { --ed-code-bg: #1b1815
       <p v-else-if="adm.skinAdm.error" class="adm-empty adm-empty--error px-5">{{ adm.skinAdm.error }}</p>
 
       <div v-else-if="adm.skinAdm.loaded" class="adm-rows">
-        <ConsoleRow
+        <ConsoleSwitchRow
+          id="skins-enforced"
+          :model-value="adm.skinAdm.enforced"
           :label="t('admin:appearance.skins.enforce')"
           :hint="t('admin:appearance.skins.enforce_help')"
-          for="skins-enforced"
-        >
-          <ConsoleSwitch
-            id="skins-enforced"
-            :model-value="adm.skinAdm.enforced"
-            :disabled="adm.skinAdmBusy === '__enforced'"
-            @update:model-value="adm.skinEnforce"
-          />
-        </ConsoleRow>
+          :disabled="adm.skinAdmBusy === '__enforced'"
+          @update:model-value="adm.skinEnforce"
+        />
       </div>
 
       <table v-if="adm.skinAdm.loaded && !adm.skinAdm.error" class="adm-table">
@@ -248,22 +243,16 @@ const EDITOR_CSS_EXAMPLE = ".elpis-skin-self .ed2--encre { --ed-code-bg: #1b1815
           :hint="t('admin:appearance.personal.allow_help')"
           :disabled="adm.skinAdm.enforced"
         />
-        <ConsoleRow
+        <ConsoleNumberRow
+          id="cfg-skins-user-max"
+          v-model="adm.configForm.skins.user_max"
+          data-field="config:skins.user_max"
           :label="t('admin:appearance.personal.cap')"
           :hint="t('admin:appearance.personal.cap_help')"
-          for="cfg-skins-user-max"
-        >
-          <input
-            id="cfg-skins-user-max"
-            v-model.number="adm.configForm.skins.user_max"
-            data-field="config:skins.user_max"
-            type="number"
-            min="0"
-            max="100"
-            class="set-input adm-num"
-            :disabled="adm.skinAdm.enforced"
-          />
-        </ConsoleRow>
+          min="0"
+          max="100"
+          :disabled="adm.skinAdm.enforced"
+        />
       </div>
     </section>
 

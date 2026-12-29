@@ -9,6 +9,7 @@ import type * as M from "monaco-editor";
 import { hunks, lines } from "../../utils/line-diff";
 import { getTree } from "./tree";
 import { replaceContent } from "./model-writing";
+import { showModel } from "./models";
 import type { EditorContext, EditorState, Model } from "./state";
 import type { AiProposal } from "./ai";
 import type { EditorSettings } from "./instances";
@@ -157,13 +158,7 @@ export function setupEditorDiff(
         activeTabPath.value = path;
         e.editorFilePath.value = path;
         const m = models[path];
-        if (m && !m.isDisposed()) {
-          try {
-            ed.setModel(m);
-          } catch (err) {
-            log.debug("[editor] editor already disposed:", err);
-          }
-        }
+        if (m && !m.isDisposed()) showModel(ed, m);
       }
       try {
         if (original.getValue() !== before) replaceContent(original, before);

@@ -12,12 +12,6 @@
       "sso_settings_title": "SSO OpenID Connect › Rôles et groupes",
       "mapping": "Correspondance",
       "member_access": "Accès des membres",
-      "servers": "Serveurs",
-      "no_server": "Aucun serveur",
-      "disabled": "désactivé",
-      "no_server_checked": "Aucun serveur coché : aucun accès",
-      "models_title": "Charger / décharger les modèles",
-      "models": "Modèles",
       "models_aria": "Gérer les modèles",
       "order_help": "Règle du compte d'abord ; sinon les groupes s'additionnent ; sans règle, tout est ouvert. Modèles : un seul groupe à Oui suffit.",
       "order": "Ordre :",
@@ -42,17 +36,11 @@
       },
       "servers_rule": {
         "none_help": "Ce groupe ne restreint pas les serveurs",
-        "all": "Tous",
-        "all_help": "Tous les serveurs, y compris ceux ajoutés plus tard",
-        "list": "Liste",
-        "list_help": "Seulement les serveurs cochés"
+        "all_help": "Tous les serveurs, y compris ceux ajoutés plus tard"
       },
       "models_rule": {
         "none_help": "Ce groupe ne règle pas ce droit",
-        "allow": "Oui",
-        "allow_help": "Peut charger et décharger les modèles",
-        "deny": "Non",
-        "deny_help": "Ne peut ni charger ni décharger"
+        "allow_help": "Peut charger et décharger les modèles"
       }
     }
   },

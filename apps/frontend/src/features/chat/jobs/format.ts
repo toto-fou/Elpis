@@ -3,6 +3,7 @@
 import type { ResumeJob } from "@elpis/contracts";
 
 import { t } from "../../../platform/i18n";
+import { fmtElapsed } from "../../../utils/pure-utils";
 
 export const isJobActive = (j: Pick<ResumeJob, "state">): boolean =>
   j.state === "starting" || j.state === "running";
@@ -24,11 +25,7 @@ export function jobOutcome(j: OutcomeSource): JobOutcome {
 /** "10 min 03 s", "42 s", "1 h 02 min"; empty if the duration is unknown. */
 export function formatDuration(seconds: number | null | undefined): string {
   if (seconds == null || !Number.isFinite(seconds) || seconds < 0) return "";
-  const s = Math.floor(seconds);
-  if (s < 60) return `${s} s`;
-  const pad = (n: number): string => String(n).padStart(2, "0");
-  if (s < 3600) return `${Math.floor(s / 60)} min ${pad(s % 60)} s`;
-  return `${Math.floor(s / 3600)} h ${pad(Math.floor((s % 3600) / 60))} min`;
+  return fmtElapsed(seconds, { live: true });
 }
 
 /** Duration of a job: elapsed since start if it runs, otherwise total. */

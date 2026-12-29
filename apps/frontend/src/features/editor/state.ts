@@ -3,6 +3,7 @@
 import type { SessionManager } from "../auth/session";
 import { readLocal } from "../../platform/browser-storage";
 import type { HttpClient } from "../../platform/http/client";
+import type { DialogChoice } from "../../utils/dialogs";
 import { computed, markRaw, ref, shallowRef } from "vue";
 import type { Ref } from "vue";
 import type * as M from "monaco-editor";
@@ -31,12 +32,6 @@ export interface User {
   [key: string]: unknown;
 }
 
-export interface Choice {
-  id: string;
-  label: string;
-  tone: string;
-}
-
 /** Context provided by the root component: getters read at call time. */
 export interface EditorContext {
   session?: SessionManager;
@@ -45,7 +40,7 @@ export interface EditorContext {
   http: HttpClient;
   openConfirm(title: string, text: string, danger?: boolean, ok?: string, cancel?: string): Promise<boolean>;
   openPrompt(title: string, value: string, hint?: string): Promise<string | null | undefined>;
-  openChoice?: (title: string, text: string, choices: Choice[]) => Promise<string | null | undefined>;
+  openChoice?: (title: string, text: string, choices: DialogChoice[]) => Promise<string | null | undefined>;
   insertIntoChat?: (text: string) => void;
   attachFileToChat?: (path: string) => unknown;
   handleSessionExpired?: () => unknown;

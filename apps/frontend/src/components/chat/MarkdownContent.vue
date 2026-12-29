@@ -15,12 +15,7 @@ import {
 } from "../../features/chat/render/enrichment";
 import { listBlocks } from "../../features/chat/render/stream-blocks";
 import { markdownEngine } from "../../features/chat/render/instance";
-import type { BlockDisplay, StreamHolder } from "../../features/chat/render/stream-holder";
-
-export interface RenderedBlock {
-  i: number;
-  html: string;
-}
+import type { BlockDisplay, RenderedBlock, StreamHolder } from "../../features/chat/render/stream-holder";
 
 export interface MessageMarkdown {
   role?: string;

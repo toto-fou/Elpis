@@ -19,33 +19,19 @@ const RENAME_KEY = "F2";
 </script>
 
 <template>
-  <button
-    type="button"
-    role="menuitem"
-    :class="MENU_ITEM"
-    data-conv-action="renommer"
-    @click="emit('action', 'renommer')"
-  >
+  <button v-bind="MENU_ITEM" data-conv-action="renommer" @click="emit('action', 'renommer')">
     <i class="ph ph-pencil-simple text-slate-500" aria-hidden="true"></i>
     {{ t("chat:page.chat_menu.rename") }}
     <kbd :class="SHORTCUT">{{ RENAME_KEY }}</kbd>
   </button>
-  <button
-    type="button"
-    role="menuitem"
-    :class="MENU_ITEM"
-    data-conv-action="rechercher"
-    @click="emit('action', 'rechercher')"
-  >
+  <button v-bind="MENU_ITEM" data-conv-action="rechercher" @click="emit('action', 'rechercher')">
     <i class="ph ph-magnifying-glass text-slate-500" aria-hidden="true"></i>
     {{ t("chat:page.chat_menu.search") }}
   </button>
   <button
-    type="button"
-    role="menuitem"
+    v-bind="MENU_ITEM"
     aria-haspopup="true"
     :aria-expanded="exportOpen ? 'true' : 'false'"
-    :class="MENU_ITEM"
     data-conv-action="exporter"
     @click.stop="exportOpen = !exportOpen"
   >
@@ -65,9 +51,7 @@ const RENAME_KEY = "F2";
     <button
       v-for="f in EXPORT_FORMATS"
       :key="f.id"
-      type="button"
-      role="menuitem"
-      :class="MENU_ITEM"
+      v-bind="MENU_ITEM"
       :data-conv-export="f.id"
       @click="emit('action', `exporter:${f.id}`)"
     >
@@ -76,20 +60,13 @@ const RENAME_KEY = "F2";
   </div>
   <MoveMenu v-if="p" :chat-id="chatId" :projects="p" :menu-open="open" @action="emit('action', $event)" />
   <div class="h-px bg-slate-100 my-1 mx-2" role="separator"></div>
-  <button
-    type="button"
-    role="menuitem"
-    :class="MENU_ITEM"
-    data-conv-action="archiver"
-    @click="emit('action', 'archiver')"
-  >
+  <button v-bind="MENU_ITEM" data-conv-action="archiver" @click="emit('action', 'archiver')">
     <i class="ph ph-archive text-slate-500" aria-hidden="true"></i> {{ t("chat:page.chat_menu.archive") }}
   </button>
   <div class="h-px bg-slate-100 my-1 mx-2" role="separator"></div>
   <button
-    type="button"
-    role="menuitem"
-    :class="[MENU_ITEM, 'text-red-600 hover:bg-red-50 focus:bg-red-50']"
+    v-bind="MENU_ITEM"
+    class="text-red-600 hover:bg-red-50 focus:bg-red-50"
     data-conv-action="supprimer"
     @click="emit('action', 'supprimer')"
   >

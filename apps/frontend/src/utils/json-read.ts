@@ -15,6 +15,9 @@ export const asArray = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 /** The object elements of an array. */
 export const asObjectArray = (v: unknown): JsonObject[] => asArray(v).filter(isObject);
 
+/** The string elements of an array. */
+export const asStringArray = (v: unknown): string[] => asArray(v).filter((x) => typeof x === "string");
+
 export const asString = (v: unknown, fallback = ""): string => (typeof v === "string" ? v : fallback);
 
 export const asNumber = (v: unknown, fallback = 0): number =>

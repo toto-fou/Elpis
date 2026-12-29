@@ -3,6 +3,7 @@
 <script setup lang="ts">
 import MemoryActions from "../MemoryActions.vue";
 import MemoryEntries from "../MemoryEntries.vue";
+import SwitchRow from "../SwitchRow.vue";
 import TabHelp from "../TabHelp.vue";
 import { useSettingsDomain } from "../../../features/settings/domain";
 import { t } from "../../../platform/i18n";
@@ -20,24 +21,14 @@ const settings = useSettingsDomain();
     </div>
 
     <div class="bg-slate-50 rounded-xl">
-      <label class="set-row cursor-pointer hover:bg-white/60 transition-colors rounded-xl">
-        <i class="ph ph-notebook text-slate-400 text-lg w-5"></i>
-        <div class="flex-1 min-w-0">
-          <div class="text-sm text-slate-800">{{ t("settings:memory.enable") }}</div>
-          <div class="text-xs text-slate-500">
-            {{ t("settings:memory.enable_help") }}
-          </div>
-        </div>
-        <div class="relative inline-flex items-center shrink-0">
-          <input
-            v-model="settings.settings.memory_enabled"
-            type="checkbox"
-            class="sr-only peer"
-            @change="settings.persistMemoryEnabled()"
-          />
-          <div class="set-switch-track peer-checked:bg-blue-600 peer-checked:border-blue-600"></div>
-        </div>
-      </label>
+      <SwitchRow
+        v-model="settings.settings.memory_enabled"
+        class="rounded-xl"
+        icon="ph-notebook"
+        :label="t('settings:memory.enable')"
+        :help="t('settings:memory.enable_help')"
+        @change="settings.persistMemoryEnabled()"
+      />
     </div>
 
     <div v-if="settings.userMemoryLoading && !settings.userMemory" class="text-center py-8 text-slate-400">

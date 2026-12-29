@@ -29,6 +29,7 @@ import { serverNowSeconds } from "../../platform/clock";
 import { httpsUrl } from "../auth/sso";
 import { focusKeeper as creerGardeFocus, trapTab } from "../../utils/focus";
 import { copyText } from "../../utils/dom";
+import { foldText } from "../../utils/pure-utils";
 import { failureMessage } from "../../platform/http/result";
 import type { ApiResult } from "../../platform/http/result";
 import { whileBusy } from "./failure";
@@ -176,10 +177,7 @@ const ID_MAX = 31;
 
 /** Identifier derived from a label: without accents, in lowercase, each run of other characters becomes a dash. */
 function idOf(label: string): string {
-  return label
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/gu, "")
-    .toLowerCase()
+  return foldText(label)
     .replace(/[^a-z0-9]+/gu, "-")
     .replace(/^-+/u, "")
     .slice(0, ID_MAX)

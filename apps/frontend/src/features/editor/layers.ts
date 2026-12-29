@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/editor/layers.ts — DOM access of the skin-linked editor: widths, menus kept in their frame, active element, explorer overlaid on the code. */
+/** apps/frontend/src/features/editor/layers.ts — DOM access of the skin-linked editor: widths, menus kept in their frame, explorer overlaid on the code. */
 
 /** Tracks the element's width; the returned function stops tracking. */
 export function trackWidth(el: Element, callback: (width: number) => void): () => void {
@@ -34,10 +34,6 @@ export function keepInFrame(menu: HTMLElement | null): void {
         ? c.right - margin - m.right
         : 0;
   if (offset) menu.style.translate = `${Math.round(offset)}px`;
-}
-
-export function activeElement(): Element | null {
-  return document.activeElement;
 }
 
 /** True when the explorer is overlaid on the code (narrow window). */

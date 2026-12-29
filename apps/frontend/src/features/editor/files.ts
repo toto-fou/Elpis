@@ -14,9 +14,9 @@ import { downloadLink, startDownload } from "./download";
 import { captureSession } from "../auth/session-guard";
 import type { SessionManager } from "../auth/session";
 import type { HttpClient } from "../../platform/http/client";
-import { failureMessage } from "../../platform/http/result";
+import { failureMessage, reportFailure } from "../../platform/http/result";
 import type { ApiResult } from "../../platform/http/result";
-import { reportFailure, withAdvice } from "./failure";
+import { withAdvice } from "./failure";
 import {
   foldersSchema,
   snapshotEventSchema,
@@ -27,7 +27,7 @@ import {
   replaceSchema,
 } from "./sandbox-schemas";
 import type { SnapshotEvent, SandboxSnapshot, TreeNode } from "./sandbox-schemas";
-import type { Choice } from "./state";
+import type { DialogChoice } from "../../utils/dialogs";
 
 type Toast = (message: string, type?: string) => void;
 
@@ -37,7 +37,7 @@ interface FilesContext {
   http: HttpClient;
   openConfirm(title: string, text: string, danger?: boolean, ok?: string, cancel?: string): Promise<boolean>;
   openPrompt(title: string, value: string, hint?: string): Promise<string | null | undefined>;
-  openChoice?: (title: string, text: string, choices: Choice[]) => Promise<string | null | undefined>;
+  openChoice?: (title: string, text: string, choices: DialogChoice[]) => Promise<string | null | undefined>;
 }
 
 interface EditorMonaco {

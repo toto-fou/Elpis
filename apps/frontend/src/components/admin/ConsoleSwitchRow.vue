@@ -6,11 +6,11 @@ import ConsoleSwitch from "./ConsoleSwitch.vue";
 
 defineOptions({ inheritAttrs: false });
 const active = defineModel<boolean>();
-defineProps<{ id: string; label: string; hint: string }>();
+defineProps<{ id: string; label: string; hint?: string; bare?: boolean }>();
 </script>
 
 <template>
-  <ConsoleRow :label="label" :hint="hint" :for="id">
+  <ConsoleRow :label="label" :hint="hint" :for="id" :bare="bare">
     <ConsoleSwitch :id="id" v-model="active" v-bind="$attrs" />
   </ConsoleRow>
 </template>

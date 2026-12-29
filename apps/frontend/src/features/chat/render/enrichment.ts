@@ -7,7 +7,7 @@ import { ensureVendor } from "../../../platform/vendor.ts";
 import { reducedMotion } from "../../../utils/dom.ts";
 import { skinCard } from "./skin-card.ts";
 import { scheduleHighlighting } from "./highlighting.ts";
-import { ElpisCharts } from "./charts.ts";
+import { darkSurface, ElpisCharts } from "./charts.ts";
 import type { RawOption } from "./chart-option.ts";
 import { actOnWrapper, createCopyButton } from "./code-blocks.ts";
 import { openDiagramZoom } from "./diagram-zoom.ts";
@@ -52,17 +52,9 @@ export function configureEnrichment(dep: Partial<EnrichmentDeps>): void {
   deps = { ...deps, ...dep };
 }
 
-function cleanSvg(raw: unknown): string | null {
+/** Sanitised SVG, or null (the code is then shown, never uncleaned SVG). */
+export function purifySvg(raw: unknown): string | null {
   return sanitizeSvg(raw, DOMPurify as unknown as PurifySvg);
-}
-
-function darkSurface(): boolean {
-  try {
-    return document.body.classList.contains("elpis-dark-surface");
-  } catch (err) {
-    log.debug("[chat] theme probe failed", err);
-    return false;
-  }
 }
 
 function themeMermaid(): string {
@@ -327,9 +319,9 @@ function attachZoom(target: Element, card: Element, safe: string): void {
   if (!svgEl) return;
   normalizeMermaidSvg(svgEl);
   svgEl.style.cursor = "zoom-in";
-  svgEl.addEventListener("click", () => openDiagramZoom(safe, cleanSvg));
+  svgEl.addEventListener("click", () => openDiagramZoom(safe, purifySvg));
   const zoomBtn = card.querySelector<HTMLElement>('[data-act="zoom"]');
-  if (zoomBtn) zoomBtn.onclick = () => openDiagramZoom(safe, cleanSvg);
+  if (zoomBtn) zoomBtn.onclick = () => openDiagramZoom(safe, purifySvg);
 }
 
 function fallbackCodeBlock(pre: HTMLElement, rawText: string, label: string): void {
@@ -419,7 +411,7 @@ function mermaidBlock(pre: HTMLElement, rawText: string): void {
     initMermaid(m);
     m.render(mid, rawText.trim()).then(
       ({ svg }) => {
-        const safe = cleanSvg(svg) || "";
+        const safe = purifySvg(svg) || "";
         renderDiv.innerHTML = safe;
         attachZoom(renderDiv, hdr, safe);
       },
@@ -431,7 +423,7 @@ function mermaidBlock(pre: HTMLElement, rawText: string): void {
 }
 
 function svgBlock(pre: HTMLElement, rawText: string): void {
-  const safeSvg = cleanSvg(rawText);
+  const safeSvg = purifySvg(rawText);
   if (!safeSvg) {
     fallbackCodeBlock(pre, rawText, t("chat:render.svg_invalid"));
     return;
@@ -581,7 +573,7 @@ export function rethemeVisuals(): void {
       if (!src) return;
       m.render("mermaid_" + ++mermaidCounter, src).then(
         ({ svg }) => {
-          const safe = cleanSvg(svg) || "";
+          const safe = purifySvg(svg) || "";
           if (!safe) return;
           target.innerHTML = safe;
           attachZoom(target, wrap, safe);

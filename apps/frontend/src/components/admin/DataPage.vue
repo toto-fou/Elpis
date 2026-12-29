@@ -7,6 +7,7 @@ import { formatNumber } from "../../platform/format";
 import { t } from "../../platform/i18n";
 import ConsoleCardHead from "./ConsoleCardHead.vue";
 import ConsoleRow from "./ConsoleRow.vue";
+import ConsoleTextRow from "./ConsoleTextRow.vue";
 
 const adm = useAdminDomain();
 const rowsOf = (tables: Record<string, { source?: number }>): number =>
@@ -17,36 +18,32 @@ const rowsOf = (tables: Record<string, { source?: number }>): number =>
   <div v-if="adm.adminTab === 'data'" class="animate-[fadeIn_0.2s]">
     <div class="space-y-6 min-w-0">
       <section v-if="adm.adminTab === 'data'" id="db-state" class="adm-card scroll-mt-32">
-        <header class="adm-card__head">
-          <i class="ph ph-database adm-card__icon" aria-hidden="true"></i>
-          <div>
-            <h3 class="adm-card__title">{{ t("admin:data.state.title") }}</h3>
-          </div>
+        <ConsoleCardHead icon="ph-database" :title="t('admin:data.state.title')">
           <span
             v-if="adm.dbState && adm.dbState.env && adm.dbState.env.length"
             class="ml-auto text-[11px] font-semibold px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200"
             :title="t('admin:data.env_title', { names: adm.dbState.env.join(', ') })"
             >{{ t("admin:data.state.environment") }}</span
           >
-        </header>
+        </ConsoleCardHead>
         <div v-if="adm.dbState && adm.dbState.active" class="adm-rows">
           <div v-if="adm.dbState.active.error" class="px-5 py-3 text-sm text-red-700">
             ✗ {{ adm.dbState.active.error }}
           </div>
           <template v-else>
-            <ConsoleRow bare :label="t('admin:data.state.engine')">
+            <ConsoleRow :label="t('admin:data.state.engine')">
               <span class="font-mono text-xs">{{ adm.dbState.active.backend }}</span>
             </ConsoleRow>
-            <ConsoleRow bare :label="t('admin:data.state.version')">
+            <ConsoleRow :label="t('admin:data.state.version')">
               <span class="font-mono text-xs">{{ adm.dbState.active.version || "—" }}</span>
             </ConsoleRow>
-            <ConsoleRow bare :label="t('admin:data.state.location')">
+            <ConsoleRow :label="t('admin:data.state.location')">
               <span class="font-mono text-xs break-all">{{ adm.dbState.active.location || "—" }}</span>
             </ConsoleRow>
-            <ConsoleRow bare :label="t('admin:data.state.size')">
+            <ConsoleRow :label="t('admin:data.state.size')">
               <span class="font-mono text-xs">{{ adm.fmtBytes(adm.dbState.active.size_bytes) }}</span>
             </ConsoleRow>
-            <ConsoleRow bare :label="t('admin:data.state.schema')">
+            <ConsoleRow :label="t('admin:data.state.schema')">
               <span class="font-mono text-xs" :title="adm.dbState.active.last_migration || ''">{{
                 t("admin:data.migrations", {
                   count: adm.dbState.active.migrations ?? 0,
@@ -54,7 +51,7 @@ const rowsOf = (tables: Record<string, { source?: number }>): number =>
                 })
               }}</span>
             </ConsoleRow>
-            <ConsoleRow v-if="adm.dbState.active.pool" bare :label="t('admin:data.state.pool')">
+            <ConsoleRow v-if="adm.dbState.active.pool" :label="t('admin:data.state.pool')">
               <span class="font-mono text-xs"
                 >{{ adm.dbState.active.pool.in_use }} / {{ adm.dbState.active.pool.max }}</span
               >
@@ -67,10 +64,10 @@ const rowsOf = (tables: Record<string, { source?: number }>): number =>
       <section v-if="adm.adminTab === 'data'" id="db-connection" class="adm-card scroll-mt-32">
         <ConsoleCardHead icon="ph-plugs-connected" :title="t('admin:data.connection.title')" />
         <div class="adm-rows">
-          <ConsoleRow bare :label="t('admin:data.state.engine')">
+          <ConsoleRow :label="t('admin:data.state.engine')">
             <span class="text-sm">{{ t("admin:data.connection.postgresql") }}</span>
           </ConsoleRow>
-          <ConsoleRow bare :label="t('admin:data.connection.host')" for="db-host">
+          <ConsoleRow :label="t('admin:data.connection.host')" for="db-host">
             <div class="flex items-center gap-2">
               <input
                 id="db-host"
@@ -89,45 +86,42 @@ const rowsOf = (tables: Record<string, { source?: number }>): number =>
               />
             </div>
           </ConsoleRow>
-          <ConsoleRow bare :label="t('admin:data.connection.database')" for="db-name">
-            <input
-              id="db-name"
-              v-model="adm.dbForm.name"
-              :placeholder="t('admin:data.connection.database_placeholder')"
-              class="set-input font-mono text-xs"
-            />
-          </ConsoleRow>
-          <ConsoleRow bare :label="t('admin:data.connection.user')" for="db-user">
-            <input
-              id="db-user"
-              v-model="adm.dbForm.user"
-              :placeholder="t('admin:data.connection.database_placeholder')"
-              autocomplete="off"
-              class="set-input font-mono text-xs"
-            />
-          </ConsoleRow>
-          <ConsoleRow bare :label="t('admin:data.connection.password')" for="db-password">
-            <input
-              id="db-password"
-              v-model="adm.dbForm.password"
-              type="password"
-              autocomplete="new-password"
-              :placeholder="
-                adm.dbState && adm.dbState.saved && adm.dbState.saved.password_present
-                  ? t('admin:data.unchanged')
-                  : ''
-              "
-              class="set-input font-mono text-xs"
-            />
-          </ConsoleRow>
-          <ConsoleRow bare :label="t('admin:data.connection.tls')" for="db-tls">
+          <ConsoleTextRow
+            id="db-name"
+            v-model="adm.dbForm.name"
+            :label="t('admin:data.connection.database')"
+            :placeholder="t('admin:data.connection.database_placeholder')"
+            class="set-input font-mono text-xs"
+          />
+          <ConsoleTextRow
+            id="db-user"
+            v-model="adm.dbForm.user"
+            :label="t('admin:data.connection.user')"
+            :placeholder="t('admin:data.connection.database_placeholder')"
+            autocomplete="off"
+            class="set-input font-mono text-xs"
+          />
+          <ConsoleTextRow
+            id="db-password"
+            v-model="adm.dbForm.password"
+            :label="t('admin:data.connection.password')"
+            type="password"
+            autocomplete="new-password"
+            :placeholder="
+              adm.dbState && adm.dbState.saved && adm.dbState.saved.password_present
+                ? t('admin:data.unchanged')
+                : ''
+            "
+            class="set-input font-mono text-xs"
+          />
+          <ConsoleRow :label="t('admin:data.connection.tls')" for="db-tls">
             <select id="db-tls" v-model="adm.dbForm.tls" class="set-select w-auto min-w-[10rem]">
               <option value="off">{{ t("admin:data.connection.tls_off") }}</option>
               <option value="require">{{ t("admin:data.connection.tls_require") }}</option>
               <option value="verify">{{ t("admin:data.connection.tls_verify") }}</option>
             </select>
           </ConsoleRow>
-          <ConsoleRow bare :label="t('admin:data.connection.actions')" class="adm-row--top">
+          <ConsoleRow :label="t('admin:data.connection.actions')" class="adm-row--top">
             <div>
               <div class="flex items-center gap-2 flex-wrap">
                 <button
@@ -196,7 +190,7 @@ const rowsOf = (tables: Record<string, { source?: number }>): number =>
       <section v-if="adm.adminTab === 'data'" id="db-transfer" class="adm-card scroll-mt-32">
         <ConsoleCardHead icon="ph-arrows-left-right" :title="t('admin:data.migrate.title')" />
         <div class="adm-rows">
-          <ConsoleRow bare :label="t('admin:data.migrate.to_server')" class="adm-row--top">
+          <ConsoleRow :label="t('admin:data.migrate.to_server')" class="adm-row--top">
             <div>
               <div class="flex items-center gap-2 flex-wrap">
                 <button
@@ -273,7 +267,6 @@ const rowsOf = (tables: Record<string, { source?: number }>): number =>
               adm.dbState.active.backend &&
               adm.dbState.active.backend !== 'sqlite'
             "
-            bare
             :label="t('admin:data.migrate.back')"
           >
             <button
@@ -289,7 +282,6 @@ const rowsOf = (tables: Record<string, { source?: number }>): number =>
           </ConsoleRow>
           <ConsoleRow
             v-if="adm.dbJob.state && adm.dbJob.state !== 'idle'"
-            bare
             :label="t('admin:data.migrate.task')"
             aria-live="polite"
           >
@@ -321,13 +313,11 @@ const rowsOf = (tables: Record<string, { source?: number }>): number =>
           </div>
         </header>
         <div class="adm-rows">
-          <div class="adm-row">
-            <div>
-              <label class="adm-row__label" for="restore-scope" :title="t('admin:data.restore.hint')">{{
-                t("admin:data.restore.label")
-              }}</label>
-              <span class="sr-only">{{ t("admin:data.restore.hint") }}</span>
-            </div>
+          <ConsoleRow
+            :label="t('admin:data.restore.label')"
+            :hint="t('admin:data.restore.hint')"
+            for="restore-scope"
+          >
             <div class="flex flex-wrap items-center gap-2">
               <select id="restore-scope" v-model="adm.restoreScope" class="set-select w-48">
                 <option value="full">{{ t("admin:data.restore.scope_full") }}</option>
@@ -342,7 +332,7 @@ const rowsOf = (tables: Record<string, { source?: number }>): number =>
                 <i class="ph ph-upload-simple" aria-hidden="true"></i> {{ t("admin:data.restore.action") }}
               </button>
             </div>
-          </div>
+          </ConsoleRow>
         </div>
 
         <input

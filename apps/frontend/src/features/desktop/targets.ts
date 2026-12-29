@@ -4,8 +4,7 @@ import { activeDesktopTargetResponseSchema, desktopTargetsResponseSchema } from 
 import { ref } from "vue";
 
 import type { HttpClient } from "../../platform/http/client";
-import { failureMessage } from "../../platform/http/result";
-import type { ApiResult } from "../../platform/http/result";
+import { reportFailure } from "../../platform/http/result";
 import { t } from "../../platform/i18n";
 
 type DesktopTarget = (typeof desktopTargetsResponseSchema)["_output"]["targets"][number];
@@ -18,16 +17,11 @@ export function createDesktopTargets(http: HttpClient, showToast: (message: stri
   let confirmedTarget = "";
   let activeLoaded = false;
 
-  function report(r: ApiResult<unknown>, fallback: string): void {
-    const message = failureMessage(r, fallback);
-    if (message) showToast(message, "error");
-  }
-
   /** Loads the machines while the list is empty, and the active machine until it is read once. */
   async function ensureDesktopTargets(): Promise<void> {
     if (!desktopTargets.value.length) {
       const r = await http.request("/api/desktop/targets", {}, { schema: desktopTargetsResponseSchema });
-      if (r.type !== "ok") return report(r, t("settings:mcp.panel.targets_failed"));
+      if (r.type !== "ok") return reportFailure(showToast, r, t("settings:mcp.panel.targets_failed"));
       desktopTargets.value = r.value.targets;
     }
     if (activeLoaded) return;
@@ -36,7 +30,7 @@ export function createDesktopTargets(http: HttpClient, showToast: (message: stri
       {},
       { schema: activeDesktopTargetResponseSchema },
     );
-    if (r.type !== "ok") return report(r, t("settings:mcp.panel.targets_failed"));
+    if (r.type !== "ok") return reportFailure(showToast, r, t("settings:mcp.panel.targets_failed"));
     activeLoaded = true;
     confirmedTarget = r.value.target ?? "";
     desktopActiveTarget.value = confirmedTarget;
@@ -52,7 +46,7 @@ export function createDesktopTargets(http: HttpClient, showToast: (message: stri
     );
     if (r.type !== "ok") {
       desktopActiveTarget.value = confirmedTarget;
-      return report(r, t("settings:mcp.panel.target_change_failed"));
+      return reportFailure(showToast, r, t("settings:mcp.panel.target_change_failed"));
     }
     confirmedTarget = name;
     showToast(

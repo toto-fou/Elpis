@@ -3,8 +3,8 @@
 import { ref } from "vue";
 import { z } from "zod";
 
-import { fmtTokenCount, tokenBreakdown } from "../../utils/pure-utils.ts";
-import type { TokenDetail } from "../../utils/pure-utils.ts";
+import { fmtTokenCount, rowBreakdown } from "../../utils/pure-utils.ts";
+import type { TokenRow } from "../../utils/pure-utils.ts";
 import { downloadBlob } from "./export.ts";
 import type { HttpClient } from "../../platform/http/client";
 import { formatNumber, formatTime } from "../../platform/format";
@@ -21,15 +21,6 @@ interface RunDetailsState {
   data: RunTimeline | null;
   open: Record<number, boolean>;
   exportError?: string;
-}
-
-interface TokenRow {
-  input_tokens?: unknown;
-  output_tokens?: unknown;
-  cache_read_tokens?: unknown;
-  thinking_tokens?: unknown;
-  tool_tokens?: unknown;
-  cache_creation_tokens?: unknown;
 }
 
 interface RunEvent extends TokenRow {
@@ -112,25 +103,15 @@ export function runEventLabel(ev: RunEvent | null | undefined): string {
   return "";
 }
 
-function breakdownOf(r: TokenRow | null | undefined): TokenDetail {
-  return tokenBreakdown(
-    r?.input_tokens,
-    r?.output_tokens,
-    r?.cache_read_tokens,
-    r?.thinking_tokens,
-    r?.tool_tokens,
-  );
-}
-
 export function runInput(r: TokenRow | null | undefined): string {
-  const b = breakdownOf(r);
+  const b = rowBreakdown(r);
   return b.cache
     ? t("chat:modals.run_events.input_cache", { tokens: fmtTokenCount(b.input), pct: b.cache_pct })
     : fmtTokenCount(b.input);
 }
 
 export function runOutput(r: TokenRow | null | undefined): string {
-  const b = breakdownOf(r);
+  const b = rowBreakdown(r);
   return b.thinking
     ? t("chat:modals.run_events.output_thinking", {
         tokens: fmtTokenCount(b.output),
@@ -141,7 +122,7 @@ export function runOutput(r: TokenRow | null | undefined): string {
 
 /** Exact counts, for the tile tooltip. */
 export function runTokensTitle(r: TokenRow | null | undefined): string {
-  const b = breakdownOf(r);
+  const b = rowBreakdown(r);
   const n = (x: number): string => formatNumber(x);
   const entry = { input: n(b.input), cache: n(b.cache), fresh: n(b.input_new) };
   const lines = [

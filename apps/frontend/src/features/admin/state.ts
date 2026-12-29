@@ -12,6 +12,7 @@ import type {
 } from "@elpis/contracts";
 
 import type { HttpClient } from "../../platform/http/client";
+import { isObject } from "../../utils/json-read";
 import type { ConfigAdmin } from "./config";
 import type { NavAdmin } from "./registry";
 import { defaultRoutinesSettings } from "./routines";
@@ -200,8 +201,6 @@ export function createAdminState(vue: VueApi) {
 }
 
 // ── Dotted paths ─────────────────────────────────────────────────────────
-type TreeNode = Record<string, unknown>;
-const isNode = (v: unknown): v is TreeNode => typeof v === "object" && v !== null && !Array.isArray(v);
 
 /** Leaves of a JSON object: an object unfolds, everything else (array, scalar, null) is a leaf. */
 export function flatten(
@@ -209,7 +208,7 @@ export function flatten(
   prefix = "",
   output: Record<string, unknown> = {},
 ): Record<string, unknown> {
-  if (isNode(obj)) {
+  if (isObject(obj)) {
     for (const k of Object.keys(obj)) flatten(obj[k], prefix ? prefix + "." + k : k, output);
   } else if (prefix) {
     output[prefix] = obj;
@@ -241,7 +240,7 @@ export function diffLeaves(before: unknown, after: unknown): ChangedLeaf[] {
 export function readPath(obj: unknown, path: string): { found: boolean; value: unknown } {
   let cur: unknown = obj;
   for (const k of String(path).split(".")) {
-    if (!isNode(cur) || !(k in cur)) return { found: false, value: undefined };
+    if (!isObject(cur) || !(k in cur)) return { found: false, value: undefined };
     cur = cur[k];
   }
   return { found: true, value: cur };
@@ -249,11 +248,11 @@ export function readPath(obj: unknown, path: string): { found: boolean; value: u
 
 export function writePath(obj: unknown, path: string, value: unknown): void {
   const parts = String(path).split(".");
-  let cur = obj as TreeNode;
+  let cur = obj as Record<string, unknown>;
   for (const k of parts.slice(0, -1)) {
     const next = cur[k];
-    if (!isNode(next)) cur[k] = {};
-    cur = cur[k] as TreeNode;
+    if (!isObject(next)) cur[k] = {};
+    cur = cur[k] as Record<string, unknown>;
   }
   const last = parts[parts.length - 1] ?? "";
   if (value === undefined) delete cur[last];

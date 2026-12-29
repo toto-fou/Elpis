@@ -6,9 +6,11 @@ import { computed, nextTick, reactive, ref } from "vue";
 import type { ComputedRef, Ref } from "vue";
 
 import type { HttpClient } from "../../platform/http/client";
-import { reportFailure, withAdvice } from "./failure";
+import { reportFailure } from "../../platform/http/result";
+import { withAdvice } from "./failure";
 import { checkSchema } from "./sandbox-schemas";
 import type { Stale } from "./sandbox-schemas";
+import { setIn } from "./state";
 
 const reloadFailedMessage = (): string => withAdvice(t("editor:tabs.reload_failed"));
 
@@ -143,13 +145,6 @@ export function setupEditorDisk<Model extends TextModel>(
   let pollTimer: ReturnType<typeof setInterval> | null = null;
   let soonTimer: ReturnType<typeof setTimeout> | null = null;
 
-  function _mapSet<T>(target: Ref<Record<string, T>>, path: string, value: T | null): void {
-    const next = { ...target.value };
-    if (value == null) delete next[path];
-    else next[path] = value;
-    target.value = next;
-  }
-
   function _setBaseMtime(path: string, mtime: unknown): void {
     if (!path) return;
     if (typeof mtime === "number" && Number.isFinite(mtime)) fileMtimes.value[path] = mtime;
@@ -194,7 +189,7 @@ export function setupEditorDisk<Model extends TextModel>(
     if (m && refs.models.ok(path)) refs.originalFileContent[path] = m.getValue();
     _setBase(path, disk.mtime, disk.sha);
     _setFormat(path, disk);
-    _mapSet(diskConflicts, path, null);
+    setIn(diskConflicts, path, null);
   }
 
   async function _checkExternalMods(): Promise<void> {
@@ -272,7 +267,7 @@ export function setupEditorDisk<Model extends TextModel>(
     if (item.missing || item.not_file) {
       // Modified tab: banner (Save will recreate it); clean tab: closed.
       if (r.isModified(item.path)) {
-        _mapSet(diskConflicts, item.path, { mtime: null, missing: true });
+        setIn(diskConflicts, item.path, { mtime: null, missing: true });
       } else {
         void r.closeTab(item.path, null, true);
         if (closed) closed.push(name);
@@ -298,7 +293,7 @@ export function setupEditorDisk<Model extends TextModel>(
     if (mode !== "monaco") return;
     // Modified tab or large file: banner; clean tab: silent reload.
     if (r.isModified(item.path) || (item.size ?? 0) > LARGE_FILE) {
-      _mapSet(diskConflicts, item.path, { mtime: item.new_mtime, missing: false });
+      setIn(diskConflicts, item.path, { mtime: item.new_mtime, missing: false });
     } else {
       void _reloadFromDisk(item.path, { quiet: true });
     }
@@ -322,7 +317,7 @@ export function setupEditorDisk<Model extends TextModel>(
       const read = await r.readText(reply.value);
       if (read.binary || !refs.models.ok(path) || r.streamActive(path)) return false;
       if (o.quiet && !wasModified && r.isModified(path)) {
-        _mapSet(diskConflicts, path, { mtime: mt, missing: false });
+        setIn(diskConflicts, path, { mtime: mt, missing: false });
         if (mt != null) _handledDiskMtime[path] = sha || mt;
         return false;
       }
@@ -405,7 +400,7 @@ export function setupEditorDisk<Model extends TextModel>(
   }
   function conflictDismiss(path?: string | null): void {
     const p = path || activeTabPath.value;
-    if (p) _mapSet(diskConflicts, p, null);
+    if (p) setIn(diskConflicts, p, null);
   }
 
   function stashRestore(path?: string | null): void {
@@ -414,14 +409,14 @@ export function setupEditorDisk<Model extends TextModel>(
     const copy = assistantStash.value[p];
     const model = refs.models.table[p];
     if (!copy || !model || !refs.models.ok(p)) {
-      _mapSet(assistantStash, p, null);
+      setIn(assistantStash, p, null);
       return;
     }
     if (r.minimalEdit(model, model.getValue(), copy.content) === false) {
       showToast(withAdvice(t("editor:history.restore_failed")), "error");
       return;
     }
-    _mapSet(assistantStash, p, null);
+    setIn(assistantStash, p, null);
     if (activeTabPath.value === p) isEditorDirty.value = r.isModified(p);
     if (isDiffView.value && activeTabPath.value === p) isDiffView.value = false;
     r.refreshModified();
@@ -435,7 +430,7 @@ export function setupEditorDisk<Model extends TextModel>(
   }
   function stashDismiss(path?: string | null): void {
     const p = path || activeTabPath.value;
-    if (p) _mapSet(assistantStash, p, null);
+    if (p) setIn(assistantStash, p, null);
     if (isDiffView.value && refs.diffBase.value === "stash") isDiffView.value = false;
   }
 

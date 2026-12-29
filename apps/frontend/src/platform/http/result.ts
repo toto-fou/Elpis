@@ -129,3 +129,14 @@ export function failureMessage(
       return opts.unconfirmed ?? fallback;
   }
 }
+
+/** Error toast of a failed outcome; none when `failureMessage` has nothing to add. */
+export function reportFailure(
+  showToast: (message: string, type?: string) => void,
+  r: ApiResult<unknown>,
+  fallback: string,
+  opts?: MessageOptions,
+): void {
+  const message = failureMessage(r, fallback, opts);
+  if (message !== null) showToast(message, "error");
+}

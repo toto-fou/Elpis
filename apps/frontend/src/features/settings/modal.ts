@@ -4,7 +4,7 @@ import { schemaReponseAvatar } from "@elpis/contracts";
 import { shallowRef } from "vue";
 import type { Ref } from "vue";
 
-import { failureMessage } from "../../platform/http/result";
+import { reportFailure } from "../../platform/http/result";
 import { t } from "../../platform/i18n";
 import type { SettingsDocument } from "./document";
 import type { Persistence } from "./persistence";
@@ -158,8 +158,7 @@ export function createModal(
         passwordForm.value = { ...EMPTY_PASSWORD };
         showPasswordChange.value = false;
       } else {
-        const message = failureMessage(r, t("settings:modal.errors.password_failed"), { detail: true });
-        if (message !== null) showToast(message, "error");
+        reportFailure(showToast, r, t("settings:modal.errors.password_failed"), { detail: true });
       }
     } finally {
       persistence.passwordSaving.value = false;
@@ -198,10 +197,7 @@ export function createModal(
       if (user.value) user.value.avatar = r.value.avatar;
       return;
     }
-    const message = failureMessage(r, t("settings:modal.errors.avatar_failed"), {
-      detail: true,
-    });
-    if (message !== null) showToast(message, "error");
+    reportFailure(showToast, r, t("settings:modal.errors.avatar_failed"), { detail: true });
   }
   async function removeAvatar(): Promise<void> {
     const ok = await openConfirm(t("settings:modal.avatar_delete"), "", true);
@@ -211,8 +207,7 @@ export function createModal(
       if (user.value) user.value.avatar = "";
       return;
     }
-    const message = failureMessage(r, t("settings:modal.errors.avatar_delete_failed"));
-    if (message !== null) showToast(message, "error");
+    reportFailure(showToast, r, t("settings:modal.errors.avatar_delete_failed"));
   }
   return {
     settingsDialogEl,

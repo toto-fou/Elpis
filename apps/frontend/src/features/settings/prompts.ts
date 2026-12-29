@@ -12,13 +12,13 @@ import type { ModelePrompt, Prompt, PromptPartage, ReponseComptesLite } from "@e
 import type { Ref } from "vue";
 
 import { compareText, formatDate, formatDateTime } from "../../platform/format";
-import { failureMessage } from "../../platform/http/result";
-import type { ApiResult } from "../../platform/http/result";
+import { failureMessage, reportFailure } from "../../platform/http/result";
 import { t } from "../../platform/i18n";
 import type { TextKey } from "../../platform/i18n";
+import { copyText } from "../../utils/dom";
+import { foldText, toggleItem } from "../../utils/pure-utils";
 import { templateSummary } from "../templates/labels";
 import { readTemplate, separateLists, validShortcut } from "../templates/syntax";
-import { foldText } from "./help-render";
 import type { SettingsContext, SettingsRefs, VueApi } from "./types";
 import { log } from "../../platform/log";
 
@@ -117,34 +117,17 @@ export function createPrompts(
     promptOpen.value = { ...promptOpen.value, [id]: !promptOpen.value[id] };
   };
 
-  /** Failure message of a call, unless the session ended (already announced) or the response is stale. */
-  function failure(r: ApiResult<unknown>, fallback: string, detail = false): void {
-    const message = failureMessage(r, fallback, { detail });
-    if (message !== null) showToast(message, "error");
-  }
-
   async function loadSavedPrompts(): Promise<void> {
     const r = await http.request("/api/prompts", {}, { schema: schemaReponsePrompts });
     if (r.type === "ok") savedPromptsList.value = r.value.items;
-    else failure(r, t("settings:prompts.errors.list_unavailable"));
+    else reportFailure(showToast, r, t("settings:prompts.errors.list_unavailable"));
   }
 
-  /** Copies the prompt as is (source text, never rendered as Markdown); falls back to `execCommand` outside a secure context. */
+  /** Copies the prompt as is (source text, never rendered as Markdown). */
   async function copyPrompt(content: string): Promise<void> {
     if (!content) return;
     try {
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(content);
-      } else {
-        const ta = document.createElement("textarea");
-        ta.value = content;
-        ta.style.position = "fixed";
-        ta.style.opacity = "0";
-        document.body.appendChild(ta);
-        ta.select();
-        document.execCommand("copy");
-        document.body.removeChild(ta);
-      }
+      await copyText(content);
       showToast(t("settings:prompts.copied"));
     } catch (e) {
       showToast(t("settings:prompts.copy_failed", { message: e instanceof Error ? e.message : "" }), "error");
@@ -206,7 +189,7 @@ export function createPrompts(
     const title = await openPrompt(t("settings:prompts.save_title"), "");
     if (!title) return;
     const r = await http.request("/api/prompts", { method: "POST" }, { json: { title, content } });
-    if (r.type !== "ok") failure(r, t("settings:prompts.errors.save_failed"));
+    if (r.type !== "ok") reportFailure(showToast, r, t("settings:prompts.errors.save_failed"));
     notify("prompts:changed");
   }
 
@@ -219,7 +202,7 @@ export function createPrompts(
     );
     if (!confirmed) return;
     const r = await http.request(`/api/prompts/${id}`, { method: "DELETE" });
-    if (r.type !== "ok") failure(r, t("settings:prompts.errors.delete_failed"));
+    if (r.type !== "ok") reportFailure(showToast, r, t("settings:prompts.errors.delete_failed"));
     void loadSavedPrompts();
     notify("prompts:changed");
   }
@@ -263,7 +246,7 @@ export function createPrompts(
   async function loadPromptTemplates(): Promise<void> {
     const r = await http.request("/api/prompt-templates", {}, { schema: schemaReponseModelesPrompt });
     if (r.type === "ok") templatesList.value = r.value.items;
-    else failure(r, t("settings:prompts.errors.templates_unavailable"));
+    else reportFailure(showToast, r, t("settings:prompts.errors.templates_unavailable"));
   }
 
   const readTemplates = computed(() =>
@@ -404,10 +387,9 @@ export function createPrompts(
       await loadPromptTemplates();
       notify("templates:changed");
     } else {
-      const message = failureMessage(r, t("settings:prompts.errors.delete_refused"), {
+      reportFailure(showToast, r, t("settings:prompts.errors.delete_refused"), {
         unconfirmed: t("settings:prompts.errors.delete_unconfirmed"),
       });
-      if (message !== null) showToast(message, "error");
     }
   }
 
@@ -429,7 +411,7 @@ export function createPrompts(
   async function loadSharedPrompts(): Promise<void> {
     const r = await http.request("/api/prompts/shared", {}, { schema: schemaReponsePromptsPartages });
     if (r.type === "ok") sharedPromptsList.value = r.value.items;
-    else failure(r, t("settings:prompts.errors.shared_unavailable"));
+    else reportFailure(showToast, r, t("settings:prompts.errors.shared_unavailable"));
   }
 
   async function refreshInboxCount(): Promise<void> {
@@ -478,7 +460,7 @@ export function createPrompts(
     if (r.type === "ok") {
       void loadSharedPrompts();
       void refreshInboxCount();
-    } else failure(r, t("settings:prompts.errors.delete_share_failed"));
+    } else reportFailure(showToast, r, t("settings:prompts.errors.delete_share_failed"));
   }
 
   async function clearAllSharedPrompts(): Promise<void> {
@@ -494,14 +476,10 @@ export function createPrompts(
     if (r.type === "ok") {
       void loadSharedPrompts();
       void refreshInboxCount();
-    } else failure(r, t("settings:prompts.errors.clear_shared_failed"));
+    } else reportFailure(showToast, r, t("settings:prompts.errors.clear_shared_failed"));
   }
 
-  const toggleSharedSelect = (id: number): void => {
-    const i = sharedSelected.value.indexOf(id);
-    if (i >= 0) sharedSelected.value.splice(i, 1);
-    else sharedSelected.value.push(id);
-  };
+  const toggleSharedSelect = (id: number): void => toggleItem(sharedSelected.value, id);
 
   async function deleteSelectedSharedPrompts(): Promise<void> {
     const confirmed = await openConfirm(
@@ -520,7 +498,7 @@ export function createPrompts(
       sharedSelected.value = [];
       sharedSelectMode.value = false;
       void loadSharedPrompts();
-    } else failure(r, t("settings:prompts.errors.delete_selected_failed"));
+    } else reportFailure(showToast, r, t("settings:prompts.errors.delete_selected_failed"));
   }
 
   // ── Share window ────────────────────────────────────────────────────────
@@ -573,7 +551,7 @@ export function createPrompts(
     if (r.type === "ok") {
       allUsersLite.value = r.value.users;
       myGroups.value = r.value.my_groups;
-    } else failure(r, t("settings:prompts.errors.recipients_unavailable"));
+    } else reportFailure(showToast, r, t("settings:prompts.errors.recipients_unavailable"));
   }
 
   function toggleSelectAllUsers(): void {
@@ -597,11 +575,10 @@ export function createPrompts(
         showToast(t("settings:prompts.shared"));
         isShareModalOpen.value = false;
       } else {
-        const message = failureMessage(r, t("settings:prompts.errors.share_failed"), {
+        reportFailure(showToast, r, t("settings:prompts.errors.share_failed"), {
           detail: true,
           unconfirmed: t("settings:prompts.errors.share_unconfirmed"),
         });
-        if (message !== null) showToast(message, "error");
       }
     } finally {
       shareSending.value = false;

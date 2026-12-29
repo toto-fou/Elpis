@@ -31,7 +31,7 @@ interface OperationPlan {
   readonly adjustments: Adjustments | null;
 }
 
-const IDENTITY: Matrix = [1, 0, 0, 1, 0, 0];
+export const IDENTITY: Matrix = [1, 0, 0, 1, 0, 0];
 
 function straightenPlan(size: Dimensions, degrees: number): OperationPlan {
   const out = straightenedSize(size, degrees);

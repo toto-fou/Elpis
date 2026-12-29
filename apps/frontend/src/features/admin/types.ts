@@ -3,6 +3,7 @@
 import type * as Vue from "vue";
 import type { Ref } from "vue";
 
+import type { DialogChoice } from "../../utils/dialogs";
 import type { EventSourceLike } from "../auth/system-sse";
 
 export type VueApi = Pick<typeof Vue, "computed" | "onUnmounted" | "ref" | "watch">;
@@ -27,12 +28,6 @@ export interface LogEntry {
   category?: string;
   message?: string;
   [key: string]: unknown;
-}
-
-interface DialogChoice {
-  id: string;
-  label: string;
-  tone: string;
 }
 
 interface ApiTheme {

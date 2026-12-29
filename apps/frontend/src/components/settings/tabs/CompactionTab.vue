@@ -1,6 +1,7 @@
 <!-- SPDX-License-Identifier: MIT -->
 <!-- apps/frontend/src/components/settings/tabs/CompactionTab.vue — "compaction" tab of Settings. -->
 <script setup lang="ts">
+import SwitchRow from "../SwitchRow.vue";
 import TabHelp from "../TabHelp.vue";
 import { useSettingsDomain } from "../../../features/settings/domain";
 import { t } from "../../../platform/i18n";
@@ -18,24 +19,14 @@ const settings = useSettingsDomain();
     <TabHelp :title="t('settings:rail.compaction.label')">{{ t("settings:compaction.help") }}</TabHelp>
 
     <div class="bg-slate-50 rounded-xl">
-      <label class="set-row cursor-pointer hover:bg-white/60 transition-colors rounded-xl">
-        <i class="ph ph-arrows-in-line-horizontal text-slate-400 text-lg w-5"></i>
-        <div class="flex-1 min-w-0">
-          <div class="text-sm text-slate-800">{{ t("settings:compaction.auto") }}</div>
-          <div class="text-xs text-slate-500">
-            {{ t("settings:compaction.auto_help") }}
-          </div>
-        </div>
-        <div class="relative inline-flex items-center shrink-0">
-          <input
-            v-model="settings.settings.compression_enabled"
-            type="checkbox"
-            class="sr-only peer"
-            @change="settings.persistCompressionEnabled()"
-          />
-          <div class="set-switch-track peer-checked:bg-blue-600 peer-checked:border-blue-600"></div>
-        </div>
-      </label>
+      <SwitchRow
+        v-model="settings.settings.compression_enabled"
+        class="rounded-xl"
+        icon="ph-arrows-in-line-horizontal"
+        :label="t('settings:compaction.auto')"
+        :help="t('settings:compaction.auto_help')"
+        @change="settings.persistCompressionEnabled()"
+      />
     </div>
 
     <div v-if="settings.settings.compression_enabled" class="bg-slate-50 rounded-lg p-3.5">

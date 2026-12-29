@@ -6,7 +6,9 @@ import { computed } from "vue";
 import { useAdminDomain } from "../../features/admin/domain";
 import { formatDateTime, formatDecimals } from "../../platform/format";
 import { t } from "../../platform/i18n";
+import type { TextKey } from "../../platform/i18n";
 import ConsoleCardHead from "./ConsoleCardHead.vue";
+import ConsoleNumberRow from "./ConsoleNumberRow.vue";
 import ConsoleRow from "./ConsoleRow.vue";
 import ConsoleTextRow from "./ConsoleTextRow.vue";
 
@@ -37,6 +39,12 @@ const accounts = computed(() => {
   const mode = adm.httpsStatus?.service_accounts;
   return mode === undefined ? NO_UNITS : ACCOUNTS[mode];
 });
+
+/** Seconds and, from one minute on, about how many hours or minutes they make. */
+function durationUnit(seconds: number, key: TextKey, divisor: number, decimals: number): string {
+  const about = seconds >= 60 ? t(key, { value: formatDecimals(seconds / divisor, decimals) }) : "";
+  return `${t("admin:fields.unit_s")} ${about}`;
+}
 </script>
 
 <template>
@@ -53,21 +61,15 @@ const accounts = computed(() => {
           v-if="adm.configForm && adm.configForm.security && adm.configForm.security.password_policy"
           class="adm-rows"
         >
-          <ConsoleRow
+          <ConsoleNumberRow
+            id="sec-pwd-len"
+            v-model="adm.configForm.security.password_policy.min_length"
+            data-field="config:security.password_policy.min_length"
             :label="t('admin:security.passwords.min')"
             :hint="t('admin:security.passwords.min_help')"
-            for="sec-pwd-len"
-          >
-            <input
-              id="sec-pwd-len"
-              v-model.number="adm.configForm.security.password_policy.min_length"
-              data-field="config:security.password_policy.min_length"
-              type="number"
-              min="0"
-              max="128"
-              class="set-input adm-num"
-            />
-          </ConsoleRow>
+            min="0"
+            max="128"
+          />
 
           <ConsoleRow
             :label="t('admin:security.passwords.required')"
@@ -126,57 +128,41 @@ const accounts = computed(() => {
           v-if="adm.configForm && adm.configForm.security && adm.configForm.security.session"
           class="adm-rows"
         >
-          <ConsoleRow
+          <ConsoleNumberRow
+            id="sec-max-age"
+            v-model="adm.configForm.security.session.max_age_sec"
+            data-field="config:security.session.max_age_sec"
             :label="t('admin:security.sessions.duration')"
             :hint="t('admin:security.sessions.duration_help')"
-            for="sec-max-age"
-          >
-            <div class="flex items-center gap-2">
-              <input
-                id="sec-max-age"
-                v-model.number="adm.configForm.security.session.max_age_sec"
-                data-field="config:security.session.max_age_sec"
-                type="number"
-                min="60"
-                max="2592000"
-                class="set-input adm-num"
-              />
-              <span class="adm-unit"
-                >{{ t("admin:fields.unit_s") }}
-                <template v-if="adm.configForm.security.session.max_age_sec >= 60">{{
-                  t("admin:security.sessions.approx_hours", {
-                    value: formatDecimals(adm.configForm.security.session.max_age_sec / 3600, 1),
-                  })
-                }}</template>
-              </span>
-            </div>
-          </ConsoleRow>
+            min="60"
+            max="2592000"
+            :unit="
+              durationUnit(
+                adm.configForm.security.session.max_age_sec,
+                'admin:security.sessions.approx_hours',
+                3600,
+                1,
+              )
+            "
+          />
 
-          <ConsoleRow
+          <ConsoleNumberRow
+            id="sec-idle"
+            v-model="adm.configForm.security.session.idle_timeout_sec"
+            data-field="config:security.session.idle_timeout_sec"
             :label="t('admin:security.sessions.idle')"
             :hint="t('admin:security.sessions.idle_help')"
-            for="sec-idle"
-          >
-            <div class="flex items-center gap-2">
-              <input
-                id="sec-idle"
-                v-model.number="adm.configForm.security.session.idle_timeout_sec"
-                data-field="config:security.session.idle_timeout_sec"
-                type="number"
-                min="0"
-                max="86400"
-                class="set-input adm-num"
-              />
-              <span class="adm-unit"
-                >{{ t("admin:fields.unit_s") }}
-                <template v-if="adm.configForm.security.session.idle_timeout_sec >= 60">{{
-                  t("admin:security.sessions.approx_minutes", {
-                    value: formatDecimals(adm.configForm.security.session.idle_timeout_sec / 60, 0),
-                  })
-                }}</template>
-              </span>
-            </div>
-          </ConsoleRow>
+            min="0"
+            max="86400"
+            :unit="
+              durationUnit(
+                adm.configForm.security.session.idle_timeout_sec,
+                'admin:security.sessions.approx_minutes',
+                60,
+                0,
+              )
+            "
+          />
 
           <div class="adm-row">
             <div>
@@ -352,13 +338,12 @@ const accounts = computed(() => {
             </div>
           </ConsoleRow>
 
-          <div v-if="!adm.httpsStatus.enabled && adm.httpsStatus.listen" class="adm-row">
-            <div>
-              <label class="adm-row__label" for="sec-listen" :title="t('admin:security.https.listen_help')">{{
-                t("admin:security.https.listen")
-              }}</label>
-              <span class="sr-only">{{ t("admin:security.https.listen_help") }}</span>
-            </div>
+          <ConsoleRow
+            v-if="!adm.httpsStatus.enabled && adm.httpsStatus.listen"
+            :label="t('admin:security.https.listen')"
+            :hint="t('admin:security.https.listen_help')"
+            for="sec-listen"
+          >
             <div>
               <select
                 id="sec-listen"
@@ -382,7 +367,7 @@ const accounts = computed(() => {
                 {{ t("admin:security.https.listen_here_help") }}
               </p>
             </div>
-          </div>
+          </ConsoleRow>
 
           <ConsoleRow :label="t('admin:security.https.caddy')" :hint="t('admin:security.https.probes_help')">
             <div class="flex flex-wrap items-center gap-1.5">

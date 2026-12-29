@@ -108,10 +108,6 @@ export function pixelDensity(): number {
   return window.devicePixelRatio || 1;
 }
 
-export function activeElement(): HTMLElement | null {
-  return document.activeElement instanceof HTMLElement ? document.activeElement : null;
-}
-
 /** Keyboard listening in capture on the window, before the document's listeners; returns what removes it. */
 export function listenWindowKeys(f: (ev: KeyboardEvent) => void): () => void {
   window.addEventListener("keydown", f, true);

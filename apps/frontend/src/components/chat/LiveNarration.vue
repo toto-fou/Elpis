@@ -5,9 +5,7 @@ import { computed } from "vue";
 
 import { vHtmlBlock } from "../../features/chat/render/html-block";
 import { listBlocks } from "../../features/chat/render/stream-blocks";
-import type { BlockDisplay, StreamHolder } from "../../features/chat/render/stream-holder";
-
-import type { RenderedBlock } from "./MarkdownContent.vue";
+import type { BlockDisplay, RenderedBlock, StreamHolder } from "../../features/chat/render/stream-holder";
 
 export interface MessageNarration {
   _ppBlocks?: readonly RenderedBlock[] | null;

@@ -20,11 +20,9 @@ watch(
 
 <template>
   <button
-    type="button"
-    role="menuitem"
+    v-bind="MENU_ITEM"
     aria-haspopup="true"
     :aria-expanded="isOpen"
-    :class="MENU_ITEM"
     data-conv-action="move"
     @click.stop="isOpen = !isOpen"
   >
@@ -45,9 +43,7 @@ watch(
     <button
       v-for="x in projects.projects.filter((x) => x.id !== project)"
       :key="x.id"
-      type="button"
-      role="menuitem"
-      :class="MENU_ITEM"
+      v-bind="MENU_ITEM"
       :data-conv-move="x.id"
       @click="emit('action', `move:${x.id}`)"
     >
@@ -56,21 +52,13 @@ watch(
     </button>
     <button
       v-if="project !== null"
-      type="button"
-      role="menuitem"
-      :class="MENU_ITEM"
+      v-bind="MENU_ITEM"
       data-conv-move="none"
       @click="emit('action', 'move:none')"
     >
       <i class="ph ph-folder-minus text-slate-500" aria-hidden="true"></i> {{ t("projects:move_out") }}
     </button>
-    <button
-      type="button"
-      role="menuitem"
-      :class="MENU_ITEM"
-      data-conv-move="new"
-      @click="emit('action', 'move:new')"
-    >
+    <button v-bind="MENU_ITEM" data-conv-move="new" @click="emit('action', 'move:new')">
       <i class="ph ph-folder-plus text-slate-500" aria-hidden="true"></i> {{ t("projects:new_menu") }}
     </button>
   </div>

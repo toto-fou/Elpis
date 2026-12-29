@@ -11,19 +11,10 @@ import { t } from "../../platform/i18n";
 import type { TextKey } from "../../platform/i18n";
 import { profileName } from "../../utils/network-profile";
 import GroupEditor from "./GroupEditor.vue";
+import ModelAccess from "./ModelAccess.vue";
 
 const adm = useAdminDomain();
 
-const SERVER_OPTIONS = [
-  ["inherit", "admin:accounts.servers_option.inherit", "admin:accounts.servers_option.inherit_title"],
-  ["all", "admin:accounts.servers_option.all", "admin:accounts.servers_option.all_title"],
-  ["list", "admin:accounts.servers_option.list", "admin:accounts.servers_option.list_title"],
-] as const satisfies readonly (readonly [string, TextKey, TextKey])[];
-const MODEL_OPTIONS = [
-  ["inherit", "admin:accounts.models_option.inherit", "admin:accounts.models_option.inherit_title"],
-  ["allow", "admin:accounts.models_option.allow", "admin:accounts.models_option.allow_title"],
-  ["deny", "admin:accounts.models_option.deny", "admin:accounts.models_option.deny_title"],
-] as const satisfies readonly (readonly [string, TextKey, TextKey])[];
 const TITLE_ORDER: TextKey = "admin:accounts.order_title";
 
 /** Groups of the SSO provider that fill each Elpis group (mappings of active or inactive sources). */
@@ -525,83 +516,7 @@ function addToGroup(ev: Event): void {
 
                         <section class="adm-form" :aria-label="t('admin:accounts.inference')" data-llm-access>
                           <h4 class="adm-form__tete">{{ t("admin:accounts.inference") }}</h4>
-                          <span class="adm-form__label">{{ t("admin:accounts.servers_label") }}</span>
-                          <div class="adm-form__ctrl" data-llm-access-servers>
-                            <div
-                              class="adm-seg adm-seg--sm adm-seg--plein"
-                              role="group"
-                              :aria-label="t('admin:accounts.servers_label')"
-                            >
-                              <button
-                                v-for="o in SERVER_OPTIONS"
-                                :key="o[0]"
-                                type="button"
-                                :title="t(o[2])"
-                                :class="['adm-seg__btn', adm.userEdit.engineMode === o[0] ? 'is-active' : '']"
-                                :aria-pressed="adm.userEdit.engineMode === o[0] ? 'true' : 'false'"
-                                @click="adm.userEdit.engineMode = o[0]"
-                              >
-                                {{ t(o[1]) }}
-                              </button>
-                            </div>
-                            <div
-                              v-if="adm.userEdit.engineMode === 'list'"
-                              class="adm-checks"
-                              data-llm-access-list
-                            >
-                              <div v-if="!adm.admLlmAccessOptions.length" class="adm-checks__empty">
-                                {{ t("admin:accounts.group_rule.no_server") }}
-                              </div>
-                              <label
-                                v-for="e in adm.admLlmAccessOptions"
-                                :key="e.key"
-                                class="adm-checks__item"
-                                :title="e.base_url || e.provider_type"
-                              >
-                                <input
-                                  v-model="adm.userEdit.engineKeys"
-                                  type="checkbox"
-                                  :value="e.key"
-                                  class="w-4 h-4 rounded border-slate-300 text-blue-600"
-                                />
-                                <span class="truncate">{{ e.label }}</span>
-                                <span class="adm-checks__meta">{{
-                                  e.enabled ? e.provider_type : t("admin:accounts.engine_disabled")
-                                }}</span>
-                              </label>
-                            </div>
-                            <span
-                              v-if="
-                                adm.userEdit.engineMode === 'list' &&
-                                adm.admLlmAccessOptions.length &&
-                                !adm.userEdit.engineKeys.length
-                              "
-                              class="adm-field__warn"
-                              >{{ t("admin:accounts.no_server_checked") }}</span
-                            >
-                          </div>
-                          <span class="adm-form__label" :title="t('admin:accounts.models_title')">{{
-                            t("admin:accounts.col.models")
-                          }}</span>
-                          <div class="adm-form__ctrl" data-llm-access-manage>
-                            <div
-                              class="adm-seg adm-seg--sm adm-seg--plein"
-                              role="group"
-                              :aria-label="t('admin:accounts.manage_models')"
-                            >
-                              <button
-                                v-for="o in MODEL_OPTIONS"
-                                :key="o[0]"
-                                type="button"
-                                :title="t(o[2])"
-                                :class="['adm-seg__btn', adm.userEdit.manage === o[0] ? 'is-active' : '']"
-                                :aria-pressed="adm.userEdit.manage === o[0] ? 'true' : 'false'"
-                                @click="adm.userEdit.manage = o[0]"
-                              >
-                                {{ t(o[1]) }}
-                              </button>
-                            </div>
-                          </div>
+                          <ModelAccess />
                           <template v-if="adm.userEditResult">
                             <span class="adm-form__label">{{ t("admin:accounts.result_label") }}</span>
                             <div class="adm-form__ctrl">

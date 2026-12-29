@@ -33,6 +33,8 @@ function close(): void {
   emit("dismiss");
 }
 const KEYS = { reveal: "Alt+L", saveAll: "Ctrl+Alt+S" } as const;
+const ROW = "w-full text-left px-3 py-1.5 hover:bg-slate-100 text-slate-700 flex items-center gap-2";
+const OFF = "disabled:text-slate-300 disabled:hover:bg-transparent";
 </script>
 
 <template>
@@ -50,72 +52,38 @@ const KEYS = { reveal: "Alt+L", saveAll: "Ctrl+Alt+S" } as const;
       @click.stop
       @contextmenu.prevent="emit('dismiss')"
     >
-      <button
-        class="w-full text-left px-3 py-1.5 hover:bg-slate-100 text-slate-700 flex items-center gap-2"
-        @click="close"
-      >
+      <button :class="ROW" @click="close">
         <i class="ph ph-x text-slate-400"></i>{{ t("common:actions.close") }}
       </button>
-      <button
-        :disabled="props.tabCount <= 1"
-        class="w-full text-left px-3 py-1.5 hover:bg-slate-100 text-slate-700 disabled:text-slate-300 disabled:hover:bg-transparent flex items-center gap-2"
-        @click="emit('close-others', props.path)"
-      >
+      <button :disabled="props.tabCount <= 1" :class="[ROW, OFF]" @click="emit('close-others', props.path)">
         <i class="ph ph-x-circle text-slate-400"></i>{{ t("editor:tab_menu.close_others") }}
       </button>
-      <button
-        class="w-full text-left px-3 py-1.5 hover:bg-slate-100 text-slate-700 flex items-center gap-2"
-        @click="emit('close-right', props.path)"
-      >
+      <button :class="ROW" @click="emit('close-right', props.path)">
         <i class="ph ph-arrow-right text-slate-400"></i>{{ t("editor:tab_menu.close_right") }}
       </button>
-      <button
-        class="w-full text-left px-3 py-1.5 hover:bg-slate-100 text-slate-700 flex items-center gap-2"
-        @click="emit('close-all')"
-      >
+      <button :class="ROW" @click="emit('close-all')">
         <i class="ph ph-x-square text-slate-400"></i>{{ t("editor:tab_menu.close_all") }}
       </button>
       <div v-if="!props.viewer" class="h-px bg-slate-200 my-1"></div>
-      <button
-        v-if="!props.viewer"
-        class="w-full text-left px-3 py-1.5 hover:bg-slate-100 text-slate-700 flex items-center gap-2"
-        @click="emit('split', props.path)"
-      >
+      <button v-if="!props.viewer" :class="ROW" @click="emit('split', props.path)">
         <i class="ph ph-columns text-slate-400"></i>{{ t("editor:tab_menu.open_split") }}
       </button>
-      <button
-        class="w-full text-left px-3 py-1.5 hover:bg-slate-100 text-slate-700 flex items-center gap-2"
-        @click="emit('copy', props.path)"
-      >
+      <button :class="ROW" @click="emit('copy', props.path)">
         <i class="ph ph-copy text-slate-400"></i>{{ t("editor:tab_menu.copy_path") }}
       </button>
-      <button
-        class="w-full text-left px-3 py-1.5 hover:bg-slate-100 text-slate-700 flex items-center gap-2"
-        @click="emit('reveal', props.path)"
-      >
+      <button :class="ROW" @click="emit('reveal', props.path)">
         <i class="ph ph-crosshair text-slate-400"></i>{{ t("editor:tab_menu.reveal")
         }}<kbd class="ml-auto text-[10px] text-slate-400 font-mono">{{ KEYS.reveal }}</kbd>
       </button>
-      <button
-        class="w-full text-left px-3 py-1.5 hover:bg-slate-100 text-slate-700 flex items-center gap-2"
-        @click="emit('pin', props.path)"
-      >
+      <button :class="ROW" @click="emit('pin', props.path)">
         <i class="ph ph-push-pin text-slate-400"></i
         >{{ props.pinned ? t("editor:tab_menu.unpin") : t("editor:tab_menu.pin") }}
       </button>
-      <button
-        v-if="!props.viewer"
-        class="w-full text-left px-3 py-1.5 hover:bg-slate-100 text-slate-700 flex items-center gap-2"
-        @click="emit('attach', props.path)"
-      >
+      <button v-if="!props.viewer" :class="ROW" @click="emit('attach', props.path)">
         <i class="ph ph-paperclip text-slate-400"></i>{{ t("editor:tab_menu.attach") }}
       </button>
       <div class="h-px bg-slate-200 my-1"></div>
-      <button
-        :disabled="!props.dirtyCount"
-        class="w-full text-left px-3 py-1.5 hover:bg-slate-100 text-slate-700 disabled:text-slate-300 disabled:hover:bg-transparent flex items-center gap-2"
-        @click="emit('save-all')"
-      >
+      <button :disabled="!props.dirtyCount" :class="[ROW, OFF]" @click="emit('save-all')">
         <i class="ph ph-floppy-disk-back text-slate-400"></i>{{ t("editor:shortcuts.editing.save_all")
         }}<kbd class="ml-auto text-[10px] text-slate-400 font-mono">{{ KEYS.saveAll }}</kbd>
       </button>

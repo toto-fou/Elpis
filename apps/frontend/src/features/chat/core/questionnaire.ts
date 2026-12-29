@@ -220,6 +220,5 @@ export function createQuestionnaire(c: ChatCore, menuOpen: () => boolean = () =>
     askUserPrev,
     askUserNext,
     dismissAskUser,
-    submitAskUser,
   };
 }

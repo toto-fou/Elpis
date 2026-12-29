@@ -6,7 +6,7 @@ import type { StoredImage } from "@elpis/contracts";
 
 import type { ApiImages } from "../images/api";
 import type { DisplayedImage } from "../images/sharing";
-import { failureMessage } from "../../platform/http/result";
+import { failureMessage, reportFailure } from "../../platform/http/result";
 import { t } from "../../platform/i18n";
 import { log } from "../../platform/log";
 import { createImageCreation } from "./creation";
@@ -460,8 +460,7 @@ export function createStudio(api: StudioApi, refs: StudioRefs, ctx: StudioContex
     const [engine, r] = await Promise.all([ready, api.versions(id)]);
     if (opening !== gallerySeq || currentView.value !== "studio" || studioEditing.value) return;
     if (r.type !== "ok") {
-      const message = failureMessage(r, t("studio:page.image_gone"));
-      if (message !== null) ctx.showToast(message, "error");
+      reportFailure(ctx.showToast, r, t("studio:page.image_gone"));
       return;
     }
     const image = [r.value.original, ...r.value.versions].find((v) => v.id === id) ?? r.value.original;

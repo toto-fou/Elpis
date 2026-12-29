@@ -20,7 +20,6 @@ const GLYPH = { thought: "✻", dot: "●" } as const;
 const props = defineProps<{ entry: MessageEntry }>();
 const {
   thread,
-  now,
   blocks,
   detail,
   memoryLinesOf,
@@ -28,6 +27,7 @@ const {
   live,
   viewer,
   viewCapture,
+  duration,
   thinkingOpen,
   toggleThinking,
   toggleDetail,
@@ -40,11 +40,6 @@ const {
 function gesture(s: ToolStep): { verb: string; object: string } {
   const l = stepLabel(s);
   return { verb: l.verb || l.tool, object: l.object };
-}
-function duration(s: ToolStep): string {
-  if (s.status === "running")
-    return typeof s.startedAt === "number" ? fmtDuration(now.value - s.startedAt) : "";
-  return typeof s.durationMs === "number" ? fmtDuration(s.durationMs) : "";
 }
 function dot(s: ToolStep): string {
   if (s.status === "running") return "text-blue-500 animate-pulse";

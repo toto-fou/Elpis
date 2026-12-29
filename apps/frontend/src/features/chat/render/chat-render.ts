@@ -95,7 +95,6 @@ export function createChatRender(
     renderMarkdown,
     renderMarkdownHighlight: engine.renderMarkdownHighlight,
     renderStreamingActive: engine.renderStreamingActive,
-    renderMarkdownLive: engine.renderMarkdownLive,
     handleMarkdownClick,
     clearMarkdownCache: engine.clearMarkdownCache,
     clearChartInstances: clearCharts,

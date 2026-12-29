@@ -6,7 +6,7 @@ import type { Ref } from "vue";
 
 import { formatNumber } from "../../platform/format";
 import { t } from "../../platform/i18n";
-import { asObjectArray, asObject, asString } from "../../utils/json-read";
+import { asObjectArray, asObject, asString, asStringArray } from "../../utils/json-read";
 import { captureSession } from "../auth/session-guard";
 import { declareDraft } from "./drafts";
 import { objectSchema, reportReadFailure, failureText, whileBusy } from "./failure";
@@ -281,9 +281,7 @@ export function createData(b: BaseAdmin) {
       state: "done",
       allOk: !!data["ok"],
       error: null,
-      warnings: (Array.isArray(data["warnings"]) ? data["warnings"] : []).filter(
-        (w): w is string => typeof w === "string",
-      ),
+      warnings: asStringArray(data["warnings"]),
       voices: voice,
       parts: [
         {

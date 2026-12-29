@@ -5,7 +5,7 @@ import type { Ref } from "vue";
 import { z } from "zod";
 
 import type { HttpClient } from "../../../platform/http/client";
-import { failureMessage } from "../../../platform/http/result";
+import { reportFailure } from "../../../platform/http/result";
 import { t } from "../../../platform/i18n";
 import { asObjectArray, asString } from "../../../utils/json-read";
 
@@ -39,8 +39,7 @@ export function createAxMemory({ http, ctx }: AxMemoryDeps) {
       const r = await http.request("/api/ax/sites", {}, { schema: objectSchema });
       if (r.type !== "ok") {
         const text = t("chat:modals.ax.unavailable");
-        const message = failureMessage(r, text, { network: text });
-        if (message !== null) ctx.showToast(message, "error");
+        reportFailure(ctx.showToast, r, text, { network: text });
         return false;
       }
       axSites.value = asObjectArray(r.value["sites"]) as unknown as SiteAx[];
@@ -64,13 +63,12 @@ export function createAxMemory({ http, ctx }: AxMemoryDeps) {
           {},
           { schema: objectSchema },
         );
-        const message = failureMessage(r, t("chat:modals.ax.tree_unavailable", { site }));
         if (r.type === "ok")
           axTrees.value = {
             ...axTrees.value,
             [site]: asString(r.value["ascii"]) || t("chat:modals.ax.empty_tree"),
           };
-        else if (message !== null) ctx.showToast(message, "error");
+        else reportFailure(ctx.showToast, r, t("chat:modals.ax.tree_unavailable", { site }));
       } finally {
         axTreeLoading.value = { ...axTreeLoading.value, [site]: false };
       }

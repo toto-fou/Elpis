@@ -6,8 +6,8 @@ import { getCurrentScope, markRaw, nextTick, onScopeDispose, toRaw } from "vue";
 
 import { markHeartbeat } from "../../../utils/heartbeat";
 import type { StreamBlock, BlockStreamState } from "../render/stream-blocks.ts";
+import { CARET } from "../render/markdown.ts";
 import type { StreamResult } from "../render/markdown.ts";
-import { CARET } from "../render/html-block.ts";
 import { createHolder, syncHolder } from "../render/stream-holder.ts";
 import { createBudget, noteCost, skipFrame } from "./beat-budget.ts";
 import { streamInstant } from "./state.ts";

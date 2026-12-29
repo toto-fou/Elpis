@@ -6,10 +6,11 @@ import { z } from "zod";
 
 import { readLocal, writeLocal } from "../../../platform/browser-storage";
 import type { HttpClient } from "../../../platform/http/client";
-import { failureMessage } from "../../../platform/http/result";
+import { failureMessage, reportFailure } from "../../../platform/http/result";
 import type { ApiResult } from "../../../platform/http/result";
 import { t } from "../../../platform/i18n";
 import { log } from "../../../platform/log";
+import { asStringArray, isObject } from "../../../utils/json-read";
 import { captureSession, onGenerationChange } from "../../auth/session-guard";
 
 const schemaBody = z.unknown();
@@ -110,9 +111,6 @@ interface CtxModels {
   announce?: (message: string) => void;
 }
 
-type Obj = Record<string, unknown>;
-const isObject = (v: unknown): v is Obj => !!v && typeof v === "object" && !Array.isArray(v);
-
 function readEngine(v: unknown): DeclaredEngine | null {
   if (!isObject(v) || typeof v["type"] !== "string") return null;
   return {
@@ -142,8 +140,6 @@ function readLoad(v: unknown): EngineLoad | null {
     prefill_tps: n(v["prefill_tps"]),
   };
 }
-const strings = (v: unknown): string[] =>
-  Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
 
 const TTL_OK_MS = 30000;
 const TTL_FAIL_MS = 5000;
@@ -345,7 +341,7 @@ export function setupChatModels(vue: VueModels, refs: ModelsRefs, ctx: CtxModels
       if (res.type === "ok") {
         const raw = res.value;
         const d = isObject(raw) ? raw : {};
-        let ids = strings(d["models"]);
+        let ids = asStringArray(d["models"]);
         const joint = d["ok"] !== false;
         if (!ids.length && typeof d["default_model"] === "string" && d["default_model"])
           ids = [d["default_model"]];
@@ -368,7 +364,7 @@ export function setupChatModels(vue: VueModels, refs: ModelsRefs, ctx: CtxModels
         if (joint || !prev || !prev.length)
           pickerConnModels.value = { ...pickerConnModels.value, [key]: ids };
         const freeIds: Record<string, boolean> = {};
-        for (const m of strings(d["free"])) freeIds[m] = true;
+        for (const m of asStringArray(d["free"])) freeIds[m] = true;
         pickerConnFree.value = { ...pickerConnFree.value, [key]: freeIds };
       } else {
         next.error =
@@ -559,7 +555,7 @@ export function setupChatModels(vue: VueModels, refs: ModelsRefs, ctx: CtxModels
     }
     const engineInfo = readEngine(json["moteur"]);
     if (engineInfo) builtinEngine.value = engineInfo;
-    const incoming = strings(json["models"]);
+    const incoming = asStringArray(json["models"]);
     if (incoming.length === 0 && Array.isArray(availableModels.value) && availableModels.value.length > 0)
       return;
     availableModels.value = incoming;
@@ -669,26 +665,6 @@ export function setupChatModels(vue: VueModels, refs: ModelsRefs, ctx: CtxModels
     });
   }
 
-  function onModelMenuKeydown(e: KeyboardEvent): void {
-    const opts = optionsMenu();
-    if (e.key === "Escape") {
-      e.preventDefault();
-      showModelManager.value = false;
-      document.querySelector<HTMLElement>("[data-model-manager] > button")?.focus();
-      return;
-    }
-    if (!opts.length) return;
-    const cur = opts.indexOf(document.activeElement as HTMLElement);
-    const go = (i: number): void => {
-      e.preventDefault();
-      opts[i]?.focus();
-    };
-    if (e.key === "ArrowDown") go((cur + 1 + opts.length) % opts.length);
-    else if (e.key === "ArrowUp") go((cur - 1 + opts.length) % opts.length);
-    else if (e.key === "Home") go(0);
-    else if (e.key === "End") go(opts.length - 1);
-  }
-
   function isModelFailed(modelId: string): boolean {
     return failedModelIds.value.includes(modelId);
   }
@@ -724,8 +700,7 @@ export function setupChatModels(vue: VueModels, refs: ModelsRefs, ctx: CtxModels
     if (res.type === "ok") modelPropsData.value = res.value;
     else {
       showModelProps.value = false;
-      const message = failureMessage(res, t("chat:models.props_failed"));
-      if (message !== null) showToast(message, "error");
+      reportFailure(showToast, res, t("chat:models.props_failed"));
     }
     modelPropsLoading.value = false;
   }
@@ -795,19 +770,13 @@ export function setupChatModels(vue: VueModels, refs: ModelsRefs, ctx: CtxModels
   }
 
   /** JSON body of a server refusal (`{error}` or `{detail}`), or nothing. */
-  function rawRefusal(res: ApiResult<unknown>): Obj {
+  function rawRefusal(res: ApiResult<unknown>): Record<string, unknown> {
     return "error" in res && isObject(res.error.raw) ? res.error.raw : {};
   }
 
   function modelError(data: unknown, fallback: string): string {
     const d = isObject(data) ? data : {};
     return String(d["error"] || d["hint"] || fallback);
-  }
-
-  /** Failure of a load or unload: the screen message, nothing if the session ended. */
-  function reportModel(res: ApiResult<unknown>, fallback: string): void {
-    const message = failureMessage(res, fallback);
-    if (message !== null) showToast(message, "error");
   }
 
   async function loadLlmModel(modelId: string): Promise<void> {
@@ -837,7 +806,7 @@ export function setupChatModels(vue: VueModels, refs: ModelsRefs, ctx: CtxModels
             void readModelCtx(modelId);
           } else showToast(t("chat:models.timeout"), "warning");
         } else showToast(modelError(data, t("chat:models.failed")), "error");
-      } else reportModel(res, t("chat:models.load_failed"));
+      } else reportFailure(showToast, res, t("chat:models.load_failed"));
     } finally {
       stopTrack();
       modelLoadingId.value = "";
@@ -880,7 +849,7 @@ export function setupChatModels(vue: VueModels, refs: ModelsRefs, ctx: CtxModels
             ctxInProgress.delete(modelId);
           } else showToast(t("chat:models.timeout"), "warning");
         } else showToast(modelError(data, t("chat:models.unsupported")), "warning");
-      } else reportModel(res, t("chat:models.unload_failed"));
+      } else reportFailure(showToast, res, t("chat:models.unload_failed"));
     } finally {
       isLoadingModel.value = false;
       void loadAvailableModels();
@@ -952,7 +921,8 @@ export function setupChatModels(vue: VueModels, refs: ModelsRefs, ctx: CtxModels
         const level = res.type === "forbidden" ? "warning" : "error";
         const text = String(d["error"] || d["detail"] || t("chat:models.failed"));
         showToast(text, level);
-      } else reportModel(res, isLoaded ? t("chat:models.unload_failed") : t("chat:models.load_failed"));
+      } else
+        reportFailure(showToast, res, t(isLoaded ? "chat:models.unload_failed" : "chat:models.load_failed"));
     } finally {
       stopTrack();
       modelLoadingId.value = "";
@@ -979,11 +949,8 @@ export function setupChatModels(vue: VueModels, refs: ModelsRefs, ctx: CtxModels
     isModelFailed,
     visionModels,
     toggleLlmModel,
-    loadLlmModel,
-    unloadLlmModel,
     fetchModelProps,
     fmtPropVal,
-    kvColor,
     kvTextClass,
     kvDimClass,
     kvBarClass,
@@ -991,7 +958,6 @@ export function setupChatModels(vue: VueModels, refs: ModelsRefs, ctx: CtxModels
     modelsLoading,
     modelsError,
     toggleModelMenu,
-    onModelMenuKeydown,
     pickerConnectors,
     pickerConnModels,
     pickerConnFree,

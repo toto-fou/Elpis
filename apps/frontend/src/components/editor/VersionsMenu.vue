@@ -5,6 +5,7 @@ import { ref } from "vue";
 
 import CompareBlock from "./CompareBlock.vue";
 import DropdownMenu from "./DropdownMenu.vue";
+import DropdownRow from "./DropdownRow.vue";
 import { useEditorDomain } from "../../features/editor/domain";
 import { t } from "../../platform/i18n";
 
@@ -40,9 +41,8 @@ function historyOfFile(): void {
       <CompareBlock />
       <div class="ed2-menu__sep"></div>
     </template>
-    <button role="menuitem" class="ed2-menu__item" @click="historyOfFile">
-      <i class="ph ph-list-bullets" aria-hidden="true"></i
-      ><span class="ed2-menu__libelle">{{ t("editor:versions.file_history") }}</span>
-    </button>
+    <DropdownRow icon="ph-list-bullets" @click="historyOfFile">
+      {{ t("editor:versions.file_history") }}
+    </DropdownRow>
   </DropdownMenu>
 </template>

@@ -9,8 +9,8 @@ import { cronToText } from "../../features/routines/schedule";
 import { formatDateTime } from "../../platform/format";
 import { t } from "../../platform/i18n";
 import { categoryLabel } from "../../utils/tool-categories";
+import BoundedRow from "./BoundedRow.vue";
 import ConsoleCardHead from "./ConsoleCardHead.vue";
-import ConsoleNumberField from "./ConsoleNumberField.vue";
 import ConsoleRow from "./ConsoleRow.vue";
 import ConsoleSwitch from "./ConsoleSwitch.vue";
 
@@ -33,10 +33,6 @@ function state(r: AdminRoutine): string {
 const adminsOnly = computed(
   () => adm.routinesConfig.groups.length > 0 && adm.routinesConfig.groups.every((g) => g <= 0),
 );
-
-function inRange(value: number, bounds: readonly [number, number]): boolean {
-  return Number.isInteger(value) && value >= bounds[0] && value <= bounds[1];
-}
 </script>
 
 <template>
@@ -49,7 +45,7 @@ function inRange(value: number, bounds: readonly [number, number]): boolean {
         visible
       />
       <div class="adm-rows">
-        <ConsoleRow bare :label="t('admin:routines.access.groups')">
+        <ConsoleRow :label="t('admin:routines.access.groups')">
           <div
             class="flex flex-wrap gap-1.5"
             role="group"
@@ -95,65 +91,27 @@ function inRange(value: number, bounds: readonly [number, number]): boolean {
         visible
       />
       <div class="adm-rows">
-        <ConsoleRow bare :label="t('admin:routines.limits.slots')" for="routines-slots">
-          <ConsoleNumberField
-            id="routines-slots"
-            v-model="adm.routinesConfig.slots_per_account"
-            data-field="routines:slots_per_account"
-            :min="adm.routinesSlotsBounds[0]"
-            :max="adm.routinesSlotsBounds[1]"
-            class="font-mono"
-            :unit="
-              t('admin:routines.limits.range', {
-                min: adm.routinesSlotsBounds[0],
-                max: adm.routinesSlotsBounds[1],
-              })
-            "
-          />
-        </ConsoleRow>
-        <p
-          v-if="!inRange(adm.routinesConfig.slots_per_account, adm.routinesSlotsBounds)"
-          role="alert"
-          class="py-2 text-[11px] text-red-600 flex items-center gap-1.5"
-        >
-          <i class="ph ph-warning-circle shrink-0" aria-hidden="true"></i>
-          {{
-            t("admin:routines.limits.integer_range", {
-              min: adm.routinesSlotsBounds[0],
-              max: adm.routinesSlotsBounds[1],
-            })
-          }}
-        </p>
-        <ConsoleRow
+        <BoundedRow
+          id="routines-slots"
+          v-model="adm.routinesConfig.slots_per_account"
+          data-field="routines:slots_per_account"
+          :label="t('admin:routines.limits.slots')"
+          :bounds="adm.routinesSlotsBounds"
+          unit-key="admin:routines.limits.range"
+          error-key="admin:routines.limits.integer_range"
+        />
+        <BoundedRow
+          id="routines-wait"
+          v-model="adm.routinesConfig.wait_max_minutes"
+          data-field="routines:wait_max_minutes"
           bare
           :label="t('admin:routines.limits.wait')"
           :hint="t('admin:routines.limits.wait_help')"
-          for="routines-wait"
-        >
-          <ConsoleNumberField
-            id="routines-wait"
-            v-model="adm.routinesConfig.wait_max_minutes"
-            data-field="routines:wait_max_minutes"
-            :min="adm.routinesWaitBounds[0]"
-            :max="adm.routinesWaitBounds[1]"
-            class="font-mono"
-            :unit="t('admin:routines.limits.wait_unit')"
-          />
-        </ConsoleRow>
-        <p
-          v-if="!inRange(adm.routinesConfig.wait_max_minutes, adm.routinesWaitBounds)"
-          role="alert"
-          class="py-2 text-[11px] text-red-600 flex items-center gap-1.5"
-        >
-          <i class="ph ph-warning-circle shrink-0" aria-hidden="true"></i>
-          {{
-            t("admin:routines.limits.integer_range", {
-              min: adm.routinesWaitBounds[0],
-              max: adm.routinesWaitBounds[1],
-            })
-          }}
-        </p>
-        <ConsoleRow bare :label="t('admin:routines.limits.webhooks')">
+          :bounds="adm.routinesWaitBounds"
+          unit-key="admin:routines.limits.wait_unit"
+          error-key="admin:routines.limits.integer_range"
+        />
+        <ConsoleRow :label="t('admin:routines.limits.webhooks')">
           <ConsoleSwitch
             id="routines-public-webhooks"
             v-model="adm.routinesConfig.public_webhooks"

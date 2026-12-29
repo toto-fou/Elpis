@@ -24,10 +24,6 @@ const FIRST_FRAME = 8;
 const HARD_MARGIN = 1;
 const REST_MARGIN = 3;
 
-interface Deadline {
-  timeRemaining(): number;
-}
-
 interface ScrollVue {
   ref: typeof RefFn;
   computed: typeof ComputedFn;
@@ -173,7 +169,7 @@ export function createVirtualScroll(vue: ScrollVue, refs: ScrollRefs, ctx?: Scro
   }
 
   /** Mounting at rest in time-bounded slices: each step is laid out before measuring the remaining time. */
-  async function whenIdle(deadline: Deadline): Promise<void> {
+  async function whenIdle(deadline: Pick<IdleDeadline, "timeRemaining">): Promise<void> {
     idle = null;
     while (step()) {
       await nextTick();

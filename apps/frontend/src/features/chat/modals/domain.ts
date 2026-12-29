@@ -67,8 +67,6 @@ export type ChatModalsDomain = CommonModalsDomain &
     | "taskModalStep"
     | "closeTaskModal"
     | "taskModalRun"
-    | "fmtTokens"
-    | "fmtToolMs"
     | "toolInfo"
     | "closeToolInfo"
     | "assistantForm"

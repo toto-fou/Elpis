@@ -11,7 +11,8 @@ import type { Sort } from "./pagination";
 import { writePeriod, readPeriod, validPeriod } from "./period";
 import { loadFailed, loadSucceeded } from "./load-tracking";
 import type { HttpClient } from "../../platform/http/client";
-import { fmtTokenCount, tokenBreakdown } from "../../utils/pure-utils";
+import { fmtTokenCount, rowBreakdown } from "../../utils/pure-utils";
+import type { TokenRow } from "../../utils/pure-utils";
 import { t } from "../../platform/i18n";
 
 type AccountRuns = (typeof schemaReponseExecutionsParCompte)["_output"]["items"][number];
@@ -28,14 +29,6 @@ const NO_FILTER = {
 
 const DEFAULT_SORT: Sort = { col: "started_at", dir: "desc" };
 const SEARCH_DELAY_MS = 300;
-
-interface TokenRow {
-  input_tokens?: number | null;
-  output_tokens?: number | null;
-  cache_read_tokens?: number | null;
-  thinking_tokens?: number | null;
-  tool_tokens?: number | null;
-}
 
 export function setupAdminRuns(http: HttpClient) {
   const admRunsScope = ref(readPeriod());
@@ -205,24 +198,15 @@ export function setupAdminRuns(http: HttpClient) {
     } else setAdmRunsFilter({ userId: null, username: "" });
   }
 
-  const parts = (r: TokenRow | null | undefined) =>
-    tokenBreakdown(
-      r?.input_tokens,
-      r?.output_tokens,
-      r?.cache_read_tokens,
-      r?.thinking_tokens,
-      r?.tool_tokens,
-    );
-
   function admRunsIn(r: TokenRow): string {
-    const b = parts(r);
+    const b = rowBreakdown(r);
     return (
       fmtTokenCount(b.input) + (b.cache ? " · " + t("admin:runs.cache_share", { pct: b.cache_pct }) : "")
     );
   }
 
   function admRunsOut(r: TokenRow): string {
-    const b = parts(r);
+    const b = rowBreakdown(r);
     return (
       fmtTokenCount(b.output) +
       (b.thinking ? " · " + t("admin:runs.thinking_share", { n: fmtTokenCount(b.thinking) }) : "")
@@ -230,7 +214,7 @@ export function setupAdminRuns(http: HttpClient) {
   }
 
   function admRunsTokensTitle(r: TokenRow): string {
-    const b = parts(r);
+    const b = rowBreakdown(r);
     return (
       t("admin:runs.tokens_title_in", {
         input: formatNumber(b.input),

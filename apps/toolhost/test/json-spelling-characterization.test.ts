@@ -555,7 +555,7 @@ describe("terminal sessions", () => {
 });
 
 describe("skill_run archive", () => {
-  it("the pax date of a file whose date is a whole second", async () => {
+  it("a date with a fraction goes in the pax record, a whole second in the header alone", async () => {
     const [dir, clean] = dossierTemporaire("elpis-th-json-skill-");
     try {
       mkdirSync(path.join(dir, "s"));
@@ -563,10 +563,8 @@ describe("skill_run archive", () => {
       utimesSync(path.join(dir, "s", "a.txt"), 1700000000, 1700000000);
       utimesSync(path.join(dir, "s"), 1700000000.5, 1700000000.5);
       const text = (await archiverDossier(path.join(dir, "s"))).toString("latin1");
-      expect([...text.matchAll(/\d+ mtime=([^\n]*)\n/gu)].map((m) => m[1])).toEqual([
-        "1700000000.5",
-        "1700000000",
-      ]);
+      expect([...text.matchAll(/\d+ mtime=([^\n]*)\n/gu)].map((m) => m[1])).toEqual(["1700000000.5"]);
+      expect(text.slice(text.indexOf("./a.txt")).slice(136, 147)).toBe((1700000000).toString(8));
     } finally {
       clean();
     }

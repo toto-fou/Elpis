@@ -176,7 +176,7 @@ export function gitStartWork(
       base_sha: safeSlice(output(sha).trim(), 0, 8),
       pull,
       ready: true,
-      message: `Ready to work on ${JSON.stringify(newBranch)} (base: ${base}). Make your edits via fs.write_file or git_write, then git_commit, then git_submit.`,
+      message: `Ready to work on ${JSON.stringify(newBranch)} (base: ${base}). Make your edits, then git_commit, then git_submit.`,
     });
   });
 }
@@ -667,7 +667,7 @@ export function gitAbandon(c: GitAccount, a: { repo: string; keep_branch: boolea
       saved: backup,
       recover: recoverCommand(br, backup, deleted === null),
       note: wasSaved
-        ? "Pending changes and unmerged commits were saved under refs/elpis/abandoned/ before being discarded (see 'saved'); run 'recover' with execute_shell to get them back. You can start fresh via git_start_work."
+        ? "Pending changes and unmerged commits were saved under refs/elpis/abandoned/ before being discarded (see 'saved'); run 'recover' in a shell to get them back. You can start fresh via git_start_work."
         : "Nothing needed saving (clean tree, no unmerged commit). You can start fresh via git_start_work.",
     });
   });

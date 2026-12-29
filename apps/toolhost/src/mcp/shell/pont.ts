@@ -482,10 +482,9 @@ function resumerBinaires(
       `${b.flux} is binary (${b.octets} bytes): not shown, ${b.flux}_preview_hex is a hexdump of its first ` +
         `${b.tete.length} bytes.` +
         (ou !== null
-          ? ` It was saved to ${ou}${offset ? ` from byte ${offset}` : ""}: read a byte range with ` +
-            `read_file(path="${ou}", offset=${offset}, length=4096) (base64).`
+          ? ` It was saved to ${ou}${offset ? ` from byte ${offset}` : ""}: read a byte range there (xxd, od, base64).`
           : ` To get the bytes, re-run with ${b.flux === "stdout" ? 'save_stdout="out.bin" (or > out.bin)' : "2> err.bin"} ` +
-            "and read them with read_file(offset/length), or pipe them through xxd, od or base64."),
+            "and read a byte range there, or pipe them through xxd, od or base64."),
     );
   }
   const avant = typeof formatted["hint"] === "string" ? `${formatted["hint"]} ` : "";

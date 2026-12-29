@@ -42,7 +42,7 @@ export function blocSecrets(secrets: readonly Secret[]): string {
   if (!secrets.length)
     return (
       `${OUVERTURE} selection="none">\n` +
-      "No secret is attached to this conversation any more: pw_session and pw_login cannot use one here.\n" +
+      "No secret is attached to this conversation any more.\n" +
       "</secrets>"
     );
   const tete =

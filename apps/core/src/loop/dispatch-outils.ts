@@ -574,7 +574,7 @@ async function handleTruncatedToolCall(
   const defaut =
     "[SYSTEM] Your previous tool call was cut off mid-emission when the generation hit its length limit: it is " +
     "incomplete and was NOT executed. Re-issue it MUCH more compactly — for example, to write a large file, split " +
-    "it into several smaller successive write_file calls (append mode) instead of one giant write.";
+    "it into several smaller successive writes (append mode) instead of one giant one.";
   const consigne =
     bestEffort("[loop] compact retry override", () => CTX.override("context.compact_retry", defaut)) ??
     defaut;

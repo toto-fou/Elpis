@@ -203,7 +203,7 @@ export function preparerRapport(rapport: string): {
 /** Note de fin d'un rapport coupé, avec le fichier qui garde le texte complet (ou l'échec de la sauvegarde). */
 export function noteDebord(total: number, chemin: string | null): string {
   return chemin
-    ? `\n\n[report truncated by the harness at ${RAPPORT_MAX} of ${total} characters: the full report is in ${chemin} (read it with read_file)]`
+    ? `\n\n[report truncated by the harness at ${RAPPORT_MAX} of ${total} characters: the full report is in ${chemin}]`
     : `\n\n[report truncated by the harness at ${RAPPORT_MAX} of ${total} characters: the full report could not be saved]`;
 }
 

@@ -7,7 +7,6 @@ import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 
 import { readJsonFile } from "../src/raw";
-import { UNREADABLE } from "../src/config-file-schema";
 import {
   BUDGET_DEFAUTS,
   parseContextConfig,
@@ -151,10 +150,6 @@ describe("context_config.json parser", () => {
         expect(Number.isFinite(t.timeout_s) && t.timeout_s >= 0).toBe(true);
         expect(isNode(t.description)).toBe(true);
       }
-      const gated = file.tool_gating.gated;
-      if (gated !== UNREADABLE)
-        for (const rule of Object.values(gated))
-          expect(typeof rule === "string" || rule === UNREADABLE).toBe(true);
       for (const l of Object.values(file.errors))
         expect(
           (l.message === null || typeof l.message === "string") &&
@@ -240,13 +235,15 @@ describe("context_config.json parser", () => {
     ]);
   });
 
-  it("an unreadable gate keeps gated what it would gate", () => {
-    const rules = parseContextConfig({
-      tool_gating: { gated: { git: 5, fs: "keyword:file", _c: "note", n: null } },
+  it("the gate without effect keeps its entries as written, to be listed at start", () => {
+    const gated = (written: unknown) =>
+      parseContextConfig({ tool_gating: { gated: written } }).file.tool_gating.gated;
+    expect(gated({ git: 5, fs: "keyword:file", _c: "note", n: null })).toStrictEqual({
+      git: 5,
+      fs: "keyword:file",
     });
-    expect(rules.file.tool_gating.gated).toStrictEqual({ git: UNREADABLE, fs: "keyword:file" });
-    expect(parseContextConfig({ tool_gating: { gated: ["git"] } }).file.tool_gating.gated).toBe(UNREADABLE);
-    expect(parseContextConfig({ tool_gating: { gated: null } }).file.tool_gating.gated).toStrictEqual({});
+    expect(gated(["git"])).toStrictEqual({});
+    expect(gated(null)).toStrictEqual({});
   });
 });
 

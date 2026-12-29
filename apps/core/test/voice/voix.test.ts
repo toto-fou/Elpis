@@ -22,7 +22,7 @@ import {
   cleCache,
 } from "../../src/voice/routes";
 import type { MoteurVoix } from "../../src/voice/routes";
-import { ReponseHttp } from "../../src/llm/client-http";
+import { multipartHttpx, ReponseHttp } from "../../src/llm/client-http";
 import { audioCtxPour, dureeMs, litEnteteWav, valideWavDictee } from "../../src/voice/audio";
 import type { EnTeteWav } from "../../src/voice/audio";
 import {
@@ -31,7 +31,6 @@ import {
   delaiStt,
   detailHttp,
   messageHttp,
-  multipartHttpx,
   racineMoteur,
   silenceWav,
   synthesize,
@@ -142,16 +141,9 @@ const PURES: Record<string, (input: unknown) => unknown> = {
   confiances: on((charge: Dict) => issue(() => readScores(charge))),
   cles: on(([t, cfg]: [string, Dict]) => cleCache(t, cfg as TtsConfig)),
   multipart: on((champs: [string, string][]) => {
-    const c = multipartHttpx(
-      champs,
-      {
-        champ: "file",
-        nom: "dictee.wav",
-        type: "audio/wav",
-        data: new Uint8Array([0x52, 0x49, 0x46, 0x46, 0, 0xff]),
-      },
-      "B0UNDARY",
-    );
+    const data = new Uint8Array([0x52, 0x49, 0x46, 0x46, 0, 0xff]);
+    const fichiers = [{ nom: "file", nomFichier: "dictee.wav", type: "audio/wav", data }];
+    const c = multipartHttpx({ champs, fichiers }, "B0UNDARY");
     return `${Buffer.from(c.octets).toString("base64")}|${c.type}`;
   }),
 };
@@ -267,12 +259,13 @@ describe("voice: routes replayed from the recording (fake LAN services)", () => 
       const entetes: Record<string, string> = { "x-uid": String(e.u) };
       let payload: Buffer | undefined;
       if (e.fichier !== undefined) {
-        const c = multipartHttpx([], {
-          champ: "file",
-          nom: e.nom ?? "dictee.wav",
+        const fichier = {
+          nom: "file",
+          nomFichier: e.nom ?? "dictee.wav",
           type: e.type_fichier ?? "audio/wav",
           data: new Uint8Array(Buffer.from(e.fichier, "base64")),
-        });
+        };
+        const c = multipartHttpx({ champs: [], fichiers: [fichier] });
         payload = Buffer.from(c.octets);
         entetes["content-type"] = c.type;
       } else if (e.json !== undefined) {

@@ -813,12 +813,27 @@ const EXPECTED: Record<string, unknown> = {
   "gating.rule": [
     [["absent", "null", '""', '"  "'], "[[true],[]]"],
     [
-      ['"x"', '"5"', '" 12 "', '"2.9"', '"\\uFEFF5"', '"false"', '"oui"'],
+      [
+        '"x"',
+        '"5"',
+        '" 12 "',
+        '"2.9"',
+        '"\\uFEFF5"',
+        "2.9",
+        "0",
+        "1",
+        "-4",
+        "NaN",
+        "1e400",
+        "2^64",
+        "true",
+        "false",
+        '"false"',
+        '"oui"',
+        "[]",
+        "{}",
+      ],
       '[[true],["WARNING [context_config]"]]',
-    ],
-    [
-      ["2.9", "0", "1", "-4", "NaN", "1e400", "2^64", "true", "false", "[]", "{}"],
-      '[[true],["WARNING [context_config]","WARNING [context_config]"]]',
     ],
   ],
   "errors.entry": [

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/memory/magasin.test.ts — mémoire : verrous du magasin, écritures atomiques, portées, fournisseur figé, gestionnaire, migration et journal (port de tests/memory). */
+/** apps/core/test/memory/magasin.test.ts — mémoire : verrous du magasin, écritures atomiques, portées, notes et messages d'un tour, migration et journal (port de tests/memory). */
 import {
   chmod,
   mkdir,
@@ -17,23 +17,20 @@ import {
 import os from "node:os";
 import path from "node:path";
 import { setTimeout as dormir } from "node:timers/promises";
-import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { isErrno } from "@elpis/common";
 import { overrideConfig } from "@elpis/config";
 import { VerrouFichier } from "@elpis/locks";
 
 import {
-  buildDefaultManager,
   computeEntryId,
+  indexTurn,
   installerComptesMemoire,
   installerIndexSessions,
   LEGACY_MEMORY_SUBDIR,
-  MarkdownMemoryProvider,
   MarkdownStore,
   MEMORY_SUBDIR,
-  MemoryManager,
-  MemoryProvider,
   memoryJournal,
   migrateLegacyMemory,
   safeUsername,
@@ -41,6 +38,7 @@ import {
   storeFor,
   StoreBusyError,
   storeTransaction,
+  turnMemoryBlock,
 } from "../../src/memory";
 import type { MessageIndexe } from "../../src/memory";
 
@@ -190,91 +188,57 @@ describe("portées", () => {
   });
 });
 
-describe("fournisseur intégré", () => {
-  it("fige le bloc à initialize ; une nouvelle session voit la mise à jour", async () => {
-    const d = await tmp();
-    const f = new MarkdownMemoryProvider("frank", "user", d, { memoryLimit: 2200, userLimit: 1375 });
-    await storeFor("memory", "frank", "user", d).add("initial fact");
-    await f.initialize("sess1");
-    const instantane = await f.systemPromptBlock();
-    expect(instantane).toContain("initial fact");
-    expect(instantane.startsWith("# Memory (snapshot)\n\n")).toBe(true);
-    await storeFor("memory", "frank", "user", d).add("added mid-session");
-    expect(await f.systemPromptBlock()).toBe(instantane);
-    await f.initialize("sess2");
-    expect(await f.systemPromptBlock()).toContain("added mid-session");
+describe("notes of a turn", () => {
+  let dir = "";
+  let restore: () => void;
+  beforeEach(async () => {
+    dir = await tmp();
+    restore = overrideConfig({ MEMORY_DIR: dir, MEMORY_MD_CHAR_LIMIT: 300, USER_MD_CHAR_LIMIT: 250 });
+  });
+  afterEach(() => restore());
+
+  it("one block, read when the turn starts, with the limits of the configuration", async () => {
+    await storeFor("memory", "frank", "user", dir).add("initial fact");
+    const block = await turnMemoryBlock("frank", "user");
+    expect(block.startsWith("# Memory (snapshot)\n\n")).toBe(true);
+    expect(block).toContain("\n\n## MEMORY.md  (12/300 chars · 4.0%)");
+    expect(block).toContain("initial fact");
+    await storeFor("memory", "frank", "user", dir).add("added mid-session");
+    expect(block).not.toContain("added mid-session");
+    expect(await turnMemoryBlock("frank", "user")).toContain("added mid-session");
   });
 
-  it("USER.md avant MEMORY.md ; rien si les deux sont vides", async () => {
-    const d = await tmp();
-    const f = new MarkdownMemoryProvider("gus", "user", d, { memoryLimit: 100, userLimit: 100 });
-    expect(await f.systemPromptBlock()).toBe("");
-    await storeFor("memory", "gus", "user", d).add("note");
-    await storeFor("user", "gus", "user", d).add("profil");
-    const bloc = await f.systemPromptBlock();
-    expect(bloc.indexOf("## USER.md")).toBeLessThan(bloc.indexOf("## MEMORY.md"));
-    expect(bloc).toContain("chars · 6.0%)\n");
+  it("USER.md before MEMORY.md; nothing when both are empty", async () => {
+    expect(await turnMemoryBlock("gus", "user")).toBe("");
+    await storeFor("memory", "gus", "user", dir).add("note");
+    await storeFor("user", "gus", "user", dir).add("profil");
+    const block = await turnMemoryBlock("gus", "user");
+    expect(block.indexOf("## USER.md")).toBeLessThan(block.indexOf("## MEMORY.md"));
+    expect(block).toContain("## USER.md  (6/250 chars · 2.4%)\n");
+  });
+
+  it("notes that do not read are read once more, then left out: the turn goes on", async () => {
+    await storeFor("memory", "hal", "user", dir).add("note");
+    const render = vi.spyOn(MarkdownStore.prototype, "renderBlock");
+    render.mockRejectedValueOnce(new Error("panne"));
+    expect(await turnMemoryBlock("hal", "user")).toContain("note");
+    render.mockRejectedValueOnce(new Error("panne")).mockRejectedValueOnce(new Error("panne"));
+    expect(await turnMemoryBlock("hal", "user")).toBe("");
   });
 });
 
-class Externe extends MemoryProvider {
-  readonly name: string;
-  bloc = "";
-  echec = false;
-  readonly appels: string[] = [];
-
-  constructor(name: string) {
-    super();
-    this.name = name;
-  }
-
-  override async initialize(sessionId: string): Promise<void> {
-    this.appels.push(`initialize:${sessionId}`);
-    if (this.echec) throw new Error("panne");
-  }
-
-  override async systemPromptBlock(): Promise<string> {
-    if (this.echec) throw new Error("panne");
-    return this.bloc;
-  }
-
-  override async syncTurn(u: string, a: string, sessionId = ""): Promise<void> {
-    this.appels.push(`sync:${u}|${a}|${sessionId}`);
-    if (this.echec) throw new Error("panne");
-  }
-}
-
-describe("gestionnaire", () => {
+describe("messages of a finished turn", () => {
   afterEach(() => {
     installerComptesMemoire(null);
     installerIndexSessions(null);
   });
 
-  it("agrège les blocs non vides et survit aux fournisseurs en panne", async () => {
-    const d = await tmp();
-    await storeFor("memory", "hal", "user", d).add("note");
-    const ext = new Externe("ext");
-    ext.bloc = "  bloc externe \n";
-    const g = buildDefaultManager("hal", "user", { sandboxDir: d }).register(ext);
-    await g.initialize("s1");
-    expect(ext.appels).toEqual(["initialize:s1"]);
-    const bloc = await g.systemPromptBlock();
-    expect(bloc.endsWith("\n\nbloc externe")).toBe(true);
-    expect(bloc.startsWith("# Memory (snapshot)\n\n")).toBe(true);
-    expect(bloc).toContain("\n\n## MEMORY.md  (4/2200 chars · 0.2%)");
-    ext.echec = true;
-    await g.initialize("s2");
-    expect(await g.systemPromptBlock()).toBe(bloc.slice(0, -"\n\nbloc externe".length));
-    await g.syncTurn("q", "r");
-    expect(ext.appels.at(-1)).toBe("sync:q|r|s2");
-  });
-
-  it("indexe les deux messages du tour (portée chat = ''), id du compte résolu une fois", async () => {
+  it("indexes the two messages (scope of the chat = ''), the account read once", async () => {
     const indexes: MessageIndexe[] = [];
-    let resolutions = 0;
+    let reads = 0;
     installerComptesMemoire({
       idUtilisateur: async (u) => {
-        resolutions++;
+        reads++;
         return u === "jo" ? 7 : null;
       },
     });
@@ -283,42 +247,31 @@ describe("gestionnaire", () => {
         indexes.push(m);
       },
     });
-    const g = new MemoryManager("jo", { sessionId: "c1" });
-    await g.syncTurn("  question  ", "réponse");
-    await g.syncTurn("", "   ");
-    expect(resolutions).toBe(1);
+    await indexTurn("jo", "user", "c1", "  question  ", "réponse");
+    await indexTurn("jo", "user", "c1", "", "   ");
+    expect(reads).toBe(1);
     expect(indexes.map(({ ts: _ts, ...m }) => m)).toEqual([
       { user_id: 7, app: "chat", session_id: "c1", scope_key: "", role: "user", content: "question" },
       { user_id: 7, app: "chat", session_id: "c1", scope_key: "", role: "assistant", content: "réponse" },
     ]);
-    const a = new MemoryManager("jo", { scopeKey: "pipeline:1", app: "agentic" });
-    await a.syncTurn("x", "");
-    expect(indexes.at(-1)).toMatchObject({ app: "agentic", scope_key: "pipeline:1", session_id: "" });
-    await new MemoryManager("inconnu").syncTurn("x", "y");
+    await indexTurn("jo", "project:1", "c2", "x", "");
+    expect(indexes.at(-1)).toMatchObject({ scope_key: "project:1", session_id: "c2" });
+    await indexTurn("inconnu", "user", "c3", "x", "y");
     expect(indexes).toHaveLength(3);
   });
 
-  it("sans comptes ni index installés, le tour passe quand même", async () => {
-    const ext = new Externe("ext");
-    const g = new MemoryManager("kim").register(ext);
-    await g.syncTurn("a", "b");
-    expect(ext.appels).toEqual(["sync:a|b|"]);
-  });
-
-  it("la fabrique lit MEMORY_DIR et les limites de la config, sauf dossier fourni", async () => {
-    const d = await tmp();
-    const remettre = overrideConfig({ MEMORY_DIR: d, MEMORY_MD_CHAR_LIMIT: 300, USER_MD_CHAR_LIMIT: 250 });
-    try {
-      await storeFor("memory", "lea", "user", d).add("note");
-      expect(await buildDefaultManager("lea").systemPromptBlock()).toContain(
-        "## MEMORY.md  (4/300 chars · 1.3%)",
-      );
-      expect(await buildDefaultManager("lea", "user", { sandboxDir: d }).systemPromptBlock()).toContain(
-        "(4/2200 chars",
-      );
-    } finally {
-      remettre();
-    }
+  it("a message that does not index leaves the other one; without accounts nor index, the turn goes on", async () => {
+    await indexTurn("kim", "user", "c1", "a", "b");
+    const seen: string[] = [];
+    installerComptesMemoire({ idUtilisateur: () => Promise.resolve(7) });
+    installerIndexSessions({
+      indexerMessage: (m) => {
+        seen.push(m.role);
+        return Promise.reject(new Error("panne"));
+      },
+    });
+    await indexTurn("kim", "user", "c1", "a", "b");
+    expect(seen).toEqual(["user", "assistant"]);
   });
 });
 

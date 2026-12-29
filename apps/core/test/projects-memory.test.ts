@@ -18,10 +18,10 @@ import { memory, sessionSearch } from "../src/memory/outil";
 import type { ArgsMemoire } from "../src/memory/outil";
 import { isProjectFolder, projectScope, resolvePaths, scopeFolder, storeFor } from "../src/memory/portee";
 import { creerFamilleMemoire } from "../src/memory/routes";
-import { MarkdownMemoryProvider } from "../src/memory/fournisseur";
 import { reverted, reglerJournalPourTests } from "../src/memory/journal";
 import { sessionIndexMessage, sessionMessageByRef, sessionSearchSnippets } from "../src/memory/sessions";
 import { recallFor } from "../src/memory/recall";
+import { turnMemoryBlock } from "../src/memory/turn-memory";
 import { projectRoutes } from "../src/projects/routes";
 import { createProject, getProject, projectOfChat, setChatProject } from "../src/projects/store";
 import { appTest } from "./aides";
@@ -209,10 +209,7 @@ describe("memory of a project", () => {
     await write(1, { content: "kept" }, null);
     await write(2, { content: "build with make" }, "1a2b3c4");
     await write(3, { action: "replace", target: "build with make", content: "build with npm" }, "5d6e7f8");
-    const block = await new MarkdownMemoryProvider("alice", scope, root, {
-      memoryLimit: 2200,
-      userLimit: 1375,
-    }).systemPromptBlock();
+    const block = await turnMemoryBlock("alice", scope);
     expect(block).toMatch(/\] older than the journal/u);
     expect(block).toContain("] (2026-12-01) kept");
     expect(block).toContain("] (2026-12-03, commit 5d6e7f8) build with npm");
@@ -229,10 +226,7 @@ describe("memory of a project", () => {
     const scope = projectScope(7);
     for (let i = 0; i < 40; i++)
       expect((await remember(scope, "memory", `Subject ${i}\n${"detail ".repeat(40)}`)).op).toBeTruthy();
-    const block = await new MarkdownMemoryProvider("alice", scope, root, {
-      memoryLimit: 2200,
-      userLimit: 1375,
-    }).systemPromptBlock();
+    const block = await turnMemoryBlock("alice", scope);
     expect(await storeFor("memory", "alice", scope, root).entries()).toHaveLength(40);
     expect(block).toMatch(/Subject 39\ndetail/u);
     expect(block).toMatch(/Subject 0$/mu);
@@ -369,10 +363,7 @@ describe("memory of a project", () => {
         { username: "alice", chatId: "c1" },
         { action: "add", store: "memory", content } as ArgsMemoire,
       );
-    const block = await new MarkdownMemoryProvider("alice", scope, root, {
-      memoryLimit: 2200,
-      userLimit: 1375,
-    }).systemPromptBlock();
+    const block = await turnMemoryBlock("alice", scope);
     expect(block).toContain("new new");
     expect(block).not.toContain("old old");
   });
@@ -442,10 +433,7 @@ describe("memory of a project", () => {
     expect(await storeFor("memory", "alice", scope, root).entries()).toContain(
       "Bugs/Écran noir\nPilote absent.",
     );
-    const block = await new MarkdownMemoryProvider("alice", scope, root, {
-      memoryLimit: 2200,
-      userLimit: 1375,
-    }).systemPromptBlock();
+    const block = await turnMemoryBlock("alice", scope);
     expect(block).toContain("Le dépôt est public.");
     const titles = (block.split("by title only")[1] ?? "").match(/Decisions|Incidents/gu) ?? [];
     expect(titles.length).toBeGreaterThan(8);

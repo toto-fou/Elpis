@@ -2,7 +2,7 @@
 /** apps/core/src/images/enhance.ts — the main model rewrites an image request before the engine gets it: a new image, a change to an existing one, or a video; strictly best effort: a failure, a timeout or a doubtful answer leaves the request as typed. */
 import { readFileSync, statSync } from "node:fs";
 
-import { isErrno, safeSlice, trimChars, warnThrottled } from "@elpis/common";
+import { errorMessage, isAbsent, safeSlice, trimChars, warnThrottled } from "@elpis/common";
 
 import { journal } from "../journal";
 import { promptFile } from "../prompts/system";
@@ -45,7 +45,7 @@ function fragment(name: string): string {
   try {
     mtime = statSync(file).mtimeMs;
   } catch (e) {
-    if (!isErrno(e, "ENOENT") && !isErrno(e, "ENOTDIR")) warnThrottled("[images] prompt fragment stat", e);
+    if (!isAbsent(e)) warnThrottled("[images] prompt fragment stat", e);
     return "";
   }
   const known = fragments.get(file);
@@ -177,9 +177,7 @@ export async function enhancePrompt(prompt: string, options: EnhanceOptions): Pr
     if (options.signal?.aborted) throw e;
     if (timedOut) return { prompt: null, failure: "timeout" };
     const name = e instanceof Error ? e.name : typeof e;
-    log.info(
-      `prompt not enhanced: ${name}: ${[...String(e instanceof Error ? e.message : e)].slice(0, 160).join("")}`,
-    );
+    log.info(`prompt not enhanced: ${name}: ${[...errorMessage(e)].slice(0, 160).join("")}`);
     return { prompt: null, failure: "unavailable" };
   } finally {
     clearTimeout(timer);

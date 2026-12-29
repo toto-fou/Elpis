@@ -4,13 +4,12 @@ import { randomBytes } from "node:crypto";
 import { appendFile, mkdir, rename, stat, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 
-import { estDict, isErrno, bestEffort, readEach, warnThrottled } from "@elpis/common";
+import { estDict, bestEffort, readEach, warnThrottled, isAbsent, readTextLf } from "@elpis/common";
 import { avecVerrou } from "@elpis/locks";
 import type { Dict } from "@elpis/common";
 
 import { journalRecordSchema, undoLinkSchema } from "./journal-schema";
 import type { JournalRecord } from "./journal-schema";
-import { readTextLf } from "./magasin";
 import { isProjectFolder } from "./portee";
 
 export const JOURNAL_NAME = ".journal.jsonl";
@@ -36,13 +35,8 @@ export function journalPath(memDir: string): string {
   return path.posix.join(memDir, JOURNAL_NAME);
 }
 
-/** Absent file or a path through a non-directory: the journal simply does not exist. */
-function isMissing(e: unknown): boolean {
-  return isErrno(e, "ENOENT") || isErrno(e, "ENOTDIR");
-}
-
 async function lireLignes(chemin: string): Promise<string[]> {
-  const texte = await bestEffort("[memory] journal read", () => readTextLf(chemin), isMissing);
+  const texte = await bestEffort("[memory] journal read", () => readTextLf(chemin), isAbsent);
   return texte === undefined ? [] : texte.split("\n").filter((l) => l.trim() !== "");
 }
 
@@ -224,7 +218,7 @@ export async function purge(memDir: string): Promise<boolean> {
   try {
     if (!(await stat(memDir)).isDirectory()) return false;
   } catch (e) {
-    if (isMissing(e)) return false;
+    if (isAbsent(e)) return false;
     throw e;
   }
   const chemin = journalPath(memDir);

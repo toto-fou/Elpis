@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/mcp/clients.ts — MCP clients of the pool (streamable HTTP, SSE), tool schemas for the LLM, log routing and execution of a call returned as JSON. */
 import { randomBytes } from "node:crypto";
-import { connect } from "node:net";
 import { runInNewContext } from "node:vm";
 
 import {
@@ -73,7 +72,7 @@ import { ingestTools } from "../categories";
 import { err } from "../erreur-outil";
 import { serveurEnProcessus, transportEnProcessus } from "./en-processus";
 import { toolTraits } from "../traits";
-import { agentEpingle, CODE_REFUS, fetchPar, MESSAGE_REFUS } from "@elpis/http";
+import { agentEpingle, CODE_REFUS, fetchPar, MESSAGE_REFUS, portAnswers } from "@elpis/http";
 import type { VerdictHote } from "@elpis/http";
 import type { Dict } from "@elpis/common";
 import { idText } from "../../llm/history-message";
@@ -1158,16 +1157,7 @@ export function isServiceReachable(url: string, timeoutMs = 500): Promise<boolea
     if (!(e instanceof RangeError || e instanceof TypeError)) throw e;
     return Promise.resolve(false);
   }
-  return new Promise((resolve) => {
-    const s = connect({ host: host.replace(/^\[|\]$/g, ""), port, timeout: timeoutMs });
-    const settle = (ok: boolean): void => {
-      s.destroy();
-      resolve(ok);
-    };
-    s.once("connect", () => settle(true));
-    s.once("timeout", () => settle(false));
-    s.once("error", () => settle(false));
-  });
+  return portAnswers(host.replace(/^\[|\]$/g, ""), port, timeoutMs);
 }
 
 // ── Single pool of the process ─────────────────────────────────────────────

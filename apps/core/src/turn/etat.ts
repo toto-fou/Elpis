@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/turn/etat.ts — state of the process's turns, in memory: cancellations, active controllers, presence locks and the completion that is reasoning. */
-import { bestEffort, CancelledError } from "@elpis/common";
+import { bestEffort, CancelledError, nowSeconds } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import type { PortControleRaisonnement } from "../loop/ports";
@@ -13,8 +13,6 @@ interface Entree<T> {
   readonly cid: string;
   readonly valeur: T;
 }
-
-const maintenant = (): number => Date.now() / 1000;
 
 /** Key of a chat; without an id (first message of a new chat), `__none__`. */
 export function normChatId(chatId: string | null): string {
@@ -31,7 +29,7 @@ const finsDeTour = new Set<(uid: number, chatId: string) => void>();
 
 function balayerAnnulations(): void {
   if (annules.size <= CANCEL_FLAG_SWEEP_MIN) return;
-  const limite = maintenant() - CANCEL_FLAG_TTL_S;
+  const limite = nowSeconds() - CANCEL_FLAG_TTL_S;
   for (const [k, e] of annules) if (e.valeur < limite) annules.delete(k);
 }
 
@@ -44,10 +42,10 @@ export function isChatCancelled(uid: number, chatId: string | null = null): bool
 /** Pose le drapeau d'annulation ; sans chat (`null`) : tous les tours en cours du compte. */
 export function markChatCancelled(uid: number, chatId: string | null = null): void {
   if (chatId === null) {
-    for (const [k, e] of taches) if (e.uid === uid) annules.set(k, { uid, cid: e.cid, valeur: maintenant() });
+    for (const [k, e] of taches) if (e.uid === uid) annules.set(k, { uid, cid: e.cid, valeur: nowSeconds() });
   } else {
     const cid = normChatId(chatId);
-    annules.set(cle(uid, cid), { uid, cid, valeur: maintenant() });
+    annules.set(cle(uid, cid), { uid, cid, valeur: nowSeconds() });
   }
   balayerAnnulations();
 }
@@ -201,7 +199,7 @@ export const controleRaisonnementDuProcess: PortControleRaisonnement & {
 } = {
   noteCompletion(chatId, completionId, model = "", engineKey = "builtin") {
     if (!chatId || !completionId) return;
-    const t = maintenant();
+    const t = nowSeconds();
     for (const [k, e] of completions) if (t - e.ts > ENTRY_TTL_S) completions.delete(k);
     completions.set(chatId, {
       completion_id: completionId,
@@ -213,7 +211,7 @@ export const controleRaisonnementDuProcess: PortControleRaisonnement & {
   getCompletion(chatId) {
     if (!chatId) return null;
     const e = completions.get(chatId);
-    if (e === undefined || maintenant() - e.ts > ENTRY_TTL_S) return null;
+    if (e === undefined || nowSeconds() - e.ts > ENTRY_TTL_S) return null;
     return e.completion_id ? { ...e } : null;
   },
   clearCompletion(chatId) {

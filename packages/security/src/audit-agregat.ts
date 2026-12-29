@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/security/src/audit-agregat.ts — rafales d'un même événement (refus répétés) résumées par fenêtre et bornées par source ; lectures d'un admin dédupliquées à part. */
-import { adresseIpOuNul } from "@elpis/common";
+import { adresseIpOuNul, asObject } from "@elpis/common";
 
 import { auditEvent, beforeAuditStop, boundedText } from "./audit";
 import type { AuditEvent } from "./audit";
@@ -63,10 +63,6 @@ const ECHANTILLON_PAR_ACTION = 2;
 const ROUTE_ECHANTILLON_MAX = 100;
 const AUTRES = "_other";
 
-function detailsObjet(d: unknown): Record<string, unknown> {
-  return d !== null && typeof d === "object" && !Array.isArray(d) ? (d as Record<string, unknown>) : {};
-}
-
 /** Groupe d'adresses d'une IP : IPv6 ramenée à son /64 (un poste y choisit librement ses adresses), IPv4 et IPv4 transposée entières, autre texte tel quel. */
 function groupeAdresses(ip: string | null): string {
   const s = ip ?? "?";
@@ -84,7 +80,7 @@ function resume(r: Rafale, fenetreS: number): AuditEvent {
   return {
     ...r.e,
     details: {
-      ...detailsObjet(r.e.details),
+      ...asObject(r.e.details),
       repeated: r.n,
       first_ts: r.premier,
       last_ts: r.dernier,
@@ -159,7 +155,7 @@ export function creerAgregatAudit(o: OptionsAgregat = {}): AgregatAudit {
     d.actions.set(a, (d.actions.get(a) ?? 0) + 1);
     const uid = e.userId ?? null;
     if (uid !== null && d.comptes.size < MAX_COMPTES_DEBORDEMENT) d.comptes.add(uid);
-    const details = detailsObjet(e.details);
+    const details = asObject(e.details) ?? {};
     echantillonner(d, {
       action: e.action,
       user_id: uid,
@@ -278,7 +274,7 @@ let lectures: AgregatAudit | null = null;
 
 /** Clé d'agrégation : action, `cle` de l'appelant, puis cause (`reason`) et fournisseur (`provider_id`) de l'événement, pour ne jamais fondre deux refus de causes différentes. */
 function cleRafale(cle: string, e: AuditEvent): string {
-  const d = detailsObjet(e.details);
+  const d = asObject(e.details) ?? {};
   const champ = (v: unknown): string | null => (typeof v === "string" ? boundedText(v, 128) : null);
   return `${e.action}|${cle}|${JSON.stringify([champ(d["reason"]), champ(d["provider_id"])])}`;
 }

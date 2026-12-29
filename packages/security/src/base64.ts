@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/security/src/base64.ts — "URL" base64: tolerant decoding, encoding. */
-import { estAscii } from "./outils";
+import { isAscii } from "@elpis/common";
 
 /** Text this decoder cannot read: a non-ASCII character, 4n+1 data characters, or incomplete padding. */
 export class Base64DecodeError extends Error {
@@ -23,7 +23,7 @@ const EGAL = 0x3d;
 
 /** `base64.urlsafe_b64decode` : `-_` et `+/` admis, le reste ignoré, arrêt au rembourrage complet. */
 export function urlsafeB64Decode(entree: string | Uint8Array): Buffer {
-  if (typeof entree === "string" && !estAscii(entree)) {
+  if (typeof entree === "string" && !isAscii(entree)) {
     throw new Base64DecodeError("string argument should contain only ASCII characters");
   }
   const octets = typeof entree === "string" ? Buffer.from(entree, "latin1") : entree;

@@ -4,14 +4,14 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
-import { bestEffort, isErrno } from "./errors";
+import { bestEffort, errorMessage, isAbsent } from "./errors";
 
 function contenu(chemin: string): string {
   return (
     bestEffort(
       "fingerprint: read of a source file",
       () => createHash("sha256").update(readFileSync(chemin)).digest("hex"),
-      (e) => isErrno(e, "ENOENT") || isErrno(e, "ENOTDIR"),
+      isAbsent,
     ) ?? "absent"
   );
 }
@@ -22,10 +22,6 @@ export function empreinteSources(racine: string, fichiers: readonly string[]): s
   for (const rel of [...new Set(fichiers)].sort())
     total.update(`${rel}\0${contenu(path.join(racine, rel))}\n`);
   return total.digest("hex");
-}
-
-function message(e: unknown): string {
-  return e instanceof Error ? e.message : String(e);
 }
 
 /** Bundle à jour des sources du dépôt (`ELPIS_RACINE`, sinon `racineParDefaut`) d'après le `construction.json` de son dossier : 0, sinon 1, avec la raison. */
@@ -41,7 +37,7 @@ export function verifierEmpreinteBundle(
       sources?: unknown;
     };
   } catch (e) {
-    ecrire(`construction.json unreadable: ${message(e)}`);
+    ecrire(`construction.json unreadable: ${errorMessage(e)}`);
     return 1;
   }
   const { empreinte: attendue, sources } = construction;

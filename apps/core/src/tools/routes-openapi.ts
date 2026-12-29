@@ -21,8 +21,14 @@ import type { PoolOutils } from "./openapi";
 import { routesOf } from "../routes";
 import type { Famille } from "../routes";
 import { urlAppStricte } from "./mcp/routes-oauth";
-import { premiereValeur } from "../relay/routes";
-import { corpsLu, installerCorpsBorne, parseParams, readJsonBody, textParam } from "@elpis/http";
+import {
+  corpsLu,
+  firstRawHeader,
+  installerCorpsBorne,
+  parseParams,
+  readJsonBody,
+  textParam,
+} from "@elpis/http";
 import type { CoreModule } from "../core-module";
 
 /** Appels simultanés par compte, comptés dans ce process (le service d'outils garde sa propre file bornée). */
@@ -40,7 +46,7 @@ interface DependancesOpenapi {
 
 /** `Authorization: Bearer …` seul : ni cookie de session ni `x-elpis-token`. */
 function bearer(requete: FastifyRequest): string {
-  const auth = (premiereValeur(requete, "authorization") ?? "").trim();
+  const auth = (firstRawHeader(requete, "authorization") ?? "").trim();
   return auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
 }
 

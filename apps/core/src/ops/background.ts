@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/ops/background.ts — operations the chat process runs on its own: engine probe, purges of the daily maintenance, remote backups. */
+import { config } from "@elpis/config";
 import type { Base } from "@elpis/db";
 import { balayerVerrousPerimes } from "@elpis/locks";
 
@@ -11,8 +12,8 @@ import { cheminExecution } from "../llm/acces-moteurs";
 import { sonderAuDemarrage } from "../llm/sonde-moteur";
 import { purgeToolCallMetrics } from "../observability/outils-metriques";
 import { purgeUsageEvents } from "../observability/usage-registre";
-import { demarrerEntretien, inscrirePurge, purgeSessionMessages } from "./entretien";
-import { startBackups } from "./remote-backup";
+import { boucleEntretien, inscrirePurge, purgeSessionMessages } from "./entretien";
+import { backupLoop } from "./remote-backup";
 import { purgeRoutineRuns, purgeWebhookDeliveries } from "../routines/store";
 import { processLeader } from "../routines/leader";
 import { purgerJournalSecurite } from "../audit-log/retention";
@@ -45,8 +46,25 @@ export const module: CoreModule = {
       const maintenance = journal.child({ domaine: "maintenance" });
       cycle.auDemarrage("inference engine probe", () => sonderAuDemarrage(), { arrierePlan: true });
       inscrirePurges(base, maintenance);
-      demarrerEntretien(cycle, base, maintenance, estMeneur);
-      startBackups(cycle, base, journal.child({ domaine: "backup" }), estMeneur);
+      cycle.auDemarrage(
+        "daily maintenance",
+        () => {
+          maintenance.info(
+            `[maintenance] maintenance scheduler started (daily hour=${config.MAINTENANCE_HOUR}h).`,
+          );
+          return boucleEntretien({ base, journal: maintenance, stop: cycle.signalArret, leader: estMeneur });
+        },
+        { arrierePlan: true },
+      );
+      const backup = journal.child({ domaine: "backup" });
+      cycle.auDemarrage(
+        "remote backup",
+        () => {
+          backup.info("[backup] remote backup scheduler started.");
+          return backupLoop({ base, journal: backup, stop: cycle.signalArret, leader: estMeneur });
+        },
+        { arrierePlan: true },
+      );
     },
   },
 };

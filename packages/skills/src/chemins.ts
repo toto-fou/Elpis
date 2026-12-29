@@ -1,8 +1,16 @@
 // SPDX-License-Identifier: MIT
 /** packages/skills/src/chemins.ts — file helpers (rglob, path sorting, resolve, relative_to, rmtree, copytree, move) for the skills library. */
-import { cp, lstat, readdir, rename, rm, stat } from "node:fs/promises";
+import { cp, lstat, open, readdir, rename, rm, stat } from "node:fs/promises";
 
-import { isErrno, journalDe, realpathLenient, UnresolvablePathError, warnThrottled } from "@elpis/common";
+import {
+  isAbsent,
+  isErrno,
+  journalDe,
+  realpathLenient,
+  UnresolvablePathError,
+  UTF8,
+  warnThrottled,
+} from "@elpis/common";
 
 /** Root (`/` or none) and names of `p`: empty and `.` segments dropped, `..` kept as a name. */
 function decomposer(p: string): [string, string[]] {
@@ -111,8 +119,25 @@ export async function existe(p: string): Promise<boolean> {
 function absentOuIllisible(e: unknown): false {
   if (isErrno(e, "ERR_INVALID_ARG_VALUE")) return false;
   if (!estErreurOs(e)) throw e;
-  if (!isErrno(e, "ENOENT") && !isErrno(e, "ENOTDIR")) warnThrottled("[skills] path probe", e);
+  if (!isAbsent(e)) warnThrottled("[skills] path probe", e);
   return false;
+}
+
+/** At most `cap` bytes of a file, decoded as UTF-8 with replacement. */
+export async function readCapped(file: string, cap: number): Promise<string> {
+  const fh = await open(file, "r");
+  try {
+    const buffer = Buffer.alloc(cap);
+    let length = 0;
+    while (length < cap) {
+      const { bytesRead } = await fh.read(buffer, length, cap - length, null);
+      if (bytesRead === 0) break;
+      length += bytesRead;
+    }
+    return UTF8.lenient.decode(buffer.subarray(0, length));
+  } finally {
+    await fh.close();
+  }
 }
 
 /** System error from Node (`ENOENT`, `EACCES`…), not an internal `ERR_*` error. */

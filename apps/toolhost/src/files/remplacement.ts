@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/files/remplacement.ts — the editor's multi-file replace (routes_files.py `_replace_*`, `_remplacement*`): the person's pattern and template read as the model's tools read theirs (mcp/fs/pattern.ts), line by line, with samples. */
-import { matchesWildcard } from "@elpis/common";
+import { matchesWildcard, UTF8 } from "@elpis/common";
 
 import {
   compilePattern,
@@ -32,7 +32,6 @@ export const GREP_IGNORED_DIRS: ReadonlySet<string> = new Set([
 ]);
 const JS_REF_RE = /\$(\$|&|\p{Nd}+)/gu;
 const FIN_DE_LIGNE = /(\r\n|\n|\r)$/u;
-const UTF8_STRICT = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
 /** `_replace_template` (expression) : `$1`, `$&`, `$$` du JavaScript traduits en gabarit `re`. */
 function gabaritJs(remplacement: string): string {
@@ -128,7 +127,7 @@ export function remplacement(
   if (brut === null || brut.length > GREP_MAX_FILE_BYTES || brut.subarray(0, 512).includes(0)) return null;
   let texte: string;
   try {
-    texte = UTF8_STRICT.decode(brut);
+    texte = UTF8.strict.decode(brut);
   } catch (e) {
     if (!(e instanceof TypeError)) throw e;
     return null;

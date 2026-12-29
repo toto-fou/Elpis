@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/security/src/secrets.ts — secrets dans les lignes ajoutées d'un diff indexé (harnais B-06) et dans un texte libre (rapport de sous-agent) : motifs courts et documentés, valeurs d'exemple écartées, aperçu masqué, jamais la valeur. */
+/** packages/security/src/secrets.ts — secrets in the lines a staged diff adds and in a free text (report of a sub-agent): short documented patterns, example values set aside, masked preview, never the value; encoded forms of a known secret. */
 
 export interface Trouvaille {
   readonly file: string;
@@ -600,4 +600,62 @@ export function masquerSecretsTexte(texte: string): { texte: string; n: number }
     return `${debut}****`;
   });
   return { texte: t, n };
+}
+
+/** Forms under which a secret can come back, longest first, none under 3 characters: raw, URL and form (%xx in upper and lower case, every byte encoded), HTML (named, decimal and hexadecimal entities, serialized text and attribute), JSON (`\/`, `\uXXXX` of the non-ASCII, of the HTML characters, of both or of all), base64 (three variants), hexadecimal. */
+export function secretForms(v: string): string[] {
+  if (v.length < 3) return [];
+  const o = Buffer.from(v, "utf8");
+  const b64 = o.toString("base64");
+  const f = new Set([v, b64, b64.replace(/={1,2}$/u, ""), o.toString("base64url"), o.toString("hex")]);
+  const percents = [[...o].map((x) => `%${x.toString(16).padStart(2, "0").toUpperCase()}`).join("")];
+  try {
+    const u = encodeURIComponent(v);
+    percents.push(
+      u,
+      u.replaceAll("%20", "+"),
+      new URLSearchParams({ x: v }).toString().slice(2),
+      encodeURI(v),
+    );
+  } catch (e) {
+    // Half of a surrogate pair: no URL form.
+    if (!(e instanceof URIError)) throw e;
+  }
+  for (const p of percents) {
+    f.add(p);
+    f.add(p.replace(/%[0-9A-F]{2}/gu, (m) => m.toLowerCase()));
+  }
+  f.add(
+    v
+      .replaceAll("&", "&amp;")
+      .replaceAll("<", "&lt;")
+      .replaceAll(">", "&gt;")
+      .replaceAll('"', "&quot;")
+      .replaceAll("'", "&#39;"),
+  );
+  f.add(
+    v.replaceAll("&", "&amp;").replaceAll("\u00a0", "&nbsp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;"),
+  );
+  f.add(v.replaceAll("&", "&amp;").replaceAll("\u00a0", "&nbsp;").replaceAll('"', "&quot;"));
+  const car = [...v];
+  const html = (c: string): boolean => /[&<>"']/u.test(c);
+  const dec = (c: string): string => `&#${c.codePointAt(0) ?? 0};`;
+  const hex = (c: string): string => `&#x${(c.codePointAt(0) ?? 0).toString(16)};`;
+  f.add(car.map((c) => (html(c) ? dec(c) : c)).join(""));
+  f.add(car.map((c) => (html(c) ? hex(c) : c)).join(""));
+  f.add(car.map(dec).join(""));
+  f.add(car.map(hex).join(""));
+  f.add(car.map((c) => hex(c).toUpperCase().replace("&#X", "&#x")).join(""));
+  const u4 = (c: string): string => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`;
+  const uppercase = (j: string): string =>
+    j.replace(/\\u([0-9a-f]{4})/gu, (_m, h: string) => `\\u${h.toUpperCase()}`);
+  const json = JSON.stringify(v).slice(1, -1);
+  const ascii = json.replace(/[^\p{ASCII}]/gu, (c) => c.split("").map(u4).join(""));
+  const safe = (j: string): string => j.replace(/[<>&']/gu, u4);
+  for (const j of [json, ascii, safe(json), safe(ascii), v.split("").map(u4).join("")]) {
+    f.add(j);
+    f.add(j.replaceAll("/", "\\/"));
+    f.add(uppercase(j));
+  }
+  return [...f].filter((x) => x.length >= 3).sort((a, b) => b.length - a.length);
 }

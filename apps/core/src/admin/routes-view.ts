@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/admin/routes-view.ts — console: overview, settings awaiting a restart and recent logs. */
 import { ligneUtilisateur } from "@elpis/auth";
-import { HttpError, warnThrottled } from "@elpis/common";
+import { errorMessage, HttpError, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { Base } from "@elpis/db";
 import type { FastifyReply, FastifyRequest } from "fastify";
@@ -121,9 +121,7 @@ export function createAdminOverviewFamily(deps: AdminOverviewDependencies): Fami
         sinceTs: since,
       });
     } catch (e) {
-      deps.journal.warn(
-        `[admin/logs] read_recent_events failed: ${e instanceof Error ? e.message : String(e)}`,
-      );
+      deps.journal.warn(`[admin/logs] read_recent_events failed: ${errorMessage(e)}`);
     }
     let buffered: Dict[];
     try {

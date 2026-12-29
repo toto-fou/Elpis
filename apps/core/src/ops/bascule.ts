@@ -5,12 +5,15 @@ import { existsSync, readFileSync, renameSync, rmSync } from "node:fs";
 import {
   bestEffort,
   ecrireSecret,
+  estDict,
   integerFromText,
   isErrno,
+  localStamp,
   modePartage,
   trimWhiteSpace,
   warnThrottled,
 } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import {
   besideDatabase,
   config,
@@ -34,8 +37,6 @@ import type { SourceGenerations } from "./redemarrage";
 import { describe, supprimerSqlite, transferer } from "./transfert";
 import type { Cible } from "./transfert";
 
-type Dict = Record<string, unknown>;
-
 const WAIT_GENERATIONS_S = 120;
 const JOB_STALE_S = 600;
 const MUTATING = new Set(["POST", "PUT", "PATCH", "DELETE"]);
@@ -48,10 +49,6 @@ export function cheminJob(): string {
 
 export function cheminDrapeau(): string {
   return besideDatabase(".db_maintenance");
-}
-
-function estDict(v: unknown): v is Dict {
-  return v !== null && typeof v === "object" && !Array.isArray(v);
 }
 
 /** `database.generation` of the raw config.json before it is incremented: absent or null is 0, an integer or integer text is itself, anything else raises (a lower generation must never be published). */
@@ -307,11 +304,6 @@ async function attendreGenerations(pauseMs: number, source: SourceGenerations): 
   }
 }
 
-function horodatage(d = new Date()): string {
-  const p = (n: number): string => String(n).padStart(2, "0");
-  return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
-}
-
 /** New file in place of the old one (WAL sidecars included, set aside as `.bak-`); on failure the old one is put back. */
 export function echangerFichiers(e: { live: string; fresh: string; bak: string }): void {
   const faits: [string, string][] = [];
@@ -353,7 +345,7 @@ async function executer(kind: string, cible: Cible & Dict, dep: DependancesBascu
     const source = cibleActive();
     if (kind === "sqlite") {
       const live = config.DB_PATH;
-      const stamp = horodatage();
+      const stamp = localStamp(new Date());
       echange = { live, fresh: `${live}.new-${stamp}`, bak: `${live}.bak-${stamp}` };
       cibleEffective = { backend: "sqlite", path: echange.fresh };
     }

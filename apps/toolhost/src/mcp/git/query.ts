@@ -2,7 +2,7 @@
 /** apps/toolhost/src/mcp/git/query.ts — `git_query`: read-only queries (status, log, diff, show, blame, branches, tags, remotes, conflicts, grep, files, find_text, read, repos). */
 
 import type { Dict } from "@elpis/common";
-import { integerFromText, warnThrottled, safeSlice } from "@elpis/common";
+import { integerFromText, warnThrottled, safeSlice, UTF8 } from "@elpis/common";
 import { AgentError, findRepos } from "../../files";
 import { globMatch, ok, unquote } from "@elpis/mcp-tools";
 
@@ -134,7 +134,7 @@ export async function bytesUnder(space: Space, rel: string, maxBytes: number): P
 
 /** Tolerant read (invalid bytes replaced, line ends brought back to `\n`). */
 async function tolerantText(space: Space, rel: string, maxBytes: number): Promise<string> {
-  const t = new TextDecoder("utf-8", { ignoreBOM: true }).decode(await bytesUnder(space, rel, maxBytes));
+  const t = UTF8.lenient.decode(await bytesUnder(space, rel, maxBytes));
   return t.replaceAll("\r\n", "\n").replaceAll("\r", "\n");
 }
 

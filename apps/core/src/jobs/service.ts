@@ -14,6 +14,7 @@ import type { PorteFraicheur } from "@elpis/auth";
 import { bestEffort, estDict, HttpError } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { Base } from "@elpis/db";
+import type { ReglagesJobs } from "@elpis/contracts";
 
 import { getChat, mergeMetaJson } from "../chat/stockage";
 import { stripSummaryMessages } from "../context/etat-compression";
@@ -62,7 +63,6 @@ import {
 } from "./magasin";
 import type { EvenementEnAttente, Job } from "./magasin";
 import { reglagesJobs } from "./reglages";
-import type { ReglagesJobs } from "./reglages";
 import { assainirCharge, cheminJournal, nombre, REVEILLANTS, rendreLot, resumeReveil } from "./rendu";
 import type { ChargeEvenement, EvenementARendre } from "./rendu";
 

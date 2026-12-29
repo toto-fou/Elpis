@@ -2,7 +2,7 @@
 /** apps/core/src/turn/evenements.ts — NDJSON pump of a turn: bounded queue of the worker, coalesced drain with a ping, filter after a Stop, real tracking of a model's loading, stop of the engine's session. */
 import { isDeepStrictEqual } from "node:util";
 
-import { fixedText, estDict } from "@elpis/common";
+import { fixedText, estDict, textOf } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config } from "@elpis/config";
 
@@ -14,7 +14,7 @@ import { watchLoad } from "../llm/providers/llama-modeles";
 import { builtinEngine, resolveEngineForUser } from "../llm/moteurs";
 import type { EngineRef } from "../llm/moteurs";
 import { isChatCancelled } from "./etat";
-import { countOf, textOf } from "./fields";
+import { countOf } from "./fields";
 import { currentRun } from "./journal-run";
 
 const log = journal("uvicorn.error");

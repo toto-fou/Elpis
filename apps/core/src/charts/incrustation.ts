@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { getUsernameById } from "@elpis/auth";
-import { estDict, isErrno, isFolderNameAlnum, warnThrottled } from "@elpis/common";
+import { estDict, isAbsent, isErrno, isFolderNameAlnum, UTF8, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { Base } from "@elpis/db";
 import { deleteEntryUnder } from "@elpis/security";
@@ -75,14 +75,9 @@ export function baseGraphiques(): string {
   return process.env["CHART_CACHE_DIR"] || path.join(tmpdir(), "elpis_charts");
 }
 
-const ABSENTS = new Set(["ENOENT", "ENOTDIR"]);
 const HEXA = /^[0-9A-Fa-f]+$/u;
 const O_DOSSIER = constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW;
 const O_FICHIER = constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK;
-
-function codeErreur(e: unknown): string {
-  return String((e as { code?: unknown } | null)?.code ?? "");
-}
 
 /** Propriétaire attendu du cache : l'uid effectif du process (compte de service du core). */
 function uidAttendu(): number {
@@ -115,7 +110,7 @@ function estLien(chemin: string): boolean {
   try {
     return lstatSync(chemin).isSymbolicLink();
   } catch (e) {
-    if (!isErrno(e, "ENOENT") && !isErrno(e, "ENOTDIR")) warnThrottled("[charts] link check", e);
+    if (!isAbsent(e)) warnThrottled("[charts] link check", e);
     return false;
   }
 }
@@ -126,7 +121,7 @@ function ouvrirDossier(chemin: string): number | null {
   try {
     fd = openSync(chemin, O_DOSSIER);
   } catch (e) {
-    if (!ABSENTS.has(codeErreur(e)) && codeErreur(e) !== "ELOOP") throw e;
+    if (!isAbsent(e) && !isErrno(e, "ELOOP")) throw e;
     if (estLien(chemin)) throw new Ecarte("folder is a symbolic link");
     return null;
   }
@@ -187,7 +182,7 @@ export function lireCacheGraphique(nom: string, id: string): Buffer | null {
     try {
       vu = lstatSync(sous(dossier, fichier));
     } catch (e) {
-      if (ABSENTS.has(codeErreur(e))) return null;
+      if (isAbsent(e)) return null;
       throw e;
     }
     if (vu.isSymbolicLink()) return ecarte(fichier, "symbolic link");
@@ -201,8 +196,8 @@ export function lireCacheGraphique(nom: string, id: string): Buffer | null {
     try {
       fd = openSync(sous(dossier, fichier), O_FICHIER);
     } catch (e) {
-      if (ABSENTS.has(codeErreur(e))) return null;
-      if (codeErreur(e) === "ELOOP") return ecarte(fichier, "symbolic link");
+      if (isAbsent(e)) return null;
+      if (isErrno(e, "ELOOP")) return ecarte(fichier, "symbolic link");
       throw e;
     }
     ouverts.push(fd);
@@ -218,13 +213,11 @@ export function lireCacheGraphique(nom: string, id: string): Buffer | null {
   }
 }
 
-const STRICT_UTF8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
-
 /** The chart configuration a cache file holds (strict UTF-8, then JSON). */
 export function chartConfigFromCache(octets: Uint8Array): unknown {
   let texte: string;
   try {
-    texte = STRICT_UTF8.decode(octets);
+    texte = UTF8.strict.decode(octets);
   } catch (e) {
     throw new Error("invalid UTF-8 bytes", { cause: e });
   }

@@ -3,7 +3,15 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { DecimalJson, estDict, isErrno, journalDe, messageErreurOs, warnThrottled } from "@elpis/common";
+import {
+  DecimalJson,
+  errorMessage,
+  estDict,
+  isErrno,
+  journalDe,
+  messageErreurOs,
+  warnThrottled,
+} from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { envInt, racineDepot } from "@elpis/config";
 import { compilerSchema, FAMILY_NAMES, meilleureErreur, metaText } from "@elpis/mcp";
@@ -103,8 +111,6 @@ export interface DefinitionOutil {
   /** Objet `Tool` publié (`name`, `title`, `description`, `inputSchema`, `outputSchema`, `annotations`, `_meta`). */
   readonly definition: Dict;
   readonly signature: Signature["parametres"];
-  /** Paramètres tous déclarés après `*` (`def f(*, a, b)`), comme les outils `chart_<type>`. */
-  readonly motsClesSeuls?: boolean;
   /** `brut`: the arguments as received (an integer beyond 2^53 as a `bigint`), for the `Any` parameters whose form counts. */
   readonly traiter: (args: Dict, ctx: ContexteAppel, brut: Dict) => unknown;
 }
@@ -348,13 +354,8 @@ async function runHandler(name: string, handler: () => unknown): Promise<unknown
   } catch (e) {
     if (e instanceof ErreurOutil) throw e;
     log().error(`Error calling tool '${name}'`, e);
-    throw new ErreurOutil(`Error calling tool '${name}': ${messageErreur(e)}`);
+    throw new ErreurOutil(`Error calling tool '${name}': ${errorMessage(e)}`);
   }
-}
-
-function messageErreur(e: unknown): string {
-  if (e instanceof Error) return e.message;
-  return String(e);
 }
 
 const ScUniversel = (methode: string): z.ZodType => z.looseObject({ method: z.literal(methode) });
@@ -542,7 +543,7 @@ export class ServeurOutils {
         const compile = compilerSchema(schema);
         f = (sc) => meilleureErreur(compile, schema, sc)?.message ?? null;
       } catch (e) {
-        const m = messageErreur(e);
+        const m = errorMessage(e);
         f = () => m;
       }
       v = f;
@@ -563,14 +564,8 @@ export class ServeurOutils {
           )
         : parsed.refusal;
     } else {
-      const r = validerArguments(
-        {
-          fonction: outil.fonction ?? outil.nom,
-          parametres: outil.signature,
-          ...(outil.motsClesSeuls ? { motsClesSeuls: true } : {}),
-        },
-        args,
-      );
+      const signature = { fonction: outil.fonction ?? outil.nom, parametres: outil.signature };
+      const r = validerArguments(signature, args);
       if (!r.ok) throw new ErreurOutil(r.texte);
       valeur = await runHandler(outil.nom, () =>
         outil.traiter(restaurerArgsOutil(outil.nom, r.valeurs), ctx, args),
@@ -614,7 +609,7 @@ export class ServeurOutils {
         } catch (e) {
           if (e instanceof ErreurOutil) return erreurResultat(e.message);
           log().error(`Error calling tool '${nom}'`, e);
-          return erreurResultat(messageErreur(e));
+          return erreurResultat(errorMessage(e));
         }
       };
       return avecIdentite(ident, suite);
@@ -736,7 +731,7 @@ async function lireOuErreur(
     const message =
       e instanceof Error && typeof code === "string" && /^E[A-Z0-9]+$/u.test(code)
         ? messageErreurOs(e, typeof path === "string" ? path : "")
-        : messageErreur(e);
+        : errorMessage(e);
     throw new ErreurProtocole(0, `Error reading resource '${href}': ${message}`);
   }
 }

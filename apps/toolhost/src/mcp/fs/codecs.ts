@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/fs/codecs.ts — codecs of read_file and write_file: names and aliases, strict decoding (position of the faulty byte) or with replacement, strict encoding (position of the character). */
+import { UTF8 } from "@elpis/common";
 
 /** A codec failure: `decode` or `encode` (with `start`, the faulty position) or `lookup` (unknown or non-text codec). */
 export class ErreurCodec extends Error {
@@ -129,10 +130,7 @@ function positionErreurUtf8(b: Uint8Array): number | null {
   return null;
 }
 
-const UTF8 = new TextDecoder("utf-8", { ignoreBOM: true });
 const UTF8_SIG = new TextDecoder("utf-8");
-const UTF8_STRICT = new TextDecoder("utf-8", { ignoreBOM: true, fatal: true });
-const UTF8_SIG_STRICT = new TextDecoder("utf-8", { fatal: true });
 
 const UTF16 = {
   le: new TextDecoder("utf-16le", { ignoreBOM: true }),
@@ -216,12 +214,12 @@ export function decodeText(b: Uint8Array, encodage: string, errors: "strict" | "
     case "utf_8_sig": {
       if (strict) {
         try {
-          return (module === "utf_8" ? UTF8_STRICT : UTF8_SIG_STRICT).decode(b);
+          return (module === "utf_8" ? UTF8.strict : UTF8.strictNoBom).decode(b);
         } catch {
           throw new ErreurCodec("decode", "invalid utf-8", positionErreurUtf8(b) ?? 0);
         }
       }
-      return (module === "utf_8" ? UTF8 : UTF8_SIG).decode(b);
+      return (module === "utf_8" ? UTF8.lenient : UTF8_SIG).decode(b);
     }
     case "utf_16":
     case "utf_32": {

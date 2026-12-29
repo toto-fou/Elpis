@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/parametres.ts — sampling effectif (props du modèle < profil de tâche < surcharge validée) et capacités lues sur `/props` (raisonnement, effort). */
-import { estDict, setBounded, warnThrottled } from "@elpis/common";
+import { estDict, hasKeys, setBounded, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { z } from "zod";
 
@@ -139,11 +139,6 @@ function samplingOf(raw: unknown): Dict {
   return Object.fromEntries(Object.entries(parsed).filter(([, v]) => v !== undefined));
 }
 
-/** A reply that is an object with at least one field. */
-function hasFields(v: unknown): boolean {
-  return estDict(v) && Object.keys(v).length > 0;
-}
-
 function ownObject(d: unknown, key: string): Dict | null {
   return estDict(d) && Object.hasOwn(d, key) && estDict(d[key]) ? d[key] : null;
 }
@@ -261,9 +256,9 @@ export async function getCachedProps(
       `/props?model=${encodeURIComponent(modelId)}${await probeSuffix(options.autoload ?? true)}`,
       3.0,
     );
-    if (!hasFields(props)) props = await llamaGet("/props", 3.0);
+    if (!hasKeys(props)) props = await llamaGet("/props", 3.0);
   } else props = await llamaGet("/props", 3.0);
-  if (!hasFields(props)) {
+  if (!hasKeys(props)) {
     log.debug(`/props unreachable for ${String(modelId)}`);
     return {};
   }
@@ -340,7 +335,7 @@ async function readRawProps(modelId: string | null | undefined, autoload: boolea
     let brut: unknown = modelId
       ? await llamaGet(`/props?model=${encodeURIComponent(modelId)}${await probeSuffix(autoload)}`, 3.0)
       : null;
-    if (!hasFields(brut)) brut = await llamaGet("/props", 3.0);
+    if (!hasKeys(brut)) brut = await llamaGet("/props", 3.0);
     if (!estDict(brut)) return {};
     if (modelId && brut["role"] === "router") return {};
     return brut;

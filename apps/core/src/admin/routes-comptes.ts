@@ -27,7 +27,11 @@ import {
   validerNomUtilisateur,
   ErreurNomUtilisateur,
 } from "@elpis/auth";
-import { chargerConfigBac, sandboxUsageBytes } from "@elpis/sandbox/shared";
+import {
+  chargerConfigBac,
+  resolveNetworkProfileIdFromSettings,
+  sandboxUsageBytes,
+} from "@elpis/sandbox/shared";
 import type { DependancesAuth, DependancesJetons, StoredSettings } from "@elpis/auth";
 import { fixedText, HttpError, inParallel, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
@@ -67,7 +71,6 @@ import {
   listPolicies,
   setPolicy,
 } from "../llm/acces-moteurs";
-import { profilReseauDesReglages } from "../relay/identite";
 import { routesOf } from "../routes";
 import type { Famille } from "../routes";
 import { purgeAccountOnHosts, sandboxDriver, sandboxWorkDir } from "../sandbox";
@@ -346,7 +349,7 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
       const s = u["settings"] as StoredSettings;
       delete u["settings"];
       u["sandbox_quota_mb"] = s.sandbox_quota_mb ?? quotaGlobal;
-      u["network_profile_id"] = profilReseauDesReglages(s);
+      u["network_profile_id"] = resolveNetworkProfileIdFromSettings(s);
       u["forced_network_profile_id"] = s.forced_network_profile_id;
       const id = u["id"] as number;
       u["sandbox_used_mb"] = Number(fixedText((sizes[i] ?? 0) / MO, 2));
@@ -426,14 +429,14 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
       );
     const username = await getUsernameById(base, cible);
     if (!username) throw new HttpError(404, `User ${cible} not found`);
-    const avant = profilReseauDesReglages(await readUserSettings(base, cible));
+    const avant = resolveNetworkProfileIdFromSettings(await readUserSettings(base, cible));
     await mergeUserSettings(base, cible, (s) => {
       if (profil) {
         s["forced_network_profile_id"] = profil;
         s["network_profile_id"] = profil;
       } else delete s["forced_network_profile_id"];
     });
-    const apres = profilReseauDesReglages(await readUserSettings(base, cible));
+    const apres = resolveNetworkProfileIdFromSettings(await readUserSettings(base, cible));
     let detruit = false;
     if (apres !== avant) {
       try {

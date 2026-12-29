@@ -2,7 +2,7 @@
 /** apps/core/src/admin/journaux.ts — fin du journal JSONL commun, filtrée (access_logging.read_recent_events). */
 import { readFile } from "node:fs/promises";
 
-import { estDict, isErrno, warnThrottled } from "@elpis/common";
+import { estDict, isErrno, UTF8, warnThrottled } from "@elpis/common";
 
 interface FiltresJournal {
   readonly limit: number;
@@ -11,8 +11,6 @@ interface FiltresJournal {
   readonly categories: readonly string[] | null;
   readonly sinceTs: number | null;
 }
-
-const DECODEUR = new TextDecoder("utf-8", { ignoreBOM: true });
 
 /** `bytes.splitlines()` : coupe sur `\n`, `\r\n` et `\r`. */
 function lignes(octets: Buffer): Buffer[] {
@@ -63,7 +61,7 @@ export async function lireEvenementsRecents(chemin: string, f: FiltresJournal): 
       if (!ligne.length) continue;
       let rec: unknown;
       try {
-        rec = JSON.parse(DECODEUR.decode(ligne));
+        rec = JSON.parse(UTF8.lenient.decode(ligne));
       } catch (e) {
         if (!(e instanceof SyntaxError)) throw e;
         warnThrottled("[admin] log line skipped", new Error("not valid JSON"));

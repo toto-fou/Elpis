@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** packages/db/src/schema/model.ts — declarative model of the tables and the rendering of their DDL per dialect. */
+import { errorMessage } from "@elpis/common";
+
 import type { Base, Executeur } from "../base";
 import type { Dialecte } from "../dialecte";
 import { ErreurBase } from "../erreurs";
@@ -217,10 +219,6 @@ export interface RapportFts {
   avertissements: string[];
 }
 
-function message(e: unknown): string {
-  return e instanceof Error ? e.message : String(e);
-}
-
 /** Plein texte de `session_messages` (FTS5 en SQLite, tsvector + unaccent en PostgreSQL) ; les dégradations sont rendues, à journaliser. */
 export async function ensureFts(base: Base): Promise<RapportFts> {
   const r: RapportFts = { fts: false, unaccent: base.dialecte === "sqlite", avertissements: [] };
@@ -239,7 +237,7 @@ export async function ensureFts(base: Base): Promise<RapportFts> {
         .then(() => true)
         .catch((e: unknown) => {
           r.avertissements.push(
-            `unaccent extension unavailable (${message(e)}): the search is sensitive to accents`,
+            `unaccent extension unavailable (${errorMessage(e)}): the search is sensitive to accents`,
           );
           return false;
         });
@@ -271,7 +269,7 @@ export async function ensureFts(base: Base): Promise<RapportFts> {
     });
     r.fts = true;
   } catch (e) {
-    r.avertissements.push(`full text unavailable (${message(e)}): history search with LIKE`);
+    r.avertissements.push(`full text unavailable (${errorMessage(e)}): history search with LIKE`);
   }
   return r;
 }

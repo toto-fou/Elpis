@@ -2,13 +2,14 @@
 /** apps/toolhost/src/apercu-fichiers.ts — aperçu « Web » des fichiers du bac (routes_files.py `api_preview_sandbox`) : `/api/sandbox/pv/{token}/…`, identité de l'enveloppe, HTML et CSS réécrits, CORS `*`. */
 import { agentFor, estErreurAgent, racineTravail } from "@elpis/sandbox";
 import type { AgentBac } from "@elpis/sandbox";
-import { contentTypeOf, HttpError } from "@elpis/common";
+import { contentTypeOf, HttpError, UTF8 } from "@elpis/common";
 import { agentHttp, parAgent } from "./files";
 import { cheminDecode } from "@elpis/http";
 import { stripWorkPrefix, usernameFor } from "@elpis/security";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
 import type { Famille } from "./app";
+import { routesOf } from "./routes";
 import {
   MAX_REWRITE_BYTES,
   RESOLVER,
@@ -27,7 +28,6 @@ const PREVIEW_URL_PREFIX = "/api/sandbox/pv/";
 const ROOT_WALK_MAX = 8;
 const INTROUVABLE_A_LA_LECTURE = new Set(["not_found", "is_dir", "not_file", "too_large", "outside_root"]);
 const CORS: Readonly<Record<string, string>> = { "access-control-allow-origin": "*" };
-const UTF8 = new TextDecoder("utf-8", { ignoreBOM: true });
 // Form issued by main (`makePreviewToken`); main accepts only this canonical spelling.
 const JETON_CANONIQUE = /^[0-9]+-[0-9]+-[0-9a-f]{32}$/u;
 
@@ -120,7 +120,7 @@ async function servirApercu(
   }
   const dossier = rel.includes("/") ? rel.slice(0, rel.lastIndexOf("/")) : "";
   const base = resolverBase(`${PREVIEW_URL_PREFIX}${jeton}/`, dossier);
-  const texte = UTF8.decode(data);
+  const texte = UTF8.lenient.decode(data);
   const entetes: Record<string, string> = {
     "content-type": typeAvecCharset(mt),
     "cache-control": "no-cache, must-revalidate",
@@ -132,17 +132,11 @@ async function servirApercu(
     .send(genre === "text/html" ? rewriteHtml(texte, base) : rewriteCss(texte, base));
 }
 
+const route = routesOf("enveloppe");
+
 export function creerFamilleApercuFichiers(bac: BacDuCompte): Famille {
   return {
     nom: "apercu-fichiers",
-    routes: [
-      {
-        methode: "GET",
-        chemin: CHEMIN_PV,
-        processus: ["toolhost"],
-        acces: "enveloppe",
-        traiter: (req, rep) => servirApercu(bac, req, rep),
-      },
-    ],
+    routes: [route("GET", CHEMIN_PV, (req, rep) => servirApercu(bac, req, rep))],
   };
 }

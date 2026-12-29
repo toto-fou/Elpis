@@ -3,7 +3,7 @@
 import { randomBytes } from "node:crypto";
 
 import { getUsernameById } from "@elpis/auth";
-import { bestEffort, estDict, warnThrottled } from "@elpis/common";
+import { bestEffort, errorMessage, estDict, UTF8, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { Executeur } from "@elpis/db";
 import { Agent, request } from "undici";
@@ -29,8 +29,6 @@ const TIMEOUT_S = 600;
 const CONNECT_S = 5;
 const FRAME_MAX = 64 * 1024 * 1024;
 const NO_AGENT = "agent_unavailable";
-/** JSON of the tool host: strict UTF-8, a leading BOM dropped. */
-const UTF8 = new TextDecoder("utf-8", { fatal: true });
 
 /** Refusal of the host or of the agent of its sandbox; empty `code`: the message reads as it is. */
 class WorkError extends Error {
@@ -82,7 +80,7 @@ async function* readFrames(body: AsyncIterable<Uint8Array>): AsyncGenerator<Fram
         yield ["D", content];
         continue;
       }
-      const value: unknown = JSON.parse(UTF8.decode(content));
+      const value: unknown = JSON.parse(UTF8.strictNoBom.decode(content));
       if (!estDict(value)) throw new WorkError("bad_response", "invalid frame");
       yield ["J", value];
     }
@@ -130,7 +128,7 @@ function hostDetail(status: number, content: Uint8Array): string {
   const detail = bestEffort(
     "[backup] read host refusal detail",
     () => {
-      const body: unknown = JSON.parse(UTF8.decode(content));
+      const body: unknown = JSON.parse(UTF8.strictNoBom.decode(content));
       return estDict(body) ? body["detail"] : undefined;
     },
     (e) => e instanceof SyntaxError,
@@ -264,7 +262,7 @@ async function sendFile(
     const raw = Buffer.from(await r.body.arrayBuffer());
     if (r.statusCode === 413) return { ok: false, code: "too_large", status: 413 };
     if (r.statusCode !== 200) return { ok: false, code: NO_AGENT, status: 0 };
-    return readUploadReply(JSON.parse(UTF8.decode(raw)));
+    return readUploadReply(JSON.parse(UTF8.strictNoBom.decode(raw)));
   } catch (e) {
     warnThrottled("[backup] work file upload to tool host failed", e);
     return { ok: false, code: NO_AGENT, status: 0 };
@@ -290,9 +288,7 @@ export function toolHostWorkPort(x: Executeur, journal?: Journal): WorkPort {
         } else {
           journal?.warn({ err: e }, `[backup] /work of account ${userId} unreadable`);
           const name = e instanceof Error ? e.name : "Exception";
-          skipped.push(
-            `${arcroot} — ${name}: ${e instanceof Error ? e.message : String(e)}: /work incomplete`,
-          );
+          skipped.push(`${arcroot} — ${name}: ${errorMessage(e)}: /work incomplete`);
         }
         return false;
       } finally {

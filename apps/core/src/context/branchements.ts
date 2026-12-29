@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/context/branchements.ts — ports du contexte posés au démarrage : profil réseau du compte, mémoire AX des sites, compte et index des sessions du compresseur. */
 import { getUser, readUserSettings } from "@elpis/auth";
-import { chargerConfigBac, profilParId } from "@elpis/sandbox/shared";
+import { chargerConfigBac, profilParId, resolveNetworkProfileIdFromSettings } from "@elpis/sandbox/shared";
 import { estDict } from "@elpis/common";
 import type { Base, Executeur } from "@elpis/db";
 import {
@@ -16,7 +16,6 @@ import { callHost } from "../sandbox";
 import { sessionIndexMessages } from "../memory/sessions";
 import { recordTurnUsage, usageScope } from "../observability/usage-contexte";
 import { sandboxHostFor } from "../relay/hotes";
-import { resolveNetworkProfileId } from "../relay/identite";
 import { installerMemoireAx, installerPortCompresseur, installerProfilReseau } from "./ports";
 import type { PortCompresseur, PortMemoireAx, PortProfilReseau } from "./ports";
 
@@ -28,7 +27,7 @@ export function profilReseauDuProcess(base: Executeur): PortProfilReseau {
       const id =
         ligne === undefined
           ? "isolated"
-          : resolveNetworkProfileId(await readUserSettings(base, Number(ligne.id)));
+          : resolveNetworkProfileIdFromSettings(await readUserSettings(base, Number(ligne.id)));
       return profilParId(chargerConfigBac(), id);
     },
   };

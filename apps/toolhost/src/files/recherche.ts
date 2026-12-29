@@ -1,16 +1,17 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/files/recherche.ts — editor multi-file search and replace (`/grep`, `/replace`): the container agent walks and preselects, patterns use the agent's regex dialect, replacements run in a thread. */
 import { bumpSandboxUsage, estErreurAgent, PANNES_AGENT, sandboxUsageBytes } from "@elpis/sandbox";
-import { HttpError } from "@elpis/common";
+import { errorMessage, HttpError } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { schemaCorpsRechercheContenu, schemaCorpsRemplacement } from "@elpis/contracts";
 import { parseBody } from "@elpis/http";
 import { agentHttp, sha256Bytes } from ".";
 import type { AgentClient, GrepFound, GrepSummary, StatEntry, WriteResult } from ".";
 import { stripWorkPrefix } from "@elpis/security";
-import type { FastifyReply, FastifyRequest } from "fastify";
+import type { FastifyRequest } from "fastify";
 
 import type { DefinitionRoute } from "../app";
+import { routesOf } from "../routes";
 import { verifierRegexSure } from "../mcp/fs/edition";
 import { PatternError } from "../mcp/fs/pattern";
 import { cheminHote, histEcrire, sousVerrouFichier } from "./aides";
@@ -40,12 +41,7 @@ const REPLACE_MAX_REPLACEMENT = 10_000;
 const REPLACE_SCAN_TIMEOUT_S = 10.0;
 const ELAGUES = [...GREP_IGNORED_DIRS].sort();
 
-function route(
-  chemin: string,
-  traiter: (q: FastifyRequest, r: FastifyReply) => Promise<unknown>,
-): DefinitionRoute {
-  return { methode: "POST", chemin, processus: ["toolhost"], acces: "enveloppe", traiter };
-}
+const route = routesOf("enveloppe");
 
 /** `glob`: a name pattern of at most 200 characters, else 400. */
 function motifNom(glob: string | undefined): string {
@@ -256,8 +252,7 @@ async function appliquer(
         try {
           res = await fil.un(spec, { kind: e.kind, link: e.link }, lu);
         } catch (ex) {
-          const message =
-            ex instanceof DelaiCalcul ? "timed out" : ex instanceof Error ? ex.message : String(ex);
+          const message = ex instanceof DelaiCalcul ? "timed out" : errorMessage(ex);
           etat.failed = { path: rel, error: `Replacement: ${message}` };
           return "arret" as const;
         }
@@ -359,7 +354,7 @@ async function remplacer(ctx: FilesContext, q: FastifyRequest): Promise<Dict> {
 
 export function routesRecherche(ctx: FilesContext): DefinitionRoute[] {
   return [
-    route("/api/sandbox/grep", async (q, r) => jsonReply(r, await rechercher(ctx, q))),
-    route("/api/sandbox/replace", async (q, r) => jsonReply(r, await remplacer(ctx, q))),
+    route("POST", "/api/sandbox/grep", async (q, r) => jsonReply(r, await rechercher(ctx, q))),
+    route("POST", "/api/sandbox/replace", async (q, r) => jsonReply(r, await remplacer(ctx, q))),
   ];
 }

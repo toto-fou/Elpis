@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/common/src/legacy/index.ts — entry of @elpis/common/legacy: the Python-shaped helpers only the frozen zones (desktop, OAuth desk, tool argument validator) and the old HTTP layer import. */
+export { trimKeyText as stripPy } from "../code-points";
 export { caseFold as casefoldPy } from "../unicode";
 export {
   copieDict,
@@ -42,7 +43,6 @@ export {
   reprPy,
   rstripPy,
   splitPy,
-  stripPy,
   strPy,
   texteUtf8,
   veritePy,

@@ -11,6 +11,7 @@ import {
   modePartage,
   isErrno,
   warnThrottled,
+  UTF8,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
@@ -144,9 +145,7 @@ async function lireCompagnon(sid: string): Promise<string | null> {
   const chemin = pwOwnerPath(sid);
   if (chemin === null || !(await dossierOk())) return null;
   try {
-    const owner = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true })
-      .decode(await readFile(chemin))
-      .trim();
+    const owner = UTF8.strict.decode(await readFile(chemin)).trim();
     return owner || null;
   } catch (e) {
     if (!isErrno(e, "ENOENT")) warnNameOnly("[browser] session owner file unreadable", e);

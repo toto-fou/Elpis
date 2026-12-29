@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/observability/providers/outils.ts — widgets of the tool calls: error rate, volume, latency, failures. */
-import { fixedText } from "@elpis/common";
+import { fixedText, nowSeconds } from "@elpis/common";
 import { jsonGet } from "@elpis/db";
 
 import { journal } from "../../journal";
 import { t } from "../../language";
 import { storedAmount, storedCount, storedLabel } from "../figures-schema";
-import { fournisseur, maintenant, SCOPE_HOURS_CHOICES, tightScopeLabel, tile } from "./base";
+import { fournisseur, SCOPE_HOURS_CHOICES, tightScopeLabel, tile } from "./base";
 import type { ContexteMetriques, Fournisseur } from "./base";
 
 const log = journal("metrics");
@@ -43,7 +43,7 @@ async function periodRows(
   sql: string,
 ): Promise<unknown[][]> {
   try {
-    return await c.base.valeurs(sql, [maintenant() - hours * 3600]);
+    return await c.base.valeurs(sql, [nowSeconds() - hours * 3600]);
   } catch (e) {
     log.warn(`[v17/${widget}] query failed: ${e instanceof Error ? e.message : String(e)}`);
     return [];

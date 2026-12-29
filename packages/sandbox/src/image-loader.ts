@@ -2,7 +2,7 @@
 /** packages/sandbox/src/image-loader.ts — loading of the sandbox image from its offline archive: process state, background `docker load`, bounded wait. */
 import { statSync } from "node:fs";
 
-import { fixedText, journalDe, safeSlice } from "@elpis/common";
+import { fixedText, journalDe, nowSeconds, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import { callDocker, decoderRemplace } from "./docker";
@@ -44,8 +44,6 @@ function loadState(fields: Partial<ImageLoadState>): ImageLoadState {
   return { ...emptyState(), ...fields };
 }
 
-const now = (): number => Date.now() / 1000;
-
 let current: ImageLoadState = emptyState();
 let pending: Promise<void> | null = null;
 let lockQueue: Promise<unknown> = Promise.resolve();
@@ -59,7 +57,8 @@ export function imageStateDict(s: ImageLoadState): Dict {
     progress_msg: s.progress_msg,
   };
   if (s.error) d["error"] = s.error;
-  if (s.started_at && s.status === "loading") d["elapsed_s"] = Number(fixedText(now() - s.started_at, 1));
+  if (s.started_at && s.status === "loading")
+    d["elapsed_s"] = Number(fixedText(nowSeconds() - s.started_at, 1));
   if (s.started_at && s.finished_at) d["duration_s"] = Number(fixedText(s.finished_at - s.started_at, 1));
   return d;
 }
@@ -109,7 +108,7 @@ async function loadInBackground(archive: string, image: string): Promise<void> {
     image,
     archive_path: archive,
     started_at: startedAt,
-    finished_at: now(),
+    finished_at: nowSeconds(),
     error: ok ? null : message,
     progress_msg: ok ? "Image loaded" : "Loading failed",
   });
@@ -161,9 +160,9 @@ export async function ensureImageLoaded(
   const blocking = options.blocking ?? false;
   if (current.status === "loaded" && current.image === image) return current;
   if (current.status === "loading" && current.image === image) {
-    if (current.started_at && now() - current.started_at > loadSettings.staleS) {
+    if (current.started_at && nowSeconds() - current.started_at > loadSettings.staleS) {
       journalDe("sandbox").error(
-        `[image-loader] outdated LOADING (${Math.round(now() - current.started_at)}s) for ${image}: ` +
+        `[image-loader] outdated LOADING (${Math.round(nowSeconds() - current.started_at)}s) for ${image}: ` +
           "turned into ERROR, new attempt",
       );
       current = loadState({
@@ -203,7 +202,7 @@ export async function ensureImageLoaded(
       status: "loading",
       image,
       archive_path: archive,
-      started_at: now(),
+      started_at: nowSeconds(),
       progress_msg: `Loading the image (${Math.floor(statSync(archive).size / (1024 * 1024))} MB)…`,
     });
     pending = loadInBackground(archive, image);

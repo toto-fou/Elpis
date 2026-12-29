@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/sandbox/src/profils.ts — network profiles of the sandbox read from config.json and checked again at each read. */
+/** packages/sandbox/src/profils.ts — network profiles of the sandbox read from config.json and checked again at each read, and the one an account gets. */
 import { createHash } from "node:crypto";
 
 import {
@@ -47,6 +47,14 @@ export function serveurGitCanonique(texte: string): string | null {
   if (!HOTE_GIT.test(hote) || (port !== undefined && Number(port) > 65535)) return null;
   if (segments.some((x) => !SEGMENT_GIT.test(x) || x === "." || x === "..")) return null;
   return [hote, ...segments].join("/");
+}
+
+/** `resolve_network_profile_id`: the admin's forced choice, else the account's, else "isolated". */
+export function resolveNetworkProfileIdFromSettings(settings: {
+  readonly forced_network_profile_id: string;
+  readonly network_profile_id: string;
+}): string {
+  return settings.forced_network_profile_id.trim() || settings.network_profile_id.trim() || "isolated";
 }
 
 /** A network profile as the sandbox applies it (`NetworkProfile.to_dict()`). */

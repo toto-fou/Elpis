@@ -4,9 +4,7 @@ import { existsSync, lstatSync, readdirSync, readFileSync, statfsSync, statSync 
 import { endianness, loadavg } from "node:os";
 import path from "node:path";
 
-import { bestEffort, fixedText, integerFromText } from "@elpis/common";
-
-import { isFsAbsent } from "./expected-errors";
+import { bestEffort, fixedText, integerFromText, isAbsent } from "@elpis/common";
 
 export interface Racines {
   readonly proc: string;
@@ -129,7 +127,7 @@ function pageAuxv(r: Racines): number | null {
         }
         return null;
       },
-      isFsAbsent,
+      isAbsent,
     ) ?? null
   );
 }
@@ -182,7 +180,7 @@ function memoireDisponibleEstimee(mems: Map<string, number>, r: Racines): number
   const zoneinfo = bestEffort(
     "[observability] read zoneinfo",
     () => lireTexte(path.join(r.proc, "zoneinfo")),
-    isFsAbsent,
+    isAbsent,
   );
   if (zoneinfo === undefined) return repli;
   let bas = 0;
@@ -232,12 +230,12 @@ function* lignesDiskstats(texte: string): Generator<[string, ...CompteursDisque]
 
 /** `DirEntry.is_dir()` de `os.walk` : un lien vers un dossier compte comme dossier. */
 function estDossier(p: string): boolean {
-  return bestEffort("[observability] stat entry", () => statSync(p).isDirectory(), isFsAbsent) ?? false;
+  return bestEffort("[observability] stat entry", () => statSync(p).isDirectory(), isAbsent) ?? false;
 }
 
 function* lignesSysBlock(r: Racines): Generator<[string, ...CompteursDisque]> {
   const parcourir = function* (dossier: string): Generator<string> {
-    const entrees = bestEffort("[observability] list block folder", () => readdirSync(dossier), isFsAbsent);
+    const entrees = bestEffort("[observability] list block folder", () => readdirSync(dossier), isAbsent);
     if (entrees === undefined) return;
     if (entrees.some((e) => e === "stat" && !estDossier(path.join(dossier, e)))) yield dossier;
     for (const e of entrees) {
@@ -245,7 +243,7 @@ function* lignesSysBlock(r: Racines): Generator<[string, ...CompteursDisque]> {
       const estDir = bestEffort(
         "[observability] lstat block entry",
         () => lstatSync(p).isDirectory(),
-        isFsAbsent,
+        isAbsent,
       );
       if (estDir === true) yield* parcourir(p);
     }
@@ -390,14 +388,14 @@ export function cpuCountLogical(r: Racines = RACINES_SYSTEME): number | null {
     () =>
       textLines(lireTexte(path.join(r.proc, "stat"))).filter((l) => /^cpu\d/u.test(l.split(" ")[0] ?? ""))
         .length,
-    isFsAbsent,
+    isAbsent,
   );
   return n !== undefined && n >= 1 ? n : null;
 }
 
 function dossiersCpu(r: Racines, suffixe: string[]): string[] {
   const base = path.join(r.sys, "devices", "system", "cpu");
-  const entrees = bestEffort("[observability] list cpu folders", () => readdirSync(base), isFsAbsent) ?? [];
+  const entrees = bestEffort("[observability] list cpu folders", () => readdirSync(base), isAbsent) ?? [];
   return entrees
     .filter((e) => /^cpu[0-9]/u.test(e))
     .sort()
@@ -440,22 +438,16 @@ function frequencesCpuinfo(r: Racines): number[] {
 
 /** `bcat(chemin, fallback=None)` / `cat(...)` : contenu brut, `null` s'il est illisible. */
 function lireBrut(chemin: string): string | null {
-  return bestEffort("[observability] read system file", () => lireTexte(chemin), isFsAbsent) ?? null;
+  return bestEffort("[observability] read system file", () => lireTexte(chemin), isAbsent) ?? null;
 }
 
-export interface FrequenceCpu {
-  current: number;
-  min: number | null;
-  max: number | null;
-}
-
-/** Fréquences par UC : sysfs (`policyN` ou `cpuN/cpufreq`) si présent au démarrage, sinon les « cpu MHz » de cpuinfo. */
-export function frequencesParCpu(r: Racines = RACINES_SYSTEME): FrequenceCpu[] {
+/** Frequency of each CPU in MHz: sysfs (`policyN` or `cpuN/cpufreq`) when present, else the "cpu MHz" of cpuinfo. */
+function frequencesParCpu(r: Racines): number[] {
   const sysCpu = path.join(r.sys, "devices", "system", "cpu");
   const avecSysfs =
     existsSync(path.join(sysCpu, "cpufreq", "policy0")) || existsSync(path.join(sysCpu, "cpu0", "cpufreq"));
   const cpuinfo = frequencesCpuinfo(r);
-  if (!avecSysfs) return cpuinfo.map((x) => ({ current: x, min: 0.0, max: 0.0 }));
+  if (!avecSysfs) return cpuinfo;
   let chemins: string[] = [];
   try {
     chemins = readdirSync(path.join(sysCpu, "cpufreq"))
@@ -467,8 +459,7 @@ export function frequencesParCpu(r: Racines = RACINES_SYSTEME): FrequenceCpu[] {
   if (!chemins.length) chemins = dossiersCpu(r, ["cpufreq"]);
   const numero = (p: string): number => Number(/[0-9]+/u.exec(p.slice(sysCpu.length))?.[0] ?? 0);
   chemins.sort((a, b) => numero(a) - numero(b));
-  const sortie: FrequenceCpu[] = [];
-  chemins.forEach((p, i) => {
+  return chemins.map((p, i) => {
     let courant: string | number | null =
       chemins.length === cpuinfo.length
         ? (cpuinfo[i] ?? 0) * 1000
@@ -476,48 +467,18 @@ export function frequencesParCpu(r: Racines = RACINES_SYSTEME): FrequenceCpu[] {
     if (courant === null) {
       courant = lireBrut(path.join(p, "cpuinfo_cur_freq"));
       if (courant === null) {
-        if (lireBrut(path.join(sysCpu, `cpu${i}`, "online")) === "0\n") {
-          sortie.push({ current: 0.0, min: 0.0, max: 0.0 });
-          return;
-        }
+        if (lireBrut(path.join(sysCpu, `cpu${i}`, "online")) === "0\n") return 0;
         throw new Error("can't find current frequency file");
       }
     }
-    const lire = (f: string): number => {
-      const brut = lireBrut(path.join(p, f));
-      if (brut === null) throw new Error(`FileNotFoundError: ${path.join(p, f)}`);
-      return Math.trunc(Number(brut.trim()));
-    };
-    sortie.push({
-      current: Math.trunc(Number(courant)) / 1000,
-      min: lire("scaling_min_freq") / 1000,
-      max: lire("scaling_max_freq") / 1000,
-    });
+    return Math.trunc(Number(courant)) / 1000;
   });
-  return sortie;
 }
 
-/** `cpu_freq()` : la seule UC, ou la moyenne de toutes ; `null` sans mesure. */
-export function cpuFreq(r: Racines = RACINES_SYSTEME): FrequenceCpu | null {
+/** Mean frequency of the CPUs in MHz; `null` without a measure. */
+export function cpuFreq(r: Racines = RACINES_SYSTEME): number | null {
   const liste = frequencesParCpu(r);
-  if (liste.length === 0) return null;
-  if (liste.length === 1) return liste[0] ?? null;
-  let [cour, mins, maxs] = [0.0, 0.0, 0.0];
-  let aucun = false;
-  for (const f of liste) {
-    cour += f.current;
-    if (f.min === null || f.max === null) {
-      aucun = true;
-      continue;
-    }
-    mins += f.min;
-    maxs += f.max;
-  }
-  return {
-    current: cour / liste.length,
-    min: aucun ? null : mins / liste.length,
-    max: aucun ? null : maxs / liste.length,
-  };
+  return liste.length === 0 ? null : liste.reduce((somme, f) => somme + f, 0) / liste.length;
 }
 
 export interface UsageDisque {

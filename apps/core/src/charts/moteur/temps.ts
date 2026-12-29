@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/charts/moteur/temps.ts — naive `datetime` and `timedelta` (microseconds as bigint) for the Gantt chart. */
+import { isLeapYear } from "@elpis/common";
+
 import { ChartDataError } from "./errors";
 
 /** Date-heure naïve : microsecondes écoulées depuis 1970-01-01 00:00:00 sur l'horloge murale (sans fuseau). */
@@ -32,12 +34,8 @@ function dateDepuisJours(z0: number): { y: number; m: number; d: number } {
   return { y: yoe + ere * 400 + (m <= 2 ? 1 : 0), m, d };
 }
 
-function estBissextile(y: number): boolean {
-  return y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0);
-}
-
 function joursDansMois(y: number, m: number): number {
-  return m === 2 ? (estBissextile(y) ? 29 : 28) : [4, 6, 9, 11].includes(m) ? 30 : 31;
+  return m === 2 ? (isLeapYear(y) ? 29 : 28) : [4, 6, 9, 11].includes(m) ? 30 : 31;
 }
 
 /** `datetime.date(y, m, d)` as accepted by the engine (year 1 to 9999). */

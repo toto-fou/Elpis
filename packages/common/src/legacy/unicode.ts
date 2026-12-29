@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/common/src/legacy/unicode.ts — accents removed as the frozen desktop zone compares names (NFKD of Unicode 15.1, combining marks dropped). */
-import { dans, plages } from "../unicode";
+import { plages, rangeStart } from "../unicode";
 
 /** Points de code assignés en Unicode 15.1 (catégorie autre que « Cn », hors demi-paires) : les autres restent tels quels, comme dans Python 3.13. */
 const ASSIGNES_15 = plages(
@@ -107,7 +107,7 @@ function normaliser(s: string): string {
   let debut = 0;
   let i = 0;
   for (const c of s) {
-    if (!dans(ASSIGNES_15, c.codePointAt(0) ?? 0)) {
+    if (rangeStart(ASSIGNES_15, c.codePointAt(0) ?? 0) === null) {
       sortie += s.slice(debut, i).normalize("NFKD") + c;
       debut = i + c.length;
     }
@@ -119,6 +119,6 @@ function normaliser(s: string): string {
 /** NFKD puis retrait des marques combinantes (`unicodedata.combining`) : `_strip_accents` des skills. */
 export function sansAccentsPy(s: string): string {
   let sortie = "";
-  for (const c of normaliser(s)) if (!dans(COMBINANTS_15, c.codePointAt(0) ?? 0)) sortie += c;
+  for (const c of normaliser(s)) if (rangeStart(COMBINANTS_15, c.codePointAt(0) ?? 0) === null) sortie += c;
   return sortie;
 }

@@ -3,7 +3,7 @@
 import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-import { estDict, expandHome, safeSlice, warnThrottled, decimalFromText } from "@elpis/common";
+import { estDict, expandHome, safeSlice, warnThrottled, decimalFromText, nowSeconds } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { inUserDb, readJsonFile } from "@elpis/config";
 import { load as loadManifest } from "@elpis/mcp";
@@ -58,10 +58,6 @@ let cachePath = expandHome(
 let registry: CategoryRegistry | null = null;
 const sources = new Map<string, CategoryRegistry>();
 let disk: { at: number; reg: CategoryRegistry | null } = { at: 0, reg: null };
-
-function now(): number {
-  return Date.now() / 1000;
-}
 
 function emptyRegistry(): CategoryRegistry {
   return { descriptors: {}, tool_to_category: {}, tool_descriptions: {}, tool_policy: {}, source: "empty" };
@@ -246,9 +242,9 @@ function mergeSources(registries: readonly CategoryRegistry[]): CategoryRegistry
 /** In-memory registry when this process connected the pool, else another process's disk cache (kept 5 s), else empty. */
 export function getRegistry(): CategoryRegistry {
   if (registry !== null) return registry;
-  if (disk.reg !== null && now() - disk.at < DISK_TTL_SEC) return disk.reg;
+  if (disk.reg !== null && nowSeconds() - disk.at < DISK_TTL_SEC) return disk.reg;
   const read = readCache();
-  disk = { at: now(), reg: read };
+  disk = { at: nowSeconds(), reg: read };
   return read ?? emptyRegistry();
 }
 
@@ -305,7 +301,7 @@ export function ingestTools(
     log.info("partial ingestion merged with the existing registry");
   }
   registry = reg;
-  disk = { at: now(), reg };
+  disk = { at: nowSeconds(), reg };
   writeCache(reg);
   log.info(
     `ingested ${Object.keys(reg.tool_to_category).length} tools across ` +

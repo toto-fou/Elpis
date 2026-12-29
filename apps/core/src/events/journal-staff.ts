@@ -2,7 +2,7 @@
 /** apps/core/src/events/journal-staff.ts — journal JSONL commun relayé en direct au staff (`_staff_log_tail_loop`). */
 import { open, stat } from "node:fs/promises";
 
-import { bestEffort, isErrno, readOne } from "@elpis/common";
+import { asObject, bestEffort, isErrno, readOne } from "@elpis/common";
 
 import type { Journal } from "../journal";
 import { staffLogLineSchema } from "./log-line-schema";
@@ -40,10 +40,7 @@ function decoderLigne(octets: Buffer): Message | undefined {
   while (fin > debut && BLANCS_OCTETS.has(octets[fin - 1] as number)) fin--;
   if (debut === fin) return undefined;
   try {
-    const valeur: unknown = JSON.parse(octets.subarray(debut, fin).toString("utf8"));
-    return valeur !== null && typeof valeur === "object" && !Array.isArray(valeur)
-      ? (valeur as Message)
-      : undefined;
+    return asObject(JSON.parse(octets.subarray(debut, fin).toString("utf8")));
   } catch (e) {
     if (!(e instanceof SyntaxError)) throw e;
     return undefined;

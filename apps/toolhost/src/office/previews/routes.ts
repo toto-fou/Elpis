@@ -9,6 +9,7 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import path from "node:path";
 
 import type { DefinitionRoute } from "../../app";
+import { routesOf } from "../../routes";
 import { jsonReply, uidDe } from "../../files/common";
 import type { FilesContext } from "../../files/common";
 import { PreviewError } from "./error";
@@ -165,13 +166,7 @@ export function officeRoutes(ctx: FilesContext): DefinitionRoute[] {
     methode: "GET" | "POST",
     chemin: string,
     f: (ctx: FilesContext, q: FastifyRequest, r: FastifyReply) => Promise<FastifyReply>,
-  ): DefinitionRoute => ({
-    methode,
-    chemin,
-    processus: ["toolhost"],
-    acces: "enveloppe",
-    traiter: (q, r) => f(ctx, q, r),
-  });
+  ): DefinitionRoute => routesOf("enveloppe")(methode, chemin, (q, r) => f(ctx, q, r));
   return [
     route("POST", "/api/sandbox/office/prepare", makeReady),
     route("GET", "/api/sandbox/office/look", look),

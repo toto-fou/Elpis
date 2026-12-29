@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/secrets/attache.ts — secrets attachés à une conversation (`chats.meta_json.secrets` de la conversation racine) : lecture, remplacement contrôlé et journalisé, héritage des sous-agents (`racine#task-…`), runs de routine (politique seule). */
-import { warnThrottled } from "@elpis/common";
+import { nowSeconds, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { GENRES_ATTACHABLES, SECRETS_ATTACHES_MAX } from "@elpis/contracts";
 import type { Secret } from "@elpis/contracts";
 import type { Base, Executeur } from "@elpis/db";
 
-import { maintenant as maintenantChat, mergeMetaJson, metaDe, upsertChat } from "../chat/stockage";
+import { mergeMetaJson, metaDe, upsertChat } from "../chat/stockage";
 import { ErreurSecret } from "./erreurs";
 import { COLONNES_SECRET, journaliser, lireLigneParNom, vueSecret } from "./stockage";
 import type { Acteur, LigneSecret } from "./stockage";
@@ -124,7 +124,7 @@ export async function secretsAttaches(x: Executeur, uid: number, chatId: string)
 /** Conversation vierge du compte, créée avant le flux pour y attacher des secrets ; faux si l'id est pris par un autre compte. */
 async function creerConversationVierge(base: Base, uid: number, chatId: string): Promise<boolean> {
   try {
-    await upsertChat(base, uid, chatId, "", [], maintenantChat());
+    await upsertChat(base, uid, chatId, "", [], nowSeconds());
     return true;
   } catch (e) {
     warnThrottled("[vault] blank conversation not created, attachment refused", e);

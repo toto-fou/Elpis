@@ -16,7 +16,7 @@ import type { CiblesRevocation } from "./revocation";
 import { servirFluxSse } from "./sse";
 import type { SystemEvents, VerifierSession } from "./systeme";
 import { estDict, HttpError } from "@elpis/common";
-import { parseParams, readJsonBody, textParam } from "@elpis/http";
+import { entete, parseParams, readJsonBody, textParam } from "@elpis/http";
 import { z } from "zod";
 
 /** Identité du flux, lue après la garde `session` : compte, staff (`is_admin` 1 ou 2), revalidation périodique. */
@@ -86,11 +86,6 @@ interface ContexteRoutes {
   readonly pingMs?: number;
   readonly graceArretMs?: number;
   readonly main?: ContexteMain;
-}
-
-function entete(requete: FastifyRequest, nom: string): string | undefined {
-  const valeur = requete.headers[nom];
-  return Array.isArray(valeur) ? valeur[0] : valeur;
 }
 
 /** Crochet d'ouverture d'un flux (sonde des modèles) : un échec est journalisé, jamais propagé. */

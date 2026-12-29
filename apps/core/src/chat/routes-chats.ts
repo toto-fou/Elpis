@@ -3,7 +3,7 @@
 import { randomBytes } from "node:crypto";
 
 import { getUsernameById } from "@elpis/auth";
-import { HttpError } from "@elpis/common";
+import { HttpError, nowSeconds } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import {
   schemaCorpsIdsChats,
@@ -24,7 +24,6 @@ import {
   deleteChatsByIds,
   getChat,
   listChats,
-  maintenant,
   renameChat,
   searchChats,
   setChatPlanMode,
@@ -95,7 +94,7 @@ export function creerFamilleChats(dep: DependancesChats): Famille {
         const uid = requestAccountId(req);
         const body = parseBody(req, schemaCorpsNouveauChat.optional()) ?? {};
         const chatId = randomBytes(12).toString("hex");
-        await upsertChat(base, uid, chatId, "", [], maintenant());
+        await upsertChat(base, uid, chatId, "", [], nowSeconds());
         if (body.plan_mode === true) await setChatPlanMode(base, uid, chatId, true);
         const noProject =
           !!body.project_id && (await setChatProject(base, uid, chatId, body.project_id)) === null;

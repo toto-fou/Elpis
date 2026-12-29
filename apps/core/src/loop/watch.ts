@@ -3,7 +3,7 @@
 import { appendFileSync, mkdirSync } from "node:fs";
 import path from "node:path";
 
-import { bestEffort, estDict, fixedText, warnThrottled, safeSlice } from "@elpis/common";
+import { bestEffort, estDict, fixedText, warnThrottled, safeSlice, localDay } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config } from "@elpis/config";
 
@@ -38,8 +38,7 @@ function watchDir(): string {
 }
 
 function day(): string {
-  const d = new Date();
-  return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`;
+  return localDay(new Date()).replaceAll("-", "");
 }
 
 /** One NDJSON line (file of the day and of the process); a failure is logged. */

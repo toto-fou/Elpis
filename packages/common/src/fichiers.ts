@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MIT
-/** packages/common/src/fichiers.ts — strict UTF-8 decoding and the texts of file errors (`Permission denied: '/path'`, a tree that cannot be removed). */
+/** packages/common/src/fichiers.ts — strict UTF-8 decoding, the reading of a text file and the texts of file errors (`Permission denied: '/path'`, a tree that cannot be removed). */
+import { readFile } from "node:fs/promises";
+
 import { UnresolvablePathError } from "./paths";
-import { Utf8EncodeError } from "./utf8-strict";
+import { UTF8, Utf8EncodeError } from "./utf8-strict";
 
 const code = (e: unknown): string => String((e as { code?: unknown } | null)?.code ?? "");
 
@@ -20,6 +22,11 @@ const RAISONS_OS: Readonly<Record<string, string>> = {
   ENOSPC: "No space left on device",
   EROFS: "Read-only file system",
 };
+
+/** A text file: strict UTF-8, BOM kept, CR LF and CR read as LF. */
+export async function readTextLf(filePath: string): Promise<string> {
+  return UTF8.strict.decode(await readFile(filePath)).replace(/\r\n?/g, "\n");
+}
 
 /** Error text for a file: « Permission denied: '/path' ». */
 export function messageErreurOs(e: unknown, chemin: string): string {
@@ -78,13 +85,13 @@ export class ErreurDecodage extends Error {
 /** Strict UTF-8 decode of bytes, with the decoder's error message. */
 export function decoderUtf8(octets: Buffer): string {
   try {
-    return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(octets);
+    return UTF8.strict.decode(octets);
   } catch {
     throw new ErreurDecodage(utf8DecodeMessage(octets));
   }
 }
 
-const UTF8 = new Set(["utf8", "u8", "utf", "cp65001"]);
+const UTF8_NAMES = new Set(["utf8", "u8", "utf", "cp65001"]);
 const LATIN1 = new Set(["latin1", "iso88591", "iso885911987", "l1", "cp819", "8859", "latin"]);
 const ASCII = new Set(["ascii", "usascii", "646", "us"]);
 
@@ -98,14 +105,14 @@ export function decodeReplacing(body: Uint8Array, encoding: string): string {
     return s;
   }
   if (n === "utf8sig") return new TextDecoder("utf-8").decode(body);
-  if (!UTF8.has(n)) {
+  if (!UTF8_NAMES.has(n)) {
     try {
       return new TextDecoder(encoding).decode(body);
     } catch (e) {
       if (!(e instanceof RangeError)) throw e;
     }
   }
-  return new TextDecoder("utf-8", { ignoreBOM: true }).decode(body);
+  return UTF8.lenient.decode(body);
 }
 
 /** An unreadable value (bytes that are not UTF-8, a text UTF-8 cannot encode, a path that does not resolve), as opposed to a failure of the disk. */

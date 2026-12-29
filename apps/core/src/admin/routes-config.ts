@@ -10,6 +10,8 @@ import {
   statIfPresent,
   warnThrottled,
   trimEndChars,
+  UTF8,
+  errorMessage,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import {
@@ -104,9 +106,6 @@ function champsCompression(c: typeof config = config): Dict {
   };
 }
 
-/** config.json is read as strict UTF-8 with a leading BOM kept, so a file starting with one does not parse. */
-const STRICT_UTF8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
-
 /** config.json.bak : copie de config.json au propriétaire seul (0600), nouveau fichier renommé sans suivre de lien. */
 function copierConfigJson(chemin: string): void {
   if (statIfPresent(chemin) !== undefined)
@@ -114,7 +113,7 @@ function copierConfigJson(chemin: string): void {
 }
 
 function messageDe(e: unknown, chemin: string): string {
-  return estErreurOs(e) ? messageErreurOs(e, chemin) : e instanceof Error ? e.message : String(e);
+  return estErreurOs(e) ? messageErreurOs(e, chemin) : errorMessage(e);
 }
 
 /** Text of the file page: as written when nothing in it is masked, else the masked view written as the console writes, or, for a file that is not a JSON object, the text masked from its key names. */
@@ -155,7 +154,7 @@ export function creerFamilleAdminConfig(dep: DependancesAdminConfig): Famille {
     try {
       reloadCompressionConfigFromDisk();
     } catch (e) {
-      dep.journal.warn(`[admin] ${contexte}: ${e instanceof Error ? e.message : String(e)}`);
+      dep.journal.warn(`[admin] ${contexte}: ${errorMessage(e)}`);
     }
   }
 
@@ -233,9 +232,7 @@ export function creerFamilleAdminConfig(dep: DependancesAdminConfig): Famille {
       markCompressionCurrent();
     } catch (e) {
       if (e instanceof HttpError) throw e;
-      dep.journal.warn(
-        `[admin] persist compression_config failed: ${e instanceof Error ? e.message : String(e)}`,
-      );
+      dep.journal.warn(`[admin] persist compression_config failed: ${errorMessage(e)}`);
     }
     for (const k of Object.keys(c))
       if (k.startsWith("COMPRESSION_") || k.startsWith("COMPACTION_")) (config as Dict)[k] = (c as Dict)[k];
@@ -250,7 +247,7 @@ export function creerFamilleAdminConfig(dep: DependancesAdminConfig): Famille {
     if (statIfPresent(chemin) === undefined) return { content: "{}" };
     let contenu: string;
     try {
-      contenu = STRICT_UTF8.decode(readFileSync(chemin));
+      contenu = UTF8.strict.decode(readFileSync(chemin));
     } catch (e) {
       throw new HttpError(500, `Error reading file: ${messageDe(e, chemin)}`);
     }
@@ -274,7 +271,7 @@ export function creerFamilleAdminConfig(dep: DependancesAdminConfig): Famille {
       let disque: unknown = {};
       if (statIfPresent(chemin) !== undefined) {
         try {
-          disque = JSON.parse(STRICT_UTF8.decode(readFileSync(chemin)));
+          disque = JSON.parse(UTF8.strict.decode(readFileSync(chemin)));
         } catch (e) {
           if (!(e instanceof SyntaxError)) throw e;
           warnThrottled("[admin] save config-file: config.json is not valid JSON", e);
@@ -307,7 +304,7 @@ export function creerFamilleAdminConfig(dep: DependancesAdminConfig): Famille {
         texte = `${JSON.stringify(entrant, null, 2)}\n`;
       } catch (e) {
         dep.journal.warn(
-          `[admin] save config-file: merge failed, nothing written (${(e instanceof Error ? e.message : String(e)).slice(0, 200)})`,
+          `[admin] save config-file: merge failed, nothing written (${errorMessage(e).slice(0, 200)})`,
         );
         throw new HttpError(500, "Save failed: the file was not changed.");
       }
@@ -356,7 +353,7 @@ export function creerFamilleAdminConfig(dep: DependancesAdminConfig): Famille {
       let texte = "{}";
       if (statIfPresent(chemin) !== undefined) {
         try {
-          texte = STRICT_UTF8.decode(readFileSync(chemin)) || "{}";
+          texte = UTF8.strict.decode(readFileSync(chemin)) || "{}";
           disque = JSON.parse(texte);
         } catch (e) {
           if (e instanceof SyntaxError) return ["illisible"];

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/common/src/text-slicing.ts — surrogate-safe slicing and character-set trimming of strings. */
+/** packages/common/src/text-slicing.ts — surrogate-safe slicing, splitting and character-set trimming of strings. */
 
 const isHigh = (code: number): boolean => code >= 0xd800 && code <= 0xdbff;
 const isLow = (code: number): boolean => code >= 0xdc00 && code <= 0xdfff;
@@ -37,4 +37,18 @@ export function trimEndChars(text: string, chars: string): string {
 /** `text` without the leading and trailing UTF-16 units that appear in `chars`. */
 export function trimChars(text: string, chars: string): string {
   return trimEndChars(trimStartChars(text, chars), chars);
+}
+
+/** `text` cut at the first `max` occurrences of `separator`: at most `max + 1` fields, the last one holding the rest. */
+export function splitFields(text: string, separator: string, max: number): string[] {
+  const fields: string[] = [];
+  let rest = text;
+  while (fields.length < max) {
+    const at = rest.indexOf(separator);
+    if (at < 0) break;
+    fields.push(rest.slice(0, at));
+    rest = rest.slice(at + separator.length);
+  }
+  fields.push(rest);
+  return fields;
 }

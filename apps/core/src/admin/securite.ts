@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/admin/securite.ts — HTTPS mode, listening address and restart as the console sees them. */
-import { connect } from "node:net";
-
-import { estDict, warnThrottled } from "@elpis/common";
+import { errorMessage, estDict, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { RestartReason } from "@elpis/contracts";
+import { portAnswers } from "@elpis/http";
 import type { FastifyRequest } from "fastify";
 
 import { hotePourConfig } from "../ecoute";
@@ -78,22 +77,7 @@ export function urlsHttps(hote: string, actif: boolean, ports: { main: number; a
 /** `_caddy_listening` : quelque chose écoute-t-il sur `hote:port` (1,5 s) ; `APP_HTTPS_CHECK_SKIP=1` court-circuite. */
 export function caddyEcoute(port: number, hote = "127.0.0.1"): Promise<boolean> {
   if (process.env["APP_HTTPS_CHECK_SKIP"] === "1") return Promise.resolve(true);
-  return new Promise((resolve) => {
-    let so: ReturnType<typeof connect>;
-    try {
-      so = connect({ host: hote, port, timeout: SONDE_MS });
-    } catch {
-      resolve(false);
-      return;
-    }
-    const fin = (ok: boolean): void => {
-      so.destroy();
-      resolve(ok);
-    };
-    so.once("connect", () => fin(true));
-    so.once("timeout", () => fin(false));
-    so.once("error", () => fin(false));
-  });
+  return portAnswers(hote, port, SONDE_MS);
 }
 
 /** `_restart_app` : fenêtre de maintenance diffusée, redémarrage de main puis rechargement de ce process ; faux si main n'a pas accusé, ou sans cycle de vie (rien n'est diffusé). */
@@ -105,16 +89,14 @@ export async function redemarrerApp(dep: DependancesRedemarrage, reason: Restart
   try {
     await dep.diffuser({ type: "restart", reason, started_at: dep.maintenant() });
   } catch (e) {
-    dep.journal.warn(`[security/https] file broadcast failed: ${e instanceof Error ? e.message : String(e)}`);
+    dep.journal.warn(`[security/https] file broadcast failed: ${errorMessage(e)}`);
   }
   let ok: boolean;
   try {
     ok = await dep.cycleVie.redemarrerMain();
   } catch (e) {
     ok = false;
-    dep.journal.warn(
-      `[security/https] restart-self call failed: ${e instanceof Error ? e.message : String(e)}`,
-    );
+    dep.journal.warn(`[security/https] restart-self call failed: ${errorMessage(e)}`);
   }
   dep.cycleVie.programmerRechargement(DELAI_RECHARGEMENT_S);
   return ok;

@@ -2,6 +2,8 @@
 /** packages/common/src/url.ts — `urlsplit` / `urlunsplit` URL splitting and joining (the JS URL class normalizes, this does not). */
 import { isIP } from "node:net";
 
+import { isAscii } from "./code-points";
+
 export type SplitUrl = ReturnType<typeof urlsplit>;
 
 const SCHEME_CHARS = /^[A-Za-z0-9+\-.]+$/;
@@ -41,11 +43,6 @@ function stripLeadingC0(s: string): string {
   return s.slice(i);
 }
 
-function isAscii(s: string): boolean {
-  for (let i = 0; i < s.length; i++) if (s.charCodeAt(i) > 0x7f) return false;
-  return true;
-}
-
 function partition(s: string, sep: string): [string, string, string] {
   const i = s.indexOf(sep);
   return i < 0 ? [s, "", ""] : [s.slice(0, i), sep, s.slice(i + sep.length)];
@@ -54,6 +51,15 @@ function partition(s: string, sep: string): [string, string, string] {
 function rpartition(s: string, sep: string): [string, string, string] {
   const i = s.lastIndexOf(sep);
   return i < 0 ? ["", "", s] : [s.slice(0, i), sep, s.slice(i + sep.length)];
+}
+
+/** User name and password of a `netloc`: before the last `@`, the password after the first `:`. */
+export function userInfo(netloc: string): [string | null, string | null] {
+  const at = netloc.lastIndexOf("@");
+  if (at < 0) return [null, null];
+  const info = netloc.slice(0, at);
+  const colon = info.indexOf(":");
+  return colon < 0 ? [info, null] : [info.slice(0, colon), info.slice(colon + 1)];
 }
 
 /** `ipaddress.ip_address`: an IPv6 zone (`%eth0`) is accepted if non-empty and without `%`. */

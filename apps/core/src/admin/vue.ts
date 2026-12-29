@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/admin/vue.ts — overview of the console: bounded probes, figures of the last 24 h, backups and alerts to handle. */
-import { connect } from "node:net";
-
 import { bestEffort, estDict, fixedText, hostname, port, scaledSize, urlsplit } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import {
@@ -13,6 +11,7 @@ import {
 } from "@elpis/config";
 import type { Base } from "@elpis/db";
 import { dbInfo } from "@elpis/db";
+import { portAnswers } from "@elpis/http";
 import { formatsFor } from "@elpis/i18n";
 import type { TextKey } from "@elpis/i18n";
 import { load as chargerManifeste } from "@elpis/mcp";
@@ -142,24 +141,7 @@ export function portJoignable(url: string, delaiS = TCP_TIMEOUT): Promise<boolea
     },
     () => true,
   );
-  if (cible === undefined) return Promise.resolve(false);
-  const { hote, numero } = cible;
-  return new Promise((resolve) => {
-    let so: ReturnType<typeof connect>;
-    try {
-      so = connect({ host: hote, port: numero, timeout: delaiS * 1000 });
-    } catch {
-      resolve(false);
-      return;
-    }
-    const fin = (ok: boolean): void => {
-      so.destroy();
-      resolve(ok);
-    };
-    so.once("connect", () => fin(true));
-    so.once("timeout", () => fin(false));
-    so.once("error", () => fin(false));
-  });
+  return cible === undefined ? Promise.resolve(false) : portAnswers(cible.hote, cible.numero, delaiS * 1000);
 }
 
 /** `_guard`: a probe that throws or runs over its time gives its fallback line, unknown. */

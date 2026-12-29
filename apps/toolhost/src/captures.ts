@@ -6,6 +6,7 @@ import { classifyError, getPwSessionOwner, serviceRequest } from "@elpis/browser
 import type { FastifyReply, FastifyRequest } from "fastify";
 
 import type { Famille } from "./app";
+import { routesOf } from "./routes";
 import type { Journal } from "./journal";
 import { readService } from "./mcp/browser/sandbox-service";
 
@@ -85,17 +86,11 @@ async function serveScreenshot(
   throw new HttpError(404, "Screenshot not ready");
 }
 
+const route = routesOf("enveloppe");
+
 export function createScreenshotFamily(ctx: ScreenshotContext): Famille {
   return {
     nom: "captures",
-    routes: [
-      {
-        methode: "GET",
-        chemin: SCREENSHOT_ROUTE,
-        processus: ["toolhost"],
-        acces: "enveloppe",
-        traiter: (req, rep) => serveScreenshot(ctx, req, rep),
-      },
-    ],
+    routes: [route("GET", SCREENSHOT_ROUTE, (req, rep) => serveScreenshot(ctx, req, rep))],
   };
 }

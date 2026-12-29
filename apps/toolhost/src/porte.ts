@@ -3,7 +3,7 @@
 import { AsyncResource } from "node:async_hooks";
 
 import { ipDuClient } from "@elpis/auth";
-import { trimEndChars, trimStartChars } from "@elpis/common";
+import { isAscii, trimEndChars, trimStartChars } from "@elpis/common";
 import { cheminDecode, premierEntete } from "@elpis/http";
 import { FAMILY_NAMES, originAllowed } from "@elpis/mcp";
 import {
@@ -39,18 +39,14 @@ export interface ReglagesPorte {
 
 /** `bearer_matches`: `Bearer <token>` (scheme case-insensitive, blanks removed) compared in constant time; non-ASCII text on either side never matches. */
 export function bearerMatches(autorisation: string | undefined, jeton: string): boolean {
-  if (!jeton || !estAscii(jeton)) return false;
+  if (!jeton || !isAscii(jeton)) return false;
   const auth = (autorisation ?? "").trim();
   if (!auth.toLowerCase().startsWith("bearer ")) return false;
   const recuTexte = auth.slice(7).trim();
-  if (!estAscii(recuTexte)) return false;
+  if (!isAscii(recuTexte)) return false;
   const recu = Buffer.from(recuTexte, "latin1");
   const attendu = Buffer.from(jeton, "latin1");
   return egauxEnTempsConstant(recu, attendu);
-}
-
-function estAscii(texte: string): boolean {
-  return [...texte].every((c) => c.charCodeAt(0) < 0x80);
 }
 
 /** Refusal reply `{"detail"}` as compact JSON in UTF-8, with `WWW-Authenticate: Bearer` on a 401. */

@@ -3,9 +3,14 @@
 import { lstatSync, readdirSync, readFileSync } from "node:fs";
 import { join, sep } from "node:path";
 
-import { finishTarArchive, paxRecord, signTarHeader, TAR_BLOCK_SIZE, tarPadding } from "@elpis/common";
-
-import { estAscii } from "./chemins";
+import {
+  finishTarArchive,
+  isAscii,
+  paxRecord,
+  signTarHeader,
+  TAR_BLOCK_SIZE,
+  tarPadding,
+} from "@elpis/common";
 
 const BLOC = TAR_BLOCK_SIZE;
 
@@ -34,7 +39,7 @@ function entete(nom: Buffer, taille: number, mode: number, mtime: number, type: 
 function membre(nom: string, contenu: Buffer, mode: number, mtime: number): Buffer[] {
   const octets = Buffer.from(nom, "utf8");
   const parties: Buffer[] = [];
-  if (octets.length > 100 || !estAscii(nom)) {
+  if (octets.length > 100 || !isAscii(nom)) {
     const pax = paxRecord("path", octets);
     parties.push(
       entete(Buffer.from("././@PaxHeader"), pax.length, 0o644, mtime, "x"),

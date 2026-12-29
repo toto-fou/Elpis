@@ -3,7 +3,7 @@
 import { dirname } from "node:path";
 
 import { getUser } from "@elpis/auth";
-import { estDict } from "@elpis/common";
+import { errorMessage, estDict } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import {
   config,
@@ -40,10 +40,6 @@ const yesNo = (b: boolean): string => (b ? "yes" : "no");
 const actifDe = (actif: boolean, enabled: boolean): string =>
   actif ? "yes" : enabled ? "no (not working)" : "no";
 
-function message(e: unknown): string {
-  return e instanceof Error ? e.message : String(e);
-}
-
 /** `auth status` : adresse publique, mode local, connexion sécurisée, administrateurs locaux et état de chaque fournisseur ; l'état est celui du prochain démarrage des services. */
 async function statut(s: Sorties, base: Base): Promise<number> {
   const ligne = (t: string): void => s.sortie(`${propre(t)}\n`);
@@ -56,7 +52,7 @@ async function statut(s: Sorties, base: Base): Promise<number> {
   try {
     admins = String(await compterAdminsLocaux(base));
   } catch (e) {
-    s.erreur(`${propre(`database unreachable: ${message(e)}`)}\n`);
+    s.erreur(`${propre(`database unreachable: ${errorMessage(e)}`)}\n`);
   }
   ligne(`Active local administrators: ${admins}`);
   if (r.providers.length + r.invalides.length === 0) ligne("Providers: none");
@@ -68,7 +64,7 @@ async function statut(s: Sorties, base: Base): Promise<number> {
       actif = actifDe(f.enabled && e.ecart === null, f.enabled);
       teste = yesNo(e.tested);
     } catch (e) {
-      s.erreur(`${propre(`state of provider ${f.id} unreadable: ${message(e)}`)}\n`);
+      s.erreur(`${propre(`state of provider ${f.id} unreadable: ${errorMessage(e)}`)}\n`);
     }
     ligne(`Provider ${f.id}  type ${f.type}  on ${yesNo(f.enabled)}  active ${actif}  tested ${teste}`);
   }
@@ -115,7 +111,7 @@ async function couperSessions(s: Sorties, base: Base, o: OptionsAuth): Promise<n
       })
     ).length;
   } catch (e) {
-    s.erreur(`sessions not cut (database unreachable: ${message(e)}): run the command again.\n`);
+    s.erreur(`sessions not cut (database unreachable: ${errorMessage(e)}): run the command again.\n`);
     return null;
   }
 }

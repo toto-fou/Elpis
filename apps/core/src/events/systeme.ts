@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/events/systeme.ts — bus système en mémoire (`SystemEvents`) : diffusion, logs staff, notifications par compte. */
-import { warnThrottled } from "@elpis/common";
+import { asObject, localTime, warnThrottled } from "@elpis/common";
 
 import type { Journal } from "../journal";
 import { ABANDON, DELAI, FileAttente } from "./file";
@@ -69,17 +69,13 @@ interface OptionsSystemEvents {
 
 const AVERTISSEMENT_SATURATION = "[system_events] client saturated: oldest events dropped";
 
-function dict(v: unknown): Message | undefined {
-  return v !== null && typeof v === "object" && !Array.isArray(v) ? (v as Message) : undefined;
-}
-
 function cle(message: Message, nom: string, defaut: unknown): unknown {
   return Object.hasOwn(message, nom) ? message[nom] : defaut;
 }
 
 /** The account an account-scoped event is for: `data.user_id`, a whole number; `null` when absent or not one. */
 function destinataire(message: Message): number | null {
-  const uid = dict(message["data"])?.["user_id"];
+  const uid = asObject(message["data"])?.["user_id"];
   return typeof uid === "number" && Number.isSafeInteger(uid) ? uid : null;
 }
 
@@ -90,10 +86,6 @@ function logText(v: unknown, fallback: string): string {
 
 /** Événements remis au seul compte de `data.user_id` : notifications, jobs et réveils des tâches de fond. */
 const TYPES_DU_COMPTE: ReadonlySet<unknown> = new Set(["notification", "chat_job", "chat_wake"]);
-
-function deux(n: number): string {
-  return String(n).padStart(2, "0");
-}
 
 export class SystemEvents {
   static readonly LOG_HISTORY_MAXLEN = 300;
@@ -352,8 +344,7 @@ export class SystemEvents {
 
   /** `SSELogHandler.emit` : ligne du journal du process au format `%H:%M:%S - NIVEAU - message`. */
   noterLigneJournal(level: string, message: string, date = new Date()): void {
-    const heure = `${deux(date.getHours())}:${deux(date.getMinutes())}:${deux(date.getSeconds())}`;
-    this.noter({ id: date.getTime() / 1000, message: `${heure} - ${level} - ${message}`, level });
+    this.noter({ id: date.getTime() / 1000, message: `${localTime(date)} - ${level} - ${message}`, level });
   }
 
   getRecentLogs(): EntreeHistorique[] {

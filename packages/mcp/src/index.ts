@@ -81,7 +81,6 @@ export {
   makeKey,
   MCP_HANDSHAKE_TIMEOUT_S,
   McpFileSaturee,
-  messageErreur,
   metaText,
   PoolMcp,
 } from "./pool";
@@ -96,7 +95,7 @@ export {
   Verrou,
 } from "./concurrence";
 export * from "./invalidation";
-export { brancherGardeUrl, brancherJournal, deConfiance, marquerConfiance } from "./ports";
+export { brancherGardeUrl, deConfiance, marquerConfiance } from "./ports";
 export * from "./schema-json";
 export { toolCallResultSchema } from "./tool-result";
 export type { ToolCallResult } from "./tool-result";

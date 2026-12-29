@@ -1,18 +1,12 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/turn/fields.ts — readers of the fields of messages, events, journal lines and stored chats, each for the form its writers give the field. */
-
-/** Text a field holds; any other value holds none. */
-export const textOf = (v: unknown): string => (typeof v === "string" ? v : "");
+import { finiteNumber } from "@elpis/common";
 
 /** Text a field holds when it is not empty. */
 export const nonEmptyText = (v: unknown): v is string => typeof v === "string" && v !== "";
 
 /** A list that holds at least one item. */
 export const nonEmptyList = (v: unknown): v is unknown[] => Array.isArray(v) && v.length > 0;
-
-/** A finite number a field holds; any other value holds none. */
-export const finiteNumber = (v: unknown): number | null =>
-  typeof v === "number" && Number.isFinite(v) ? v : null;
 
 /** The integer part of the finite number a field holds; any other value holds none. */
 export function wholeNumber(v: unknown): number | null {

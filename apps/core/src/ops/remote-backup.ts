@@ -23,19 +23,18 @@ import {
 } from "node:fs";
 import { constants as osConstants, tmpdir } from "node:os";
 import path from "node:path";
-import { setTimeout as sleep } from "node:timers/promises";
 
 import {
   bestEffort,
   ecrireSecret,
   estDict,
-  estErreurAnnulation,
   gidGroupeCle,
   isErrno,
   modePartage,
   safeSlice,
   trimEndChars,
   trimWhiteSpace,
+  UTF8,
   warnThrottled,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
@@ -52,8 +51,9 @@ import {
 import type { Base } from "@elpis/db";
 import { VerrouFichier } from "@elpis/locks";
 
-import type { CycleDeVie } from "../cycle";
 import type { Journal } from "../journal";
+import { backgroundLoop } from "./background-loop";
+import type { LoopDependencies } from "./background-loop";
 import { readConfigToRewrite } from "./config-file";
 import { errorText, estErreurOs } from "./erreurs-os";
 import { readLastSend } from "./last-send-schema";
@@ -527,7 +527,7 @@ export function buildRsyncSendArgv(cfg: RemoteConfig, local: string, name: strin
 function readText(filePath: string): string {
   let text: string;
   try {
-    text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(readFileSync(filePath));
+    text = UTF8.strict.decode(readFileSync(filePath));
   } catch (e) {
     if (estErreurOs(e)) throw e;
     throw new Error(`invalid UTF-8 in ${filePath}`, { cause: e });
@@ -771,46 +771,7 @@ async function runIfDue(base: Base, journal: Journal): Promise<boolean> {
   return true;
 }
 
-interface BackupLoopDependencies {
-  readonly base: Base;
-  readonly journal: Journal;
-  readonly stop: AbortSignal;
-  /** Election of the sending process; default: this process. */
-  readonly leader?: () => boolean | Promise<boolean>;
-  readonly tickMs?: number;
-}
-
-/** One turn per minute, send if due, any error logged without stopping the loop. */
-export async function backupLoop(deps: BackupLoopDependencies): Promise<void> {
-  for (;;) {
-    try {
-      await sleep(deps.tickMs ?? TICK_SECONDS * 1000, undefined, { signal: deps.stop });
-    } catch (e) {
-      if (deps.stop.aborted || estErreurAnnulation(e)) return;
-      throw e;
-    }
-    try {
-      if (deps.leader && !(await deps.leader())) continue;
-      await runIfDue(deps.base, deps.journal);
-    } catch (e) {
-      deps.journal.warn(`[backup] loop error: ${e instanceof Error ? e.message : String(e)}`);
-    }
-  }
-}
-
-/** Main's background loop, stopped with the process. */
-export function startBackups(
-  cycle: CycleDeVie,
-  base: Base,
-  journal: Journal,
-  leader?: () => boolean | Promise<boolean>,
-): void {
-  cycle.auDemarrage(
-    "remote backup",
-    () => {
-      journal.info("[backup] remote backup scheduler started.");
-      return backupLoop({ base, journal, stop: cycle.signalArret, ...(leader ? { leader } : {}) });
-    },
-    { arrierePlan: true },
-  );
+/** One turn per minute, send if due. */
+export function backupLoop(deps: LoopDependencies): Promise<void> {
+  return backgroundLoop(deps, "backup", TICK_SECONDS * 1000, () => runIfDue(deps.base, deps.journal));
 }

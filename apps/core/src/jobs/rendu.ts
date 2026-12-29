@@ -3,29 +3,17 @@
 import { bestEffort, estDict } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { neutraliserMarqueursTour } from "@elpis/security";
+import { DECLENCHEURS_JOB, ETATS_JOB } from "@elpis/contracts";
 
 import { neutraliserBalisesHarnais, neutraliserResultat } from "../context/elagage";
 
-const ETATS_JOB = ["starting", "running", "exited", "killed", "lost", "failed"] as const;
 export type EtatJob = (typeof ETATS_JOB)[number];
 export const ETATS_ACTIFS: readonly EtatJob[] = ["starting", "running"];
 export const ETATS_TERMINAUX: readonly EtatJob[] = ["exited", "killed", "lost", "failed"];
 
-const DECLENCHEURS = [
-  "exit",
-  "match",
-  "regex",
-  "port",
-  "file",
-  "idle",
-  "timeout",
-  "lost",
-  "killed",
-  "max_runtime",
-] as const;
-type Declencheur = (typeof DECLENCHEURS)[number];
+type Declencheur = (typeof DECLENCHEURS_JOB)[number];
 /** Déclencheurs qui réveillent (`killed` jamais : l'agent ou l'utilisateur l'a demandé). */
-export const REVEILLANTS: ReadonlySet<string> = new Set(DECLENCHEURS.filter((d) => d !== "killed"));
+export const REVEILLANTS: ReadonlySet<string> = new Set(DECLENCHEURS_JOB.filter((d) => d !== "killed"));
 
 /** En-tête d'un tour de réveil : profondeur de la chaîne et limite (JB-11). */
 export function enteteReveil(profondeur: number, max: number): string {
@@ -121,7 +109,8 @@ export function assainirCharge(brut: unknown, maxOctets: number, interne = false
   if (!estDict(brut)) return null;
   const trigger = brut["trigger"];
   const state = brut["state"];
-  if (!DECLENCHEURS.includes(trigger as Declencheur) || !ETATS_JOB.includes(state as EtatJob)) return null;
+  if (!DECLENCHEURS_JOB.includes(trigger as Declencheur) || !ETATS_JOB.includes(state as EtatJob))
+    return null;
   const by = brut["by"];
   const c: ChargeEvenement = {
     seq: Math.max(0, entierOuNul(brut["seq"]) ?? 0),

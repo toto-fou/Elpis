@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/mcp/src/serveurs.ts — serveurs MCP des comptes : bibliothèque partagée (admin, en base) et serveurs perso ; leurs secrets (jeton, en-têtes, variables) forment un secret du coffre par serveur, relu à chaque connexion, jamais renvoyé au navigateur ; reprise des anciens champs (Fernet, clair). */
-import { estDict, integerFromText, trimWhiteSpace, warnThrottled } from "@elpis/common";
+import { estDict, integerFromText, textOf, trimWhiteSpace, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { Base, LectureFernet, Ligne } from "@elpis/db";
 import { decryptStrict, EncryptionUnavailable, InvalidToken } from "@elpis/security";
@@ -71,11 +71,6 @@ export class UrlNotAllowed extends Error {
 
 function estHttp(type: unknown): boolean {
   return type === "sse" || type === "http";
-}
-
-/** A text field: its text; absent, `null` or any other form gives the empty text. */
-function textOf(v: unknown): string {
-  return typeof v === "string" ? v : "";
 }
 
 /** `s[:n]` en points de code. */

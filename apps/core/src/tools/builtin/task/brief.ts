@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/builtin/task/brief.ts — messages d'un enfant : règles communes, `<task_context>`, héritage `inherit`, consignes de clôture et de reprise. */
-import { estDict, parseStoredJson, safeSlice } from "@elpis/common";
+import { estDict, localDay, parseStoredJson, safeSlice } from "@elpis/common";
 import {
   neutraliserMarqueursTour,
   SHELL_SOUS_AGENT_DELAI_DEFAUT_S,
@@ -13,12 +13,6 @@ import { neutraliserBalisesHarnais } from "../../../context/elagage";
 import { callId, callName, resultId } from "../../../llm/history-message";
 import type { ContexteParent } from "../../catalogue";
 import { renderChecklist } from "../format-todo";
-
-/** Date du jour (heure locale du serveur), `AAAA-MM-JJ`. */
-function dateLocale(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
 
 /** Consigne commune de tout sous-agent, identique d'un appel à l'autre (tête système stable) : statut, réveil impossible, délai du shell, secrets, gabarit de rapport. */
 export function subagentRulesBlock(): string {
@@ -74,7 +68,7 @@ export function taskContextBlock(
 ): string {
   const lignes = [
     "<task_context>",
-    `Date: ${dateLocale()}`,
+    `Date: ${localDay(new Date())}`,
     `Budget: ${o.budget} tool iterations, up to ${libelleDuree(o.timeoutS)} wall-clock. Finish with a clean ` +
       "final report BEFORE the budget runs out.",
   ];

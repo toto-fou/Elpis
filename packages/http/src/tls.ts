@@ -5,7 +5,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import * as tls from "node:tls";
 
-import { isErrno, warnThrottled } from "@elpis/common";
+import { isAbsent, warnThrottled } from "@elpis/common";
 
 import { journal } from "./journal";
 
@@ -16,7 +16,7 @@ const autoritesLues = new Map<string, readonly string[]>();
 
 /** A missing entry is the normal "no certificate" (debug); any other failure is warned, and the system CAs stay in use. */
 function reportCapathFailure(label: string, e: unknown): void {
-  if (isErrno(e, "ENOENT") || isErrno(e, "ENOTDIR")) journal("tls").debug(`${label}: ${e.code}`);
+  if (isAbsent(e)) journal("tls").debug(`${label}: ${e.code}`);
   else warnThrottled(`[tls] ${label}`, e, journal("tls"));
 }
 

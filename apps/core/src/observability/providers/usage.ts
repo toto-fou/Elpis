@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/observability/providers/usage.ts — widgets fed by the usage registry: consumption, attribution, office hours, routine runs, health of the scheduler. */
-import { bestEffort, fixedText, integerFromText } from "@elpis/common";
+import { bestEffort, fixedText, integerFromText, nowSeconds } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config } from "@elpis/config";
 import { greatest, localPartInt } from "@elpis/db";
@@ -15,7 +15,7 @@ import { aggregateSeries, couleur, granularityFor, planBuckets, resolveTz, toCha
 import type { Agregat } from "../series";
 import { tokenBreakdown, usageCacheTotals, usageGroup, usageTotals } from "../usage-registre";
 import type { Decoupe } from "../usage-registre";
-import { bucketLabel, fournisseur, maintenant, percent, scopeHours, tightScopeLabel, tile } from "./base";
+import { bucketLabel, fournisseur, percent, scopeHours, tightScopeLabel, tile } from "./base";
 import type { Fournisseur } from "./base";
 
 /** Libellés des sources : l'identifiant technique n'atteint jamais l'écran. */
@@ -46,7 +46,7 @@ const PURGE_USAGE: Dict = { target: "usage_events" };
 const PURGE_RUNS: Dict = { target: "editor_routine_runs", destructive: true };
 
 function since(hours: number): number {
-  return maintenant() - hours * 3600;
+  return nowSeconds() - hours * 3600;
 }
 
 /** `845`, `12.3 k`, `245 k`, `1.2 M`, with the decimal mark of the language (same format as the interface). */
@@ -126,6 +126,17 @@ function stackedPostes(labels: unknown[], rows: Dict[]): Dict {
 /** Série unique d'un agrégat sans regroupement, renommée pour l'empilement. */
 function serieUnique(a: Agregat): Map<unknown, number> {
   return a.get("") ?? new Map();
+}
+
+/** Timeline of a table over the period, one series per value of `groupCol`. */
+async function groupedTimeline(
+  x: Executeur,
+  hours: number,
+  source: { table: string; tsCol: string; valueExpr: string; groupCol: string },
+  chart: Parameters<typeof toChart>[2],
+): Promise<Dict> {
+  const plan = planBuckets(since(hours), null, granularityFor(hours));
+  return toChart(plan, await aggregateSeries(x, { ...source, plan }), chart);
 }
 
 /** Bars of `usage_events` over the period, one part on top of the other in the order given: `toChart` sorts its series by key. */
@@ -350,7 +361,7 @@ export function fournisseursUsage(): Fournisseur[] {
       category: "system",
       eventTypes: ["scheduler_skip", "maintenance_pass"],
       read: async (c) => {
-        const now = maintenant();
+        const now = nowSeconds();
         const dernierBattement = await lastHeartbeatAt(c.base);
         const [entretien] = await c.base.valeurs(
           "SELECT MAX(created_at) FROM metric_events WHERE event_type='maintenance_pass'",
@@ -390,18 +401,18 @@ export function fournisseursUsage(): Fournisseur[] {
       width: "full",
       category: "volume",
       purgeSpec: PURGE_USAGE,
-      getData: async (c, s) => {
-        const h = scopeHours(s);
-        const plan = planBuckets(since(h), null, granularityFor(h));
-        const agg = await aggregateSeries(c.base, {
-          table: "usage_events",
-          tsCol: "ts",
-          valueExpr: "COALESCE(SUM(input_tokens + output_tokens),0)",
-          plan,
-          groupCol: "source",
-        });
-        return toChart(plan, agg, { kind: "bar", stacked: true, labelsMap: SOURCE_LABELS });
-      },
+      getData: (c, s) =>
+        groupedTimeline(
+          c.base,
+          scopeHours(s),
+          {
+            table: "usage_events",
+            tsCol: "ts",
+            valueExpr: "COALESCE(SUM(input_tokens + output_tokens),0)",
+            groupCol: "source",
+          },
+          { kind: "bar", stacked: true, labelsMap: SOURCE_LABELS },
+        ),
     }),
     fournisseur({
       id: "usage_turns_timeline",
@@ -410,18 +421,13 @@ export function fournisseursUsage(): Fournisseur[] {
       width: "1/2",
       category: "volume",
       purgeSpec: PURGE_USAGE,
-      getData: async (c, s) => {
-        const h = scopeHours(s);
-        const plan = planBuckets(since(h), null, granularityFor(h));
-        const agg = await aggregateSeries(c.base, {
-          table: "usage_events",
-          tsCol: "ts",
-          valueExpr: "COUNT(*)",
-          plan,
-          groupCol: "status",
-        });
-        return toChart(plan, agg, { kind: "line", labelsMap: STATUS_LABELS });
-      },
+      getData: (c, s) =>
+        groupedTimeline(
+          c.base,
+          scopeHours(s),
+          { table: "usage_events", tsCol: "ts", valueExpr: "COUNT(*)", groupCol: "status" },
+          { kind: "line", labelsMap: STATUS_LABELS },
+        ),
     }),
     fournisseur({
       id: "usage_thinking_timeline",
@@ -581,18 +587,13 @@ export function fournisseursUsage(): Fournisseur[] {
       width: "1/2",
       category: "activity",
       purgeSpec: PURGE_RUNS,
-      getData: async (c, s) => {
-        const h = scopeHours(s);
-        const plan = planBuckets(since(h), null, granularityFor(h));
-        const agg = await aggregateSeries(c.base, {
-          table: "editor_routine_runs",
-          tsCol: "started_at",
-          valueExpr: "COUNT(*)",
-          plan,
-          groupCol: "status",
-        });
-        return toChart(plan, agg, { kind: "bar", stacked: true, labelsMap: STATUS_LABELS });
-      },
+      getData: (c, s) =>
+        groupedTimeline(
+          c.base,
+          scopeHours(s),
+          { table: "editor_routine_runs", tsCol: "started_at", valueExpr: "COUNT(*)", groupCol: "status" },
+          { kind: "bar", stacked: true, labelsMap: STATUS_LABELS },
+        ),
     }),
     fournisseur({
       id: "usage_user_peaks",

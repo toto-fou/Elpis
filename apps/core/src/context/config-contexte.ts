@@ -2,7 +2,7 @@
 /** apps/core/src/context/config-contexte.ts — textes et réglages injectés au LLM (`context_config.json`), chargés au démarrage : défaut = littéral de l'appelant. */
 import { readFileSync } from "node:fs";
 
-import { bestEffort, isErrno, warnThrottled, trimWhiteSpace } from "@elpis/common";
+import { bestEffort, isErrno, warnThrottled, trimWhiteSpace, UTF8 } from "@elpis/common";
 import {
   cheminContextConfig,
   config,
@@ -23,13 +23,11 @@ const log = journal("context_config");
 /** env `APP_CONTEXT_CONFIG` > `app.context_config_path` de config.json > défaut ; lu au chargement. */
 export const CONTEXT_CONFIG_PATH = cheminContextConfig();
 
-const DECODEUR = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
-
 /** Text of a prompt file: strict UTF-8, BOM kept, universal line ends; `""` on any failure. */
 function lirePrompt(chemin: string): string {
   if (!chemin.isWellFormed()) return "";
   try {
-    return DECODEUR.decode(readFileSync(chemin)).replace(/\r\n?/g, "\n");
+    return UTF8.strict.decode(readFileSync(chemin)).replace(/\r\n?/g, "\n");
   } catch (e) {
     if (!isErrno(e, "ENOENT")) warnThrottled("[context] system prompt file read", e);
     return "";

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/git/outputs.ts — readers of what git prints in a user's repository (a repository's content is the user's data and can be hostile): one line at a time, a line that does not read is skipped with a trace and never fails the view. */
-import { warnThrottled, integerFromText } from "@elpis/common";
+import { warnThrottled, integerFromText, splitFields } from "@elpis/common";
 
 import { textLines } from "../mcp/fs/lines";
 
@@ -23,24 +23,7 @@ export function readRemotes(output: string): Map<string, string> {
   return new Map(lines.flatMap((m) => (m ? [[m[1] ?? "", m[2] ?? ""]] : [])));
 }
 
-/** `text` cut at the first `max` occurrences of `separator`: at most `max + 1` fields, the last one holding the rest. */
-function splitFields(text: string, separator: string, max: number): string[] {
-  const fields: string[] = [];
-  let rest = text;
-  while (fields.length < max) {
-    const at = rest.indexOf(separator);
-    if (at < 0) break;
-    fields.push(rest.slice(0, at));
-    rest = rest.slice(at + separator.length);
-  }
-  fields.push(rest);
-  return fields;
-}
-
-/** The words of a text, separated by white space. */
-export function splitWords(text: string): string[] {
-  return text.split(/\p{White_Space}+/u).filter((w) => w !== "");
-}
+export { splitWords } from "@elpis/common";
 
 interface FileChange {
   readonly path: string;

@@ -52,3 +52,10 @@ export function dormirMs(ms: number, signal?: AbortSignal): Promise<void> {
     signal?.addEventListener("abort", surAbandon, { once: true });
   });
 }
+
+/** Waits `s` seconds; an abort ends the wait early, without an error. */
+export function pauseSeconds(s: number, signal?: AbortSignal): Promise<void> {
+  return dormirMs(s * 1000, signal).catch((e: unknown) => {
+    if (!estErreurAnnulation(e)) throw e;
+  });
+}

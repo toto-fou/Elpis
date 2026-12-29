@@ -176,14 +176,6 @@ function exitCodeOf(text: string): number | null {
   return integerFromText(text.trim(), { trim: false, sign: "minus", unbounded: true }) ?? null;
 }
 
-/** `resolve_network_profile_id`: the admin's forced choice, else the account's, else "isolated". */
-export function resolveNetworkProfileIdFromSettings(settings: {
-  readonly forced_network_profile_id: string;
-  readonly network_profile_id: string;
-}): string {
-  return settings.forced_network_profile_id.trim() || settings.network_profile_id.trim() || "isolated";
-}
-
 /** `ExecError`: infrastructure failure (daemon, image, start), with the container logs when it crashed. */
 export class ExecError extends Error {
   readonly containerLogs: string | null;

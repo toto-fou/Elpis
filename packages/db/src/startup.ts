@@ -2,7 +2,7 @@
 /** packages/db/src/startup.ts — database startup of a process (`init_db`): config settings, permissions, schema lock, schema and migrations, locked cleanup; shared by the core and the tool host. */
 import { readFileSync } from "node:fs";
 
-import { isErrno, journalDe, warnThrottled } from "@elpis/common";
+import { errorMessage, isErrno, journalDe, warnThrottled } from "@elpis/common";
 import type { FabriqueJournal } from "@elpis/common";
 import {
   besideDatabase,
@@ -97,10 +97,6 @@ function databaseLock(name: string, timeoutMs: number | null): VerrouFichier {
   });
 }
 
-function message(e: unknown): string {
-  return e instanceof Error ? e.message : String(e);
-}
-
 /** `_schema_lock`: a single process lays the schema (`.init_db.lock`, no time limit); lock unavailable → without lock. */
 export async function takeSchemaLock(logFactory: FabriqueJournal = journalDe): Promise<VerrouFichier | null> {
   const lock = databaseLock(".init_db.lock", null);
@@ -109,7 +105,7 @@ export async function takeSchemaLock(logFactory: FabriqueJournal = journalDe): P
     return lock;
   } catch (e) {
     if (typeof (e as { code?: unknown }).code !== "string") throw e;
-    logFactory("init_db").warn(`schema lock unavailable: ${message(e)}`);
+    logFactory("init_db").warn(`schema lock unavailable: ${errorMessage(e)}`);
     return null;
   }
 }
@@ -135,7 +131,7 @@ export async function cleanUpUnderLock(
     }
   } catch (e) {
     logFactory("startup").warn(
-      `_run_startup_cleanup: lock not reachable (${message(e)}), clean-up run anyway as a fallback.`,
+      `_run_startup_cleanup: lock not reachable (${errorMessage(e)}), clean-up run anyway as a fallback.`,
     );
     await cleanup(b);
   }

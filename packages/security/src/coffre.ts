@@ -14,11 +14,11 @@ import {
 } from "node:fs";
 import { dirname, isAbsolute, join } from "node:path";
 
+import { journalDe, UTF8 } from "@elpis/common";
 import { avecVerrouSync } from "@elpis/locks";
 
 import { keyId } from "./audit";
 import { fsyncDirectory } from "./fsync-directory";
-import { journalDe } from "./ports";
 
 /** Clé système posée par `sudo ./elpis vault setup` (0440 root, groupe du seul compte des services). */
 export const FICHIER_CLE_COFFRE = "/etc/elpis/vault.key";
@@ -366,7 +366,7 @@ export function dechiffrerSecret(enc: string, aad: string, cles?: readonly CleCo
     d.setAAD(Buffer.from(aad, "utf8"));
     d.setAuthTag(corps.subarray(corps.length - TAILLE_TAG));
     const clair = Buffer.concat([d.update(corps.subarray(0, corps.length - TAILLE_TAG)), d.final()]);
-    return new TextDecoder("utf-8", { fatal: true }).decode(clair);
+    return UTF8.strictNoBom.decode(clair);
   } catch {
     throw new SecretIndechiffrable("integrite", kid);
   }

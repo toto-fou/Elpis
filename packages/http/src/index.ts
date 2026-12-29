@@ -14,6 +14,7 @@ export * from "./cycle";
 export { installerCrochetJournal, Journal, journal, journalRacine } from "./journal";
 export type { CrochetJournal, Niveau } from "./journal";
 export * from "./multipart";
+export { portAnswers } from "./port-probe";
 export { formList, receivedFile } from "./received-file";
 export * from "./reponse-fichier";
 export * from "./reponses";

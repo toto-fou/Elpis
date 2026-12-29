@@ -7,6 +7,7 @@ import {
   effectiveImage,
   releveHote,
   checkMounts,
+  resolveNetworkProfileIdFromSettings,
 } from "@elpis/sandbox/shared";
 import { configFile } from "@elpis/config";
 import { HttpError, warnThrottled, safeSlice } from "@elpis/common";
@@ -36,7 +37,6 @@ import { hotesDeclares, listPlacements, migrateUser, sonderHote, unassign } from
 import type { Acteur } from "./hote-console";
 import type { Journal } from "../journal";
 import { auditerRequete as auditer } from "../audit-log/auditer";
-import { resolveNetworkProfileId } from "../relay/identite";
 import { assign, countsByHost } from "../relay/placement";
 import { routesOf } from "../routes";
 import type { Famille } from "../routes";
@@ -92,7 +92,7 @@ async function enregistrer(dep: DependancesAdminExecuteurs, req: FastifyRequest)
     acteurDe(req),
     applied.network_profiles.filter((p) => saved.has(p.id)),
     (uid) => readUserSettings(dep.base, uid),
-    (reglages) => resolveNetworkProfileId(reglages),
+    (reglages) => resolveNetworkProfileIdFromSettings(reglages),
     applied.allow_sudo,
   );
   return { ok: true, config: assainie, warnings: avertissements, stale_containers: perimes };
@@ -141,7 +141,7 @@ async function etat(dep: DependancesAdminExecuteurs, req: FastifyRequest): Promi
     acteurDe(req),
     cfg.network_profiles,
     (uid) => readUserSettings(dep.base, uid),
-    (reglages) => resolveNetworkProfileId(reglages),
+    (reglages) => resolveNetworkProfileIdFromSettings(reglages),
     cfg.allow_sudo,
     domaines,
   );
@@ -155,7 +155,7 @@ async function etat(dep: DependancesAdminExecuteurs, req: FastifyRequest): Promi
       reglages: storedSettingsFromText(l.settings_json, l.id),
     })),
     cfg.network_profiles,
-    (reglages) => resolveNetworkProfileId(reglages),
+    (reglages) => resolveNetworkProfileIdFromSettings(reglages),
   );
   const machine = await machineVue(dep);
   return {

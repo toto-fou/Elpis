@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/browser/elements.ts — `pw_find`, `pw_act` (AX memory before and after the gesture) and `pw_chain`: DSL targets translated for the service. */
-import { estDict } from "@elpis/common";
+import { errorMessage, estDict } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { Base } from "@elpis/db";
-import { messageErreur } from "@elpis/mcp";
 import {
   buildLocatorPayload,
   clampItems,
@@ -100,21 +99,8 @@ export const pwFind = (s: ServicesBrowser) =>
       if (a.max_items) params["max_items"] = clampItems(a.max_items);
       return client.req("GET", "/smart_inspect", { params });
     }
-    const [payload] = buildLocatorPayload({
-      target,
-      role: a.role,
-      name: a.name,
-      text: a.text,
-      label: a.label,
-      placeholder: a.placeholder,
-      test_id: a.test_id,
-      css: a.css,
-      xpath: a.xpath,
-      alt: a.alt,
-      title: a.title,
-      nth: a.nth,
-      max: a.max_items ? clampItems(a.max_items) : a.max,
-    });
+    const max = a.max_items ? clampItems(a.max_items) : a.max;
+    const [payload] = buildLocatorPayload({ ...a, target, max });
     payload["session_id"] = a.session_id;
     if (a.include_frames) payload["include_frames"] = true;
     return client.req("POST", "/locator", { json: payload });
@@ -206,20 +192,7 @@ export const pwAct = (s: ServicesBrowser) =>
         `action=${JSON.stringify(gesture)} unknown`,
         `use: ${[...Object.keys(GESTURES), ...Object.keys(NAV), "pick"].join("|")}`,
       );
-    const [payload, resolved] = buildLocatorPayload({
-      target,
-      role: a.role,
-      name: a.name,
-      text: a.text,
-      label: a.label,
-      placeholder: a.placeholder,
-      test_id: a.test_id,
-      css: a.css,
-      xpath: a.xpath,
-      alt: a.alt,
-      title: a.title,
-      ref: a.ref,
-    });
+    const [payload, resolved] = buildLocatorPayload({ ...a, target });
     const direction = a.direction;
     const amount = a.amount;
     const type =
@@ -274,7 +247,7 @@ export const pwAct = (s: ServicesBrowser) =>
             ancestors: estDict(r) && Array.isArray(r["ancestors"]) ? r["ancestors"] : [],
           });
       } catch (e) {
-        s.journal.warn(`[ax-hook] hook exception: ${messageErreur(e)}`);
+        s.journal.warn(`[ax-hook] hook exception: ${errorMessage(e)}`);
       }
     }
     return client.finishAct(r, sid, observe, a.max_items);
@@ -346,7 +319,7 @@ async function learnSteps(s: ServicesBrowser, ax: Base, actions: Dict[], r: unkn
           urlBefore: String(res["url_before"] ?? ""),
         });
     } catch (e) {
-      s.journal.warn(`[ax-hook] chain step hook exception: ${messageErreur(e)}`);
+      s.journal.warn(`[ax-hook] chain step hook exception: ${errorMessage(e)}`);
     }
   }
 }

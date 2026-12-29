@@ -47,9 +47,10 @@ import {
 } from "@elpis/http";
 import type { FichierRecu, ValeurFormulaire } from "@elpis/http";
 import { resolveUsername } from "@elpis/security";
-import type { FastifyReply, FastifyRequest } from "fastify";
+import type { FastifyRequest } from "fastify";
 
 import type { DefinitionRoute } from "../app";
+import { routesOf } from "../routes";
 import {
   binaireExistant,
   cheminHote,
@@ -85,13 +86,7 @@ export function installMetric(f: MetricPort | null): void {
   metric = f;
 }
 
-function route(
-  method: "GET" | "POST" | "DELETE",
-  url: string,
-  handle: (q: FastifyRequest, r: FastifyReply) => Promise<unknown>,
-): DefinitionRoute {
-  return { methode: method, chemin: url, processus: ["toolhost"], acces: "enveloppe", traiter: handle };
-}
+const route = routesOf("enveloppe");
 
 async function agentFor(ctx: FilesContext, uid: number, label: string): Promise<AgentClient> {
   return viaAgent(label, () => ctx.bac.agent(uid));

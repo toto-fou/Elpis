@@ -9,11 +9,13 @@ import {
   encodeUtf8Strict,
   estDict,
   estErreurValeur,
-  isErrno,
   realpathLenient,
   statIfPresent,
   warnThrottled,
   safeSlice,
+  UTF8,
+  isDecodeError,
+  errorMessage,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config, configFile } from "@elpis/config";
@@ -153,20 +155,9 @@ export function skinsDir(): string {
   return config.SKINS_DIR;
 }
 
-const STRICT_UTF8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
-
 /** A style sheet as the CSS checker reads it: strict UTF-8, BOM kept, CR LF and CR read as LF, as a browser reads line breaks. */
 export function readSheet(chemin: string): string {
-  return STRICT_UTF8.decode(readFileSync(chemin)).replace(/\r\n?/gu, "\n");
-}
-
-/** A strict UTF-8 decoding that refused the bytes. */
-function isUtf8Error(e: unknown): boolean {
-  return isErrno(e, "ERR_ENCODING_INVALID_ENCODED_DATA");
-}
-
-function message(e: unknown): string {
-  return e instanceof Error ? e.message : String(e);
+  return UTF8.strict.decode(readFileSync(chemin)).replace(/\r\n?/gu, "\n");
 }
 
 const cacheJson = new Map<string, [string, unknown]>();
@@ -184,7 +175,7 @@ function lireJsonEnCache(chemin: string): unknown {
   const cle = `${st.mtimeNs}:${st.size}`;
   const vu = cacheJson.get(chemin);
   if (vu && vu[0] === cle) return structuredClone(vu[1]);
-  const donnees: unknown = JSON.parse(STRICT_UTF8.decode(readFileSync(chemin)));
+  const donnees: unknown = JSON.parse(UTF8.strict.decode(readFileSync(chemin)));
   cacheJson.set(chemin, [cle, donnees]);
   return structuredClone(donnees);
 }
@@ -629,8 +620,8 @@ function aFeuilleEditeur(d: string): boolean {
     validateCss(readSheet(chemin), new Set(assetNames(d)), EDITEUR_CSS);
     return true;
   } catch (x) {
-    if (!(x instanceof SkinError || isUtf8Error(x) || estErreurOs(x))) throw x;
-    log.warn(`[skins] ${EDITEUR_CSS} of ${nomDe(d)} ignored: ${message(x)}`);
+    if (!(x instanceof SkinError || isDecodeError(x) || estErreurOs(x))) throw x;
+    log.warn(`[skins] ${EDITEUR_CSS} of ${nomDe(d)} ignored: ${errorMessage(x)}`);
     return false;
   }
 }
@@ -669,7 +660,7 @@ function chargerPlugin(d: string): SkinEntry | null {
   } catch (e) {
     if (!(e instanceof SkinError || e instanceof SyntaxError || estErreurValeur(e) || estErreurOs(e)))
       throw e;
-    log.warn(`[skins] skin ignored ${d}: ${message(e)}`);
+    log.warn(`[skins] skin ignored ${d}: ${errorMessage(e)}`);
     return null;
   }
   const entree: SkinEntry = {
@@ -906,7 +897,7 @@ export function skinDetail(skinId: string): Dict {
     try {
       detail["editeur_css"] = readSheet(cheminEditeur);
     } catch (x) {
-      if (!(isUtf8Error(x) || estErreurOs(x))) throw x;
+      if (!(isDecodeError(x) || estErreurOs(x))) throw x;
     }
   }
   return detail;
@@ -947,8 +938,8 @@ export function renderCss(skinId: string): string | null {
       validateCss(texte, new Set(assetNames(d)));
       parties.push(reecrireCss(texte, skinId));
     } catch (x) {
-      if (!(x instanceof SkinError || isUtf8Error(x) || estErreurOs(x))) throw x;
-      log.warn(`[skins] skin.css of ${skinId} ignored: ${message(x)}`);
+      if (!(x instanceof SkinError || isDecodeError(x) || estErreurOs(x))) throw x;
+      log.warn(`[skins] skin.css of ${skinId} ignored: ${errorMessage(x)}`);
     }
   }
   return parties.join("\n");
@@ -964,8 +955,8 @@ export function renderEditeur(skinId: string): string | null {
     validateCss(texte, new Set(assetNames(d)), EDITEUR_CSS);
     return reecrireCss(texte, skinId);
   } catch (x) {
-    if (!(x instanceof SkinError || isUtf8Error(x) || estErreurOs(x))) throw x;
-    log.warn(`[skins] ${EDITEUR_CSS} of ${skinId} ignored: ${message(x)}`);
+    if (!(x instanceof SkinError || isDecodeError(x) || estErreurOs(x))) throw x;
+    log.warn(`[skins] ${EDITEUR_CSS} of ${skinId} ignored: ${errorMessage(x)}`);
     return null;
   }
 }

@@ -9,11 +9,10 @@ import { ErreurSecret } from "../secrets/erreurs";
 import { exactHttpOrigin, listOrigins } from "../secrets/scope";
 import type { ConfigImage } from "./config";
 import {
-  creerSecret,
   dechiffrerLigne,
   lireLigneParNom,
-  modifierSecret,
   porteeDe,
+  storeInstanceToken,
   supprimerSecret,
 } from "../secrets/stockage";
 import type { Acteur, LigneSecret } from "../secrets/stockage";
@@ -67,35 +66,19 @@ export async function enregistrerCleImages(
   url: string,
   acteur: Acteur,
 ): Promise<void> {
-  const origine = exactHttpOrigin(url);
+  if (cle)
+    return storeInstanceToken(
+      base,
+      {
+        name: NOM_CLE_IMAGES,
+        scope: { origins: [exactHttpOrigin(url)] },
+        value: cle,
+        policy: POLITIQUE_CLE_MOTEUR,
+      },
+      acteur,
+    );
   await base.ecriture(async () => {
-    const l = await lireLigneParNom(base, null, NOM_CLE_IMAGES);
-    if (l !== null && l.kind !== "token") {
-      if (!cle) return;
-      throw new ErreurSecret(
-        409,
-        "secret_name_taken",
-        `The instance secret '${NOM_CLE_IMAGES}' already exists with another kind.`,
-      );
-    }
-    if (!cle) {
-      if (l !== null) await supprimerSecret(base, null, Number(l.id), acteur);
-      return;
-    }
-    const portee = { origins: [origine] };
-    if (l !== null) await modifierSecret(base, null, Number(l.id), { value: cle, scope: portee }, acteur);
-    else
-      await creerSecret(
-        base,
-        null,
-        {
-          name: NOM_CLE_IMAGES,
-          kind: "token",
-          scope: portee,
-          value: cle,
-          policy: { ...POLITIQUE_CLE_MOTEUR },
-        },
-        acteur,
-      );
+    const l = await ligneCle(base);
+    if (l !== null) await supprimerSecret(base, null, Number(l.id), acteur);
   });
 }

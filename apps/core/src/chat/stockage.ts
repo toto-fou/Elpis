@@ -7,6 +7,8 @@ import {
   Utf8EncodeError,
   warnThrottled,
   integerFromText,
+  nowSeconds,
+  finiteNumber,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { maxRecentChats } from "@elpis/config";
@@ -15,7 +17,7 @@ import type { Base, Executeur, Valeur } from "@elpis/db";
 
 import { deleteForChats } from "../images/magasin";
 import { journal } from "../journal";
-import { finiteNumber, wholeNumber } from "../turn/fields";
+import { wholeNumber } from "../turn/fields";
 import { parseChatMeta, parseChatRow, parseChatSummaryRow, readStoredTodos } from "./rows-schema";
 import type { MemorySnapshot, StoredTodo } from "./rows-schema";
 import type { ChatSummaryRow } from "./rows-schema";
@@ -41,11 +43,6 @@ export type StoredChat = {
   memory_snapshot: MemorySnapshot | null;
   head_date: string | null;
 };
-
-/** `time.time()`. */
-export function maintenant(): number {
-  return Date.now() / 1000;
-}
 
 /** Valeur liée telle quelle : le moteur refuse ce que sqlite3 ou psycopg refuseraient (liste, dict…). */
 export function valeurSql(v: unknown): Valeur {
@@ -309,7 +306,7 @@ export function cleanCtxUsage(brut: unknown): Dict | null {
     total,
     pct,
     model: typeof model === "string" && model ? safeSlice(model, 0, 120) : "",
-    ts: ts !== null && ts !== 0 ? ts : maintenant(),
+    ts: ts !== null && ts !== 0 ? ts : nowSeconds(),
   };
 }
 
@@ -463,7 +460,7 @@ export async function renameChat(x: Executeur, uid: number, chatId: string, titl
   if (!titre) return false;
   const r = await x.run("UPDATE chats SET title=?, updated_at=? WHERE id=? AND user_id=?", [
     titre,
-    maintenant(),
+    nowSeconds(),
     chatId,
     uid,
   ]);
@@ -497,7 +494,7 @@ export async function deleteChat(base: Base, uid: number, chatId: string): Promi
 
 export async function archiveChat(x: Executeur, uid: number, chatId: string): Promise<boolean> {
   const r = await x.run("UPDATE chats SET archived=1, archived_at=? WHERE id=? AND user_id=?", [
-    maintenant(),
+    nowSeconds(),
     chatId,
     uid,
   ]);
@@ -507,7 +504,7 @@ export async function archiveChat(x: Executeur, uid: number, chatId: string): Pr
 /** Back among the active chats at its place; `archived_at` then dates the return, which the cap counts as a use. */
 export async function unarchiveChat(x: Executeur, uid: number, chatId: string): Promise<boolean> {
   const r = await x.run("UPDATE chats SET archived=0, archived_at=? WHERE id=? AND user_id=?", [
-    maintenant(),
+    nowSeconds(),
     chatId,
     uid,
   ]);

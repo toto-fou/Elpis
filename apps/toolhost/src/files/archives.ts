@@ -12,10 +12,11 @@ import type { ExtractResult } from ".";
 import { lireFormulaire, parseInput, receivedFile } from "@elpis/http";
 import type { FichierRecu } from "@elpis/http";
 import { invalidateSkillsScanCache } from "@elpis/skills";
-import type { FastifyReply, FastifyRequest } from "fastify";
+import type { FastifyRequest } from "fastify";
 import { z } from "zod";
 
 import type { DefinitionRoute } from "../app";
+import { routesOf } from "../routes";
 import { snapshotBeforeImport } from "../sandbox/instantanes";
 import { ouvrirArchive, relayer } from "./aides";
 import { viaAgent, jsonReply, uidDe } from "./common";
@@ -31,13 +32,7 @@ const WORK_MAX_ENTREES = 500_000;
 const WORK_PARCOURS_S = 240.0;
 const TROP_WORK = `/work too large for an archive (> ${WORK_MAX_BYTES / (1024 * MIO)} GiB or ${WORK_MAX_ENTREES} files)`;
 
-function route(
-  methode: "GET" | "POST",
-  chemin: string,
-  traiter: (q: FastifyRequest, r: FastifyReply) => Promise<unknown>,
-): DefinitionRoute {
-  return { methode, chemin, processus: ["toolhost"], acces: "enveloppe", traiter };
-}
+const route = routesOf("enveloppe");
 
 const archiveForm = z.object({ archive: receivedFile });
 

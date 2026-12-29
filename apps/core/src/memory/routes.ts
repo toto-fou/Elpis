@@ -13,6 +13,9 @@ import {
   warnThrottled,
   trimKeyText,
   fixedText,
+  readTextLf,
+  errorMessage,
+  nowSeconds,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config, reloadMemoryConfigFromDisk } from "@elpis/config";
@@ -36,7 +39,6 @@ import {
 import type { MarkdownStore, StoreOpResult } from ".";
 import type { JournalRecord } from "./journal-schema";
 import type { Origin } from "./journal";
-import { readTextLf } from "./magasin";
 import { appendOrReport } from "./write-trace";
 import { getProject } from "../projects/store";
 import { rmtree } from "../skills/chemins";
@@ -63,9 +65,7 @@ const OCCUPE_ECRITURE = "memory write in progress, try again";
 const OP_INCONNUE = "unknown write (journal cleared or too old)";
 /** A memory file that could not be removed: the cause to the server log, a plain text in the reply. */
 function resetFailure(name: string, e: unknown): string {
-  journal("memory").warn(
-    `[memory] reset: ${name} not removed (${e instanceof Error ? e.message : String(e)})`,
-  );
+  journal("memory").warn(`[memory] reset: ${name} not removed (${errorMessage(e)})`);
   return "removal failed";
 }
 
@@ -265,8 +265,6 @@ async function auditer(dossier: string, ligne: Dict): Promise<void> {
   await appendOrReport("[memory] audit write", ecrire);
 }
 
-const horodatage = (): number => Date.now() / 1000;
-
 /** Champs communs d'une ligne d'audit d'écriture réussie ou refusée. */
 function ligneResultat(res: StoreOpResult): Dict {
   return {
@@ -356,7 +354,7 @@ export function creerFamilleMemoire(dep: DependancesMemoire): Famille {
               }),
             );
           await auditer(dossier, {
-            ts: horodatage(),
+            ts: nowSeconds(),
             action: "rewrite",
             store: kind,
             scope,
@@ -381,7 +379,7 @@ export function creerFamilleMemoire(dep: DependancesMemoire): Famille {
           throw e;
         }
         await auditer(dossier, {
-          ts: horodatage(),
+          ts: nowSeconds(),
           action: "rewrite",
           store: kind,
           scope,
@@ -470,7 +468,7 @@ export function creerFamilleMemoire(dep: DependancesMemoire): Famille {
           }),
         );
         await auditer(dossier, {
-          ts: horodatage(),
+          ts: nowSeconds(),
           action: "undo",
           store: kind,
           scope: isProjectFolder(dossier) ? basename(dossier) : "user",

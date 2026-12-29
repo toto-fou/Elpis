@@ -2,14 +2,14 @@
 /** apps/core/src/turn/persistance.ts — saving of a turn: whole or partial assistant message (merge of a "Continue"), optimistic write on `updated_at` with a retry of the harmless conflict, end-of-turn meta decisions. */
 import { isDeepStrictEqual } from "node:util";
 
-import { estDict, integerFromText } from "@elpis/common";
+import { estDict, integerFromText, textOf } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import type { StoredChat } from "../chat/stockage";
 import { clipResumeThinking } from "../loop/reprise-raisonnement";
 import { estCleArguments, userSuffixSig } from "../context/elagage";
 import { journal } from "../journal";
-import { countOf, nonEmptyList, textOf } from "./fields";
+import { countOf, nonEmptyList } from "./fields";
 import {
   CANCEL_PLACEHOLDER,
   mergeContinueToolHistory,

@@ -17,7 +17,7 @@ import { readJsonBody, parseParams, textParam } from "@elpis/http";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import type { ZodType } from "zod";
 
-import { ipDeRequete } from "../audit-log/auditer";
+import { requestActor } from "../audit-log/auditer";
 import type { DefinitionRoute, Famille, Traitement } from "../routes";
 import {
   conversationRacine,
@@ -35,7 +35,7 @@ import {
   supprimerSecret,
   verifierSecret,
 } from "./stockage";
-import type { Acteur, Proprietaire } from "./stockage";
+import type { Proprietaire } from "./stockage";
 import { isReservedAuthName } from "./scope";
 import { readSecretForUse, applicableSecrets } from "./usage";
 import type { UsageContext } from "./usage";
@@ -76,15 +76,6 @@ function idSecret(req: FastifyRequest): number {
   if (!Number.isSafeInteger(id) || id <= 0)
     throw new ErreurSecret(404, "secret_unknown", "Secret not found.");
   return id;
-}
-
-/** Acteur journalisé d'une requête : compte de la session et adresse du client. */
-export function acteurDe(req: FastifyRequest): Acteur {
-  return {
-    userId: req.utilisateur?.id ?? null,
-    username: req.utilisateur?.username ?? null,
-    ip: ipDeRequete(req),
-  };
 }
 
 /** Refus du coffre rendus `{detail, code}` avec leur statut ; le reste remonte. */
@@ -132,11 +123,13 @@ function routesProprietaire(
       const p = proprietaire(req);
       const { value } = corpsValide(req, schemaCorpsRotationSecret);
       return {
-        secret: await rotation(base, p, idSecret(req), value, acteurDe(req), { refuserGeres: true }),
+        secret: await rotation(base, p, idSecret(req), value, requestActor(req), { refuserGeres: true }),
       };
     }),
     route("DELETE", `${prefixe}/:secret_id`, acces, async (req) => {
-      await supprimerSecret(base, proprietaire(req), idSecret(req), acteurDe(req), { refuserGeres: true });
+      await supprimerSecret(base, proprietaire(req), idSecret(req), requestActor(req), {
+        refuserGeres: true,
+      });
       return { ok: true };
     }),
   ];
@@ -183,20 +176,20 @@ export function creerFamilleSecrets(dep: DependancesSecrets): Famille {
       route("POST", "/api/secrets", "session", async (req) => {
         const uid = requestAccountId(req);
         const corps = corpsValide(req, schemaCorpsCreationSecret);
-        return { secret: await creerSecret(base, uid, corps, acteurDe(req)) };
+        return { secret: await creerSecret(base, uid, corps, requestActor(req)) };
       }),
       route("PUT", "/api/secrets/:secret_id", "session", async (req) => {
         const uid = requestAccountId(req);
         const corps = corpsValide(req, schemaCorpsMajSecret);
         return {
-          secret: await modifierSecret(base, uid, idSecret(req), corps, acteurDe(req), {
+          secret: await modifierSecret(base, uid, idSecret(req), corps, requestActor(req), {
             refuserGeres: true,
           }),
         };
       }),
       route("POST", "/api/secrets/:secret_id/verify", "session", async (req) => {
         const uid = requestAccountId(req);
-        return { secret: await verifierSecret(base, uid, idSecret(req), acteurDe(req)) };
+        return { secret: await verifierSecret(base, uid, idSecret(req), requestActor(req)) };
       }),
       route("GET", "/api/chats/:chat_id/secrets", "session", async (req) => {
         const secrets = await secretsAttaches(base, requestAccountId(req), chatDuChemin(req));
@@ -207,7 +200,7 @@ export function creerFamilleSecrets(dep: DependancesSecrets): Famille {
         const uid = requestAccountId(req);
         const chatId = chatDuChemin(req);
         const { ids } = corpsValide(req, schemaCorpsSecretsChat);
-        const secrets = await remplacerSecretsAttaches(base, uid, chatId, ids, acteurDe(req), {
+        const secrets = await remplacerSecretsAttaches(base, uid, chatId, ids, requestActor(req), {
           strict: true,
         });
         if (secrets === null) throw new HttpError(404, "chat not found");

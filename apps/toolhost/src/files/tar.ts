@@ -6,10 +6,9 @@ import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { createGunzip } from "node:zlib";
 
-import { trimEndChars } from "@elpis/common";
+import { trimEndChars, UTF8 } from "@elpis/common";
 
 const BLOC = 512;
-const UTF8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
 /** Archive illisible (`tarfile.ReadError` et erreurs de décompression). */
 export class ErreurTar extends Error {
@@ -75,7 +74,7 @@ function nti(b: Buffer): number {
 function nts(b: Buffer): string | null {
   const fin = b.indexOf(0);
   try {
-    return UTF8.decode(b.subarray(0, fin < 0 ? b.length : fin));
+    return UTF8.strict.decode(b.subarray(0, fin < 0 ? b.length : fin));
   } catch (e) {
     if (!(e instanceof TypeError)) throw e;
     return null;

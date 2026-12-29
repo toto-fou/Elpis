@@ -2,7 +2,7 @@
 /** apps/toolhost/src/mcp/shell/outil.ts — `shell` family served by the host: `execute_shell` and `shell_job` in the account's container. */
 import { estErreurAgent, racineTravail } from "@elpis/sandbox";
 import type { PortProfilRappel } from "@elpis/sandbox";
-import { safeSlice, trimChars, trimEndChars, warnThrottled } from "@elpis/common";
+import { safeSlice, textOf, trimChars, trimEndChars, warnThrottled } from "@elpis/common";
 import type { Dict, Journal } from "@elpis/common";
 import { AgentError } from "../../files";
 import { err, getUsername, readMetaField, servedTool } from "@elpis/mcp-tools";
@@ -158,11 +158,6 @@ function relBac(chemin: string, racine: string, quoi = "path"): string {
     if (e instanceof SandboxPathError) throw new ValeurRefusee(`${quoi} outside sandbox`);
     throw e;
   }
-}
-
-/** A text field of an entry or a result, `""` when it holds no text. */
-function textOf(v: unknown): string {
-  return typeof v === "string" ? v : "";
 }
 
 /** `Espace.stat` : une entrée ; `kind: error` levé en `AgentError`. */

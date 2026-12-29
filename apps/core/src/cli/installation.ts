@@ -13,6 +13,7 @@ import {
   supprimerOauthCompte,
 } from "@elpis/auth";
 import type { Dict } from "@elpis/common";
+import { textOf } from "@elpis/common";
 import { startDb } from "@elpis/db";
 import type { Base } from "@elpis/db";
 import { CleCoffreIndisponible } from "@elpis/security";
@@ -33,11 +34,6 @@ export async function lireEntree(): Promise<string> {
   const morceaux: Buffer[] = [];
   for await (const m of process.stdin) morceaux.push(Buffer.from(m as Uint8Array));
   return Buffer.concat(morceaux).toString("utf-8");
-}
-
-function texte(d: Dict, cle: string): string {
-  const v = d[cle];
-  return typeof v === "string" ? v : "";
 }
 
 /** Base créée ou mise à jour comme au démarrage du core (droits, schéma, migrations), fermée après `f`. */
@@ -68,9 +64,9 @@ async function repondre(entree: string, s: Sorties, traiter: (d: Dict) => Promis
 export function commandeAdmin(entree: string, s: Sorties): Promise<number> {
   return repondre(entree, s, (d) =>
     avecBase(async (base) => {
-      const nom = texte(d, "username");
-      const motDePasse = texte(d, "password");
-      switch (texte(d, "action")) {
+      const nom = textOf(d["username"]);
+      const motDePasse = textOf(d["password"]);
+      switch (textOf(d["action"])) {
         case "list":
           return {
             ok: true,
@@ -111,7 +107,7 @@ export function commandeAdmin(entree: string, s: Sorties): Promise<number> {
           return { ok: true };
         }
         default:
-          return { ok: false, error: `unknown action: ${texte(d, "action")}` };
+          return { ok: false, error: `unknown action: ${textOf(d["action"])}` };
       }
     }),
   );
@@ -120,17 +116,17 @@ export function commandeAdmin(entree: string, s: Sorties): Promise<number> {
 /** `connecteur` : `preset` (adresse et protocole d'un fournisseur), `save` (son connecteur partagé créé ou mis à jour, clé rangée dans le coffre comme secret d'instance ; refusée sous root). */
 export function commandeConnecteur(entree: string, s: Sorties): Promise<number> {
   return repondre(entree, s, async (d) => {
-    const fournisseur = texte(d, "provider");
+    const fournisseur = textOf(d["provider"]);
     const preset = Object.hasOwn(PROVIDER_PRESETS, fournisseur) ? PROVIDER_PRESETS[fournisseur] : undefined;
     if (!preset) return { ok: false, error: `unknown provider: ${fournisseur}` };
-    const action = texte(d, "action");
+    const action = textOf(d["action"]);
     if (action === "preset")
       return { ok: true, wire: preset.wire, base_url: preset.base_url, label: preset.label };
     if (action !== "save") return { ok: false, error: `unknown action: ${action}` };
     const champs = {
-      api_key: texte(d, "api_key"),
-      default_model: texte(d, "default_model"),
-      models_json: texte(d, "models_json"),
+      api_key: textOf(d["api_key"]),
+      default_model: textOf(d["default_model"]),
+      models_json: textOf(d["models_json"]),
     };
     if (champs.api_key && process.geteuid?.() === 0)
       return {

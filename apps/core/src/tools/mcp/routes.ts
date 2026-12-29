@@ -37,10 +37,10 @@ import {
   StdioRefused,
   updateShared,
 } from "@elpis/mcp";
-import type { ActeurMcp, ChampsPartage, ClientMcp, McpConfig, EtatSecrets } from "@elpis/mcp";
+import type { ChampsPartage, ClientMcp, McpConfig, EtatSecrets } from "@elpis/mcp";
 import type { FastifyRequest } from "fastify";
 
-import { ipDeRequete } from "../../audit-log/auditer";
+import { requestActor } from "../../audit-log/auditer";
 import { t } from "../../language";
 import { getCategories, toolInfo } from "../categories";
 import { friendlyMcpError, maskAddress, resolveMcpClient } from "./clients";
@@ -155,15 +155,6 @@ async function listerPartages(dep: DependancesMcp, req: FastifyRequest): Promise
   return { ok: true, servers: await listShared(dep.base, { admin }), can_publish: admin };
 }
 
-/** Who writes, for the security log of the instance secrets. */
-function acteurDe(req: FastifyRequest): ActeurMcp {
-  return {
-    userId: req.utilisateur?.id ?? null,
-    username: req.utilisateur?.username ?? null,
-    ip: ipDeRequete(req),
-  };
-}
-
 /** Refusal of the vault or former Fernet key missing, as an HTTP error; the rest goes up. */
 function refusEcriture(e: unknown): unknown {
   return refusMcpEnHttp(e) ?? e;
@@ -174,7 +165,7 @@ async function publier(dep: DependancesMcp, req: FastifyRequest): Promise<Dict> 
   if (!p.name) throw new HttpError(400, "Name required");
   let id: number;
   try {
-    id = await createShared(dep.base, p, acteurDe(req));
+    id = await createShared(dep.base, p, requestActor(req));
   } catch (e) {
     throw refusEcriture(e);
   }
@@ -196,7 +187,7 @@ async function modifierPartage(dep: DependancesMcp, req: FastifyRequest): Promis
   const avant = await resolveConfig(dep.base, rid);
   let ok: boolean;
   try {
-    ok = await updateShared(dep.base, rid, p, acteurDe(req));
+    ok = await updateShared(dep.base, rid, p, requestActor(req));
   } catch (e) {
     throw refusEcriture(e);
   }
@@ -210,7 +201,7 @@ async function retirerPartage(dep: DependancesMcp, req: FastifyRequest): Promise
   const avant = await resolveConfig(dep.base, rid);
   let ok: boolean;
   try {
-    ok = await deleteShared(dep.base, rid, acteurDe(req));
+    ok = await deleteShared(dep.base, rid, requestActor(req));
   } catch (e) {
     throw refusEcriture(e);
   }

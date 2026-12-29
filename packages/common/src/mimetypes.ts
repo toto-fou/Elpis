@@ -2,7 +2,7 @@
 /** packages/common/src/mimetypes.ts — the content type of a file by its name: the built-in default tables, then the system's `mime.types` files. */
 import { readFileSync, statSync } from "node:fs";
 
-import { bestEffort, isErrno } from "./errors";
+import { bestEffort, isAbsent, isErrno } from "./errors";
 
 // Default mimetypes tables
 const SUFFIXES = new Map(Object.entries({ ".svgz": ".svg.gz", ".tgz": ".tar.gz", ".taz": ".tar.gz", ".tz": ".tar.gz", ".tbz2": ".tar.bz2", ".txz": ".tar.xz" })); // prettier-ignore
@@ -71,7 +71,7 @@ function estFichier(chemin: string): boolean {
     bestEffort(
       "mimetypes: stat of a type table",
       () => statSync(chemin).isFile(),
-      (e) => isErrno(e, "ENOENT") || isErrno(e, "ENOTDIR") || isErrno(e, "EACCES"),
+      (e) => isAbsent(e) || isErrno(e, "EACCES"),
     ) ?? false
   );
 }

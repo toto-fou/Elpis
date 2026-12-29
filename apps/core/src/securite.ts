@@ -2,15 +2,14 @@
 /** apps/core/src/securite.ts — encryption of core secrets: same key and precedence (env, config, file); vault key "Secrets" (env, /etc/elpis/vault.key, fallback next to the database). */
 import { dirname } from "node:path";
 
+import { brancherJournal } from "@elpis/common";
 import { bootConfigFile, config } from "@elpis/config";
 import {
-  brancherJournal,
   configurerChiffrement,
   configurerCoffre,
   encryptionKeyPath,
   reglagesCoffreDeLEnvironnement,
 } from "@elpis/security";
-import { brancherJournal as brancherJournalVerrous } from "@elpis/locks";
 
 import { journal } from "./journal";
 
@@ -24,7 +23,6 @@ function configurerCoffreDuCore(env: NodeJS.ProcessEnv = process.env): void {
 /** À appeler au démarrage de main et d'admin, avant toute lecture de secret en base. */
 export function configurerSecuriteDuCore(env: NodeJS.ProcessEnv = process.env): void {
   brancherJournal(journal);
-  brancherJournalVerrous(journal);
   configurerChiffrement({
     cleEnv: env["APP_ENCRYPTION_KEY"],
     cleConfig: bootConfigFile().app.encryption_key,

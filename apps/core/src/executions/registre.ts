@@ -5,9 +5,9 @@ import { randomBytes } from "node:crypto";
 
 import {
   bestEffort,
-  dormirMs,
   estErreurAnnulation,
   parseStoredJson,
+  pauseSeconds,
   readOne,
   safeSlice,
 } from "@elpis/common";
@@ -38,10 +38,7 @@ const RUN_COLUMNS = Object.keys(schemaLigneExecution.shape).join(", ");
 
 let horloge: () => number = () => Date.now() / 1000;
 let base: Executeur | null = null;
-let dormir: (s: number, signal: AbortSignal) => Promise<void> = (s, signal) =>
-  dormirMs(s * 1000, signal).catch((e: unknown) => {
-    if (!estErreurAnnulation(e)) throw e;
-  });
+let dormir: (s: number, signal: AbortSignal) => Promise<void> = pauseSeconds;
 
 /** Base où s'écrivent les lignes (`null` : aucune écriture, mesures en mémoire seulement). */
 export function installerBaseExecutions(x: Executeur | null): void {

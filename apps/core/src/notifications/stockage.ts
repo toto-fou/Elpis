@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/notifications/stockage.ts — notification centre per account, every access filtered by owner. */
-import { readEach, readOne, safeSlice } from "@elpis/common";
+import { nowSeconds, readEach, readOne, safeSlice } from "@elpis/common";
 import type { Base, Executeur, Ligne } from "@elpis/db";
 
-import { maintenant } from "../chat/stockage";
 import { countRowSchema, cursorRowSchema, notificationRowSchema } from "./row-schema";
 
 /** Rétention par compte : la purge a lieu à chaque création. */
@@ -32,7 +31,7 @@ export async function createNotification(
         safeSlice(body || "", 0, 4000),
         refType || "",
         refId,
-        maintenant(),
+        nowSeconds(),
       ],
     );
     await tx.run(
@@ -108,7 +107,7 @@ export async function countUnread(x: Executeur, ownerUserId: number): Promise<nu
 export async function markRead(x: Executeur, ownerUserId: number, notifId: number): Promise<boolean> {
   const r = await x.run(
     "UPDATE notifications SET read_at=? WHERE id=? AND owner_user_id=? AND read_at IS NULL",
-    [maintenant(), notifId, ownerUserId],
+    [nowSeconds(), notifId, ownerUserId],
   );
   return r.changes > 0;
 }
@@ -124,7 +123,7 @@ export async function markUnread(x: Executeur, ownerUserId: number, notifId: num
 
 export async function markAllRead(x: Executeur, ownerUserId: number): Promise<number> {
   const r = await x.run("UPDATE notifications SET read_at=? WHERE owner_user_id=? AND read_at IS NULL", [
-    maintenant(),
+    nowSeconds(),
     ownerUserId,
   ]);
   return r.changes;

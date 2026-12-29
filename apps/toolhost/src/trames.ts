@@ -9,6 +9,7 @@ import { parseParams, textParam } from "@elpis/http";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
 import type { Famille } from "./app";
+import { routesOf } from "./routes";
 import type { Journal } from "./journal";
 import { warnUnlessAbsent } from "./redacted-cause";
 
@@ -56,17 +57,11 @@ async function servirTrame(
   return rep.code(200).headers(SANS_CACHE).type(sniffMime(octets)).send(octets);
 }
 
+const route = routesOf("enveloppe");
+
 export function creerFamilleTrames(ctx: ContexteTrames): Famille {
   return {
     nom: "trames",
-    routes: [
-      {
-        methode: "GET",
-        chemin: CHEMIN_TRAME,
-        processus: ["toolhost"],
-        acces: "enveloppe",
-        traiter: (req, rep) => servirTrame(ctx, req, rep),
-      },
-    ],
+    routes: [route("GET", CHEMIN_TRAME, (req, rep) => servirTrame(ctx, req, rep))],
   };
 }

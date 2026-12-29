@@ -3,15 +3,7 @@
 import { readFile } from "node:fs/promises";
 import { networkInterfaces } from "node:os";
 
-import {
-  adresseIpOuNul,
-  bestEffort,
-  dansReseau,
-  isErrno,
-  ipv4Mappee,
-  parseNetwork,
-  texteIp,
-} from "@elpis/common";
+import { bestEffort, dansReseau, ipv4Mappee, parseNetwork, texteIp, isAbsent, bareIp } from "@elpis/common";
 import type { AdresseIp, Reseau } from "@elpis/common";
 
 /** Interfaces de conteneurs et de machines virtuelles : leurs réseaux sont internes à la machine. */
@@ -24,19 +16,9 @@ export interface HoteMachine {
   diffusions?: readonly AdresseIp[];
 }
 
-/** Crochets et zone retirés, IPv4 encapsulée rendue en IPv4. */
-function ipLue(v: string): AdresseIp | null {
-  const a = adresseIpOuNul((v || "").replace(/^[[\]]+|[[\]]+$/gu, "").split("%")[0] ?? "");
-  return a === null ? null : (ipv4Mappee(a) ?? a);
-}
-
 async function lire(chemin: string): Promise<string> {
   return (
-    (await bestEffort(
-      "machine: read of a network file",
-      () => readFile(chemin, "utf-8"),
-      (e) => isErrno(e, "ENOENT") || isErrno(e, "ENOTDIR"),
-    )) ?? ""
+    (await bestEffort("machine: read of a network file", () => readFile(chemin, "utf-8"), isAbsent)) ?? ""
   );
 }
 
@@ -56,7 +38,7 @@ export async function hostAddresses(): Promise<HoteMachine> {
   const reseaux: Reseau[] = [];
   const diffusions: AdresseIp[] = [];
   const ajouter = (texte: string, nom: string, prefixe: string | null): void => {
-    const ip = ipLue(texte);
+    const ip = bareIp(texte);
     if (ip === null) return;
     adresses.push(ip);
     const r = INTERFACES_CONTENEURS.test(nom) && prefixe ? parseNetwork(`${texteIp(ip)}/${prefixe}`) : null;
@@ -75,7 +57,7 @@ export async function hostAddresses(): Promise<HoteMachine> {
     if (feuille) derniere = feuille[1] ?? "";
     else if (/^\s*\/32 host LOCAL$/u.test(ligne) && derniere) ajouter(derniere, "", null);
     else if (/^\s*\/32 link BROADCAST$/u.test(ligne) && derniere) {
-      const ip = ipLue(derniere);
+      const ip = bareIp(derniere);
       if (ip !== null) diffusions.push(ip);
     }
   }

@@ -7,23 +7,12 @@ import { computed } from "vue";
 import { useAdminDomain } from "../../features/admin/domain";
 import type { DisplayedGroup } from "../../features/admin/state";
 import { t } from "../../platform/i18n";
-import type { TextKey } from "../../platform/i18n";
+import ModelAccess from "./ModelAccess.vue";
 
 const props = defineProps<{ group: DisplayedGroup | null; sso: readonly string[] }>();
 const adm = useAdminDomain();
 const ARROW = "›";
 const key = computed(() => (props.group ? String(props.group.id) : "nouveau"));
-
-const SERVER_OPTIONS = [
-  ["inherit", "admin:groups.editor.rule.none", "admin:groups.editor.servers_rule.none_help"],
-  ["all", "admin:groups.editor.servers_rule.all", "admin:groups.editor.servers_rule.all_help"],
-  ["list", "admin:groups.editor.servers_rule.list", "admin:groups.editor.servers_rule.list_help"],
-] as const satisfies readonly (readonly [string, TextKey, TextKey])[];
-const MODEL_OPTIONS = [
-  ["inherit", "admin:groups.editor.rule.none", "admin:groups.editor.models_rule.none_help"],
-  ["allow", "admin:groups.editor.models_rule.allow", "admin:groups.editor.models_rule.allow_help"],
-  ["deny", "admin:groups.editor.models_rule.deny", "admin:groups.editor.models_rule.deny_help"],
-] as const satisfies readonly (readonly [string, TextKey, TextKey])[];
 
 /** Other groups of the account, to the right of its row. */
 function otherGroups(u: CompteConsole): string {
@@ -99,79 +88,7 @@ function otherGroups(u: CompteConsole): string {
 
       <section class="adm-form" :aria-label="t('admin:groups.editor.member_access')" data-llm-access>
         <h4 class="adm-form__tete">{{ t("admin:groups.editor.member_access") }}</h4>
-        <span class="adm-form__label">{{ t("admin:groups.editor.servers") }}</span>
-        <div class="adm-form__ctrl" data-llm-access-servers>
-          <div
-            class="adm-seg adm-seg--sm adm-seg--plein"
-            role="group"
-            :aria-label="t('admin:groups.editor.servers')"
-          >
-            <button
-              v-for="o in SERVER_OPTIONS"
-              :key="o[0]"
-              type="button"
-              :title="t(o[2])"
-              :class="['adm-seg__btn', adm.groupEdit.engineMode === o[0] ? 'is-active' : '']"
-              :aria-pressed="adm.groupEdit.engineMode === o[0] ? 'true' : 'false'"
-              @click="adm.groupEdit.engineMode = o[0]"
-            >
-              {{ t(o[1]) }}
-            </button>
-          </div>
-          <div v-if="adm.groupEdit.engineMode === 'list'" class="adm-checks" data-llm-access-list>
-            <div v-if="!adm.admLlmAccessOptions.length" class="adm-checks__empty">
-              {{ t("admin:groups.editor.no_server") }}
-            </div>
-            <label
-              v-for="e in adm.admLlmAccessOptions"
-              :key="e.key"
-              class="adm-checks__item"
-              :title="e.base_url || e.provider_type"
-            >
-              <input
-                v-model="adm.groupEdit.engineKeys"
-                type="checkbox"
-                :value="e.key"
-                class="w-4 h-4 rounded border-slate-300 text-blue-600"
-              />
-              <span class="truncate">{{ e.label }}</span>
-              <span class="adm-checks__meta">{{
-                e.enabled ? e.provider_type : t("admin:groups.editor.disabled")
-              }}</span>
-            </label>
-          </div>
-          <span
-            v-if="
-              adm.groupEdit.engineMode === 'list' &&
-              adm.admLlmAccessOptions.length &&
-              !adm.groupEdit.engineKeys.length
-            "
-            class="adm-field__warn"
-            >{{ t("admin:groups.editor.no_server_checked") }}</span
-          >
-        </div>
-        <span class="adm-form__label" :title="t('admin:groups.editor.models_title')">{{
-          t("admin:groups.editor.models")
-        }}</span>
-        <div class="adm-form__ctrl" data-llm-access-manage>
-          <div
-            class="adm-seg adm-seg--sm adm-seg--plein"
-            role="group"
-            :aria-label="t('admin:groups.editor.models_aria')"
-          >
-            <button
-              v-for="o in MODEL_OPTIONS"
-              :key="o[0]"
-              type="button"
-              :title="t(o[2])"
-              :class="['adm-seg__btn', adm.groupEdit.manage === o[0] ? 'is-active' : '']"
-              :aria-pressed="adm.groupEdit.manage === o[0] ? 'true' : 'false'"
-              @click="adm.groupEdit.manage = o[0]"
-            >
-              {{ t(o[1]) }}
-            </button>
-          </div>
-        </div>
+        <ModelAccess group />
         <span aria-hidden="true"></span>
         <div class="adm-form__ctrl">
           <span class="adm-ordre" :title="t('admin:groups.editor.order_help')"

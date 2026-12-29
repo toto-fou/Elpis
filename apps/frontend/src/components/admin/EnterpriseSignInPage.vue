@@ -25,6 +25,39 @@ const full = computed(
 const urlOpen = ref(false);
 /** The base URL is typed automatically while it is missing, otherwise on request. */
 const urlVisible = computed(() => urlOpen.value || !prerequisites.value?.public_url_https);
+/** What single sign-on needs; a click opens what settles it. */
+const chips = computed(() => {
+  const p = prerequisites.value;
+  if (!p) return [];
+  return [
+    {
+      id: "public_url",
+      button: "ent-url-puce",
+      ok: p.public_url_https,
+      label: t("admin:sso.page.base_url"),
+      value: adm.authState?.public_url || t("admin:sso.page.base_url_missing"),
+      attrs: { "aria-controls": "ent-url-edition", "aria-expanded": urlVisible.value },
+      act: () => (urlOpen.value = !urlOpen.value),
+    },
+    {
+      id: "https",
+      button: "ent-ouvrir-https",
+      ok: p.cookie_secure,
+      label: t("admin:sso.page.https"),
+      attrs: { title: t("admin:sso.page.https_access") },
+      act: () => adm.goAdminPage("https"),
+    },
+    {
+      id: "local_admin",
+      button: "ent-ouvrir-comptes",
+      ok: p.local_admins >= 1,
+      label: t("admin:sso.page.local_admin"),
+      value: p.local_admins,
+      attrs: { title: t("admin:sso.page.local_admin_title") },
+      act: () => adm.goAdminPage("accounts"),
+    },
+  ];
+});
 /** State warning: what prevents SSO from serving (empty text: nothing to report). */
 const stateSentence = computed(() => {
   const state = adm.authState;
@@ -77,81 +110,25 @@ async function chooseMode(mode: (typeof MODES)[number]["id"]): Promise<void> {
         <div class="adm-rows">
           <div class="adm-row adm-row--full">
             <ul class="ent-puces" :aria-label="t('admin:sso.page.prerequisites_aria')">
-              <li data-prerequis="public_url">
+              <li v-for="c in chips" :key="c.id" :data-prerequis="c.id">
                 <button
-                  id="ent-url-puce"
+                  :id="c.button"
                   type="button"
                   class="ent-puce"
-                  :class="prerequisites.public_url_https ? 'is-ok' : 'is-ko'"
-                  aria-controls="ent-url-edition"
-                  :aria-expanded="urlVisible ? 'true' : 'false'"
-                  @click="urlOpen = !urlOpen"
+                  :class="c.ok ? 'is-ok' : 'is-ko'"
+                  v-bind="c.attrs"
+                  @click="c.act"
                 >
                   <i
                     class="ph"
-                    :class="prerequisites.public_url_https ? 'ph-check-circle' : 'ph-warning-circle'"
+                    :class="c.ok ? 'ph-check-circle' : 'ph-warning-circle'"
                     aria-hidden="true"
                   ></i>
-                  {{ t("admin:sso.page.base_url")
+                  {{ c.label
                   }}<span class="sr-only">
-                    {{
-                      prerequisites.public_url_https
-                        ? t("admin:sso.page.condition_met")
-                        : t("admin:sso.page.condition_unmet")
-                    }}</span
+                    {{ c.ok ? t("admin:sso.page.condition_met") : t("admin:sso.page.condition_unmet") }}</span
                   >
-                  <span class="font-mono text-xs">{{
-                    adm.authState.public_url || t("admin:sso.page.base_url_missing")
-                  }}</span>
-                </button>
-              </li>
-              <li data-prerequis="https">
-                <button
-                  id="ent-ouvrir-https"
-                  type="button"
-                  class="ent-puce"
-                  :class="prerequisites.cookie_secure ? 'is-ok' : 'is-ko'"
-                  :title="t('admin:sso.page.https_access')"
-                  @click="adm.goAdminPage('https')"
-                >
-                  <i
-                    class="ph"
-                    :class="prerequisites.cookie_secure ? 'ph-check-circle' : 'ph-warning-circle'"
-                    aria-hidden="true"
-                  ></i>
-                  {{ t("admin:sso.page.https")
-                  }}<span class="sr-only">
-                    {{
-                      prerequisites.cookie_secure
-                        ? t("admin:sso.page.condition_met")
-                        : t("admin:sso.page.condition_unmet")
-                    }}</span
-                  >
-                </button>
-              </li>
-              <li data-prerequis="local_admin">
-                <button
-                  id="ent-ouvrir-comptes"
-                  type="button"
-                  class="ent-puce"
-                  :class="prerequisites.local_admins >= 1 ? 'is-ok' : 'is-ko'"
-                  :title="t('admin:sso.page.local_admin_title')"
-                  @click="adm.goAdminPage('accounts')"
-                >
-                  <i
-                    class="ph"
-                    :class="prerequisites.local_admins >= 1 ? 'ph-check-circle' : 'ph-warning-circle'"
-                    aria-hidden="true"
-                  ></i>
-                  {{ t("admin:sso.page.local_admin")
-                  }}<span class="sr-only">
-                    {{
-                      prerequisites.local_admins >= 1
-                        ? t("admin:sso.page.condition_met")
-                        : t("admin:sso.page.condition_unmet")
-                    }}</span
-                  >
-                  <span class="font-mono text-xs">{{ prerequisites.local_admins }}</span>
+                  <span v-if="c.value !== undefined" class="font-mono text-xs">{{ c.value }}</span>
                 </button>
               </li>
             </ul>

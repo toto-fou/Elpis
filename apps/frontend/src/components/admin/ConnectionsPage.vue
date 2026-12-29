@@ -14,8 +14,6 @@ import ConsoleTextRow from "./ConsoleTextRow.vue";
 import EngineCapabilities from "./EngineCapabilities.vue";
 import ModelPicker from "./ModelPicker.vue";
 import ConsoleSubtabs from "./ConsoleSubtabs.vue";
-import ConsoleSwitch from "./ConsoleSwitch.vue";
-import ConsoleNumberField from "./ConsoleNumberField.vue";
 import VideoEngineCard from "./VideoEngineCard.vue";
 import { t } from "../../platform/i18n";
 
@@ -810,18 +808,17 @@ function selectEngine(id: string): void {
             </div>
 
             <template v-if="adm.configForm.voice.stt">
-              <ConsoleRow bare :label="t('admin:connections.engine.address')" for="cnx-voice-stt-url">
-                <input
-                  id="cnx-voice-stt-url"
-                  v-model="adm.configForm.voice.stt.endpoint_url"
-                  data-field="config:voice.stt.endpoint_url"
-                  :placeholder="t('admin:connections.voice.stt_placeholder')"
-                  :title="t('admin:connections.voice.stt_help')"
-                  class="set-input font-mono text-xs"
-                />
-              </ConsoleRow>
+              <ConsoleTextRow
+                id="cnx-voice-stt-url"
+                v-model="adm.configForm.voice.stt.endpoint_url"
+                data-field="config:voice.stt.endpoint_url"
+                :label="t('admin:connections.engine.address')"
+                :placeholder="t('admin:connections.voice.stt_placeholder')"
+                :title="t('admin:connections.voice.stt_help')"
+                class="set-input font-mono text-xs"
+              />
 
-              <ConsoleRow bare :label="t('admin:connections.voice.format')" for="cnx-voice-stt-fmt">
+              <ConsoleRow :label="t('admin:connections.voice.format')" for="cnx-voice-stt-fmt">
                 <select
                   id="cnx-voice-stt-fmt"
                   v-model="adm.configForm.voice.stt.format"
@@ -834,16 +831,15 @@ function selectEngine(id: string): void {
                 </select>
               </ConsoleRow>
 
-              <ConsoleRow bare :label="t('admin:connections.voice.language')" for="cnx-voice-lang">
-                <input
-                  id="cnx-voice-lang"
-                  v-model="adm.configForm.voice.stt.language"
-                  data-field="config:voice.stt.language"
-                  :placeholder="t('admin:connections.voice.language_placeholder')"
-                  :title="t('admin:connections.voice.language_help')"
-                  class="set-input adm-num font-mono text-xs"
-                />
-              </ConsoleRow>
+              <ConsoleTextRow
+                id="cnx-voice-lang"
+                v-model="adm.configForm.voice.stt.language"
+                data-field="config:voice.stt.language"
+                :label="t('admin:connections.voice.language')"
+                :placeholder="t('admin:connections.voice.language_placeholder')"
+                :title="t('admin:connections.voice.language_help')"
+                class="set-input adm-num font-mono text-xs"
+              />
 
               <div v-if="adm.configForm.voice.stt.endpoint_url" class="adm-row">
                 <div>
@@ -883,23 +879,18 @@ function selectEngine(id: string): void {
                   />
                 </div>
               </div>
-              <ConsoleRow
+              <ConsoleSwitchRow
                 v-if="
                   adm.configForm.voice.stt.endpoint_url &&
                   adm.configForm.voice.stt.endpoint_url.startsWith('https')
                 "
-                bare
+                id="cnx-voice-stt-verify"
+                v-model="adm.configForm.voice.stt.verify"
+                data-field="config:voice.stt.verify"
                 :label="t('admin:connections.voice.certificate')"
-                for="cnx-voice-stt-verify"
-              >
-                <ConsoleSwitch
-                  id="cnx-voice-stt-verify"
-                  v-model="adm.configForm.voice.stt.verify"
-                  data-field="config:voice.stt.verify"
-                  :on-label="t('admin:connections.voice.verified')"
-                  :off-label="t('admin:connections.voice.unverified_selfsigned')"
-                />
-              </ConsoleRow>
+                :on-label="t('admin:connections.voice.verified')"
+                :off-label="t('admin:connections.voice.unverified_selfsigned')"
+              />
 
               <ConsoleRow
                 :label="t('admin:connections.voice.vocabulary')"
@@ -917,17 +908,16 @@ function selectEngine(id: string): void {
                 ></textarea>
               </ConsoleRow>
 
-              <ConsoleRow bare :label="t('admin:connections.voice.token')" for="cnx-voice-stt-token">
-                <input
-                  id="cnx-voice-stt-token"
-                  v-model="adm.configForm.voice.stt.token"
-                  data-field="config:voice.stt.token"
-                  type="password"
-                  autocomplete="new-password"
-                  :placeholder="t('admin:connections.voice.optional_lower')"
-                  class="set-input font-mono text-xs"
-                />
-              </ConsoleRow>
+              <ConsoleTextRow
+                id="cnx-voice-stt-token"
+                v-model="adm.configForm.voice.stt.token"
+                data-field="config:voice.stt.token"
+                :label="t('admin:connections.voice.token')"
+                type="password"
+                autocomplete="new-password"
+                :placeholder="t('admin:connections.voice.optional_lower')"
+                class="set-input font-mono text-xs"
+              />
             </template>
           </div>
 
@@ -945,18 +935,17 @@ function selectEngine(id: string): void {
             </div>
 
             <template v-if="adm.configForm.voice.tts">
-              <ConsoleRow bare :label="t('admin:connections.engine.address')" for="cnx-voice-tts-url">
-                <input
-                  id="cnx-voice-tts-url"
-                  v-model="adm.configForm.voice.tts.endpoint_url"
-                  data-field="config:voice.tts.endpoint_url"
-                  :placeholder="t('admin:connections.voice.tts_placeholder')"
-                  :title="t('admin:connections.voice.tts_help')"
-                  class="set-input font-mono text-xs"
-                />
-              </ConsoleRow>
+              <ConsoleTextRow
+                id="cnx-voice-tts-url"
+                v-model="adm.configForm.voice.tts.endpoint_url"
+                data-field="config:voice.tts.endpoint_url"
+                :label="t('admin:connections.engine.address')"
+                :placeholder="t('admin:connections.voice.tts_placeholder')"
+                :title="t('admin:connections.voice.tts_help')"
+                class="set-input font-mono text-xs"
+              />
 
-              <ConsoleRow bare :label="t('admin:connections.voice.format')" for="cnx-voice-tts-fmt">
+              <ConsoleRow :label="t('admin:connections.voice.format')" for="cnx-voice-tts-fmt">
                 <select
                   id="cnx-voice-tts-fmt"
                   v-model="adm.configForm.voice.tts.format"
@@ -971,7 +960,6 @@ function selectEngine(id: string): void {
 
               <ConsoleRow
                 v-if="adm.configForm.voice.tts.format === 'openai'"
-                bare
                 :label="t('admin:connections.engine.model')"
                 for="cnx-voice-tts-model"
               >
@@ -1020,48 +1008,41 @@ function selectEngine(id: string): void {
                 </div>
               </div>
 
-              <ConsoleRow bare :label="t('admin:connections.voice.speed')" for="cnx-voice-vitesse">
-                <ConsoleNumberField
-                  id="cnx-voice-vitesse"
-                  v-model="adm.configForm.voice.tts.speed"
-                  data-field="config:voice.tts.speed"
-                  min="0.5"
-                  max="2"
-                  step="0.1"
-                  :title="t('admin:connections.voice.speed_help')"
-                  unit="×"
-                />
-              </ConsoleRow>
+              <ConsoleNumberRow
+                id="cnx-voice-vitesse"
+                v-model="adm.configForm.voice.tts.speed"
+                data-field="config:voice.tts.speed"
+                :label="t('admin:connections.voice.speed')"
+                min="0.5"
+                max="2"
+                step="0.1"
+                :title="t('admin:connections.voice.speed_help')"
+                unit="×"
+              />
 
-              <ConsoleRow bare :label="t('admin:connections.voice.token')" for="cnx-voice-tts-token">
-                <input
-                  id="cnx-voice-tts-token"
-                  v-model="adm.configForm.voice.tts.token"
-                  data-field="config:voice.tts.token"
-                  type="password"
-                  autocomplete="new-password"
-                  :placeholder="t('admin:connections.voice.optional_lower')"
-                  :title="t('admin:connections.voice.token_help')"
-                  class="set-input font-mono text-xs"
-                />
-              </ConsoleRow>
-              <ConsoleRow
+              <ConsoleTextRow
+                id="cnx-voice-tts-token"
+                v-model="adm.configForm.voice.tts.token"
+                data-field="config:voice.tts.token"
+                :label="t('admin:connections.voice.token')"
+                type="password"
+                autocomplete="new-password"
+                :placeholder="t('admin:connections.voice.optional_lower')"
+                :title="t('admin:connections.voice.token_help')"
+                class="set-input font-mono text-xs"
+              />
+              <ConsoleSwitchRow
                 v-if="
                   adm.configForm.voice.tts.endpoint_url &&
                   adm.configForm.voice.tts.endpoint_url.startsWith('https')
                 "
-                bare
+                id="cnx-voice-tts-verify"
+                v-model="adm.configForm.voice.tts.verify"
+                data-field="config:voice.tts.verify"
                 :label="t('admin:connections.voice.certificate')"
-                for="cnx-voice-tts-verify"
-              >
-                <ConsoleSwitch
-                  id="cnx-voice-tts-verify"
-                  v-model="adm.configForm.voice.tts.verify"
-                  data-field="config:voice.tts.verify"
-                  :on-label="t('admin:connections.voice.verified')"
-                  :off-label="t('admin:connections.voice.unverified_selfsigned')"
-                />
-              </ConsoleRow>
+                :on-label="t('admin:connections.voice.verified')"
+                :off-label="t('admin:connections.voice.unverified_selfsigned')"
+              />
             </template>
           </div>
 
@@ -1153,18 +1134,14 @@ function selectEngine(id: string): void {
           :hint="t('admin:connections.images.help')"
         />
         <div v-if="adm.configForm && adm.configForm.image" class="adm-rows">
-          <ConsoleRow
+          <ConsoleSwitchRow
+            id="cnx-image-on"
+            v-model="adm.configForm.image.enabled"
+            data-field="config:image.enabled"
             bare
             :label="t('admin:connections.voice.activation')"
             :hint="t('admin:connections.images.enable_help')"
-            for="cnx-image-on"
-          >
-            <ConsoleSwitch
-              id="cnx-image-on"
-              v-model="adm.configForm.image.enabled"
-              data-field="config:image.enabled"
-            />
-          </ConsoleRow>
+          />
 
           <div class="adm-row adm-row--full">
             <ConsoleSubtabs
@@ -1186,7 +1163,7 @@ function selectEngine(id: string): void {
                 t("admin:connections.images.connection")
               }}</span>
             </div>
-            <ConsoleRow bare :label="t('admin:connections.images.engine')" for="cnx-image-provider">
+            <ConsoleRow :label="t('admin:connections.images.engine')" for="cnx-image-provider">
               <select
                 id="cnx-image-provider"
                 v-model="adm.configForm.image.provider"
@@ -1197,20 +1174,19 @@ function selectEngine(id: string): void {
                 <option value="openai">{{ t("admin:connections.voice.openai_compatible") }}</option>
               </select>
             </ConsoleRow>
-            <ConsoleRow bare :label="t('admin:connections.engine.address')" for="cnx-image-url">
-              <input
-                id="cnx-image-url"
-                v-model="adm.configForm.image.url"
-                data-field="config:image.url"
-                :placeholder="
-                  adm.configForm.image.provider === 'openai'
-                    ? 'https://images.lan/v1'
-                    : t('admin:connections.images.url_placeholder')
-                "
-                :title="t('admin:connections.images.url_help')"
-                class="set-input font-mono text-xs"
-              />
-            </ConsoleRow>
+            <ConsoleTextRow
+              id="cnx-image-url"
+              v-model="adm.configForm.image.url"
+              data-field="config:image.url"
+              :label="t('admin:connections.engine.address')"
+              :placeholder="
+                adm.configForm.image.provider === 'openai'
+                  ? 'https://images.lan/v1'
+                  : t('admin:connections.images.url_placeholder')
+              "
+              :title="t('admin:connections.images.url_help')"
+              class="set-input font-mono text-xs"
+            />
 
             <ConsoleRow
               bare
@@ -1307,15 +1283,14 @@ function selectEngine(id: string): void {
               </div>
             </div>
             <template v-if="adm.configForm.image.url && adm.configForm.image.url.startsWith('https')">
-              <ConsoleRow bare :label="t('admin:connections.voice.certificate')" for="cnx-image-verify">
-                <ConsoleSwitch
-                  id="cnx-image-verify"
-                  v-model="adm.configForm.image.verify"
-                  data-field="config:image.verify"
-                  :on-label="t('admin:connections.voice.verified')"
-                  :off-label="t('admin:connections.images.unverified')"
-                />
-              </ConsoleRow>
+              <ConsoleSwitchRow
+                id="cnx-image-verify"
+                v-model="adm.configForm.image.verify"
+                data-field="config:image.verify"
+                :label="t('admin:connections.voice.certificate')"
+                :on-label="t('admin:connections.voice.verified')"
+                :off-label="t('admin:connections.images.unverified')"
+              />
               <ConsoleRow
                 v-if="adm.configForm.image.verify"
                 bare
@@ -1407,22 +1382,18 @@ function selectEngine(id: string): void {
                 t("admin:connections.images.limits")
               }}</span>
             </div>
-            <ConsoleRow
+            <ConsoleNumberRow
+              id="cnx-image-maxside"
+              v-model="adm.configForm.image.max_side"
+              data-field="config:image.max_side"
               bare
               :label="t('admin:connections.images.max_side')"
               :hint="t('admin:connections.images.max_side_help')"
-              for="cnx-image-maxside"
-            >
-              <ConsoleNumberField
-                id="cnx-image-maxside"
-                v-model="adm.configForm.image.max_side"
-                data-field="config:image.max_side"
-                min="256"
-                max="4096"
-                step="64"
-                :unit="t('admin:fields.unit_px')"
-              />
-            </ConsoleRow>
+              min="256"
+              max="4096"
+              step="64"
+              :unit="t('admin:fields.unit_px')"
+            />
             <ConsoleRow
               bare
               :label="t('admin:connections.images.default_side')"
@@ -1440,48 +1411,37 @@ function selectEngine(id: string): void {
                 </option>
               </select>
             </ConsoleRow>
-            <ConsoleRow bare :label="t('admin:connections.images.per_request')" for="cnx-image-n">
-              <ConsoleNumberField
-                id="cnx-image-n"
-                v-model="adm.configForm.image.max_n"
-                data-field="config:image.max_n"
-                min="1"
-                max="8"
-                :unit="t('admin:fields.unit_images')"
-              />
-            </ConsoleRow>
-            <ConsoleRow
+            <ConsoleNumberRow
+              id="cnx-image-n"
+              v-model="adm.configForm.image.max_n"
+              data-field="config:image.max_n"
+              :label="t('admin:connections.images.per_request')"
+              min="1"
+              max="8"
+              :unit="t('admin:fields.unit_images')"
+            />
+            <ConsoleNumberRow
               v-if="adm.configForm.image.provider === 'openai'"
+              id="cnx-image-conc"
+              v-model="adm.configForm.image.max_concurrent"
+              data-field="config:image.max_concurrent"
               bare
               :label="t('admin:connections.images.concurrent')"
               :hint="t('admin:connections.images.concurrent_help')"
-              for="cnx-image-conc"
-            >
-              <input
-                id="cnx-image-conc"
-                v-model.number="adm.configForm.image.max_concurrent"
-                data-field="config:image.max_concurrent"
-                type="number"
-                min="1"
-                max="8"
-                class="set-input adm-num"
-              />
-            </ConsoleRow>
-            <ConsoleRow
+              min="1"
+              max="8"
+            />
+            <ConsoleNumberRow
+              id="cnx-image-timeout"
+              v-model="adm.configForm.image.timeout_sec"
+              data-field="config:image.timeout_sec"
               bare
               :label="t('admin:connections.engine.timeout')"
               :hint="t('admin:connections.images.timeout_help')"
-              for="cnx-image-timeout"
-            >
-              <ConsoleNumberField
-                id="cnx-image-timeout"
-                v-model="adm.configForm.image.timeout_sec"
-                data-field="config:image.timeout_sec"
-                min="10"
-                max="1800"
-                :unit="t('admin:fields.unit_s')"
-              />
-            </ConsoleRow>
+              min="10"
+              max="1800"
+              :unit="t('admin:fields.unit_s')"
+            />
             <ConsoleRow
               v-if="adm.configForm.image.provider === 'openai'"
               bare
@@ -1595,50 +1555,38 @@ function selectEngine(id: string): void {
                 </span>
               </div>
             </ConsoleRow>
-            <ConsoleRow
+            <ConsoleNumberRow
+              id="cnx-image-tool"
+              v-model="adm.configForm.image.tool_max_calls"
+              data-field="config:image.tool_max_calls"
               bare
               :label="t('admin:connections.images.tool')"
               :hint="t('admin:connections.images.tool_help')"
-              for="cnx-image-tool"
-            >
-              <ConsoleNumberField
-                id="cnx-image-tool"
-                v-model="adm.configForm.image.tool_max_calls"
-                data-field="config:image.tool_max_calls"
-                min="1"
-                max="20"
-                :unit="t('admin:fields.unit_calls_per_turn')"
-              />
-            </ConsoleRow>
-            <ConsoleRow
+              min="1"
+              max="20"
+              :unit="t('admin:fields.unit_calls_per_turn')"
+            />
+            <ConsoleSwitchRow
+              id="cnx-image-enhance"
+              v-model="adm.configForm.image.enhance_enabled"
+              data-field="config:image.enhance_enabled"
               bare
               :label="t('admin:connections.images.enrich')"
               :hint="t('admin:connections.images.enrich_help')"
-              for="cnx-image-enhance"
-            >
-              <ConsoleSwitch
-                id="cnx-image-enhance"
-                v-model="adm.configForm.image.enhance_enabled"
-                data-field="config:image.enhance_enabled"
-                :on-label="t('admin:connections.images.offered')"
-                :off-label="t('admin:connections.images.removed')"
-              />
-            </ConsoleRow>
-            <ConsoleRow
+              :on-label="t('admin:connections.images.offered')"
+              :off-label="t('admin:connections.images.removed')"
+            />
+            <ConsoleNumberRow
+              id="cnx-image-keep"
+              v-model="adm.configForm.image.keep_per_user"
+              data-field="config:image.keep_per_user"
               bare
               :label="t('admin:connections.images.keep')"
               :hint="t('admin:connections.images.keep_help')"
-              for="cnx-image-keep"
-            >
-              <ConsoleNumberField
-                id="cnx-image-keep"
-                v-model="adm.configForm.image.keep_per_user"
-                data-field="config:image.keep_per_user"
-                min="1"
-                max="1000"
-                :unit="t('admin:connections.images.per_account')"
-              />
-            </ConsoleRow>
+              min="1"
+              max="1000"
+              :unit="t('admin:connections.images.per_account')"
+            />
           </div>
         </div>
       </section>
@@ -1702,21 +1650,15 @@ function selectEngine(id: string): void {
             :unit="t('admin:fields.unit_days')"
           />
 
-          <ConsoleRow
+          <ConsoleNumberRow
+            id="cnx-tok-max"
+            v-model="adm.configForm.mcp.tokens.max_per_user"
+            data-field="config:mcp.tokens.max_per_user"
             :label="t('admin:connections.mcp.per_account')"
             :hint="t('admin:connections.mcp.per_account_help')"
-            for="cnx-tok-max"
-          >
-            <input
-              id="cnx-tok-max"
-              v-model.number="adm.configForm.mcp.tokens.max_per_user"
-              data-field="config:mcp.tokens.max_per_user"
-              type="number"
-              min="1"
-              max="1000"
-              class="set-input adm-num"
-            />
-          </ConsoleRow>
+            min="1"
+            max="1000"
+          />
         </div>
       </section>
 

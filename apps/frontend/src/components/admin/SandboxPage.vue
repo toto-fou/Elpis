@@ -4,7 +4,6 @@
 import { useAdminDomain } from "../../features/admin/domain";
 import ConsoleCardHead from "./ConsoleCardHead.vue";
 import ConsoleNumberRow from "./ConsoleNumberRow.vue";
-import ConsoleRow from "./ConsoleRow.vue";
 import ConsoleSwitchRow from "./ConsoleSwitchRow.vue";
 import ConsoleTextRow from "./ConsoleTextRow.vue";
 import NetworkProfilePanel from "./NetworkProfilePanel.vue";
@@ -331,57 +330,39 @@ const FLAGS_PLACEHOLDER = "--shm-size=2g\n--ulimit=nofile=4096:8192";
           :hint="t('admin:sandbox.tasks.help')"
         />
         <div class="adm-rows">
-          <ConsoleRow
+          <ConsoleNumberRow
+            id="sb-job-max-per-chat"
+            v-model="adm.execConfig.jobs.max_per_chat"
+            data-field="exec:jobs.max_per_chat"
             :label="t('admin:sandbox.tasks.per_chat')"
             :hint="t('admin:sandbox.tasks.per_chat_help')"
-            for="sb-job-max-per-chat"
-          >
-            <div class="flex items-center gap-2">
-              <input
-                id="sb-job-max-per-chat"
-                v-model.number="adm.execConfig.jobs.max_per_chat"
-                data-field="exec:jobs.max_per_chat"
-                type="number"
-                min="1"
-                max="50"
-                class="set-input adm-num font-mono"
-              />
-            </div>
-          </ConsoleRow>
-          <ConsoleRow
+            min="1"
+            max="50"
+            class="font-mono"
+            unit=""
+          />
+          <ConsoleNumberRow
+            id="sb-job-max-per-user"
+            v-model="adm.execConfig.jobs.max_per_user"
+            data-field="exec:jobs.max_per_user"
             :label="t('admin:sandbox.tasks.per_account')"
             :hint="t('admin:sandbox.tasks.per_account_help')"
-            for="sb-job-max-per-user"
-          >
-            <div class="flex items-center gap-2">
-              <input
-                id="sb-job-max-per-user"
-                v-model.number="adm.execConfig.jobs.max_per_user"
-                data-field="exec:jobs.max_per_user"
-                type="number"
-                min="1"
-                max="200"
-                class="set-input adm-num font-mono"
-              />
-            </div>
-          </ConsoleRow>
-          <ConsoleRow
+            min="1"
+            max="200"
+            class="font-mono"
+            unit=""
+          />
+          <ConsoleNumberRow
+            id="sb-job-max-depth"
+            v-model="adm.execConfig.jobs.max_depth"
+            data-field="exec:jobs.max_depth"
             :label="t('admin:sandbox.tasks.depth')"
             :hint="t('admin:sandbox.tasks.depth_help')"
-            for="sb-job-max-depth"
-          >
-            <div class="flex items-center gap-2">
-              <input
-                id="sb-job-max-depth"
-                v-model.number="adm.execConfig.jobs.max_depth"
-                data-field="exec:jobs.max_depth"
-                type="number"
-                min="1"
-                max="50"
-                class="set-input adm-num font-mono"
-              />
-            </div>
-          </ConsoleRow>
+            min="1"
+            max="50"
+            class="font-mono"
+            unit=""
+          />
           <ConsoleNumberRow
             id="sb-job-wakes-per-hour"
             v-model="adm.execConfig.jobs.wakes_per_hour"

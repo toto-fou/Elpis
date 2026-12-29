@@ -7,6 +7,7 @@ import { t } from "../../platform/i18n";
 import ConsoleCardHead from "./ConsoleCardHead.vue";
 import ConsoleRow from "./ConsoleRow.vue";
 import ConsoleTextRow from "./ConsoleTextRow.vue";
+import UpkeepRow from "./UpkeepRow.vue";
 
 const adm = useAdminDomain();
 const RSYNC = "rsync";
@@ -25,136 +26,55 @@ const RSYNC = "rsync";
           </div>
         </header>
         <div class="adm-rows">
-          <div class="adm-row">
-            <div>
-              <label class="adm-row__label" for="upk-hour" :title="t('admin:maintenance.hour_hint')">{{
-                t("admin:maintenance.hour")
-              }}</label>
-              <span class="sr-only">{{ t("admin:maintenance.hour_hint") }}</span>
-            </div>
-            <div class="flex items-center gap-2">
-              <input
-                id="upk-hour"
-                v-model.number="adm.configForm.maintenance.hour"
-                type="number"
-                min="0"
-                max="23"
-                data-field="config:maintenance.hour"
-                class="set-input w-24 tabular-nums"
-              />
-              <span class="adm-row__hint">{{ t("admin:maintenance.unit.hours") }}</span>
-            </div>
-          </div>
-          <div class="adm-row">
-            <div>
-              <label
-                class="adm-row__label"
-                for="upk-metrics_retention_days"
-                :title="t('admin:maintenance.metrics_hint')"
-                >{{ t("admin:maintenance.metrics") }}</label
-              >
-              <span class="sr-only">{{ t("admin:maintenance.metrics_hint") }}</span>
-            </div>
-            <div class="flex items-center gap-2">
-              <input
-                id="upk-metrics_retention_days"
-                v-model.number="adm.configForm.maintenance.metrics_retention_days"
-                type="number"
-                min="0"
-                data-field="config:maintenance.metrics_retention_days"
-                class="set-input w-24 tabular-nums"
-              />
-              <span class="adm-row__hint">{{ t("admin:maintenance.unit.days") }}</span>
-            </div>
-          </div>
-          <div class="adm-row">
-            <div>
-              <label
-                class="adm-row__label"
-                for="upk-usage_events_retention_days"
-                :title="t('admin:maintenance.usage_hint')"
-                >{{ t("admin:maintenance.usage") }}</label
-              >
-              <span class="sr-only">{{ t("admin:maintenance.usage_hint") }}</span>
-            </div>
-            <div class="flex items-center gap-2">
-              <input
-                id="upk-usage_events_retention_days"
-                v-model.number="adm.configForm.maintenance.usage_events_retention_days"
-                type="number"
-                min="0"
-                data-field="config:maintenance.usage_events_retention_days"
-                class="set-input w-24 tabular-nums"
-              />
-              <span class="adm-row__hint">{{ t("admin:maintenance.unit.days") }}</span>
-            </div>
-          </div>
-          <div class="adm-row">
-            <div>
-              <label
-                class="adm-row__label"
-                for="upk-session_messages_retention_days"
-                :title="t('admin:maintenance.messages_hint')"
-                >{{ t("admin:maintenance.messages") }}</label
-              >
-              <span class="sr-only">{{ t("admin:maintenance.messages_hint") }}</span>
-            </div>
-            <div class="flex items-center gap-2">
-              <input
-                id="upk-session_messages_retention_days"
-                v-model.number="adm.configForm.maintenance.session_messages_retention_days"
-                type="number"
-                min="0"
-                data-field="config:maintenance.session_messages_retention_days"
-                class="set-input w-24 tabular-nums"
-              />
-              <span class="adm-row__hint">{{ t("admin:maintenance.unit.days") }}</span>
-            </div>
-          </div>
-          <div class="adm-row">
-            <div>
-              <label
-                class="adm-row__label"
-                for="upk-tool_metrics_retention_days"
-                :title="t('admin:maintenance.tool_calls_hint')"
-                >{{ t("admin:maintenance.tool_calls") }}</label
-              >
-              <span class="sr-only">{{ t("admin:maintenance.tool_calls_hint") }}</span>
-            </div>
-            <div class="flex items-center gap-2">
-              <input
-                id="upk-tool_metrics_retention_days"
-                v-model.number="adm.configForm.maintenance.tool_metrics_retention_days"
-                type="number"
-                min="0"
-                data-field="config:maintenance.tool_metrics_retention_days"
-                class="set-input w-24 tabular-nums"
-              />
-              <span class="adm-row__hint">{{ t("admin:maintenance.unit.days") }}</span>
-            </div>
-          </div>
-          <div class="adm-row">
-            <div>
-              <label
-                class="adm-row__label"
-                for="upk-routine_runs_retention_days"
-                :title="t('admin:maintenance.routine_runs_hint')"
-                >{{ t("admin:maintenance.routine_runs") }}</label
-              >
-              <span class="sr-only">{{ t("admin:maintenance.routine_runs_hint") }}</span>
-            </div>
-            <div class="flex items-center gap-2">
-              <input
-                id="upk-routine_runs_retention_days"
-                v-model.number="adm.configForm.maintenance.routine_runs_retention_days"
-                type="number"
-                min="0"
-                data-field="config:maintenance.routine_runs_retention_days"
-                class="set-input w-24 tabular-nums"
-              />
-              <span class="adm-row__hint">{{ t("admin:maintenance.unit.days") }}</span>
-            </div>
-          </div>
+          <UpkeepRow
+            id="upk-hour"
+            v-model="adm.configForm.maintenance.hour"
+            data-field="config:maintenance.hour"
+            :label="t('admin:maintenance.hour')"
+            :hint="t('admin:maintenance.hour_hint')"
+            max="23"
+            :unit="t('admin:maintenance.unit.hours')"
+          />
+          <UpkeepRow
+            id="upk-metrics_retention_days"
+            v-model="adm.configForm.maintenance.metrics_retention_days"
+            data-field="config:maintenance.metrics_retention_days"
+            :label="t('admin:maintenance.metrics')"
+            :hint="t('admin:maintenance.metrics_hint')"
+            :unit="t('admin:maintenance.unit.days')"
+          />
+          <UpkeepRow
+            id="upk-usage_events_retention_days"
+            v-model="adm.configForm.maintenance.usage_events_retention_days"
+            data-field="config:maintenance.usage_events_retention_days"
+            :label="t('admin:maintenance.usage')"
+            :hint="t('admin:maintenance.usage_hint')"
+            :unit="t('admin:maintenance.unit.days')"
+          />
+          <UpkeepRow
+            id="upk-session_messages_retention_days"
+            v-model="adm.configForm.maintenance.session_messages_retention_days"
+            data-field="config:maintenance.session_messages_retention_days"
+            :label="t('admin:maintenance.messages')"
+            :hint="t('admin:maintenance.messages_hint')"
+            :unit="t('admin:maintenance.unit.days')"
+          />
+          <UpkeepRow
+            id="upk-tool_metrics_retention_days"
+            v-model="adm.configForm.maintenance.tool_metrics_retention_days"
+            data-field="config:maintenance.tool_metrics_retention_days"
+            :label="t('admin:maintenance.tool_calls')"
+            :hint="t('admin:maintenance.tool_calls_hint')"
+            :unit="t('admin:maintenance.unit.days')"
+          />
+          <UpkeepRow
+            id="upk-routine_runs_retention_days"
+            v-model="adm.configForm.maintenance.routine_runs_retention_days"
+            data-field="config:maintenance.routine_runs_retention_days"
+            :label="t('admin:maintenance.routine_runs')"
+            :hint="t('admin:maintenance.routine_runs_hint')"
+            :unit="t('admin:maintenance.unit.days')"
+          />
         </div>
       </section>
 

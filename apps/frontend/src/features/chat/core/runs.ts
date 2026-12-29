@@ -27,7 +27,6 @@ export function createRuns(c: ChatCore, session: SessionManager) {
   let trackingTimer: ReturnType<typeof setTimeout> | null = null;
   let trackingTurns = 0;
   let trackingFailures = 0;
-  const consoleOnly = (): boolean => !!(window as { __ADMIN_ONLY_MODE__?: boolean }).__ADMIN_ONLY_MODE__;
 
   function markRunActive(chatId: unknown): void {
     const id = String(chatId || "");
@@ -93,14 +92,13 @@ export function createRuns(c: ChatCore, session: SessionManager) {
   watch(
     r.user,
     (u) => {
-      if (u && !consoleOnly()) void refreshActiveRuns();
+      if (u) void refreshActiveRuns();
     },
     { immediate: true },
   );
-  if (!consoleOnly())
-    document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "visible" && r.user.value) void refreshActiveRuns();
-    });
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && r.user.value) void refreshActiveRuns();
+  });
 
   // Follow bubble: removed by search (it is no longer the last as soon as a message follows it).
   function setFollowBubble(on: boolean): void {

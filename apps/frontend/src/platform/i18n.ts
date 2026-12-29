@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/platform/i18n.ts — the interface language: the page's i18next instance, a reactive `t`, catalogues loaded on demand, the `elpis_lang` cookie and `<html lang dir>`. */
 import {
-  CONSOLE_NAMESPACES,
   findLanguage,
   I18N_OPTIONS,
   LANGUAGE_COOKIE,
@@ -11,6 +10,7 @@ import {
   readLanguageConfig,
   REFERENCE_LANGUAGE,
   resolveLanguage,
+  WEB_NAMESPACES,
 } from "@elpis/i18n";
 import type { Language, LanguageConfig, Namespace, TextKey, Translate } from "@elpis/i18n";
 import i18next from "i18next";
@@ -33,8 +33,8 @@ let requests = 0;
 let target: string = REFERENCE_LANGUAGE;
 /** Key of the page title, applied again at each change (the console's). */
 let titleKey: TextKey | undefined;
-/** Namespaces this page loads (the main application leaves out the console's). */
-let pageNamespaces: readonly Namespace[] = CONSOLE_NAMESPACES;
+/** Namespaces this page loads, given by its entry. */
+let pageNamespaces: readonly Namespace[] = WEB_NAMESPACES;
 /** The `i18n` section kept in this browser's storage. */
 const CONFIG_STORAGE_KEY = "elpis.i18n";
 
@@ -176,7 +176,7 @@ export async function startI18n(
   options: { language?: string; title?: TextKey; namespaces?: readonly Namespace[] } = {},
 ): Promise<void> {
   titleKey = options.title;
-  pageNamespaces = options.namespaces ?? CONSOLE_NAMESPACES;
+  pageNamespaces = options.namespaces ?? WEB_NAMESPACES;
   if (!instance.isInitialized) {
     await instance.init({ ...I18N_OPTIONS, resources: {}, saveMissing: true, missingKeyHandler: missingKey });
     instance.store.on("added", () => (revision.value += 1));

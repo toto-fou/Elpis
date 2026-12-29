@@ -10,6 +10,7 @@ import { createAgents } from "./agents";
 import { createHelp } from "./help";
 import { createAppearance } from "./appearance";
 import { createBeta } from "./beta";
+import { createSettingsDocument } from "./document";
 import { createLanguageSettings } from "./language";
 import { createArchives } from "./archives";
 import { setupGitConnectors } from "./git-connectors";
@@ -90,10 +91,13 @@ export function setupSettings(vue: VueApi, refs: SettingsRefs, ctx: SettingsCont
     http,
   );
 
-  const modal = createModal(vue, refs, ctx, persistence, showSettingsModal, {
+  const accountDocument = createSettingsDocument(refs, ctx, {
     loadAppSkins: appearance.loadAppSkins,
     loadSharedMcpServers: mcp.loadSharedMcpServers,
     resetPins,
+  });
+  const modal = createModal(vue, refs, ctx, persistence, showSettingsModal, {
+    ...accountDocument,
     loadSavedPrompts: prompts.loadSavedPrompts,
     loadPromptTemplates: prompts.loadPromptTemplates,
     loadArchives: archives.loadArchives,
@@ -153,6 +157,7 @@ export function setupSettings(vue: VueApi, refs: SettingsRefs, ctx: SettingsCont
     ...beta,
     ...language,
     ...modal,
+    loadSettingsData: accountDocument.loadSettingsData,
     showSettingsModal,
     accountSecrets: reactive(secrets),
     loadSecrets: secrets.load,

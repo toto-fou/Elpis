@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/settings/domain.ts — settings domain injected into its SFC components: surfaces of the carried families plus the root keys that their templates read. */
-import { inject, onMounted, provide } from "vue";
 import type { InjectionKey, ShallowUnwrapRef } from "vue";
 
-import { log } from "../../platform/log";
+import { useDomain } from "../../utils/domain";
 import type { SamplingSurface } from "./sampling";
 import type { SettingsSurface } from "./settings";
 import type { ChatConfig, AppSettings, SettingsUser } from "./types";
@@ -109,74 +108,4 @@ export type SettingsDomain = Surface<SamplingSurface> & Surface<SettingsSurface>
 
 export const SETTINGS_DOMAIN_KEY: InjectionKey<SettingsDomain> = Symbol("elpis:reglages");
 
-/** Root keys, complete at compile time; `showSamplingPanel` stands for the sampling surface. */
-const KEYS: Readonly<Record<keyof RootSettings | "showSamplingPanel", true>> = {
-  settings: true,
-  skillEditMode: true,
-  config: true,
-  user: true,
-  features: true,
-  fmtPropVal: true,
-  selectedConnector: true,
-  showMcpPanel: true,
-  localTools: true,
-  openToolCats: true,
-  mcpUserCategories: true,
-  manifestServers: true,
-  manifestTools: true,
-  toggleToolCatOpen: true,
-  openToolInfo: true,
-  activeTools: true,
-  setActiveTools: true,
-  loadMcpUserCategories: true,
-  currentView: true,
-  openAgentsPage: true,
-  closeAgentsPage: true,
-  openSkillsTab: true,
-  openAssistant: true,
-  openAxModal: true,
-  notifyOSSupported: true,
-  notifyOSSecure: true,
-  notifyOSEnabled: true,
-  toggleNotifyOS: true,
-  welcomeConfig: true,
-  appLogo: true,
-  mascotId: true,
-  mascotsOffered: true,
-  homeChoices: true,
-  chooseHome: true,
-  motionReduced: true,
-  imageStatus: true,
-  imageMaxN: true,
-  imageIsPortrait: true,
-  imageFlipRatio: true,
-  imageBaseRatio: true,
-  imageBaseRatios: true,
-  imageSides: true,
-  imageFixedSizes: true,
-  setPrefRatio: true,
-  flipPrefRatio: true,
-  ratioBox: true,
-  openStudio: true,
-  showSamplingPanel: true,
-};
-
-/** Reads the domain provided by an ancestor; its absence is a mount error. */
-export function useSettingsDomain(): SettingsDomain {
-  const value = inject(SETTINGS_DOMAIN_KEY, null);
-  if (value === null) throw new Error("settings domain not provided");
-  return value;
-}
-
-function missingRootKeys(root: object): string[] {
-  return Object.keys(KEYS).filter((k) => !(k in root));
-}
-
-/** Provides the domain from the historical root; call it in its `setup`. */
-export function provideSettingsDomain(root: object): void {
-  provide(SETTINGS_DOMAIN_KEY, root as SettingsDomain);
-  onMounted(() => {
-    const missing = missingRootKeys(root);
-    if (missing.length) log.warn(`[settings] domain: missing from the root: ${missing.join(", ")}`);
-  });
-}
+export const useSettingsDomain = (): SettingsDomain => useDomain(SETTINGS_DOMAIN_KEY);

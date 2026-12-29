@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/chat/modals/domain.ts — injected domain of the chat windows and the common windows (run details, help): chat surface plus the keys of the legacy root (app.js, console) their templates read. */
-import { inject, onMounted, provide } from "vue";
 import type { InjectionKey, ShallowUnwrapRef } from "vue";
 
-import { log } from "../../../platform/log";
+import { useDomain } from "../../../utils/domain";
 import type { SurfaceChat } from "../core/chat";
 import type { ChatMessageData } from "../core/types";
 import type { AxWindow } from "./ax-memory";
@@ -16,7 +15,7 @@ interface HelpRoot {
   readonly helpSection: string;
 }
 
-type CommonModalsDomain = Pick<
+export type CommonModalsDomain = Pick<
   SurfaceChat,
   | "runDetails"
   | "closeRunDetails"
@@ -32,7 +31,6 @@ type CommonModalsDomain = Pick<
   | "runInput"
   | "runOutput"
   | "runTokensTitle"
-  | "handleMarkdownClick"
 > &
   HelpRoot;
 
@@ -98,98 +96,7 @@ export type ChatModalsDomain = CommonModalsDomain &
   };
 
 export const MODALS_DOMAIN_KEY: InjectionKey<ChatModalsDomain> = Symbol("elpis:chat:modales");
+/** The same key for the windows the console opens too: they only see what both roots have. */
+export const COMMON_MODALS_KEY: InjectionKey<CommonModalsDomain> = MODALS_DOMAIN_KEY;
 
-const COMMON_KEYS: Readonly<Record<keyof CommonModalsDomain, true>> = {
-  runDetails: true,
-  closeRunDetails: true,
-  showRunDetails: true,
-  toggleRunEvent: true,
-  runDuration: true,
-  runEventLabel: true,
-  runEventMeta: true,
-  runEventState: true,
-  runClock: true,
-  runExportHref: true,
-  exportRun: true,
-  runInput: true,
-  runOutput: true,
-  runTokensTitle: true,
-  handleMarkdownClick: true,
-  showHelpModal: true,
-  isLoadingReadme: true,
-  readmeContent: true,
-  helpSection: true,
-};
-
-const CHAT_KEYS: Readonly<Record<Exclude<keyof ChatModalsDomain, keyof CommonModalsDomain>, true>> = {
-  templateFill: true,
-  cancelTemplateFill: true,
-  submitTemplateFill: true,
-  templateFillKeydown: true,
-  filledTemplate: true,
-  fmtPropVal: true,
-  taskModalStep: true,
-  closeTaskModal: true,
-  taskModalRun: true,
-  fmtTokens: true,
-  fmtToolMs: true,
-  toolInfo: true,
-  closeToolInfo: true,
-  assistantForm: true,
-  launchAssistantForm: true,
-  renderMarkdown: true,
-  imageViewer: true,
-  imageViewerCurrent: true,
-  imageViewerInfo: true,
-  imageViewerPrompt: true,
-  imageViewerNamePrompt: true,
-  imageViewerStep: true,
-  imageViewerKeydown: true,
-  closeImageViewer: true,
-  imageCanEdit: true,
-  openImageInStudio: true,
-  downloadImage: true,
-  copyImageText: true,
-  removeImage: true,
-  showInfoModal: true,
-  appInfo: true,
-  appLogo: true,
-  imgZoom: true,
-  showAxModal: true,
-  axSites: true,
-  axExpanded: true,
-  axTrees: true,
-  axTreeLoading: true,
-  axLoading: true,
-  loadAxSites: true,
-  toggleAxSite: true,
-  goToAdmin: true,
-  user: true,
-  showModelProps: true,
-  modelPropsLoading: true,
-  modelPropsData: true,
-  taskModal: true,
-  messages: true,
-};
-
-/** Reads the domain provided by the root; its absence is a mount error. */
-export function useModalsDomain(): ChatModalsDomain {
-  const value = inject(MODALS_DOMAIN_KEY, null);
-  if (value === null) throw new Error("chat modals domain not provided");
-  return value;
-}
-
-/** Expected keys missing from the root (`console`: common windows only). */
-export function missingModalKeys(root: object, consoleOnly: boolean): string[] {
-  const keys = Object.keys(COMMON_KEYS).concat(consoleOnly ? [] : Object.keys(CHAT_KEYS));
-  return keys.filter((k) => !(k in root));
-}
-
-/** Provides the domain from the legacy root; to call in its `setup`. */
-export function provideModalsDomain(root: object, consoleOnly = false): void {
-  provide(MODALS_DOMAIN_KEY, root as ChatModalsDomain);
-  onMounted(() => {
-    const missing = missingModalKeys(root, consoleOnly);
-    if (missing.length) log.warn(`[chat] domain "modals": missing from the root: ${missing.join(", ")}`);
-  });
-}
+export const useModalsDomain = (): ChatModalsDomain => useDomain(MODALS_DOMAIN_KEY);

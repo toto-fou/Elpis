@@ -84,7 +84,7 @@ export interface ChatConfig {
 export interface SettingsUser {
   username: string;
   role?: string;
-  avatar?: string;
+  avatar?: string | null;
   [key: string]: unknown;
 }
 
@@ -146,9 +146,3 @@ export interface PersistenceOptions {
 }
 
 export const cloneValue = <T>(v: T): T => (v === undefined ? v : (JSON.parse(JSON.stringify(v)) as T));
-
-declare global {
-  interface Window {
-    __ADMIN_ONLY_MODE__?: unknown;
-  }
-}

@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/studio/editor/domain.ts — what the Studio page gives the editor (REST client, main model, confirmation window, the page's questions to the open editor), and the editor's state injected into its components. */
-import { inject, provide } from "vue";
+import { provide } from "vue";
 import type { InjectionKey, UnwrapNestedRefs } from "vue";
 
+import { useDomain } from "../../../utils/domain";
 import type { HttpClient } from "../../../platform/http/client";
 import type { EditBody } from "./api";
 import type { ImageEditor } from "./editor";
@@ -38,18 +39,10 @@ export function provideImageEditorHost(host: ImageEditorHost): void {
   provide(HOST_KEY, host);
 }
 
-export function useImageEditorHost(): ImageEditorHost {
-  const host = inject(HOST_KEY, null);
-  if (host === null) throw new Error("image editor host not provided");
-  return host;
-}
+export const useImageEditorHost = (): ImageEditorHost => useDomain(HOST_KEY);
 
 export function provideImageEditor(editor: ImageEditorDomain): void {
   provide(EDITOR_KEY, editor);
 }
 
-export function useImageEditor(): ImageEditorDomain {
-  const editor = inject(EDITOR_KEY, null);
-  if (editor === null) throw new Error("image editor not provided");
-  return editor;
-}
+export const useImageEditor = (): ImageEditorDomain => useDomain(EDITOR_KEY);

@@ -94,7 +94,7 @@ export class ResultatBrut {
   }
 }
 
-/** A tool of a family: frozen published definition (`tools/list` golden), signature, handler. */
+/** A tool of a family: published definition (`tools/list`), signature, handler. */
 export interface DefinitionOutil {
   readonly nom: string;
   readonly famille: string;
@@ -109,11 +109,11 @@ export interface DefinitionOutil {
   readonly traiter: (args: Dict, ctx: ContexteAppel, brut: Dict) => unknown;
 }
 
-/** A tool whose own schema reads its arguments: `traiter` gets the parsed value (method syntax lets tools of different schemas share one registry; `typedToolFromGolden` pairs each handler with its schema). */
+/** A tool whose own schema reads its arguments: `traiter` gets the parsed value (method syntax lets tools of different schemas share one registry; `servedTool` pairs each handler with its schema). */
 export interface TypedToolDefinition<S extends ToolArgumentsSchema = ToolArgumentsSchema> {
   readonly nom: string;
   readonly famille: string;
-  /** The `Tool` object published to the model, as the golden freezes it. */
+  /** The `Tool` object published to the model. */
   readonly definition: Dict;
   readonly arguments: S;
   traiter(args: output<S>, ctx: ContexteAppel, raw: Dict): unknown;

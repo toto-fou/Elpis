@@ -5,8 +5,8 @@ import path from "node:path";
 
 import type { Dict } from "@elpis/common";
 import { safeSandboxName } from "@elpis/config";
-import { forwardedArguments, getChatId, getUsername, typedToolFromGolden } from "@elpis/mcp-tools";
-import type { ContexteAppel, Golden } from "@elpis/mcp-tools";
+import { forwardedArguments, getChatId, getUsername } from "@elpis/mcp-tools";
+import type { ContexteAppel } from "@elpis/mcp-tools";
 import { isEmpty, isFields, Notes, OfficeError } from "@elpis/office";
 import type { Fields } from "@elpis/office";
 import { toContainer } from "@elpis/security";
@@ -19,9 +19,7 @@ import { Space } from "../space";
 import { done, refusal } from "./answers";
 import { extensionOf, guarded, kindOf, WorkFiles } from "./files";
 import type { Kind } from "./files";
-import goldenOffice from "./office.golden.json" with { type: "json" };
-
-const GOLDEN = goldenOffice as Golden;
+import golden from "./office.golden.json" with { type: "json" };
 
 /** Where the chart tools of the core store the charts of an account. */
 export function chartsOf(username: string): string {
@@ -116,12 +114,12 @@ async function answer(name: string, args: Fields, ctx: ContexteAppel, journal: J
 }
 
 export const officeFamily: FabriqueNative = ({ journal }) => ({
-  famille: GOLDEN.famille,
-  outils: GOLDEN.outils.map((definition) => {
-    const name = String(definition["name"]);
-    return typedToolFromGolden(GOLDEN, name, {
-      arguments: forwardedArguments(definition["inputSchema"]),
-      traiter: (args, ctx) => answer(name, args, ctx, journal),
-    });
-  }),
+  famille: golden.famille,
+  outils: golden.outils.map((definition) => ({
+    nom: definition.name,
+    famille: golden.famille,
+    definition,
+    arguments: forwardedArguments(definition.inputSchema),
+    traiter: (args, ctx) => answer(definition.name, args, ctx, journal),
+  })),
 });

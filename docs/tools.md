@@ -9,8 +9,11 @@ TypeScript (`apps/toolhost/src/mcp/<family>/`, on the MCP server in
 `desktop`, `skill_run`, `office` (engine `packages/office`, run in threads
 of the host). The account-bound families
 (`chart`, `memory`, `skill`, `todo`) are served in-process by
-main. The published tool definitions (name, description, schema) are
-frozen in `<family>.golden.json` next to each family's code (`apps/core/src/…` or `apps/toolhost/src/mcp/<family>/`), read at runtime.
+main. Each tool is defined once, in TypeScript, next to its family's code (`apps/core/src/…` or
+`apps/toolhost/src/mcp/<family>/`): `<family>-tools.ts` holds the text the model reads, the hints and the
+shape of the result, `*-arguments-schema.ts` the arguments and their descriptions. The published JSON
+Schema is derived from the schema that reads the call (`packages/mcp-tools/src/published-schema.ts`), so
+the two cannot disagree. `office` and `desktop` still publish a JSON file (`*.golden.json`).
 Each tool carries its category (`meta.category`): the category → tools
 mapping travels **in the protocol** and the core reads it directly
 from `tools/list`.
@@ -114,8 +117,8 @@ input. Job events, tool results (including `pw_memory`,
 element identifier) are never rendered as text in a prompt. Limit: call
 arguments that the model itself wrote and that come back in the history
 sent to the engine stay as it emitted them.
-**Catalog.** The published tool definitions (name, description, schema, annotations) are
-the `<family>.golden.json` files next to each family's code, the single list of the ~55 tools. Not in that list,
+**Catalog.** The `<family>-tools.ts` files next to each family's code (and the JSON file of `office` and
+`desktop`) are the single list of the ~55 tools. Not in that list,
 because the core builds them **per turn**: `task` (subagents), `ask_user` (questionnaire above the
 input bar; refused to subagents), `routine_save` (routine created paused, `routine_tool_enabled`
 setting), `agent_save` (personal agent saved disabled). `todowrite` is
@@ -267,8 +270,10 @@ AT-SPI). Cycle: `desktop_session` → `desktop_observe` → `desktop_act` →
 - **Native family (TypeScript)**: the code goes in
   `apps/toolhost/src/mcp/<family>/`, on the toolbox in
   `packages/mcp-tools/src/boite.ts` (`ok` / `err` envelopes, cuts,
-  input tolerance); its published definition (name, description, schema,
-  annotations) is added to the family's `<family>.golden.json`. An
+  input tolerance): the arguments, each with its description, in the family's
+  `*-arguments-schema.ts`; the text, the hints and the result in its
+  `<family>-tools.ts` (`publishedTool`); the handler plugged with `servedTool`
+  (`packages/mcp-tools/src/published-tool.ts`). An
   account-bound family is plugged into the core
   (`apps/core/src/tools/mcp/en-processus.ts`).
 - **Office family**: the work goes in the engine, `packages/office`, and the call in

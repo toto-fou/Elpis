@@ -27,6 +27,9 @@ export type { OptionsRequete, OptionsServiceHttp, TransformationEntetes } from "
 export * from "./memoire";
 export * from "./goldens";
 export { jsonText, parseRelayedJson } from "./json-text";
+export { published, publishedSchema } from "./published-schema";
+export { maybe, outcome, publishedTool, results, servedTool, success } from "./published-tool";
+export type { PublishedTool, ToolFamily } from "./published-tool";
 export {
   boolean,
   checkArgumentNames,

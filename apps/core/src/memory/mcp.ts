@@ -1,14 +1,13 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/memory/mcp.ts — `memory` and `session_search` MCP tools (memory family): definitions frozen by the goldens, lax signatures, call identity and dependencies. */
+/** apps/core/src/memory/mcp.ts — `memory` and `session_search` MCP tools (memory family): call identity and dependencies. */
 import { resolve } from "node:path";
 
 import { config } from "@elpis/config";
 import type { Executeur } from "@elpis/db";
-import golden from "./memory.golden.json" with { type: "json" };
-import { getChatId, getUsername, readMetaField, typedToolFromGolden } from "@elpis/mcp-tools";
-import type { Golden, ToolDefinition } from "@elpis/mcp-tools";
+import { getChatId, getUsername, readMetaField, servedTool } from "@elpis/mcp-tools";
+import type { ToolDefinition } from "@elpis/mcp-tools";
 
-import { memoryArgumentsSchema, sessionSearchArgumentsSchema } from "./memory-arguments-schema";
+import { memoryTool, sessionSearchTool } from "./memory-tools";
 import { memory, sessionSearch } from "./outil";
 import { projectScope, storeFor } from "./portee";
 import type { PortComptesMemoire } from "./ports";
@@ -32,7 +31,6 @@ interface DependancesOutilsMemoire {
 
 /** Outils de la famille `memory` (`memory`, `session_search`) ; seul le compte du jeton ou du `_meta` est lu, jamais les arguments. */
 export function outilsMemoire(dep: DependancesOutilsMemoire): ToolDefinition[] {
-  const g = golden as unknown as Golden;
   const identite = (ctx: Parameters<typeof getUsername>[0]): { username: string; chatId: string } => ({
     username: getUsername(ctx),
     chatId: getChatId(ctx),
@@ -41,50 +39,45 @@ export function outilsMemoire(dep: DependancesOutilsMemoire): ToolDefinition[] {
   const project = (ctx: Parameters<typeof getUsername>[0], uid: number): Promise<number | null> =>
     projectOfChat(dep.base, uid, conversationRacine(readMetaField(ctx, "chat_id")));
   return [
-    typedToolFromGolden(g, "memory", {
-      arguments: memoryArgumentsSchema,
-      traiter: (args, ctx) => {
-        let found: Promise<{ uid: number; id: number } | null> | undefined;
-        // Account and project of the call, read once.
-        const of = () =>
-          (found ??= (async () => {
-            const uid = await dep.comptes.idUtilisateur(getUsername(ctx));
-            const id = uid === null ? null : await project(ctx, uid);
-            return uid === null || id === null ? null : { uid, id };
-          })());
-        return memory(
-          {
-            racine: (dep.racine ?? racineMemoire)(),
-            info: (m) => ctx.info(m),
-            scope: async () => {
-              const id = (await of())?.id;
-              return id === undefined ? "user" : projectScope(id);
-            },
-            commit: async () => {
-              const p = await of();
-              const folder = p && (await getProject(dep.base, p.uid, p.id))?.folder;
-              return folder ? folderCommit(p.uid, getUsername(ctx), folder) : null;
-            },
+    servedTool(memoryTool, (args, ctx) => {
+      let found: Promise<{ uid: number; id: number } | null> | undefined;
+      // Account and project of the call, read once.
+      const of = () =>
+        (found ??= (async () => {
+          const uid = await dep.comptes.idUtilisateur(getUsername(ctx));
+          const id = uid === null ? null : await project(ctx, uid);
+          return uid === null || id === null ? null : { uid, id };
+        })());
+      return memory(
+        {
+          racine: (dep.racine ?? racineMemoire)(),
+          info: (m) => ctx.info(m),
+          scope: async () => {
+            const id = (await of())?.id;
+            return id === undefined ? "user" : projectScope(id);
           },
-          identite(ctx),
-          args,
-        );
-      },
-    }),
-    typedToolFromGolden(g, "session_search", {
-      arguments: sessionSearchArgumentsSchema,
-      traiter: (args, ctx) =>
-        sessionSearch(
-          {
-            base: dep.base,
-            idUtilisateur: (nom) => dep.comptes.idUtilisateur(nom),
-            project: (uid) => project(ctx, uid),
-            notes: (id) =>
-              storeFor("memory", getUsername(ctx), projectScope(id), (dep.racine ?? racineMemoire)()),
+          commit: async () => {
+            const p = await of();
+            const folder = p && (await getProject(dep.base, p.uid, p.id))?.folder;
+            return folder ? folderCommit(p.uid, getUsername(ctx), folder) : null;
           },
-          identite(ctx),
-          args,
-        ),
+        },
+        identite(ctx),
+        args,
+      );
     }),
+    servedTool(sessionSearchTool, (args, ctx) =>
+      sessionSearch(
+        {
+          base: dep.base,
+          idUtilisateur: (nom) => dep.comptes.idUtilisateur(nom),
+          project: (uid) => project(ctx, uid),
+          notes: (id) =>
+            storeFor("memory", getUsername(ctx), projectScope(id), (dep.racine ?? racineMemoire)()),
+        },
+        identite(ctx),
+        args,
+      ),
+    ),
   ];
 }

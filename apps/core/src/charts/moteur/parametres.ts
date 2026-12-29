@@ -1,46 +1,49 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/charts/moteur/parametres.ts — schémas des paramètres, valeurs par défaut et description des 30 outils `chart_<type>` (port de _chart/__init__.py). */
-/** Schéma JSON d'une ligne de données. */
-export const ROW_SCHEMA: Readonly<Record<string, unknown>> = {
-  type: "object",
+/** apps/core/src/charts/moteur/parametres.ts — parameters, defaults and description of the 30 `chart_<type>` tools, as they are published to the model. */
+import type { Dict } from "@elpis/common";
+
+/** JSON Schema of one row of data. */
+export const ROW_SCHEMA: Dict = {
   additionalProperties: { type: ["string", "number", "boolean", "null"] },
+  type: "object",
 };
 
-/** Schéma annoncé au modèle pour chaque paramètre (la validation côté serveur reste permissive). */
-export const PARAM_SCHEMAS: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
+/** What the model is told of each parameter; the chart engine reads the values itself, more leniently. */
+export const PARAM_SCHEMAS: Readonly<Record<string, Dict>> = {
   data: {
-    type: "array",
+    description: "Rows of the table: one object per row, same keys in every row, numbers as numbers.",
     items: ROW_SCHEMA,
     minItems: 1,
-    description: "Rows of the table: one object per row, same keys in every row, numbers as numbers.",
+    type: "array",
   },
   title: { type: "string" },
-  x: { type: "string", description: "Column for categories, labels or dates." },
+  x: { description: "Column for categories, labels or dates.", type: "string" },
   y: {
-    type: "array",
-    items: { type: "string" },
     description: "Numeric column(s) to plot. Default: every numeric column.",
-  },
-  group: { type: "string", description: "Column that splits rows into series / colors." },
-  size: { type: "string", description: "Numeric column for the bubble size." },
-  unit: { type: "string", description: "Unit of the values: €, %, h, kg…" },
-  stack: { type: "string", enum: ["none", "stacked", "percent"] },
-  horizontal: { type: "boolean" },
-  sort: { type: "string", enum: ["none", "asc", "desc"] },
-  top: { type: "integer", description: "Keep the N largest categories, fold the rest into one." },
-  show_values: { type: "boolean" },
-  highlight: { type: "string", description: "Category to emphasize (others grayed)." },
-  lines: {
+    items: { type: "string" },
     type: "array",
+  },
+  group: { description: "Column that splits rows into series / colours.", type: "string" },
+  size: { description: "Numeric column for the bubble size.", type: "string" },
+  unit: { description: "Unit of the values: €, %, h, kg…", type: "string" },
+  stack: { enum: ["none", "stacked", "percent"], type: "string" },
+  horizontal: { type: "boolean" },
+  sort: { enum: ["none", "asc", "desc"], type: "string" },
+  // eslint-disable-next-line elpis/english-server-message -- published text, kept to the byte
+  top: { description: "Keep the N largest categories, fold the rest into « Autres ».", type: "integer" },
+  show_values: { type: "boolean" },
+  highlight: { description: "Category to emphasise (others greyed).", type: "string" },
+  lines: {
     description: "Reference lines (target, threshold).",
     items: {
-      type: "object",
+      additionalProperties: false,
       properties: { value: { type: "number" }, label: { type: "string" } },
       required: ["value"],
-      additionalProperties: false,
+      type: "object",
     },
+    type: "array",
   },
-  trend: { type: "boolean", description: "Add a linear trend (moving average for candlestick)." },
+  trend: { type: "boolean" },
 };
 
 /** Valeur par défaut neutre des paramètres facultatifs (absente de l'appel). */

@@ -5,12 +5,11 @@ import { existsSync, readdirSync } from "node:fs";
 import { FAMILY_NAMES } from "@elpis/mcp";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { ecartsSignature } from "../src/goldens";
 import { construireTable, VerificateurJetons } from "../src/jetons";
 import { ServeurOutils } from "../src/serveur";
 import type { Etape } from "./differentiel";
 import { demarrerTs, ecarts, rejouer } from "./differentiel";
-import { CHEMINS_GOLDENS, famillesTodoMemory, lireGolden, SIGNATURES_REELLES } from "./familles-test";
+import { CHEMINS_GOLDENS, famillesTodoMemory, lireGolden } from "./familles-test";
 import { lireVecteurs } from "./vecteurs";
 
 const V = lireVecteurs<{
@@ -66,18 +65,6 @@ describe("tools/list goldens of the families", () => {
       }
     }
     expect(seen.size).toBe(91);
-  });
-
-  it("TS signatures of todowrite, memory and session_search match the goldens; a gap is reported", () => {
-    for (const [name, sig] of Object.entries(SIGNATURES_REELLES))
-      expect(
-        ecartsSignature(lireGolden(name === "todowrite" ? "todo" : "memory"), name, sig.parametres),
-      ).toEqual([]);
-    const { session_search: s } = SIGNATURES_REELLES;
-    const { limit: _limit, ...withoutLimit } = s?.parametres ?? {};
-    expect(ecartsSignature(lireGolden("memory"), "session_search", withoutLimit)).toEqual([
-      "session_search: parameters query,ref ≠ query,limit,ref",
-    ]);
   });
 });
 

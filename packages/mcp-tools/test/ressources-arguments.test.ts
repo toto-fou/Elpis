@@ -49,7 +49,6 @@ function outilBrut(brutes: Dict[]): DefinitionOutil {
       _meta: { category: CATEGORIE_TACHES, fastmcp: { tags: ["task"] } },
     },
     signature: { a: ANY, b: ANY.defaut(null) },
-    motsClesSeuls: true,
     traiter: (_valeurs, _ctx, brut) => {
       brutes.push(brut);
       return ok();
@@ -217,7 +216,7 @@ describe("arguments d'un appel", () => {
     const r = await b.appeler("forme", { zzz: 1 });
     expect(r["isError"]).toBe(true);
     expect(((r["content"] as Dict[])[0] as Dict)["text"]).toBe(
-      "2 validation errors for call[forme]\na\n  Missing required keyword only argument [type=missing_keyword_only_argument, input_value={'zzz': 1}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/missing_keyword_only_argument\nzzz\n  Unexpected keyword argument [type=unexpected_keyword_argument, input_value=1, input_type=int]\n    For further information visit https://errors.pydantic.dev/2.13/v/unexpected_keyword_argument",
+      "2 validation errors for call[forme]\na\n  Missing required argument [type=missing_argument, input_value={'zzz': 1}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/missing_argument\nzzz\n  Unexpected keyword argument [type=unexpected_keyword_argument, input_value=1, input_type=int]\n    For further information visit https://errors.pydantic.dev/2.13/v/unexpected_keyword_argument",
     );
   });
 });

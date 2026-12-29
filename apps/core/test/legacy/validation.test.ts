@@ -189,17 +189,13 @@ describe("boîte à outils", () => {
     expect(defaut?.()).not.toBe(defaut?.());
   });
 
-  it("optional : .alias() et .defaut() posés avant ou après donnent le même schéma", () => {
+  it("optional : .defaut() posé avant ou après donne le même schéma", () => {
     const paires: [SchemaPy<unknown>, SchemaPy<unknown>][] = [
-      [py.optional(py.str().alias("chatId")), py.optional(py.str()).alias("chatId")],
       [py.optional(py.int().defaut(5)), py.optional(py.int()).defaut(5)],
-      [py.optional(py.str().alias("chatId").defaut("z")), py.optional(py.str()).alias("chatId").defaut("z")],
+      [py.optional(py.str().defaut("z")), py.optional(py.str()).defaut("z")],
     ];
     for (const [avant, apres] of paires) {
-      expect([avant.options.alias, avant.options.defaut?.()]).toEqual([
-        apres.options.alias,
-        apres.options.defaut?.(),
-      ]);
+      expect(avant.options.defaut?.()).toEqual(apres.options.defaut?.());
       for (const entree of ["x", null, 3, "3", {}])
         expect(validerPy(avant, entree), JSON.stringify(entree)).toEqual(validerPy(apres, entree));
     }

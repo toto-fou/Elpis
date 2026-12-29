@@ -320,13 +320,6 @@ export function setupAuth(refs: AuthRefs, ctx: CtxAuth, dep: AuthDeps) {
     }
   }
 
-  async function changeUserRole(userId: number | string, role: string): Promise<void> {
-    const r = await http.post("/api/admin/users/" + String(userId) + "/role", { role });
-    if (r.type === "ok") showToast(t("auth:toast.role_updated"));
-    else reportFailure(showToast, r, t("auth:errors.role_change_failed"), { detail: true });
-    runInBackground(ctx.loadUsers);
-  }
-
   function attempt(fn: () => unknown): void {
     safelyOrWarn("[auth] logout cleanup step failed", () => fn());
   }
@@ -391,7 +384,6 @@ export function setupAuth(refs: AuthRefs, ctx: CtxAuth, dep: AuthDeps) {
     ...sso,
     submitForcePasswordChange,
     createUserAdmin,
-    changeUserRole,
     logout,
   };
 }

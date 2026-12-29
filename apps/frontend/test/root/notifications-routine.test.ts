@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/test/root/notifications-routine.test.ts — openRoutine (target of the elpis:ouvrir-routine event): page opened, then the routine's run log; a toast when it is gone. */
+/** apps/frontend/test/root/notifications-routine.test.ts — openRoutineRuns (target of the elpis:ouvrir-routine event): page opened, then the routine's run log; a toast when it is gone. */
 import { ref } from "vue";
 import { describe, expect, it, vi } from "vitest";
 
@@ -21,10 +21,10 @@ function mount(existing: { id: number }[]) {
   return { n, toasts, openRoutinesPage, openRoutine };
 }
 
-describe("openRoutine", () => {
+describe("openRoutineRuns", () => {
   it("opens the page, then the run log of the routine", async () => {
     const { n, openRoutinesPage, openRoutine, toasts } = mount([{ id: 4 }, { id: 7 }]);
-    await n.openRoutine(7);
+    await n.openRoutineRuns(7);
     expect(openRoutinesPage).toHaveBeenCalledOnce();
     expect(openRoutine).toHaveBeenCalledWith({ id: 7 }, "runs");
     expect(toasts).toEqual([]);
@@ -32,14 +32,14 @@ describe("openRoutine", () => {
 
   it("routine gone: a toast, nothing opened", async () => {
     const { n, openRoutine, toasts } = mount([{ id: 4 }]);
-    await n.openRoutine(9);
+    await n.openRoutineRuns(9);
     expect(openRoutine).not.toHaveBeenCalled();
     expect(toasts).toEqual(["Routine introuvable (supprimée ?)"]);
   });
 
   it("without an id: the page only", async () => {
     const { n, openRoutinesPage, openRoutine, toasts } = mount([{ id: 4 }]);
-    await n.openRoutine(undefined);
+    await n.openRoutineRuns(undefined);
     expect(openRoutinesPage).toHaveBeenCalledOnce();
     expect(openRoutine).not.toHaveBeenCalled();
     expect(toasts).toEqual([]);

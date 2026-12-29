@@ -11,6 +11,7 @@ import {
 import { markdownEngine } from "../../../src/features/chat/render/instance";
 import { createPurifier } from "../../../src/features/chat/render/sanitizing";
 import type { MarkdownEngine } from "../../../src/features/chat/render/markdown";
+import { liveRender } from "./live";
 
 vi.mock("../../../src/platform/vendor", () => ({
   ensureVendor: () => Promise.reject(new Error("Chargement impossible")),
@@ -89,7 +90,7 @@ describe("même habillage sur les trois chemins", () => {
 
   it("rendu live d'une réponse : bloc figé et bloc final identiques", () => {
     const texte = "Avant\n\n```js\nconst a = 1;\n```\n\nAprès";
-    const live = m.renderMarkdownLive(texte);
+    const live = liveRender(m)(texte);
     expect(live.replace(/\s+/g, "")).toBe(m.renderMarkdown(texte).replace(/\s+/g, ""));
   });
 

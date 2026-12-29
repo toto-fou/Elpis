@@ -8,6 +8,7 @@ import { markdownEngine, purifier } from "../../../src/features/chat/render/inst
 import { injectCaret } from "../../../src/features/chat/render/markdown";
 import type { MarkdownEngine } from "../../../src/features/chat/render/markdown";
 import { createPurifier } from "../../../src/features/chat/render/sanitizing";
+import { liveRender } from "./live";
 
 let m: MarkdownEngine;
 const hljsGlobal = window as unknown as { hljs?: unknown };
@@ -56,8 +57,9 @@ describe("purification", () => {
   it.each(CHARGES)("bloc actif du flux purifié : %s", (charge) => {
     sansDanger(m.renderStreamingActive("Texte " + charge));
     sansDanger((m.finishStream(charge, null)?.state.blocks ?? []).map((b) => b.html).join(""));
-    sansDanger(m.renderMarkdownLive("a\n\n" + charge + "\n\nb"));
-    sansDanger(m.renderMarkdownLive("a\n\nb " + charge));
+    const live = liveRender(m);
+    sansDanger(live("a\n\n" + charge + "\n\nb"));
+    sansDanger(live("a\n\nb " + charge));
   });
 
   it.each(CHARGES)("recherche surlignée sans réinjection : %s", (charge) => {
@@ -299,17 +301,18 @@ describe("rendu incrémental", () => {
 
   it("blocs figés mis en cache une fois, le delta ne repasse que le bloc actif", () => {
     const prose = "Paragraphe **un**.\n\nParagraphe deux.\n\nTrois.\n\n";
-    m.renderMarkdownLive(prose + "en cours");
+    const live = liveRender(m);
+    live(prose + "en cours");
     const taille = m.blockCacheSize;
     expect(taille).toBe(2);
-    for (let i = 0; i < 20; i++) m.renderMarkdownLive(prose + "en cours" + "x".repeat(i));
+    for (let i = 0; i < 20; i++) live(prose + "en cours" + "x".repeat(i));
     expect(m.blockCacheSize).toBe(taille);
     expect(m.renderMarkdown("Paragraphe **un**.")).toBe(m.renderMarkdown("Paragraphe **un**."));
   });
 
   it("le rendu live converge vers le rendu final pour de la prose", () => {
     const texte = "# Titre\n\nUn *paragraphe*.\n\n- a\n- b";
-    expect(m.renderMarkdownLive(texte).replace(/\s+/g, "")).toBe(m.renderMarkdown(texte).replace(/\s+/g, ""));
+    expect(liveRender(m)(texte).replace(/\s+/g, "")).toBe(m.renderMarkdown(texte).replace(/\s+/g, ""));
   });
 
   it("cache LRU borné à 300 entrées", () => {
@@ -333,7 +336,7 @@ describe("rendu incrémental", () => {
     const source = "Voici :\n```js\nconst a = 1 < 2;\n```\n\n```\nsans langue\n```\n";
     const final = m.renderMarkdown(source);
     const actif = m.renderStreamingActive("```js\nconst a = 1 < 2;");
-    const live = m.renderMarkdownLive(source + "suite");
+    const live = liveRender(m)(source + "suite");
     expect(appels).toBe(0);
     for (const html of [final, actif, live]) {
       expect(html).not.toContain("<span>x</span>");

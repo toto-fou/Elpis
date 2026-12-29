@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 
 import { canonicalJson } from "@elpis/common";
-import { ErreurJsonPy, ErreurLecturePy, pyJsonDumps, pyJsonLoadsOctets } from "@elpis/common/legacy";
+import { ErreurLecturePy, pyJsonDumps, pyJsonLoadsOctets } from "@elpis/common/legacy";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import { describe, expect, it } from "vitest";
 
@@ -26,7 +26,8 @@ interface CasJson {
   nom?: string;
   octets: string;
   valeur?: unknown;
-  erreur?: { msg: string; pos: number; lineno: number; colno: number; texte: string };
+  /** Set when the text is not JSON; its details are not compared, nothing reads them. */
+  erreur?: unknown;
   exception?: string;
 }
 
@@ -126,17 +127,16 @@ describe("json.loads(octets) de Python", () => {
       try {
         obtenu = { valeur: encoder(lire(Buffer.from(cas.octets, "hex"))) };
       } catch (e) {
-        if (e instanceof ErreurJsonPy) {
-          obtenu = {
-            erreur: { msg: e.msgPy, pos: e.pos, lineno: e.lineno, colno: e.colno, texte: e.message },
-          };
-        } else obtenu = { exception: e instanceof ErreurLecturePy ? e.nature : String(e) };
+        obtenu = {
+          exception:
+            e instanceof SyntaxError ? "SyntaxError" : e instanceof ErreurLecturePy ? e.nature : String(e),
+        };
       }
       const attendu = encoder(
         cas.exception !== undefined
           ? { exception: cas.exception }
           : cas.erreur
-            ? { erreur: cas.erreur }
+            ? { exception: "SyntaxError" }
             : { valeur: cas.valeur },
       );
       try {

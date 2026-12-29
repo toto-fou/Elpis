@@ -6,19 +6,13 @@ import { describe, expect, it } from "vitest";
 
 import { copieDict, iterPy, poserCle } from "../../src/legacy/dict";
 import { FlottantPy, pyJsonDumps, versFlottantPy } from "../../src/legacy/json";
-import {
-  decoderJsonPy,
-  ErreurJsonPy,
-  ErreurLecturePy,
-  pyJsonLoads,
-  pyJsonLoadsOctets,
-} from "../../src/legacy/json-lecture";
+import { ErreurLecturePy, pyJsonLoads, pyJsonLoadsOctets } from "../../src/legacy/json-lecture";
 import { clesOrdonnees } from "../../src/legacy/ordre";
 import { floatPy, intPy, reprPy, veritePy } from "../../src/legacy/python";
 
 const V = JSON.parse(readFileSync(new URL("../vecteurs/json_lecture.json", import.meta.url), "utf-8")) as {
   cas: { texte: string; relu?: string; erreur?: string }[];
-  ordre: { texte: string; relu: string; indente: string; modifie: string }[];
+  ordre: { texte: string; relu: string; modifie: string }[];
 };
 
 /** The class name of the error `f` throws, null when it returns. */
@@ -34,7 +28,10 @@ function erreurLevee(f: () => unknown): string | null {
 describe("json.loads puis json.dumps (enregistrement)", () => {
   it.each(V.cas.map((c, i) => [i, c] as const))("cas %i", (_i, c) => {
     if (c.relu !== undefined) expect(pyJsonDumps(pyJsonLoads(c.texte), { ensureAscii: false })).toBe(c.relu);
-    else expect(erreurLevee(() => pyJsonLoads(c.texte))).toBe(c.erreur);
+    else
+      expect(erreurLevee(() => pyJsonLoads(c.texte))).toBe(
+        c.erreur === "ErreurJsonPy" ? "SyntaxError" : c.erreur,
+      );
   });
 });
 
@@ -84,16 +81,14 @@ describe("json.loads d'un texte ou des octets d'un corps", () => {
     expect(pyJsonLoads("[1.0, 9007199254740993]")).toEqual([new FlottantPy(1), 9007199254740993n]);
   });
 
-  it("octets : erreurs du scanner C, objets sans prototype, ordre Python des clés entières", () => {
+  it("bytes: objects without a prototype, integer keys in their written order, the kind of each error", () => {
     const o = octets('{"b": 1, "1": [1.0, -0], "c": NaN}') as Record<string, unknown>;
     expect(Object.getPrototypeOf(o)).toBeNull();
     expect(clesOrdonnees(o)).toEqual(["b", "1", "c"]);
     expect(o["1"]).toEqual([1, 0]);
     expect(Object.is((o["1"] as number[])[1], 0)).toBe(true);
     expect(Number.isNaN(o["c"])).toBe(true);
-    const mauvais = () => octets('{"a":\n 1,}');
-    expect(mauvais).toThrow(ErreurJsonPy);
-    expect(mauvais).toThrow("Illegal trailing comma before end of object: line 2 column 3 (char 8)");
+    expect(() => octets('{"a":\n 1,}')).toThrow(SyntaxError);
     expect(() => octets("[".repeat(10_000))).toThrow(ErreurLecturePy);
     expect(octets('{"\u00e9": "é"}')).toEqual({ é: "é" });
   });
@@ -107,7 +102,6 @@ describe("ordre Python des clés entières : relu, réécrit, modifié (enregist
     (forme, _i, c) => {
       const d = lecteurs[forme](c.texte) as Record<string, unknown>;
       expect(pyJsonDumps(d, { ensureAscii: false })).toBe(c.relu);
-      expect(pyJsonDumps(d, { ensureAscii: false, indent: 2 })).toBe(c.indente);
       poserCle(d, "5", "e");
       poserCle(d, "c", "t");
       delete d[clesOrdonnees(d)[0] ?? ""];
@@ -122,11 +116,10 @@ describe("ordre Python des clés entières : relu, réécrit, modifié (enregist
     expect((d["t"] as unknown[]).length).toBe(300_001);
   });
 
-  it("une clé posée sans poserCle va après l'ordre retenu ; sortKeys l'ignore", () => {
+  it("a key set without poserCle comes after the order kept", () => {
     const d = pyJsonLoads('{"b": 1, "2": 2}') as Record<string, unknown>;
     d["1"] = 3;
     expect(pyJsonDumps(d)).toBe('{"b": 1, "2": 2, "1": 3}');
-    expect(pyJsonDumps(d, { sortKeys: true })).toBe('{"1": 3, "2": 2, "b": 1}');
   });
 });
 
@@ -156,11 +149,13 @@ describe("flottants et ordre au-delà de pyJsonDumps", () => {
 });
 
 describe("mode « valeurs » rapide, repli itératif et écriture sans limite de pile", () => {
-  it("JSON.parse avec la source des nombres = décodeur itératif, sur tous les textes valides des vecteurs", () => {
+  it("a text reads the same alone (JSON.parse) and under an integer key (iterative reader), for every valid recorded text", () => {
     for (const c of V.cas.filter((x) => x.relu !== undefined)) {
       const rapide = pyJsonLoads(c.texte);
       expect(pyJsonDumps(rapide, { ensureAscii: false }), c.texte).toBe(
-        pyJsonDumps(decoderJsonPy(c.texte, true), { ensureAscii: false }),
+        pyJsonDumps((pyJsonLoads(`{"0": ${c.texte}}`) as Record<string, unknown>)["0"], {
+          ensureAscii: false,
+        }),
       );
     }
     const o = pyJsonLoads('{"b": [1.0, 9007199254740993, -0, -0.0, 1e400], "c": {}}') as Record<

@@ -20,7 +20,7 @@ import { objectSchema, reportReadFailure, failureText, send, whileBusy } from ".
 import type { BaseAdmin } from "./state";
 import { dateFormatter } from "./timestamps";
 import { fmtBytes } from "./prompts";
-import { log } from "../../platform/log";
+import { safely, log } from "../../platform/log";
 import { failureMessage, legacyErrorMessage } from "../../platform/http/result";
 import type { ApiResult } from "../../platform/http/result";
 
@@ -126,14 +126,8 @@ export function createTransfers(b: BaseAdmin) {
     transferModal.value.waiting = false;
   }
   function closeTransferModal(): void {
-    if (cancel) {
-      try {
-        cancel();
-      } catch (err) {
-        log.debug("[admin-transferts] cancel failed, already canceled", err);
-      }
-      cancel = null;
-    }
+    safely("[admin-transferts] cancel failed, already canceled", () => cancel?.());
+    cancel = null;
     finishPending();
     transferModal.value.active = false;
   }

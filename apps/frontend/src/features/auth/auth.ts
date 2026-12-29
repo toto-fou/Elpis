@@ -15,7 +15,7 @@ import { ELPIS_LOGO, logoUrl } from "../common/logo";
 import type { SessionAccount, SessionManager } from "./session";
 import { httpsUrl, browserEnv, setupSso } from "./sso";
 import type { SsoEnv } from "./sso";
-import { log } from "../../platform/log";
+import { safelyOrWarn, log } from "../../platform/log";
 
 export type DisplayedUser = SessionAccount;
 
@@ -328,11 +328,7 @@ export function setupAuth(refs: AuthRefs, ctx: CtxAuth, dep: AuthDeps) {
   }
 
   function attempt(fn: () => unknown): void {
-    try {
-      fn();
-    } catch (err) {
-      log.warn("[auth] logout cleanup step failed", err);
-    }
+    safelyOrWarn("[auth] logout cleanup step failed", () => fn());
   }
 
   /** After the local sign-out, goes to the provider if the server returns an https address; a navigation failure undoes nothing. */

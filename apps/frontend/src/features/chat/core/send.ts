@@ -4,7 +4,7 @@ import { restaurerMarqueursTour } from "@elpis/common/marqueurs-tour";
 import { recordedRun } from "@elpis/common/thread-runs";
 import { t } from "../../../platform/i18n";
 import type { TextKey } from "../../../platform/i18n";
-import { log } from "../../../platform/log";
+import { safely, log } from "../../../platform/log";
 import { copyText } from "../../../utils/dom";
 import { nextTick } from "vue";
 
@@ -153,12 +153,10 @@ export function createSend(c: ChatCore, dep: SendDeps) {
     lines: string[];
     missing?: Record<string, TextKey>;
   }): Promise<void> {
-    try {
+    safely("[chat] settings refresh unavailable", () => {
       void ctx.closeSettings?.(true);
       void ctx.loadSettingsData?.();
-    } catch (err) {
-      log.debug("[chat] settings refresh unavailable", err);
-    }
+    });
     r.currentView.value = "chat";
     await dep.startNewChat();
     const lt = { ...e.localTools.value };

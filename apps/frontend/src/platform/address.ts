@@ -2,7 +2,7 @@
 /** apps/frontend/src/platform/address.ts — address of each page of the application: `/`, `/chat/<id>`, `/projects/<id>`, `/routines`, `/studio`, `/agents`; the address kept while an outside sign-in leaves the page. */
 import { APP_PAGES } from "@elpis/contracts";
 
-import { log } from "./log";
+import { safely, log } from "./log";
 
 const RETURN_KEY = "elpis:return-address";
 const CHAT = /^\/chat\/([\w-]+)$/;
@@ -34,12 +34,10 @@ export function addressPath(a: Address): string {
 
 /** Before an outside sign-in, which comes back to `/`: the page asked for, in this tab only. */
 export function keepReturnAddress(path: string): void {
-  try {
+  safely("[address] return address not kept", () => {
     // A failed sign-in comes back to `/`: the page asked for first is still the one wanted.
     if (addressPath(readAddress(path)) !== "/") sessionStorage.setItem(RETURN_KEY, path);
-  } catch (err) {
-    log.debug("[address] return address not kept", err);
-  }
+  });
 }
 
 /** The address kept before the sign-in, once. */

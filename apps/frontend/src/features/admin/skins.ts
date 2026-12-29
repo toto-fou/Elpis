@@ -14,7 +14,7 @@ import type { HttpClient } from "../../platform/http/client";
 import { failureMessage } from "../../platform/http/result";
 import type { ApiResult } from "../../platform/http/result";
 import { withStylesheets } from "../settings/skin";
-import { log } from "../../platform/log";
+import { safelyOrWarn, log } from "../../platform/log";
 import { t } from "../../platform/i18n";
 import type { TextKey } from "../../platform/i18n";
 import type { PageDialogs } from "../../utils/dialogs";
@@ -192,11 +192,9 @@ export function setupAdminSkins(ctx: CtxSkinsAdmin | null | undefined, http: Htt
     skinAdm.value.enforced = d.enforced;
   }
   function rereadAccount(): void {
-    try {
+    safelyOrWarn("[admin-skins] account skins reload failed", () => {
       void ctx?.reloadAppSkins?.();
-    } catch (err) {
-      log.warn("[admin-skins] account skins reload failed", err);
-    }
+    });
   }
 
   async function loadAdminSkins(): Promise<void> {

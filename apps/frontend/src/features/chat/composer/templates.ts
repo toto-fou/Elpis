@@ -6,7 +6,7 @@ import { z } from "zod";
 
 import type { HttpClient } from "../../../platform/http/client";
 import { activeLanguage, t } from "../../../platform/i18n";
-import { log } from "../../../platform/log";
+import { safely, log } from "../../../platform/log";
 import { fieldLabel } from "../../templates/labels";
 import { fillTemplate, readTemplate, separateLists, systemName, systemValues } from "../../templates/syntax";
 import type { SystemValues, TemplateField, TemplatePiece, TemplateReading } from "../../templates/syntax";
@@ -96,13 +96,10 @@ export function createTemplates(vue: TemplatesVueApi, refs: TemplatesRefs, ctx: 
     inputMessage.value = cur.slice(0, start) + text + space + cur.slice(end);
     const pos = start + text.length;
     void nextTick(() => {
-      if (inputRef.value) {
-        inputRef.value.focus();
-        try {
-          inputRef.value.setSelectionRange(pos, pos);
-        } catch (err) {
-          log.debug("[chat] selection range unsupported", err);
-        }
+      const input = inputRef.value;
+      if (input) {
+        input.focus();
+        safely("[chat] selection range unsupported", () => input.setSelectionRange(pos, pos));
       }
       ctx.autoResize?.();
     });

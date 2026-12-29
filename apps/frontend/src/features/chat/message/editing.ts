@@ -6,7 +6,7 @@ import type { Ref } from "vue";
 import { revokeCaptures } from "./web-captures.ts";
 import type { Draft } from "../core/state.ts";
 import { t } from "../../../platform/i18n";
-import { log } from "../../../platform/log";
+import { safely } from "../../../platform/log";
 
 type VueEdition = Pick<typeof Vue, "ref" | "nextTick">;
 
@@ -53,11 +53,9 @@ export function setupChatMessageEdit(vue: VueEdition, refs: EditingRefs, ctx: Ct
       const el = document.querySelector<HTMLTextAreaElement>("[data-edit-message-input]");
       if (!el) return;
       el.focus();
-      try {
-        el.setSelectionRange(el.value.length, el.value.length);
-      } catch (err) {
-        log.debug("[chat] selection range unsupported", err);
-      }
+      safely("[chat] selection range unsupported", () =>
+        el.setSelectionRange(el.value.length, el.value.length),
+      );
     });
   }
 

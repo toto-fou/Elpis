@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/utils/focus.ts — focus of dialogs: a keeper (remembers then restores the active element), the Tab trap, arrow keys in a list. */
-import { log } from "../platform/log";
+import { safely } from "../platform/log";
 
 interface FocusKeeper {
   remember(): void;
@@ -34,13 +34,8 @@ export function focusKeeper(): FocusKeeper {
       remembered = activeElement();
     },
     restore() {
-      if (remembered && document.contains(remembered)) {
-        try {
-          remembered.focus();
-        } catch (err) {
-          log.debug("[focus] element no longer focusable", err);
-        }
-      }
+      const el = remembered;
+      if (el && document.contains(el)) safely("[focus] element no longer focusable", () => el.focus());
       remembered = null;
     },
   };

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/editor/diff.ts — editor diff view (last save, last commit, version given by the caller), AI proposal (Accept / Reject), Git margin of the code, tree badges and status-bar branch. */
 import { t } from "../../platform/i18n";
-import { log } from "../../platform/log";
+import { safely } from "../../platform/log";
 import { computed, nextTick, ref, watch } from "vue";
 import type { Ref } from "vue";
 import type * as M from "monaco-editor";
@@ -67,14 +67,12 @@ export function setupEditorDiff(
     if (!modified || !d) return;
     const { diff, original } = d;
     const text = diffBase.value === "head" ? (headTexts[path]?.text ?? "") : originalFileContent[path] || "";
-    try {
+    safely("[editor] diff model not set:", () => {
       if (original.getValue() !== text) replaceContent(original, text);
       window.monaco?.editor.setModelLanguage(original, modified.getLanguageId());
       diff.setModel({ original, modified: modified });
       diff.layout();
-    } catch (err) {
-      log.debug("[editor] diff model not set:", err);
-    }
+    });
   }
 
   /** Toggles the diff ('saved': last save, 'head': last commit); the base already shown closes it. */
@@ -160,14 +158,12 @@ export function setupEditorDiff(
         const m = models[path];
         if (m && !m.isDisposed()) showModel(ed, m);
       }
-      try {
+      safely("[editor] diff model not set:", () => {
         if (original.getValue() !== before) replaceContent(original, before);
         const m = models[path];
         if (m && !m.isDisposed()) window.monaco?.editor.setModelLanguage(original, languageOf(path));
         diff.setModel({ original, modified: m ?? original });
-      } catch (err) {
-        log.debug("[editor] diff model not set:", err);
-      }
+      });
       isDiffView.value = true;
       l.robustLayout();
     });
@@ -194,11 +190,7 @@ export function setupEditorDiff(
       diff.setModel({ original, modified: tmp });
       diff.getModifiedEditor().updateOptions({ readOnly: true });
     } catch {
-      try {
-        tmp.dispose();
-      } catch (err) {
-        log.debug("[editor] proposal model already disposed:", err);
-      }
+      safely("[editor] proposal model already disposed:", () => tmp.dispose());
       return false;
     }
     proposal = { model: m, versionId: p.versionId, range: p.range, text: p.text, tmp };
@@ -207,11 +199,9 @@ export function setupEditorDiff(
     isDiffView.value = true;
     void nextTick(() => {
       l.robustLayout();
-      try {
-        monacoRef.diff?.getModifiedEditor().revealLineInCenter(p.range.startLineNumber);
-      } catch (err) {
-        log.debug("[editor] reveal skipped:", err);
-      }
+      safely("[editor] reveal skipped:", () =>
+        monacoRef.diff?.getModifiedEditor().revealLineInCenter(p.range.startLineNumber),
+      );
     });
     return true;
   }
@@ -220,25 +210,17 @@ export function setupEditorDiff(
     const pending = proposal;
     proposal = null;
     aiProposal.value = null;
-    try {
-      monacoRef.diff?.getModifiedEditor().updateOptions({ readOnly: false });
-    } catch (err) {
-      log.debug("[editor] read-only reset skipped:", err);
-    }
+    safely("[editor] read-only reset skipped:", () =>
+      monacoRef.diff?.getModifiedEditor().updateOptions({ readOnly: false }),
+    );
     if (isDiffView.value && diffBase.value === "proposal") {
       isDiffView.value = false;
       diffBase.value = "saved";
     }
-    try {
+    safely("[editor] diff model reset skipped:", () => {
       if (monacoRef.diff && pending) monacoRef.diff.setModel(null);
-    } catch (err) {
-      log.debug("[editor] diff model reset skipped:", err);
-    }
-    try {
-      pending?.tmp.dispose();
-    } catch (err) {
-      log.debug("[editor] proposal model already disposed:", err);
-    }
+    });
+    safely("[editor] proposal model already disposed:", () => pending?.tmp.dispose());
     void nextTick(() => l.robustLayout());
   }
 
@@ -354,21 +336,16 @@ export function setupEditorDiff(
         });
       }
     }
-    try {
-      decorations[path] = m.deltaDecorations(decorations[path] || [], deltas);
-    } catch (err) {
-      log.debug("[editor] decorations skipped:", err);
-    }
+    safely(
+      "[editor] decorations skipped:",
+      () => (decorations[path] = m.deltaDecorations(decorations[path] || [], deltas)),
+    );
   }
   function _clearScm(path: string): void {
     const m = models[path];
     const ids = decorations[path];
     if (m && !m.isDisposed() && ids) {
-      try {
-        m.deltaDecorations(ids, []);
-      } catch (err) {
-        log.debug("[editor] decorations clear skipped:", err);
-      }
+      safely("[editor] decorations clear skipped:", () => m.deltaDecorations(ids, []));
     }
     delete decorations[path];
     delete headTexts[path];

@@ -9,7 +9,7 @@ import { objectSchema } from "./failure";
 import type { BaseAdmin } from "./state";
 import type { LogEntry } from "./types";
 import { loadFailed, loadSucceeded } from "./load-tracking";
-import { log } from "../../platform/log";
+import { safely, log } from "../../platform/log";
 import { t } from "../../platform/i18n";
 import { dateFormatter } from "./timestamps";
 
@@ -84,11 +84,7 @@ export function createLogs(b: BaseAdmin) {
   watch(
     logFilters,
     (v) => {
-      try {
-        localStorage.setItem(FILTERS_KEY, JSON.stringify(v));
-      } catch (err) {
-        log.debug("[admin-logs] filters not stored", err);
-      }
+      safely("[admin-logs] filters not stored", () => localStorage.setItem(FILTERS_KEY, JSON.stringify(v)));
     },
     { deep: true },
   );

@@ -9,7 +9,7 @@ import type { HttpClient } from "../../../platform/http/client";
 import { failureMessage, reportFailure } from "../../../platform/http/result";
 import type { ApiResult } from "../../../platform/http/result";
 import { t } from "../../../platform/i18n";
-import { log } from "../../../platform/log";
+import { safely, log } from "../../../platform/log";
 import { asStringArray, isObject } from "../../../utils/json-read";
 import { captureSession, onGenerationChange } from "../../auth/session-guard";
 
@@ -395,11 +395,9 @@ export function setupChatModels(vue: VueModels, refs: ModelsRefs, ctx: CtxModels
     writeLocal("selected_connector", "");
     writeLocal("selected_model", m);
     showModelManager.value = false;
-    try {
-      ctx.announce?.(t("chat:models.announce_selected", { model: m }));
-    } catch (err) {
-      log.debug("[chat] announcer unavailable", err);
-    }
+    safely("[chat] announcer unavailable", () =>
+      ctx.announce?.(t("chat:models.announce_selected", { model: m })),
+    );
   }
 
   function pickConnectorModel(conn: ModelConnector, model: string, opts?: { silent?: boolean }): void {
@@ -410,13 +408,11 @@ export function setupChatModels(vue: VueModels, refs: ModelsRefs, ctx: CtxModels
     writeLocal("selected_conn_model", model);
     if (opts?.silent) return;
     showModelManager.value = false;
-    try {
+    safely("[chat] announcer unavailable", () =>
       ctx.announce?.(
         t("chat:models.announce_via", { model, server: conn.label || conn.provider_type || "" }),
-      );
-    } catch (err) {
-      log.debug("[chat] announcer unavailable", err);
-    }
+      ),
+    );
   }
 
   const selectedConnectorObj = computed(() => {
@@ -732,11 +728,7 @@ export function setupChatModels(vue: VueModels, refs: ModelsRefs, ctx: CtxModels
       return () => undefined;
     }
     const close = (): void => {
-      try {
-        es.close();
-      } catch (err) {
-        log.debug("[chat] event source already closed", err);
-      }
+      safely("[chat] event source already closed", () => es.close());
     };
     es.onmessage = (ev: MessageEvent<string>) => {
       let d: unknown;

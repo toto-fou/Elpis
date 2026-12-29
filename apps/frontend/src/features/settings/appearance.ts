@@ -20,7 +20,7 @@ import {
   deletePersonalSkin,
 } from "./personal-skins";
 import type { SettingsContext, AppSettings, VueApi } from "./types";
-import { log } from "../../platform/log";
+import { safely, log } from "../../platform/log";
 
 interface PaletteApp {
   id: string;
@@ -118,7 +118,7 @@ export function createAppearance(
   });
 
   const prefersDark = ref(false);
-  try {
+  safely("[settings] matchMedia unavailable", () => {
     const mq = window.matchMedia("(prefers-color-scheme: dark)");
     prefersDark.value = !!mq.matches;
     const onChange = (e: MediaQueryListEvent): void => {
@@ -126,9 +126,7 @@ export function createAppearance(
     };
     mq.addEventListener("change", onChange);
     if (getCurrentScope() !== undefined) onScopeDispose(() => mq.removeEventListener("change", onChange));
-  } catch (err) {
-    log.debug("[settings] matchMedia unavailable", err);
-  }
+  });
   const appDark = computed(() =>
     settings.value.dark_mode_auto ? prefersDark.value : !!settings.value.dark_mode,
   );

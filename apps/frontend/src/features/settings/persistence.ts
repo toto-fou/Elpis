@@ -8,7 +8,7 @@ import { t } from "../../platform/i18n";
 import { asObject } from "../../utils/json-read";
 import { cloneValue } from "./types";
 import type { SettingsContext, PersistenceOptions, AppSettings, VueApi } from "./types";
-import { log } from "../../platform/log";
+import { safelyOrWarn, log } from "../../platform/log";
 
 /** UI message for a failed save; `null` when the end of session is already announced. */
 function settingsErrorMessage(r: ApiResult<unknown>): string | null {
@@ -49,13 +49,11 @@ export function createPersistence(vue: VueApi, settings: Ref<AppSettings>, ctx: 
 
   /** Snapshot re-read, changed by `update`, then written back (best effort: an unreadable snapshot is left as is). */
   function updateSnapshot(update: (s: Record<string, unknown>) => void): void {
-    try {
+    safelyOrWarn("[settings] snapshot not updated", () => {
       const s = asObject(JSON.parse(snapshot.value || "{}"));
       update(s);
       snapshot.value = JSON.stringify(s);
-    } catch (err) {
-      log.warn("[settings] snapshot not updated", err);
-    }
+    });
   }
 
   const inFlight = new Set<Promise<unknown>>();
@@ -200,11 +198,7 @@ export function createPersistence(vue: VueApi, settings: Ref<AppSettings>, ctx: 
       if (message !== null) ctx.showToast(message, "error");
     }
     if (!ok) {
-      try {
-        opts.rollback?.();
-      } catch (err) {
-        log.warn("[settings] rollback failed", err);
-      }
+      safelyOrWarn("[settings] rollback failed", () => opts.rollback?.());
       return false;
     }
     updateSnapshot((s) => {

@@ -11,7 +11,7 @@ import { createTemplates } from "./templates.ts";
 import type { CtxTemplates, TemplatesVueApi } from "./templates.ts";
 import { compareText } from "../../../platform/format";
 import { t } from "../../../platform/i18n";
-import { log } from "../../../platform/log";
+import { safely, log } from "../../../platform/log";
 import { captureSession, onGenerationChange } from "../../auth/session-guard";
 import { failureMessage, reportFailure } from "../../../platform/http/result";
 import type { ApiResult } from "../../../platform/http/result";
@@ -79,13 +79,11 @@ function readRecents(): string[] {
 }
 
 function addRecent(path: string): void {
-  try {
+  safely("[chat] recent mentions not stored", () => {
     const list = readRecents().filter((p) => p !== path);
     list.unshift(path);
     localStorage.setItem(KEY_RECENTS, JSON.stringify(list.slice(0, RECENTS_MAX)));
-  } catch (err) {
-    log.debug("[chat] recent mentions not stored", err);
-  }
+  });
 }
 
 /** Phosphor icon and tint by extension (same classes as the attached chips). */

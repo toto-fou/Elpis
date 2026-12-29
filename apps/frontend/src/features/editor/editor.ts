@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/editor/editor.ts — editor component: creates the state and services, links their parts, initializes and releases Monaco, and returns the surface read by the root component and the templates. */
 import { t } from "../../platform/i18n";
-import { log } from "../../platform/log";
+import { safely, safelyOrWarn, log } from "../../platform/log";
 import { computed, nextTick, onScopeDispose, ref, watch } from "vue";
 
 import { canonPath } from "../../utils/pure-utils";
@@ -449,13 +449,12 @@ export function setupEditor(session: SessionManager, refs: SharedRefs, ctxIn: Ed
       e.tabViewStates[next] = vs;
       delete e.tabViewStates[old];
     }
-    if (active && monacoRef.instance) {
-      try {
-        monacoRef.instance.setModel(fresh);
-        if (view) monacoRef.instance.restoreViewState(view);
-      } catch (err) {
-        log.debug("[editor] editor already disposed:", err);
-      }
+    const shown = monacoRef.instance;
+    if (active && shown) {
+      safely("[editor] editor already disposed:", () => {
+        shown.setModel(fresh);
+        if (view) shown.restoreViewState(view);
+      });
     }
   }
 
@@ -515,7 +514,7 @@ export function setupEditor(session: SessionManager, refs: SharedRefs, ctxIn: Ed
   watch([e.explorerWidth, terminal.terminalHeight, e.splitRatio], () => {
     clearTimeout(layoutTimer);
     layoutTimer = setTimeout(() => {
-      try {
+      safely("[editor] layout memory not persisted:", () =>
         localStorage.setItem(
           LAYOUT_KEY,
           JSON.stringify({
@@ -523,10 +522,8 @@ export function setupEditor(session: SessionManager, refs: SharedRefs, ctxIn: Ed
             terminalHeight: terminal.terminalHeight.value,
             splitRatio: e.splitRatio.value,
           }),
-        );
-      } catch (err) {
-        log.debug("[editor] layout memory not persisted:", err);
-      }
+        ),
+      );
     }, 400);
   });
 
@@ -763,11 +760,7 @@ export function setupEditor(session: SessionManager, refs: SharedRefs, ctxIn: Ed
   /** Session-end cleanup, signed out or expired: editors, Git state (credentials prefilled), terminals, viewers. */
   function resetOnLogout(): void {
     releaseEditors();
-    try {
-      git.resetOnLogout();
-    } catch (err) {
-      log.warn("[editor] git logout cleanup failed:", err);
-    }
+    safelyOrWarn("[editor] git logout cleanup failed:", () => git.resetOnLogout());
     terminal
       ._destroyAllTerminals()
       .catch((err: unknown) => log.warn("[editor] terminal cleanup failed:", err));
@@ -791,11 +784,7 @@ export function setupEditor(session: SessionManager, refs: SharedRefs, ctxIn: Ed
     () => settings.value?.enable_editor,
     async (active, prev) => {
       if (prev === undefined || active) return;
-      try {
-        tabs._saveCurrentViewState();
-      } catch (err) {
-        log.debug("[editor] view state not saved:", err);
-      }
+      safely("[editor] view state not saved:", () => tabs._saveCurrentViewState());
       const kept = rescueDirtyBuffers().saved;
       if (kept) showToast(t("editor:rescue.set_aside", { count: kept }), "info");
       showEditor.value = false;
@@ -861,11 +850,9 @@ export function setupEditor(session: SessionManager, refs: SharedRefs, ctxIn: Ed
     (_cur, prev) => {
       if (prev === undefined || !window.monaco || !editors) return;
       editors.applyPreferences(settings.value);
-      try {
-        for (const m of window.monaco.editor.getModels()) statusBar._detectIndentation(m);
-      } catch (err) {
-        log.debug("[editor] indentation detection skipped:", err);
-      }
+      safely("[editor] indentation detection skipped:", () => {
+        for (const m of window.monaco?.editor.getModels() ?? []) statusBar._detectIndentation(m);
+      });
       statusBar._updateStatusExtras();
       editors.relayout();
     },

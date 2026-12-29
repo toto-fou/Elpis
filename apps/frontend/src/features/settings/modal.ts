@@ -10,7 +10,7 @@ import type { SettingsDocument } from "./document";
 import type { Persistence } from "./persistence";
 import { LEGACY_TABS, railEntry } from "./rail";
 import type { SettingsContext, SettingsRefs, VueApi } from "./types";
-import { log } from "../../platform/log";
+import { safelyOrWarn, log } from "../../platform/log";
 
 const EMPTY_PASSWORD = { old_password: "", new_password: "", confirm_password: "" };
 
@@ -130,11 +130,7 @@ export function createModal(
     passwordForm.value = { ...EMPTY_PASSWORD };
     dep.resets.forEach((f) => f());
     dep.cancelMemoryEdit();
-    try {
-      dep.cnxReset();
-    } catch (err) {
-      log.warn("[settings] connections reset failed", err);
-    }
+    safelyOrWarn("[settings] connections reset failed", () => dep.cnxReset());
     void persistence.flushPending().then(() => (skipConfirm ? null : dep.loadSettingsData()));
   }
 

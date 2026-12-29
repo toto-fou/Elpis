@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/editor/resize.ts — editor resize drags: terminal height, explorer width, editor/chat split. */
-import { log } from "../../platform/log";
+import { safely } from "../../platform/log";
 import { ref } from "vue";
 import type { Ref } from "vue";
 
@@ -86,18 +86,10 @@ export function perFrame(apply: (position: number) => void): {
 export function setupEditorResize(refs: ResizeRefs, r: ResizeCallbacks) {
   const { terminalHeight, explorerWidth, settings, monacoRef } = refs;
   const layoutMonaco = (): void => {
-    try {
-      monacoRef.instance?.layout();
-    } catch (err) {
-      log.debug("[editor] layout skipped:", err);
-    }
+    safely("[editor] layout skipped:", () => monacoRef.instance?.layout());
   };
   const fitTerminal = (): void => {
-    try {
-      r.fitAddon()?.fit();
-    } catch (err) {
-      log.debug("[editor] terminal fit skipped:", err);
-    }
+    safely("[editor] terminal fit skipped:", () => r.fitAddon()?.fit());
   };
 
   // During a drag, the Monaco and terminal size observers follow each frame; full layout on release.

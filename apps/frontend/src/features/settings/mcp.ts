@@ -18,7 +18,7 @@ import { cloneValue } from "./types";
 import type { ChatConfig, SettingsContext, McpPair, AppSettings, McpServer, VueApi } from "./types";
 import { t } from "../../platform/i18n";
 import type { TextKey } from "../../platform/i18n";
-import { log } from "../../platform/log";
+import { safelyOrWarn, log } from "../../platform/log";
 
 /** Only the server list counts when the settings are re-read; each entry is normalized afterwards. */
 const mcpSettingsSchema = z.looseObject({ mcp_servers: z.unknown().optional() });
@@ -666,14 +666,12 @@ export function createMcp(
 
   function closePanel(): void {
     showMcpManagerModal.value = false;
-    try {
+    safelyOrWarn("[settings] settings snapshot unreadable", () => {
       const snap = asObject(JSON.parse(persistence.snapshot.value || "{}"));
       if (JSON.stringify(settings.value.mcp_servers ?? []) !== JSON.stringify(snap["mcp_servers"] ?? [])) {
         void persistence.persistKeys(["mcp_servers"]);
       }
-    } catch (err) {
-      log.warn("[settings] settings snapshot unreadable", err);
-    }
+    });
     mcpForm.value = null;
     mcpSel.value = null;
     mcpOrig.value = "";

@@ -34,7 +34,7 @@ import { skinSettings } from "../../features/settings/skin";
 import { setupSettings } from "../../features/settings/settings";
 import { createVoice } from "../../features/voice/voice";
 import type { HttpClient } from "../../platform/http/client";
-import { log } from "../../platform/log";
+import { safely, log } from "../../platform/log";
 import { storedMotionChoice } from "../../platform/motion";
 import { createContextMenu } from "./context-menu";
 import type { ContextMenuItem } from "./context-menu";
@@ -174,12 +174,10 @@ function createCtx(l: CtxLinks) {
       void nextTick(() => {
         const el = refs.inputRef.value;
         if (el) {
-          try {
+          safely("[app] input not focusable", () => {
             el.focus();
             el.setSelectionRange(el.value.length, el.value.length);
-          } catch (err) {
-            log.debug("[app] input not focusable", err);
-          }
+          });
         }
         m.chat?.autoResize();
       });

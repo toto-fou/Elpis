@@ -12,7 +12,7 @@ import type { ApiResult } from "../../platform/http/result";
 import { t } from "../../platform/i18n";
 import { chatTitle } from "../../utils/chat-title";
 import type { PageDialogs } from "../../utils/dialogs";
-import { log } from "../../platform/log";
+import { safelyOrWarn } from "../../platform/log";
 
 export type MemoryKind = "user" | "memory";
 const FILE_KEY: Record<MemoryKind, "user_md" | "memory_md"> = { user: "user_md", memory: "memory_md" };
@@ -292,13 +292,11 @@ export function setupMemory(
       );
       return;
     }
-    try {
+    safelyOrWarn("[settings] settings snapshot unreadable", () => {
       const s = JSON.parse(dep.snapshot.value || "{}") as Record<string, unknown>;
       s.memory_enabled = val;
       dep.snapshot.value = JSON.stringify(s);
-    } catch (err) {
-      log.warn("[settings] settings snapshot unreadable", err);
-    }
+    });
     toast(t(val ? "settings:memory.enabled" : "settings:memory.disabled"));
   }
 

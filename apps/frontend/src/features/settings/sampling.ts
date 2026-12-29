@@ -9,7 +9,7 @@ import { z } from "zod";
 import type { HttpClient } from "../../platform/http/client";
 import { failureMessage } from "../../platform/http/result";
 import { t } from "../../platform/i18n";
-import { log } from "../../platform/log.ts";
+import { safely, log } from "../../platform/log.ts";
 import { asObject, asStringArray, isObject } from "../../utils/json-read.ts";
 
 const THINKING_BUDGET_DEFAULT = 8192;
@@ -242,11 +242,7 @@ export function setupSampling(vue: SamplingVueApi, refs: SamplingRefs, ctx: Samp
   if (migration) samplingOverride.value = readOverride(migration);
 
   function forgetLegacyStorage(): void {
-    try {
-      storage().removeItem(STORAGE_KEY);
-    } catch (err) {
-      log.debug("[settings] old sampling storage not cleared", err);
-    }
+    safely("[settings] old sampling storage not cleared", () => storage().removeItem(STORAGE_KEY));
   }
 
   function _cleanSamplingOverride(): CompactOverride | null {

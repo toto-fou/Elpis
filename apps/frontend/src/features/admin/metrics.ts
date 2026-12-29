@@ -16,7 +16,7 @@ import { objectSchema, reportReadFailure, send } from "./failure";
 import type { BaseAdmin } from "./state";
 import { writePeriod, readPeriod, validPeriod } from "./period";
 import { loadFailed, loadSucceeded } from "./load-tracking";
-import { log } from "../../platform/log";
+import { safely, safelyOrWarn, log } from "../../platform/log";
 
 declare global {
   interface Window {
@@ -96,7 +96,7 @@ function readWidgetPrefs(): Record<string, boolean> {
   } catch {
     prefs = {};
   }
-  try {
+  safelyOrWarn("[admin-metrics] widget prefs migration failed", () => {
     // The old list of hidden widgets becomes as many explicit "no", migrated only once.
     const previous: unknown = JSON.parse(readLocal(MASKS_KEY) || "null");
     if (Array.isArray(previous)) {
@@ -104,9 +104,7 @@ function readWidgetPrefs(): Record<string, boolean> {
       writeLocal(WIDGET_PREFS_KEY, JSON.stringify(prefs));
       writeLocal(MASKS_KEY, null);
     }
-  } catch (err) {
-    log.warn("[admin-metrics] widget prefs migration failed", err);
-  }
+  });
   return prefs;
 }
 
@@ -710,11 +708,7 @@ export function createMetrics(b: BaseAdmin) {
     for (const id of Object.keys(instances)) destroy(id);
   }
   function destroy(id: string): void {
-    try {
-      instances[id]?.destroy();
-    } catch (err) {
-      log.debug("[admin-metrics] chart already destroyed", err);
-    }
+    safely("[admin-metrics] chart already destroyed", () => instances[id]?.destroy());
     delete instances[id];
   }
 

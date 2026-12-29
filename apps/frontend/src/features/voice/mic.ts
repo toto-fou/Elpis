@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/voice/mic.ts — microphone, speech detection and WAV: cuts what is said into utterances (between two silences) rendered as 16 kHz mono WAV, the format whisper expects. */
 import { t } from "../../platform/i18n";
-import { log } from "../../platform/log";
+import { safely, log } from "../../platform/log";
 import { voiceCompat } from "./compat.ts";
 
 export type MicState = "stopped" | "starting" | "calibrating" | "listening" | "speaking" | "suspended";
@@ -486,33 +486,21 @@ export function createVoiceMic(options?: MicOptions): VoiceMic {
   async function stop(emitRest?: boolean): Promise<void> {
     session++;
     if (emitRest && speaks) commit("arret");
-    try {
+    safely("[voice] track listener already removed:", () => {
       const track = stream?.getAudioTracks()[0];
       if (track && onTrackEnd) track.removeEventListener("ended", onTrackEnd);
-    } catch (err) {
-      log.debug("[voice] track listener already removed:", err);
-    }
+    });
     onTrackEnd = null;
     suspended = false;
-    try {
+    safely("[voice] audio node already detached:", () => {
       if (node) {
         node.port.postMessage({ op: "stop" });
         node.disconnect();
       }
-    } catch (err) {
-      log.debug("[voice] audio node already detached:", err);
-    }
-    try {
-      source?.disconnect();
-    } catch (err) {
-      log.debug("[voice] audio source already detached:", err);
-    }
+    });
+    safely("[voice] audio source already detached:", () => source?.disconnect());
     // Tracks stopped one by one: closing the context does not free them and the OS microphone indicator would stay on.
-    try {
-      stream?.getTracks().forEach((p) => p.stop());
-    } catch (err) {
-      log.debug("[voice] tracks already stopped:", err);
-    }
+    safely("[voice] tracks already stopped:", () => stream?.getTracks().forEach((p) => p.stop()));
     try {
       if (ctx && ctx.state !== "closed") await ctx.close();
     } catch (err) {

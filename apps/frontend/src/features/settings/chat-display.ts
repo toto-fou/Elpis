@@ -3,7 +3,7 @@
 import { computed, inject, provide, reactive, watch } from "vue";
 import type { InjectionKey } from "vue";
 import type { TextKey } from "../../platform/i18n";
-import { log } from "../../platform/log";
+import { safely } from "../../platform/log";
 
 export const WORKFLOWS = ["timeline", "work_block", "terminal", "classic"] as const;
 export const CONTEXT_DISPLAYS = ["tokens", "fill", "percent", "ring"] as const;
@@ -77,11 +77,9 @@ export function provideChatPreferences(read: () => unknown): ChatPreferences {
   watch(
     () => prefs.value.density,
     (density) => {
-      try {
-        document.body.classList.toggle(COMPACT_THREAD_CLASS, density === "compact");
-      } catch (err) {
-        log.debug("[settings] chat density class not applied", err);
-      }
+      safely("[settings] chat density class not applied", () =>
+        document.body.classList.toggle(COMPACT_THREAD_CLASS, density === "compact"),
+      );
     },
     { immediate: true },
   );

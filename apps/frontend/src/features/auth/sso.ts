@@ -17,7 +17,7 @@ import type { HttpClient } from "../../platform/http/client";
 import type { ApiResult } from "../../platform/http/result";
 import { t } from "../../platform/i18n";
 import type { TextKey } from "../../platform/i18n";
-import { log } from "../../platform/log";
+import { safely, log } from "../../platform/log";
 
 /** Access to the current address and to navigation, replaceable in tests. */
 export interface SsoEnv {
@@ -208,11 +208,7 @@ export function setupSso(http: HttpClient, hooks: SsoHooks, env: SsoEnv) {
     if (!RETURN_PARAMS.some((c) => p.has(c))) return;
     for (const c of RETURN_PARAMS) p.delete(c);
     const rest = p.toString();
-    try {
-      env.replaceUrl(env.path() + (rest === "" ? "" : "?" + rest));
-    } catch (err) {
-      log.debug("[auth] history unavailable", err);
-    }
+    safely("[auth] history unavailable", () => env.replaceUrl(env.path() + (rest === "" ? "" : "?" + rest)));
   }
 
   async function readReturn(): Promise<void> {

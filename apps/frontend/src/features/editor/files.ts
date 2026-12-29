@@ -3,7 +3,7 @@
 import { writeLocal } from "../../platform/browser-storage";
 import { formatDateTime } from "../../platform/format";
 import { t } from "../../platform/i18n";
-import { log } from "../../platform/log";
+import { safely, safelyOrWarn, log } from "../../platform/log";
 import { computed, ref, watch } from "vue";
 import type { Ref } from "vue";
 
@@ -142,12 +142,10 @@ function shouldSignal(r: ApiResult<unknown>): boolean {
 }
 
 function swallowErrors(fn: () => unknown): void {
-  try {
+  safelyOrWarn("[editor] editor callback threw:", () => {
     const r = fn();
     if (r instanceof Promise) r.catch((err: unknown) => log.warn("[editor] editor callback rejected:", err));
-  } catch (err) {
-    log.warn("[editor] editor callback threw:", err);
-  }
+  });
 }
 
 /** Sandbox explorer: tree, quota, files and folders (create, rename, delete, download, move). */
@@ -856,14 +854,12 @@ export function setupEditorSandboxFs(refs: FilesRefs, ctx: FilesContext, callbac
       setTimeout(() => {
         const ed = monacoRef.instance;
         if (!ed) return;
-        try {
+        safely("[editor] cursor reveal skipped:", () => {
           const pos = { lineNumber: line, column: col || 1 };
           ed.revealPositionInCenter(pos);
           ed.setPosition(pos);
           ed.focus();
-        } catch (err) {
-          log.debug("[editor] cursor reveal skipped:", err);
-        }
+        });
       }, 150);
     });
   }

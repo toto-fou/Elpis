@@ -11,7 +11,7 @@ import type { ApiResult } from "../../../platform/http/result";
 import type { EffectDetail, EffectLine } from "./types.ts";
 import { t } from "../../../platform/i18n";
 import type { TextKey } from "../../../platform/i18n";
-import { log } from "../../../platform/log";
+import { safely, log } from "../../../platform/log";
 
 interface EffectStep {
   _kind?: string;
@@ -253,11 +253,7 @@ export function createMemoryCards(
     const j = r.type === "ok" ? r.value : null;
     if (r.type === "ok" && record(j) && j.op) {
       details[op] = { state: "ok", data: j.op as EffectDetail["data"], error: "" };
-      try {
-        ctx.onMemoryChanged?.();
-      } catch (err) {
-        log.debug("[chat] memory change callback failed", err);
-      }
+      safely("[chat] memory change callback failed", () => ctx.onMemoryChanged?.());
     } else if (r.type === "network") {
       details[op] = { ...cur, undoing: false, error: t("chat:message.memory.undo_network") };
     } else {

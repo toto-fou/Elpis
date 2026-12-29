@@ -7,7 +7,7 @@ import { z } from "zod";
 
 import { writeLocal } from "../../../platform/browser-storage";
 import { t } from "../../../platform/i18n";
-import { log } from "../../../platform/log";
+import { safely, log } from "../../../platform/log";
 
 import { isObject } from "../../../utils/json-read.ts";
 import { fmtElapsed, fmtTokenCount } from "../../../utils/pure-utils.ts";
@@ -687,7 +687,7 @@ export function createGeneration(c: ChatCore, session: SessionManager) {
     const cs = e.compressionStatus.value;
     const ci = cs && typeof cs.msg_idx === "number" ? cs.msg_idx : -1;
     if (ci >= 0)
-      try {
+      safely("[chat] compression step cleanup failed", () => {
         const cur = l.getStreamMsgs()[ci];
         if (cur && Array.isArray(cur.toolSteps)) {
           const steps = cur.toolSteps.slice();
@@ -700,9 +700,7 @@ export function createGeneration(c: ChatCore, session: SessionManager) {
             }
           }
         }
-      } catch (err) {
-        log.debug("[chat] compression step cleanup failed", err);
-      }
+      });
     e.compressionProgress.value = 0;
     e.compressionStatus.value = null;
   }

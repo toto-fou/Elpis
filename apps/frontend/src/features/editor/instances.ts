@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/editor/instances.ts — the editor's Monaco editors (main, then diff and right pane at their first need): options from the settings, subscriptions and observer owned then released together, preferences and theme applied live. */
-import { log } from "../../platform/log";
+import { safely, log } from "../../platform/log";
 import type { UserSettings } from "@elpis/contracts";
 import { markRaw } from "vue";
 
@@ -260,18 +260,14 @@ export function createEditors<
   instance.addCommand(monaco.KeyMod.Alt | monaco.KeyCode.Backslash, r.complete);
   if (!globalsRegistered) {
     globalsRegistered = true;
-    try {
+    safely("[editor] python formatter not registered:", () =>
       monaco.languages.registerDocumentFormattingEditProvider("python", {
         provideDocumentFormattingEdits: (m: Model) => r.formatPython(m),
-      });
-    } catch (err) {
-      log.debug("[editor] python formatter not registered:", err);
-    }
-    try {
-      monaco.editor.onDidChangeMarkers(() => r.problems());
-    } catch (err) {
-      log.debug("[editor] markers listener not registered:", err);
-    }
+      }),
+    );
+    safely("[editor] markers listener not registered:", () =>
+      monaco.editor.onDidChangeMarkers(() => r.problems()),
+    );
   }
   keep(instance.onDidBlurEditorText(r.mainBlur));
   // A Monaco command applies to all its editors (the last one set wins): Ctrl+S has only one, set here.
@@ -349,21 +345,17 @@ export function createEditors<
       prefsApplied = true;
       // The diff editor keeps Monaco's original scrolling, as at its creation.
       for (const ed of [instance, instance2, diff]) {
-        try {
-          ed?.updateOptions(ed === diff ? prefs : { ...prefs, ...motionOptions(s, ed === instance) });
-        } catch (err) {
-          log.debug("[editor] options update skipped:", err);
-        }
+        safely("[editor] options update skipped:", () =>
+          ed?.updateOptions(ed === diff ? prefs : { ...prefs, ...motionOptions(s, ed === instance) }),
+        );
       }
     },
     /** Explicit layout (`automaticLayout: false`): minimap and word wrap recomputed. */
     relayout() {
-      try {
+      safely("[editor] layout skipped:", () => {
         instance.layout();
         diff?.layout();
-      } catch (err) {
-        log.debug("[editor] layout skipped:", err);
-      }
+      });
     },
     dispose() {
       if (released) return;
@@ -371,18 +363,12 @@ export function createEditors<
       observer?.disconnect();
       observer = null;
       for (const j of disposables.splice(0)) {
-        try {
-          j.dispose();
-        } catch (err) {
-          log.debug("[editor] already disposed:", err);
-        }
+        safely("[editor] already disposed:", () => j.dispose());
       }
       for (const j of [originalModel, instance, instance2, diff]) {
-        try {
+        safely("[editor] already disposed:", () => {
           if (j && !("isDisposed" in j && j.isDisposed())) j.dispose();
-        } catch (err) {
-          log.debug("[editor] already disposed:", err);
-        }
+        });
       }
     },
   };

@@ -24,7 +24,7 @@ import type { HttpClient } from "../../../platform/http/client";
 import { failureMessage, reportFailure } from "../../../platform/http/result";
 import type { ApiResult } from "../../../platform/http/result";
 import { t } from "../../../platform/i18n";
-import { log } from "../../../platform/log";
+import { safely, safelyOrWarn, log } from "../../../platform/log";
 import { captureSession } from "../../auth/session-guard";
 import { toggleItem } from "../../../utils/pure-utils";
 
@@ -150,11 +150,7 @@ export const isNarrow = (): boolean => (globals().innerWidth ?? 1024) < 1024;
 
 function callSafe(f: Callback | null | undefined): void {
   if (typeof f !== "function") return;
-  try {
-    (f as () => unknown)();
-  } catch (err) {
-    log.debug("[chat] sub-module reset failed", err);
-  }
+  safely("[chat] sub-module reset failed", () => (f as () => unknown)());
 }
 
 function isRecord(x: unknown): x is HistoryMessage {
@@ -458,11 +454,7 @@ export function createChatHistory(
     deps.applyChatPlanMode?.(false);
     deps.applyChatSecrets?.(null, "");
     isUserScrolling.value = false;
-    try {
-      ctx.clearSavedSession?.();
-    } catch (err) {
-      log.debug("[chat] saved session not cleared", err);
-    }
+    safely("[chat] saved session not cleared", () => ctx.clearSavedSession?.());
     if (isNarrow()) showSidebar.value = false;
     void nextTick(() => inputRef.value?.focus());
   }
@@ -473,13 +465,11 @@ export function createChatHistory(
       if (seq !== sequence || !isRecord(d)) return;
       const status = d as RunStatus;
       if (!status.generation_running || currentChatId.value !== id || isStreaming.value) return;
-      try {
+      safelyOrWarn("[chat] run follow failed", () => {
         if (status.resumable && status.run_id && !opts?.noAttach && typeof deps.attachRun === "function")
           deps.attachRun(id, status);
         else if (deps.followRun) deps.followRun(id, { silent: true });
-      } catch (err) {
-        log.warn("[chat] run follow failed", err);
-      }
+      });
     });
   }
 
@@ -718,13 +708,7 @@ export function createChatHistory(
     )
       return;
     const idStr = String(id);
-    if (typeof deps.stopRunForChat === "function") {
-      try {
-        deps.stopRunForChat(idStr);
-      } catch (err) {
-        log.debug("[chat] run stop failed", err);
-      }
-    }
+    safely("[chat] run stop failed", () => deps.stopRunForChat?.(idStr));
     const idx = chats.value.findIndex((c) => String(c.id) === idStr);
     // Not in the list: an archived chat opened by its address.
     const removed = idx < 0 ? null : (chats.value[idx] as SavedChat);

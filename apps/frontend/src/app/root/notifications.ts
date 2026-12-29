@@ -20,7 +20,7 @@ import { serverNowSeconds } from "../../platform/clock";
 import { formatNumber } from "../../platform/format";
 import { t } from "../../platform/i18n";
 import type { TextKey } from "../../platform/i18n";
-import { log } from "../../platform/log";
+import { safely, log } from "../../platform/log";
 import type { ToastOptions } from "./chrome";
 
 export interface Notification {
@@ -325,18 +325,10 @@ export function createNotifications(dep: NotificationsDeps) {
         tag: "elpis-notif-" + String(n.id),
       });
       osn.onclick = () => {
-        try {
-          window.focus();
-        } catch (err) {
-          log.debug("[app] window focus refused", err);
-        }
+        safely("[app] window focus refused", () => window.focus());
         if (typeof n._onClick === "function") n._onClick();
         else void openNotifItem(n);
-        try {
-          osn.close();
-        } catch (err) {
-          log.debug("[app] system notification already closed", err);
-        }
+        safely("[app] system notification already closed", () => osn.close());
       };
     } catch (err) {
       log.debug("[app] system notification unavailable", err);

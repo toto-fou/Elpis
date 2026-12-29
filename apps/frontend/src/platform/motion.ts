@@ -2,7 +2,7 @@
 /** apps/frontend/src/platform/motion.ts — interface animations: the account's choice (follow the system, full, reduced) applied to the code and the style sheets, kept in the browser for the next load. */
 
 import { readLocal, writeLocal } from "./browser-storage";
-import { log } from "./log";
+import { safely, log } from "./log";
 
 export type MotionChoice = "system" | "full" | "reduced";
 
@@ -93,11 +93,7 @@ function apply(): void {
   for (const sheet of Array.from(document.styleSheets)) {
     if (seenSheets.has(sheet)) continue;
     seenSheets.add(sheet);
-    try {
-      invert(sheet.cssRules);
-    } catch (err) {
-      log.debug("[motion] stylesheet unreadable", err);
-    }
+    safely("[motion] stylesheet unreadable", () => invert(sheet.cssRules));
   }
   if (observer) return;
   observer = new MutationObserver(apply);

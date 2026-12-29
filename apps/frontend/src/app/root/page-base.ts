@@ -8,7 +8,7 @@ import type { SessionAccount } from "../../features/auth/session";
 import { attachSessionDisplay } from "../../features/auth/session-guard";
 import { closeDiagramZooms } from "../../features/chat/render/diagram-zoom";
 import { HttpClient } from "../../platform/http/client";
-import { log } from "../../platform/log";
+import { safelyOrWarn } from "../../platform/log";
 import { createAnnouncer, createModal, createToasts } from "./chrome";
 
 /** Signed-in account as the page reads it (session account and server fields). */
@@ -16,11 +16,7 @@ export type PageUser = SessionAccount & Record<string, unknown>;
 
 /** Runs one step of a sign-out: its failure is reported and the next ones still run. */
 export function attempt(step: () => unknown): void {
-  try {
-    void step();
-  } catch (err) {
-    log.warn("[app] session lifecycle step failed", err);
-  }
+  safelyOrWarn("[app] session lifecycle step failed", () => void step());
 }
 
 /** `passwordCard`: whether the forced password change is on screen, read when the server asks for it. */

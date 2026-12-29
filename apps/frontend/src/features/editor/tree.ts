@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/editor/tree.ts — shared file tree state (folders opened, remembered per account; multiple selection; active file; Git badges; "Locate"), keyboard navigation and paths of an internal drag-and-drop. */
-import { log } from "../../platform/log";
+import { safely, log } from "../../platform/log";
 import { reactive } from "vue";
 
 import { markDropHandled } from "../../utils/drop";
@@ -85,11 +85,9 @@ export function createTree(
   function persist(): void {
     clearTimeout(timer);
     timer = setTimeout(() => {
-      try {
-        storage()?.setItem(key(), JSON.stringify(Array.from(S().open).slice(0, 5000)));
-      } catch (err) {
-        log.debug("[editor] expanded folders not persisted:", err);
-      }
+      safely("[editor] expanded folders not persisted:", () =>
+        storage()?.setItem(key(), JSON.stringify(Array.from(S().open).slice(0, 5000))),
+      );
     }, 250);
   }
   function setUser(id: string | number | null): void {

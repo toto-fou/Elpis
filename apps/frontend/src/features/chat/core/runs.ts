@@ -4,7 +4,7 @@ import { recordedRun } from "@elpis/common/thread-runs";
 import { schemaResumeReveil } from "@elpis/contracts";
 import type { ResumeReveil } from "@elpis/contracts";
 import { t } from "../../../platform/i18n";
-import { log } from "../../../platform/log";
+import { safely, log } from "../../../platform/log";
 import { nextTick, watch } from "vue";
 import { z } from "zod";
 
@@ -72,19 +72,11 @@ export function createRuns(c: ChatCore, session: SessionManager) {
     const keep = shown && r.isStreaming.value && e.activeRunIds.value.includes(shown) ? [shown] : [];
     e.activeRunIds.value = Array.from(new Set(live.concat(keep)));
     if (finished.length) {
-      try {
-        void l.loadChatsList();
-      } catch (err) {
-        log.debug("[chat] chat list refresh failed", err);
-      }
+      safely("[chat] chat list refresh failed", () => void l.loadChatsList());
       for (const id of finished) {
         if (id === shown) continue;
         const title = e.chats.value.find((x) => String(x.id) === id)?.title ?? "";
-        try {
-          ctx.notifyChatDone?.(id, title);
-        } catch (err) {
-          log.debug("[chat] chat done notification failed", err);
-        }
+        safely("[chat] chat done notification failed", () => ctx.notifyChatDone?.(id, title));
       }
     }
     schedulePolling();
@@ -207,11 +199,7 @@ export function createRuns(c: ChatCore, session: SessionManager) {
           ctx.showToast(t("chat:core.runs.done_updated"), "success", { duration: 5000 });
         } else {
           ctx.showToast(t("chat:core.runs.done_background"), "info", { duration: 5000 });
-          try {
-            void ctx.loadChatsList?.();
-          } catch (err) {
-            log.debug("[chat] chat list refresh failed", err);
-          }
+          safely("[chat] chat list refresh failed", () => void ctx.loadChatsList?.());
         }
         return;
       }

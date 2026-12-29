@@ -20,7 +20,7 @@ import { foldText, toggleItem } from "../../utils/pure-utils";
 import { templateSummary } from "../templates/labels";
 import { readTemplate, separateLists, validShortcut } from "../templates/syntax";
 import type { SettingsContext, SettingsRefs, VueApi } from "./types";
-import { log } from "../../platform/log";
+import { safely } from "../../platform/log";
 
 type PromptSortMode = "newest" | "oldest" | "title";
 
@@ -90,11 +90,7 @@ function slugTemplate(s: string): string {
 }
 
 function notify(name: string): void {
-  try {
-    window.dispatchEvent(new Event(name));
-  } catch (err) {
-    log.debug("[settings] event not dispatched", err);
-  }
+  safely("[settings] event not dispatched", () => window.dispatchEvent(new Event(name)));
 }
 
 export function createPrompts(

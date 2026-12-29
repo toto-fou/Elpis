@@ -6,6 +6,34 @@ follow [SemVer](https://semver.org/).
 
 ## Unreleased
 
+## 0.5.4 — 2026-12-29
+
+### Upgrading
+
+- **Nothing to run after `./elpis upgrade`.** Reload the tabs left open during the upgrade: a page opened before it is not protected against the loss of messages described below.
+- **Scripts that use the API**: fourteen routes that nothing in Elpis called are gone. They are listed under Removed.
+
+### Changed
+
+- **Chats beyond the limit** (100 active chats by default): the ones used longest ago are archived, with all they hold. Settings › Tools and data › Archives lists them. Archives have no limit: the database grows with them until their owner deletes them.
+- **Chat and admin console kept further apart**: the server of one no longer loads the code of the other, and their pages share a small base only. The console downloads 28 % less script, and its server takes about 40 MB less memory at rest.
+- **Long chats**: a page that catches up on a very long answer no longer makes the other accounts wait, and the size of a long history is worked out faster.
+- **Admin console**: `Ctrl+Shift+O` is left to the browser. When the chat and the console share one address, coming back to the chat finds the one that was open.
+- **Less code for the same features**: about 41,000 lines fewer, nearly half of them descriptions of the tools that were written twice.
+
+### Fixed
+
+- **A chat open in two tabs** no longer loses messages: a message sent from the tab that is behind goes back to the composer, and the chat is read again. The same holds after a connection cut during an answer.
+- **Chats beyond the limit** were deleted at each new chat, while the console said they were archived.
+
+### Removed
+
+- **Routes nothing called**: `GET` and `PUT /api/config`, `GET /api/auth/check`, `PUT /api/saved/chats/:chat_id/save-messages`, `POST /api/chat/compress`, `GET /api/runs/:run_id`, `GET /api/llm/health`, `GET /api/ax/sites/:site/stats`, `GET /api/ax/sites/:site/tree`, `GET /api/memory/audit`, `POST /api/tools/extract-text`, `GET /api/admin/terminal/stats`, `GET /api/admin/observability/audit-recent` and `GET /api/admin/system-prompts/_preview`.
+
+### Security
+
+- **Dependencies**: i18next 27.2.17, with three security fixes, find-my-way 9.11.0 and Chart.js 4.6.4. The desktop agent takes FastAPI 0.168.5 at its next update.
+
 ## 0.5.3 — 2026-12-28
 
 ### Upgrading

@@ -69,9 +69,6 @@ export interface HomeScene {
   readonly scenario: string | null;
   ready: Promise<void>;
   play(name: string, opts?: { intro?: boolean }): void;
-  pause(): void;
-  resume(): void;
-  replay(): void;
   destroy(): void;
 }
 
@@ -449,11 +446,9 @@ export function showHome(host: HTMLElement, options: HomeOptions = {}): HomeScen
     width = 0,
     height = 0;
 
-  let startTime = performance.now() / 1000,
-    paused = false;
+  let startTime = performance.now() / 1000;
   let first = options.intro !== false;
-  let loop: number | null = null,
-    tPause = 0;
+  let loop: number | null = null;
   let tints: Tints = { ink: "#262626", or: "#b88a3d", dull: "#615c52" };
 
   function readTints(): void {
@@ -1443,7 +1438,6 @@ export function showHome(host: HTMLElement, options: HomeOptions = {}): HomeScen
 
   function image(nowSeconds: number): void {
     loop = requestAnimationFrame(image);
-    if (paused) return;
     if (counter++ % 60 === 0) readTints();
     const t = nowSeconds / 1000 - startTime;
     if (t >= DURATION && leaving) {
@@ -1492,7 +1486,7 @@ export function showHome(host: HTMLElement, options: HomeOptions = {}): HomeScen
     }
     const currentScenario = SCENARIOS[currentName];
     if (currentScenario && currentScenario.exit && name !== currentName && character && !plain.matches) {
-      const t = paused ? tPause - startTime : performance.now() / 1000 - startTime;
+      const t = performance.now() / 1000 - startTime;
       originX = state(Math.max(0, t)).x;
       setScenario(currentName, currentName, name);
       leaving = true;
@@ -1504,13 +1498,12 @@ export function showHome(host: HTMLElement, options: HomeOptions = {}): HomeScen
     }
 
     if (character && ACTS.length) {
-      const t = paused ? tPause - startTime : performance.now() / 1000 - startTime;
+      const t = performance.now() / 1000 - startTime;
       originX = state(Math.max(0, t)).x;
     }
     setScenario(name);
     first = opts.intro === true;
     startTime = performance.now() / 1000;
-    tPause = startTime;
 
     if (plain.matches) {
       frozen();
@@ -1588,22 +1581,6 @@ export function showHome(host: HTMLElement, options: HomeOptions = {}): HomeScen
 
     ready,
     play: playScenario,
-    pause() {
-      paused = true;
-      tPause = performance.now() / 1000;
-    },
-    resume() {
-      if (!paused) return;
-      startTime += performance.now() / 1000 - tPause;
-      paused = false;
-      restart();
-    },
-    replay() {
-      first = true;
-      startTime = performance.now() / 1000;
-      endAnnounced = false;
-      restart();
-    },
     destroy() {
       alive = false;
       stop();

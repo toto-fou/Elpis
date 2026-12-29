@@ -206,7 +206,6 @@ export function createSend(c: ChatCore, dep: SendDeps) {
     imageRequestFor,
     copyAssistantMessage,
     openAssistant,
-    launchAssistant,
     launchAssistantForm,
   };
 }

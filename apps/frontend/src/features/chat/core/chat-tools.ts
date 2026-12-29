@@ -350,7 +350,6 @@ export function createChatTools(c: ChatCore, session: SessionManager) {
     applyChatPlanMode,
     applyChatCtxUsage,
     setPlanMode,
-    loadManifestServers,
     loadMcpUserCategories,
     defaultToolKeys,
   };

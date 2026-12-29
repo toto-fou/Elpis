@@ -379,7 +379,6 @@ export function createComposer(vue: ComposerVue, refs: ComposerRefs, ctx: Compos
     mentionRecentCount,
     isMentionLoading,
     mentionHasMore,
-    loadMoreMentionFiles,
     onMentionScroll,
     closeMentionDropdown,
     selectMention,

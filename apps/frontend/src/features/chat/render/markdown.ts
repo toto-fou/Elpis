@@ -172,7 +172,6 @@ export interface MarkdownEngine {
   /** Highlights the query in already rendered HTML (blocks of a message that kept its blocks). */
   highlightHtml(html: string, query: string | null | undefined): string;
   renderStreamingActive(md: string, links?: Links): string;
-  renderMarkdownLive(text: string | null | undefined): string;
   /** Advances the split of a text in stream; the state is resumed if `text` does not extend the text it rests on. */
   advanceStream(text: string, state: BlockStreamState | null): StreamResult;
   /** Also freezes the active block; `null` if the text cannot keep its blocks (attachments, empty text). */
@@ -426,22 +425,11 @@ export function createMarkdownEngine(dep: EngineDeps): MarkdownEngine {
     return { state: { ...r.state, source: text }, activeHtml: "" };
   }
 
-  // Live render: the split of the last rendered text is resumed, only the new text is parsed.
-  let direct: BlockStreamState | null = null;
-
-  function renderMarkdownLive(text: string | null | undefined): string {
-    if (!text) return "";
-    const r = advanceStream(text, direct);
-    direct = r.state;
-    return r.state.blocks.map((b) => b.html).join("") + r.activeHtml;
-  }
-
   return {
     renderMarkdown,
     renderMarkdownHighlight,
     highlightHtml,
     renderStreamingActive,
-    renderMarkdownLive,
     advanceStream,
     finishStream,
     injectCaret,
@@ -450,7 +438,6 @@ export function createMarkdownEngine(dep: EngineDeps): MarkdownEngine {
       literalMessages.clear();
       blocksCache.clear();
       chunks.clear();
-      direct = null;
     },
     get cacheSize() {
       return messages.size;

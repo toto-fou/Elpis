@@ -308,7 +308,7 @@ export function createNotifications(dep: NotificationsDeps) {
   }
 
   /** Opens the Routines page and the run log of routine `rid`; a toast if it no longer exists. */
-  async function openRoutine(rid: unknown): Promise<void> {
+  async function openRoutineRuns(rid: unknown): Promise<void> {
     const routines = dep.routines();
     if (!routines) return;
     await routines.openRoutinesPage();
@@ -326,7 +326,7 @@ export function createNotifications(dep: NotificationsDeps) {
     try {
       if (rt === "routine" && dep.routines()) {
         showNotifPanel.value = false;
-        await openRoutine(rid);
+        await openRoutineRuns(rid);
       } else if (rt === "chat" && rid != null) {
         dep.openChatById(rid);
       }
@@ -517,7 +517,7 @@ export function createNotifications(dep: NotificationsDeps) {
     deleteNotif,
     clearNotifs,
     openNotifItem,
-    openRoutine,
+    openRoutineRuns,
     toggleNotifReadState,
     notifTimeAgo,
     notifTitle,

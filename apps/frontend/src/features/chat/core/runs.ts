@@ -503,7 +503,6 @@ export function createRuns(c: ChatCore, session: SessionManager) {
   return {
     markRunActive,
     markRunDone,
-    refreshActiveRuns,
     setFollowBubble,
     stopFollowRun,
     followRun,

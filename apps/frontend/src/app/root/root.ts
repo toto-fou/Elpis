@@ -683,7 +683,7 @@ export function createRoot(options: RootOptions = {}) {
   // ── Life cycle ──────────────────────────────────────────────────────────
   const onBeforeUnload = (): void => tabs.saveSession();
   const onOpenRoutine = (ev: Event): void =>
-    void n.openRoutine((ev as CustomEvent<{ id?: unknown }>).detail?.id);
+    void n.openRoutineRuns((ev as CustomEvent<{ id?: unknown }>).detail?.id);
   /** Agent saved by the assistant: Agents page reloaded, the agent's sheet opened if it is listed. */
   const onOpenAgent = (ev: Event): void => {
     const name = (ev as CustomEvent<{ name?: unknown }>).detail?.name;
@@ -825,44 +825,14 @@ export function createRoot(options: RootOptions = {}) {
     appInfo,
     appLogo,
     imgZoom,
-    notifications: n.notifications,
-    notifUnread: n.notifUnread,
-    showNotifPanel: n.showNotifPanel,
-    toggleNotifPanel: n.toggleNotifPanel,
-    loadNotifications: n.loadNotifications,
-    markAllNotifsRead: n.markAllNotifsRead,
-    deleteNotif: n.deleteNotif,
-    clearNotifs: n.clearNotifs,
-    openNotifItem: n.openNotifItem,
-    notifTimeAgo: n.notifTimeAgo,
-    notifyOSEnabled: n.notifyOSEnabled,
-    notifyOSSupported: n.notifyOSSupported,
-    notifyOSSecure: n.notifyOSSecure,
-    toggleNotifyOS: n.toggleNotifyOS,
-    notifLoading: n.notifLoading,
-    notifError: n.notifError,
-    notifHasMore: n.notifHasMore,
-    notifNowTick: n.notifNowTick,
-    loadMoreNotifs: n.loadMoreNotifs,
-    toggleNotifReadState: n.toggleNotifReadState,
-    notifIcon: n.notifIcon,
-    notifTitle: n.notifTitle,
-    notifBody: n.notifBody,
-    isNotifNew: n.isNotifNew,
+    ...n,
     adminAppUrl,
     features,
     goToAdmin,
     ...chrome,
-    contextMenu: menu.contextMenu,
-    openContextMenu: menu.openContextMenu,
-    onContextMenuKeydown: menu.onContextMenuKeydown,
+    ...menu,
     handleContextAction,
-    handleExplorerDrop: sandboxImport.handleExplorerDrop,
-    onExplorerDragOver: sandboxImport.onExplorerDragOver,
-    onExplorerDragLeave: sandboxImport.onExplorerDragLeave,
-    explorerDragOver: sandboxImport.explorerDragOver,
-    uploadProgress: sandboxImport.uploadProgress,
-    cancelSandboxUpload: sandboxImport.cancelSandboxUpload,
+    ...sandboxImport,
     elpisSanitize: purifier(),
     // The page's base (session and HTTP client), read by the real journeys.
     sessionPage: session,

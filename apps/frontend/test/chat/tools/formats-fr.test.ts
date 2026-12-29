@@ -2,8 +2,9 @@
 /** apps/frontend/test/chat/tools/formats-fr.test.ts — formats du fil en français (« 12,3 k », « 1,2 s », jetons). */
 import { describe, expect, it } from "vitest";
 
-import { fmtKvCache, fmtTokens, fmtToolMs, metricsTooltip } from "../../../src/features/chat/core/formats";
-import { fmtCompaction, fmtDuration, fmtTokensShort } from "../../../src/features/chat/tools/format";
+import { fmtKvCache, metricsTooltip } from "../../../src/features/chat/core/formats";
+import { fmtCompaction, fmtDuration } from "../../../src/features/chat/tools/format";
+import { fmtTokenCount } from "../../../src/utils/pure-utils";
 
 describe("formats en français", () => {
   it("durées : virgule décimale sous 10 s, puis secondes, minutes, heures", () => {
@@ -16,16 +17,10 @@ describe("formats en français", () => {
       "1 min 22 s",
       "2 h 05 min",
     ]);
-    expect(fmtToolMs(1250)).toBe("1,2 s");
   });
 
   it("jetons : « 12,3 k », « 1,2 M », même format partout", () => {
-    expect([fmtTokens(12_300), fmtTokensShort(12_300), fmtTokens(1_234_567), fmtTokens(845)]).toEqual([
-      "12,3 k",
-      "12,3 k",
-      "1,2 M",
-      "845",
-    ]);
+    expect([12_300, 1_234_567, 845].map(fmtTokenCount)).toEqual(["12,3 k", "1,2 M", "845"]);
     expect(fmtKvCache({ kv_cache: { used: 12_300, total: 32_768 } })).toBe("12,3 k/32,8 k");
     expect(fmtCompaction({ tokens_before: 31_000, tokens_after: 9000, tokens_saved: 22_000 })).toBe(
       "31 k → 9 k jetons (−71 %)",

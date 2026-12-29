@@ -116,8 +116,6 @@ function modales(run: SubAgentRun): object {
     taskModalRun: () => run,
     closeTaskModal: () => appels.push(["fermer"]),
     renderMarkdown: (t: string) => "<p>" + t + "</p>",
-    fmtTokens: (n: number) => String(n),
-    fmtToolMs: (n: number) => n + " ms",
     appLogo: "x.png",
   });
 }

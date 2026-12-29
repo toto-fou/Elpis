@@ -11,7 +11,6 @@ import { setupChat } from "../../../src/features/chat/core/chat";
 import type { ChatModules } from "../../../src/features/chat/core/chat";
 import { createToolDeltas } from "../../../src/features/chat/core/tool-deltas";
 import { createChatState, createStreamState } from "../../../src/features/chat/core/state";
-import { fmtTokens } from "../../../src/features/chat/core/formats";
 import { dropStaleResumes } from "../../../src/features/chat/core/generation";
 import type { ChatCore, ChatLinks } from "../../../src/features/chat/core/links";
 import type { ChatContext, ChatMessageData, ChatRootRefs } from "../../../src/features/chat/core/types";
@@ -19,7 +18,7 @@ import { buildMessages } from "../../../src/features/chat/history/history";
 import { turnTimeline } from "../../../src/features/chat/message/timeline";
 import type { ThreadBlock } from "../../../src/features/chat/message/timeline";
 import { markdownEngine } from "../../../src/features/chat/render/instance";
-import { fmtElapsed, fmtElapsedMs } from "../../../src/utils/pure-utils";
+import { fmtElapsed, fmtElapsedMs, fmtTokenCount } from "../../../src/utils/pure-utils";
 import { clientSurFetch } from "../../aides";
 
 type Ev = Record<string, unknown>;
@@ -165,8 +164,6 @@ describe("surface", () => {
     const { api, scope } = monter(refs());
     expect(api["fmtElapsed"]).toBe(fmtElapsed);
     expect(api["fmtElapsedMs"]).toBe(fmtElapsedMs);
-    const outil = api["fmtToolMs"] as (ms: number) => string;
-    expect([outil(200), outil(50), outil(1250), outil(42000)]).toEqual(["0,2 s", "< 0,1 s", "1,2 s", "42 s"]);
     expect((api["fmtElapsed"] as (s: number) => string)(7503)).toBe("2 h 05 min");
     scope.stop();
   });
@@ -400,8 +397,8 @@ describe("appel d'outil en génération", () => {
     expect(statuts).toEqual([
       "Appel d'outil · write_file…",
       "Appel d'outil · write_file…",
-      `Appel d'outil · write_file (${fmtTokens(1000)} caractères)…`,
-      `Appel d'outil · write_file (${fmtTokens(2500)} caractères)…`,
+      `Appel d'outil · write_file (${fmtTokenCount(1000)} caractères)…`,
+      `Appel d'outil · write_file (${fmtTokenCount(2500)} caractères)…`,
     ]);
     scope.stop();
   });
@@ -1142,7 +1139,10 @@ describe("jauge de contexte", () => {
     await vi.advanceTimersByTimeAsync(50);
     flux.envoyer({ type: "kv_cache", used: 1500, total: 1000, pct: 100 });
     await vi.advanceTimersByTimeAsync(250);
-    expect(direct.value).toMatchObject({ ctxLabel: `${fmtTokens(1500)} / ${fmtTokens(1000)}`, pct: 100 });
+    expect(direct.value).toMatchObject({
+      ctxLabel: `${fmtTokenCount(1500)} / ${fmtTokenCount(1000)}`,
+      pct: 100,
+    });
     flux.envoyer({ type: "final", assistant: "R", chat_id: "c1", run_ids: [], metrics: {}, persisted: true });
     flux.fermer();
     await jusqua(() => fini);
@@ -1219,12 +1219,12 @@ describe("jauge de contexte", () => {
       return direct.value;
     };
     expect(await apres({ type: "kv_cache", used: 131072, total: 262144, pct: 50 })).toMatchObject({
-      ctxLabel: `${fmtTokens(131072)} / ${fmtTokens(262144)}`,
+      ctxLabel: `${fmtTokenCount(131072)} / ${fmtTokenCount(262144)}`,
       pct: 50,
     });
     // Les morceaux reçus ne comptent pas : seul le compte du moteur fait la part en génération et le débit.
     expect(await apres({ type: "thinking_token", text: "…", n: 300 })).toMatchObject({
-      ctxLabel: `${fmtTokens(131072)} / ${fmtTokens(262144)}`,
+      ctxLabel: `${fmtTokenCount(131072)} / ${fmtTokenCount(262144)}`,
       tokPerSec: null,
     });
     const debit = (tokens: number, tps: number, iter: number): Ev => ({
@@ -1236,24 +1236,24 @@ describe("jauge de contexte", () => {
       iter,
     });
     expect(await apres(debit(20000, 41.4, 0))).toMatchObject({
-      ctxLabel: `${fmtTokens(131072)} + ${fmtTokens(20000)} / ${fmtTokens(262144)}`,
+      ctxLabel: `${fmtTokenCount(131072)} + ${fmtTokenCount(20000)} / ${fmtTokenCount(262144)}`,
       tokPerSec: 41,
     });
     expect(await apres(debit(49000, 38.6, 0))).toMatchObject({
-      ctxLabel: `${fmtTokens(131072)} + ${fmtTokens(49000)} / ${fmtTokens(262144)}`,
+      ctxLabel: `${fmtTokenCount(131072)} + ${fmtTokenCount(49000)} / ${fmtTokenCount(262144)}`,
       pct: 69,
       tokPerSec: 39,
     });
     expect(await apres({ type: "kv_cache", used: 131500, total: 262144, pct: 50 })).toMatchObject({
-      ctxLabel: `${fmtTokens(131500)} + ${fmtTokens(49000)} / ${fmtTokens(262144)}`,
+      ctxLabel: `${fmtTokenCount(131500)} + ${fmtTokenCount(49000)} / ${fmtTokenCount(262144)}`,
       pct: 69,
     });
     expect(await apres(debit(1000, 55, 1))).toMatchObject({
-      ctxLabel: `${fmtTokens(131500)} + ${fmtTokens(50000)} / ${fmtTokens(262144)}`,
+      ctxLabel: `${fmtTokenCount(131500)} + ${fmtTokenCount(50000)} / ${fmtTokenCount(262144)}`,
       tokPerSec: 55,
     });
     expect(await apres({ type: "kv_cache", used: 182000, total: 262144, pct: 69 })).toMatchObject({
-      ctxLabel: `${fmtTokens(182000)} + ${fmtTokens(1000)} / ${fmtTokens(262144)}`,
+      ctxLabel: `${fmtTokenCount(182000)} + ${fmtTokenCount(1000)} / ${fmtTokenCount(262144)}`,
       pct: 70,
     });
     flux.envoyer({ type: "final", assistant: "x", chat_id: "c1", run_ids: [], metrics: {}, persisted: true });

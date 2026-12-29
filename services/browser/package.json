@@ -1,6 +1,6 @@
 {
   "name": "mcp-browser-service",
-  "version": "0.5.3",
+  "version": "0.5.4",
   "private": true,
   "license": "MIT",
   "description": "Elpis browser service: Playwright server run inside each sandbox",

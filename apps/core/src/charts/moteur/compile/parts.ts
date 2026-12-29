@@ -3,7 +3,7 @@
 import { fixedText } from "@elpis/common";
 
 import { t } from "../../../language";
-import { flottant, item, maxListe, rounded, sommeTermes } from "../numerics";
+import { enFlottant, flottant, item, maxListe, rounded, sommeTermes } from "../numerics";
 
 import { num, toNumber } from "../normalise";
 import { cellText, lg } from "../readers";
@@ -24,10 +24,6 @@ import {
 import type { Opt } from "./commun";
 
 export function cPie(spec: Spec): [Opt, string] {
-  if (spec.group !== null) {
-    spec.notes.warn("group ignored for a pie: values summed per category");
-    spec.group = null;
-  }
   const [cats, series, , ynames] = cartesian(spec, false);
   if (series.length > 1)
     spec.notes.warn(`a pie shows one measure: '${item(series, 0).name}' (others ignored)`);
@@ -156,9 +152,8 @@ export function cFunnel(spec: Spec): [Opt, string] {
 }
 
 export function cGauge(spec: Spec): [Opt, string] {
-  const m = spec.ys.length > 0 ? spec.ys : measures(spec.cols);
   const mxCol = byName(spec.cols, "max", ["number"]);
-  const vals = m.filter((c) => c !== mxCol);
+  const vals = measures(spec.cols).filter((c) => c !== mxCol);
   if (vals.length === 0)
     throw new SpecError("gauge: no numeric value", "", [{ metric: "Service rate", value: 72, max: 100 }]);
   if (spec.rows.length > 1) {
@@ -171,20 +166,8 @@ export function cGauge(spec: Spec): [Opt, string] {
   const v = vNum || 0;
   const unit = spec.opts.unit;
   const mxLu = mxCol !== null ? num(lg(r, mxCol.name)) : null;
-  let mx: number;
-  let mxN: number;
-  if (mxLu) {
-    mx = mxLu;
-    mxN = mxLu;
-  } else if (unit === "%" || (v >= 0 && v <= 100)) {
-    mx = 100;
-    mxN = 100;
-  } else {
-    const nc = niceCeil(v * 1.1);
-    mx = nc.sortie;
-    mxN = nc.valeur();
-  }
-  if (v > mxN) spec.notes.warn(`value exceeds max (${amount(v, unit)} > ${amount(mxN, unit)}): gauge full`);
+  const mx = mxLu || (unit === "%" || (v >= 0 && v <= 100) ? 100 : enFlottant(niceCeil(v * 1.1)));
+  if (v > mx) spec.notes.warn(`value exceeds max (${amount(v, unit)} > ${amount(mx, unit)}): gauge full`);
   const d = dims(spec.cols);
   const d0 = d[0];
   const name = d0 !== undefined ? cellText(lg(r, d0.name)) : item(vals, 0).name;
@@ -211,19 +194,15 @@ export function cGauge(spec: Spec): [Opt, string] {
       fontSize: 30,
       fontWeight: 600,
       color: "@ink",
-      formatter: `${amount(v, unit)}\n{sub|${t("server:chart.out_of", { max: amount(mxN, unit) })}}`,
+      formatter: `${amount(v, unit)}\n{sub|${t("server:chart.out_of", { max: amount(mx, unit) })}}`,
       rich: { sub: { fontSize: 12, color: "@ink2", padding: [6, 0, 0, 0] } },
     },
     data: [{ value: v, name }],
   };
-  if (spec.opts.lines.length > 0) {
-    ser["axisTick"] = { show: false };
-    spec.notes.warn("reference lines are not drawn on a gauge");
-  }
   o["series"] = [ser];
   return [
     o,
-    `gauge · ${name} = ${amount(v, unit)} of ${amount(mxN, unit)} (${fixedText((100 * v) / mxN, 0)} %)`,
+    `gauge · ${name} = ${amount(v, unit)} of ${amount(mx, unit)} (${fixedText((100 * v) / mx, 0)} %)`,
   ];
 }
 
@@ -246,7 +225,7 @@ export function cProgress(spec: Spec): [Opt, string] {
     maxes = cats.map((c) => byCat.get(c) || 100);
   } else {
     const nums = vals.map((v) => v || 0);
-    const g = nums.every((v) => v <= 100) ? 100 : niceCeil(maxListe(nums)).valeur();
+    const g = nums.every((v) => v <= 100) ? 100 : enFlottant(niceCeil(maxListe(nums)));
     maxes = cats.map(() => g);
   }
   const pct: number[] = vals.map((v, i) => {
@@ -298,10 +277,9 @@ export function cProgress(spec: Spec): [Opt, string] {
 
 export function cKpi(spec: Spec): [Opt, string] {
   const d = dims(spec.cols);
-  const m = measures(spec.cols);
   const prev = byName(spec.cols, "previous", ["number"]);
   const mx = byName(spec.cols, "max", ["number"]);
-  const vcols = spec.ys.length > 0 ? spec.ys : m.filter((c) => c !== prev && c !== mx);
+  const vcols = measures(spec.cols).filter((c) => c !== prev && c !== mx);
   if (vcols.length === 0)
     throw new SpecError("kpi: no numeric value", "", [
       { metric: "Revenue", value: 1250000, previous: 1100000 },

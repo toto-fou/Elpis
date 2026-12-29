@@ -93,10 +93,9 @@ export function cBarLine(spec: Spec): [Opt, string] {
         showSymbol: cats.length <= 24,
         symbolSize: 7,
         lineStyle: { width: 2 },
-        smooth: spec.opts.smooth,
+        smooth: false,
         connectNulls: false,
       });
-      if (spec.opts.step) ser["step"] = "middle";
       if (kind === "area" || stack !== "none") {
         ser["areaStyle"] = { opacity: stack !== "none" ? 0.85 : 0.16 };
         if (stack !== "none") {
@@ -116,7 +115,7 @@ export function cBarLine(spec: Spec): [Opt, string] {
   });
   const ml = markLines(spec, horizontal ? "xAxis" : "yAxis");
   if (ml !== null) item(out, 0)["markLine"] = ml;
-  if (spec.opts.trend && ["line", "area", "bar"].includes(kind)) {
+  if (spec.opts.trend) {
     for (const s of series.slice(0, 3)) {
       const reg = regression(
         cats.map((_, i) => i),

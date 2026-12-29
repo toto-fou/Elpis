@@ -15,20 +15,16 @@ import { amount, base, cartesian, grid, label, ou0, shortDate } from "./commun";
 import type { Opt } from "./commun";
 import {
   dateIso,
-  dureeFois,
   dureeJours,
-  ecart,
   jour,
   joursDeDuree,
   mois,
-  moins,
   ms,
   naifDepuisIso,
   naifLocal,
-  plus,
   UN_JOUR,
+  verifier,
 } from "../temps";
-import type { Duree, Naif } from "../temps";
 
 const TOTAL_NAMES = new Set([
   "total",
@@ -270,8 +266,8 @@ export function cWaterfall(spec: Spec): [Opt, string] {
 
 interface Tache {
   name: string;
-  sd: Naif;
-  ed: Naif;
+  sd: bigint;
+  ed: bigint;
   groupe: string;
 }
 
@@ -302,15 +298,15 @@ export function cGantt(spec: Spec, maintenant: Date): [Opt, string] {
     const s = toDate(lg(r, st.name));
     if (!s) continue;
     let sd = naifDepuisIso(s.slice(0, 10));
-    let ed: Naif;
+    let ed: bigint;
     const fin = en !== null ? toDate(lg(r, en.name)) : null;
     const duree = dur !== null ? num(lg(r, dur.name)) : null;
-    if (en !== null && fin) ed = plus(naifDepuisIso(fin.slice(0, 10)), UN_JOUR);
-    else if (dur !== null && duree) ed = plus(sd, dureeJours(duree || 1));
+    if (en !== null && fin) ed = verifier(naifDepuisIso(fin.slice(0, 10)) + UN_JOUR);
+    else if (dur !== null && duree) ed = verifier(sd + dureeJours(duree || 1));
     else continue;
     if (ed <= sd) {
       spec.notes.warn(`'${cellText(lg(r, task.name))}': end before start, swapped`);
-      [sd, ed] = [moins(ed, UN_JOUR), plus(sd, UN_JOUR)];
+      [sd, ed] = [verifier(ed - UN_JOUR), verifier(sd + UN_JOUR)];
     }
     items.push({
       name: cellText(lg(r, task.name)),
@@ -324,8 +320,8 @@ export function cGantt(spec: Spec, maintenant: Date): [Opt, string] {
   const groups = [...new Set(items.map((i) => i.groupe))].slice(0, MAX_SERIES);
   const t0 = items.reduce((mn, i) => (i.sd < mn ? i.sd : mn), item(items, 0).sd);
   const t1 = items.reduce((mx, i) => (i.ed > mx ? i.ed : mx), item(items, 0).ed);
-  const marge: Duree = dureeFois(ecart(t1, t0), 0.02);
-  const pad: Duree = marge > UN_JOUR ? marge : UN_JOUR;
+  const marge = BigInt(Math.round(Number(t1 - t0) * 0.02));
+  const pad = marge > UN_JOUR ? marge : UN_JOUR;
   const o = base(spec);
   const series: Opt[] = [];
   const indexTache = new Map(tasks.map((t, i) => [t, i] as const));
@@ -336,8 +332,8 @@ export function cGantt(spec: Spec, maintenant: Date): [Opt, string] {
       if (groupe !== g) continue;
       const i = indexTache.get(name) ?? 0;
       baseS[i] = ms(sd);
-      const days = joursDeDuree(ecart(ed, sd));
-      const veille = moins(ed, UN_JOUR);
+      const days = joursDeDuree(ed - sd);
+      const veille = verifier(ed - UN_JOUR);
       span[i] = {
         value: ms(ed) - ms(sd),
         tooltip: {
@@ -383,8 +379,8 @@ export function cGantt(spec: Spec, maintenant: Date): [Opt, string] {
   o["series"] = series;
   o["xAxis"] = {
     type: "value",
-    min: ms(moins(t0, pad)),
-    max: ms(plus(t1, pad)),
+    min: ms(verifier(t0 - pad)),
+    max: ms(verifier(t1 + pad)),
     position: "top",
     splitLine: { show: true },
     axisLabel: { hideOverlap: true },
@@ -408,7 +404,7 @@ export function cGantt(spec: Spec, maintenant: Date): [Opt, string] {
   o["_elpis"].height = Math.max(260, 90 + 30 * tasks.length);
   return [
     o,
-    `gantt · ${tasks.length} tasks · from ${dateIso(t0)} to ${dateIso(moins(t1, UN_JOUR))} ` +
-      `(${joursDeDuree(ecart(t1, t0))} days)`,
+    `gantt · ${tasks.length} tasks · from ${dateIso(t0)} to ${dateIso(verifier(t1 - UN_JOUR))} ` +
+      `(${joursDeDuree(t1 - t0)} days)`,
   ];
 }

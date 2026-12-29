@@ -62,45 +62,6 @@ export function maxListe(xs: readonly number[]): number {
   return xs.reduce((m, x) => (x > m ? x : m));
 }
 
-/** Exact sum rounded once (Shewchuk partial sums). */
-export function exactSum(xs: readonly number[]): number {
-  const p: number[] = [];
-  for (const brut of xs) {
-    let x = brut;
-    let k = 0;
-    for (let y of p) {
-      if (Math.abs(x) < Math.abs(y)) [x, y] = [y, x];
-      const hi = x + y;
-      const lo = y - (hi - x);
-      if (!Number.isFinite(hi) && Number.isFinite(brut))
-        throw new ChartDataError("intermediate overflow in fsum");
-      if (lo !== 0) p[k++] = lo;
-      x = hi;
-    }
-    p.length = k;
-    if (x !== 0) p.push(x);
-  }
-  let n = p.length;
-  let hi = 0;
-  if (n > 0) {
-    hi = item(p, --n);
-    let lo = 0;
-    while (n > 0) {
-      const x = hi;
-      const y = item(p, --n);
-      hi = x + y;
-      lo = y - (hi - x);
-      if (lo !== 0) break;
-    }
-    if (n > 0 && ((lo < 0 && item(p, n - 1) < 0) || (lo > 0 && item(p, n - 1) > 0))) {
-      const y = lo * 2;
-      const x = hi + y;
-      if (y === x - hi) hi = x;
-    }
-  }
-  return hi;
-}
-
 const croissant = (a: number, b: number): number => (a < b ? -1 : a > b ? 1 : 0);
 
 /** The numbers in ascending order, as a new list. */
@@ -108,32 +69,17 @@ export function triee(xs: readonly number[]): number[] {
   return [...xs].sort(croissant);
 }
 
-/** Quartiles by the inclusive method (at least two values). */
-export function quartilesInclusifs(donnees: readonly number[]): [number, number, number] {
+/** Quartiles (at least two values) by the inclusive method, or the exclusive one. */
+export function quartiles(donnees: readonly number[], exclusive = false): [number, number, number] {
   const data = triee(donnees);
-  const m = data.length - 1;
-  const n = 4;
-  const res = [1, 2, 3].map((i) => {
-    const j = Math.floor((i * m) / n);
-    const delta = i * m - j * n;
-    return (item(data, j) * (n - delta) + item(data, j + 1) * delta) / n;
-  });
-  return [item(res, 0), item(res, 1), item(res, 2)];
-}
-
-/** Quartiles by the exclusive method (at least two values). */
-export function quartilesExclusifs(donnees: readonly number[]): [number, number, number] {
-  const data = triee(donnees);
-  const ld = data.length;
-  const m = ld + 1;
-  const n = 4;
-  const res = [1, 2, 3].map((i) => {
-    let j = Math.floor((i * m) / n);
-    j = j < 1 ? 1 : j > ld - 1 ? ld - 1 : j;
-    const delta = i * m - j * n;
-    return (item(data, j - 1) * (n - delta) + item(data, j) * delta) / n;
-  });
-  return [item(res, 0), item(res, 1), item(res, 2)];
+  const m = data.length + (exclusive ? 1 : -1);
+  const at = (i: number): number => {
+    const j = Math.max(exclusive ? 1 : 0, Math.min(data.length - 1, Math.floor((i * m) / 4)));
+    const delta = i * m - j * 4;
+    const k = exclusive ? j - 1 : j;
+    return (item(data, k) * (4 - delta) + item(data, k + 1) * delta) / 4;
+  };
+  return [at(1), at(2), at(3)];
 }
 
 /** Median (at least one value). */
@@ -144,21 +90,21 @@ export function median(donnees: readonly number[]): number {
   return (item(data, n / 2 - 1) + item(data, n / 2)) / 2;
 }
 
-/** Mean computed with the exact sum (at least one value). */
-export function arithmeticMean(donnees: readonly number[]): number {
-  return exactSum(donnees) / donnees.length;
-}
-
-/** `10` to an integer power: an exact bigint when the exponent is not negative, else the nearest float. */
-export function puissance10(e: number): bigint | number {
-  return e >= 0 ? 10n ** BigInt(e) : Number(`1e${e}`);
-}
-
-/** A big integer as a float; one beyond the largest double is data the engine cannot draw. */
+/** A whole number as a float; one beyond the largest double is data the engine cannot draw. */
 export function enFlottant(x: bigint | number): number {
   const v = Number(x);
-  if (!Number.isFinite(v)) throw new ChartDataError("int too large to convert to float");
+  if (typeof x === "bigint" && !Number.isFinite(v))
+    throw new ChartDataError("int too large to convert to float");
   return v;
+}
+
+/** First of `steps` × 10^k that covers a positive number (else the last), k being the power of ten below it; a whole product is exact. */
+export function palierRond(v: number, steps: readonly number[]): bigint | number {
+  const e = plancherLog10(v);
+  const paliers = steps.map((m) =>
+    e >= 0 && Number.isInteger(m) ? BigInt(m) * 10n ** BigInt(e) : m * Number(`1e${e}`),
+  );
+  return paliers.find((p) => p >= v) ?? item(paliers, -1);
 }
 
 /** A finite float; NaN and infinity cannot become an integer. */

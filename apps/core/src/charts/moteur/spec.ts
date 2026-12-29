@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/charts/moteur/spec.ts — call arguments (tolerant) → canonical specification `Spec`. */
 import { estDict, generalText } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 
-import { AMBIGUOUS, matchColumn, Notes, num, profile, resolveKind, toRecords } from "./normalise";
-import { cellKey, cellText, estDictOuLigne, flag, fold, lg, optionText, paires } from "./readers";
+import { matchColumn, Notes, num, profile, toRecords } from "./normalise";
+import { cellText, estDictOuLigne, fold, optionText, paires } from "./readers";
 import type { Column } from "./normalise";
 import type { Ligne } from "./readers";
 import type { GenreColonne } from "./normalise";
-import { compensatedSum } from "./numerics";
 
 export const MAX_ROWS = 10_000;
 /** Beyond it the smallest series are gathered: there is no ninth colour. */
@@ -15,104 +15,6 @@ export const MAX_SERIES = 8;
 
 const STACKS = new Set(["none", "stacked", "percent"]);
 const SORTS = new Set(["none", "asc", "desc"]);
-
-/** Arguments reconnus et leurs alias (modèles habitués à d'autres outils). */
-export const ARG_ALIASES: Readonly<Record<string, readonly string[]>> = {
-  type: [
-    "type",
-    "chart_type",
-    "kind",
-    "chart",
-    "graph_type",
-    "charttype",
-    "chart_kind",
-    "graphique",
-    "type_graphique",
-  ],
-  data: [
-    "data",
-    "rows",
-    "records",
-    "values",
-    "donnees",
-    "dataset",
-    "data_table",
-    "datatable",
-    "table",
-    "points",
-    "items",
-    "lignes",
-    "datasets",
-  ],
-  x: [
-    "x",
-    "x_field",
-    "xfield",
-    "category",
-    "categories",
-    "label_column",
-    "labels_column",
-    "x_column",
-    "dimension",
-    "axe_x",
-    "abscisse",
-    "name_field",
-  ],
-  y: [
-    "y",
-    "y_field",
-    "yfield",
-    "value_field",
-    "measure",
-    "measures",
-    "y_column",
-    "y_columns",
-    "metrics",
-    "axe_y",
-    "ordonnee",
-    "value",
-    "values_field",
-  ],
-  group: [
-    "group",
-    "series",
-    "serie",
-    "color",
-    "color_field",
-    "colorfield",
-    "group_by",
-    "groupby",
-    "split",
-    "legend_field",
-    "groupe",
-    "couleur",
-    "series_field",
-  ],
-  size: ["size", "size_field", "r", "radius", "taille"],
-  title: ["title", "titre", "name", "chart_title"],
-  subtitle: ["subtitle", "sous_titre", "subtitle_text", "description"],
-  unit: ["unit", "unite", "units", "suffix"],
-  stack: ["stack", "stacked", "stacking", "empile", "percent", "normalize"],
-  horizontal: ["horizontal", "orientation", "index_axis", "indexaxis"],
-  sort: ["sort", "order", "tri", "sort_order"],
-  top: ["top", "top_n", "limit", "max_items", "max_categories"],
-  show_values: ["show_values", "labels_on", "show_labels", "data_labels", "datalabels", "afficher_valeurs"],
-  highlight: ["highlight", "emphasis", "focus", "mettre_en_avant", "surligner"],
-  lines: [
-    "lines",
-    "annotations",
-    "reference_lines",
-    "ref_lines",
-    "marklines",
-    "targets",
-    "objectifs",
-    "seuils",
-  ],
-  trend: ["trend", "trendline", "trend_line", "regression", "tendance"],
-};
-
-const ARG_LOOKUP = new Map<string, string>();
-for (const [k, aliases] of Object.entries(ARG_ALIASES)) for (const a of aliases) ARG_LOOKUP.set(a, k);
 
 /** Ligne de repère (cible, seuil). */
 interface LigneRepere {
@@ -122,7 +24,6 @@ interface LigneRepere {
 
 interface OptionsSpec {
   title: string;
-  subtitle: string;
   unit: string;
   stack: string;
   horizontal: boolean;
@@ -132,8 +33,6 @@ interface OptionsSpec {
   highlight: string[] | null;
   lines: LigneRepere[];
   trend: boolean;
-  smooth: boolean;
-  step: boolean;
   /** Cumuls lus dans les données d'une cascade (rempli par le compilateur). */
   wfCum?: (number | null)[];
 }
@@ -178,34 +77,6 @@ export class SpecError extends Error {
     this.fix = fix;
     this.example = example;
   }
-}
-
-/** Renomme les arguments alias (`chart_type` → `type`…). */
-function canonicalArgs(raw: unknown, notes: Notes): Map<string, unknown> {
-  const out = new Map<string, unknown>();
-  let labels: unknown = null;
-  for (const [k, v0] of estDictOuLigne(raw) ? paires(raw) : []) {
-    let v = v0;
-    const fk = fold(k);
-    if (fk === "labels") {
-      labels = v;
-      continue;
-    }
-    const canon = ARG_LOOKUP.get(fk);
-    if (canon === undefined) {
-      notes.warn(`unknown argument '${k}': ignored`);
-      continue;
-    }
-    if (canon !== k) notes.fix(`argument '${k}' read as '${canon}'`);
-    if (canon === "stack" && (fk === "stacked" || fk === "empile")) v = flag(v) ? "stacked" : "none";
-    else if (canon === "stack" && (fk === "percent" || fk === "normalize"))
-      v = flag(v) ? "percent" : (out.get("stack") ?? "none");
-    else if (canon === "horizontal" && ["orientation", "index_axis", "indexaxis"].includes(fk))
-      v = ["horizontal", "y", "h"].includes(fold(v));
-    out.set(canon, v);
-  }
-  if (labels !== null) out.set("_labels", labels);
-  return out;
 }
 
 export const ROLE_NAMES: Readonly<Record<string, readonly string[]>> = {
@@ -263,11 +134,6 @@ export function measures(cols: readonly Column[]): Column[] {
   return cols.filter((c) => c.kind === "number");
 }
 
-/** Valeur d'un argument absent ou nul (`args.get(nom)`). */
-function arg(args: ReadonlyMap<string, unknown>, nom: string): unknown {
-  return args.get(nom) ?? null;
-}
-
 const STACK_ALIAS = new Map<string, string>([
   ["true", "stacked"],
   ["yes", "stacked"],
@@ -293,11 +159,10 @@ const SORT_ALIAS = new Map<string, string>([
   ["true", "desc"],
 ]);
 
-export function buildSpec(rawArgs: unknown): Spec {
+/** `args`: the options the tool of one chart type accepts, and that `type`. */
+export function buildSpec(args: Dict): Spec {
   const notes = new Notes();
-  const args = canonicalArgs(rawArgs, notes);
-
-  const rows = toRecords(arg(args, "data"), notes, arg(args, "_labels"));
+  const rows = toRecords(args["data"], notes);
   if (rows.length === 0)
     throw new SpecError("data is empty or unreadable", "data = a list of rows, one per category or point.", [
       { month: "Jan", sales: 120 },
@@ -327,97 +192,62 @@ export function buildSpec(rawArgs: unknown): Spec {
     );
   const cols = profile(tree === null ? lignes : flattenTree(lignes));
 
-  const rawType = args.has("type") ? args.get("type") : "auto";
-  const [kind0, implicit, note0] = resolveKind(rawType);
-  let kind = kind0;
-  let note = note0;
-  const barOuHisto = kind === null ? AMBIGUOUS.get(fold(rawType)) : undefined;
-  if (barOuHisto !== undefined) {
-    kind =
-      dims(cols).length === 0 && measures(cols).length === 1 && lignes.length >= 10
-        ? barOuHisto[1]
-        : barOuHisto[0];
-    note = `type '${cellText(rawType)}' read as '${kind}' (from the data)`;
-  }
-  if (kind === null) {
-    notes.warn(`unknown type '${cellText(rawType)}': chosen automatically`);
-    kind = "auto";
-  }
-  notes.fix(note);
-
   const opts: OptionsSpec = {
-    title: optionText(arg(args, "title")),
-    subtitle: optionText(arg(args, "subtitle")),
-    unit: optionText(arg(args, "unit")),
+    title: optionText(args["title"]),
+    unit: optionText(args["unit"]),
     stack: "none",
-    horizontal: false,
+    horizontal: args["horizontal"] === true,
     sort: "none",
     top: 0,
-    showValues: false,
+    showValues: args["show_values"] === true,
     highlight: null,
     lines: [],
-    trend: false,
-    smooth: false,
-    step: false,
+    trend: args["trend"] === true,
   };
-  for (const k of ["smooth", "step", "horizontal"] as const)
-    if (Object.hasOwn(implicit, k)) opts[k] = implicit[k] as boolean;
-  if (implicit["stacked"] === true) opts.stack = implicit["percent"] === true ? "percent" : "stacked";
-
-  const st = args.get("stack");
+  const st = args["stack"];
   if (st !== undefined && st !== null) {
     let fs = typeof st === "boolean" ? (st ? "stacked" : "none") : fold(st);
     fs = STACK_ALIAS.get(fs) ?? fs;
     if (STACKS.has(fs)) opts.stack = fs;
     else notes.warn(`unknown stack '${cellText(st)}' (none | stacked | percent): ignored`);
   }
-  if (args.has("horizontal")) opts.horizontal = flag(args.get("horizontal"));
-  if (args.has("sort")) {
-    let fs = fold(args.get("sort"));
+  if (args["sort"] !== undefined) {
+    let fs = fold(args["sort"]);
     fs = SORT_ALIAS.get(fs) ?? fs;
     if (SORTS.has(fs)) opts.sort = fs;
-    else notes.warn(`unknown sort '${cellText(args.get("sort"))}' (none | asc | desc): ignored`);
+    else notes.warn(`unknown sort '${cellText(args["sort"])}' (none | asc | desc): ignored`);
   }
-  if (args.has("top")) {
-    const t = num(args.get("top"));
-    opts.top = t !== null && t > 0 ? Math.trunc(t) : 0;
-  }
-  if (args.has("show_values")) opts.showValues = flag(args.get("show_values"));
-  const h = arg(args, "highlight");
+  const top = num(args["top"]);
+  if (top !== null && top > 0) opts.top = Math.trunc(top);
+  const h = args["highlight"] ?? null;
   if (!(h === null || h === "" || (Array.isArray(h) && h.length === 0))) {
     opts.highlight = Array.isArray(h) ? h.map((x: unknown) => cellText(x)) : [cellText(h)];
   }
-  const lines = arg(args, "lines");
+  const lines = args["lines"] ?? null;
   if (lines !== null && lines !== "") opts.lines = normLines(lines, notes);
-  if (args.has("trend")) opts.trend = flag(args.get("trend"));
 
-  const spec = new Spec(kind, lignes, cols, notes, opts, tree);
+  const spec = new Spec(String(args["type"]), lignes, cols, notes, opts, tree);
 
-  const xs = arg(args, "x");
+  const xs = args["x"];
   if (Array.isArray(xs)) {
     spec.levels = xs
       .map((v: unknown) => matchColumn(v, cols, notes, "x"))
       .filter((c): c is Column => c !== null);
     spec.x = spec.levels[0] ?? null;
   } else spec.x = matchColumn(xs, cols, notes, "x");
-  let ys = arg(args, "y");
+  let ys = args["y"] ?? null;
   if (!(ys === null || ys === "" || (Array.isArray(ys) && ys.length === 0))) {
     ys = Array.isArray(ys) ? ys : [ys];
     spec.ys = (ys as unknown[])
       .map((v) => matchColumn(v, cols, notes, "y"))
       .filter((c): c is Column => c !== null);
   }
-  spec.group = matchColumn(arg(args, "group"), cols, notes, "group");
+  spec.group = matchColumn(args["group"], cols, notes, "group");
   if (spec.group !== null && spec.group.kind === "number") {
     notes.fix(`group '${spec.group.name}' is a numeric column: ignored (one series per numeric column)`);
     spec.group = null;
   }
-  spec.size = matchColumn(arg(args, "size"), cols, notes, "size");
-
-  if (spec.kind === "auto") {
-    spec.kind = chooseKind(spec);
-    notes.fix(`type auto chose '${spec.kind}'`);
-  }
+  spec.size = matchColumn(args["size"], cols, notes, "size");
 
   if (!opts.unit) {
     const units = new Set<string>();
@@ -467,50 +297,4 @@ function flattenTree(nodes: readonly unknown[]): Ligne[] {
     if (Array.isArray(kids)) for (const ligne of flattenTree(kids)) out.push(ligne);
   }
   return out;
-}
-
-/** Hiérarchie (chaque enfant sous UN parent, homonymes tolérés) plutôt que croisement ? */
-function isNested(rows: readonly Ligne[], parent: Column, child: Column): boolean {
-  const parentsOf = new Map<unknown, Set<unknown>>();
-  for (const r of rows) {
-    const cle = cellKey(lg(r, child.name));
-    const ensemble = parentsOf.get(cle) ?? new Set<unknown>();
-    parentsOf.set(cle, ensemble);
-    ensemble.add(cellKey(lg(r, parent.name)));
-  }
-  const nPar = new Set(rows.map((r) => cellKey(lg(r, parent.name)))).size;
-  if (nPar < 2 || parentsOf.size <= nPar) return false;
-  const shared = [...parentsOf.values()].filter((ps) => ps.size > 1).length;
-  return shared / parentsOf.size < 0.5;
-}
-
-/** Type « auto » : choix prudent d'après la forme des données. */
-function chooseKind(spec: Spec): string {
-  const { cols, rows } = spec;
-  if (spec.tree !== null)
-    return cols.some((c) => ["value", "valeur"].includes(fold(c.name))) ? "treemap" : "tree";
-  const d = dims(cols);
-  const m = measures(cols);
-  if (byName(cols, "open") && byName(cols, "close") && byName(cols, "high")) return "candlestick";
-  if (byName(cols, "source", ["text"]) && byName(cols, "target", ["text"])) return "sankey";
-  if (byName(cols, "parent")) return "tree";
-  if (byName(cols, "start", ["date"]) && byName(cols, "end", ["date"])) return "gantt";
-  if (rows.length === 1 && m.length > 0) return byName(cols, "max", ["number"]) ? "gauge" : "kpi";
-  const d0 = d[0];
-  const m0 = m[0];
-  if (d0 === undefined) {
-    if (m.length === 1) return "histogram";
-    return m.length >= 3 ? "bubble" : "scatter";
-  }
-  const d1 = d[1];
-  if (d1 !== undefined && m.length >= 1 && isNested(rows, d0, d1)) return "treemap";
-  if (d0.dates || d0.months) return "line";
-  if (m0 !== undefined && m.length === 1 && d.length === 1 && rows.length >= 2 && rows.length <= 6) {
-    const vals = rows.map((r) => num(lg(r, m0.name)));
-    if (vals.every((v) => v !== null && v >= 0)) {
-      const s = compensatedSum(vals as number[]);
-      if (m0.unit === "%" || (s >= 98 && s <= 102)) return "donut";
-    }
-  }
-  return "bar";
 }

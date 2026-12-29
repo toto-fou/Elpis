@@ -47,7 +47,7 @@ export interface AppelIntegre {
   show?: ShowImage | null;
 }
 
-export type ShowImage = (caption: string, jpeg: Uint8Array) => void;
+type ShowImage = (caption: string, jpeg: Uint8Array) => void;
 
 /** Outil intégré construit pour l'appel (sous-agents…) : définition `tools[]` et gestionnaire. */
 export interface OutilIntegre {
@@ -57,7 +57,7 @@ export interface OutilIntegre {
   handler: (args: Dict, appel?: AppelIntegre) => unknown;
 }
 
-/** `_emit` : l'événement part au flux, une panne du consommateur est tue. */
+/** The event goes to the stream; a failure of its consumer is logged, never raised. */
 async function emettre(surEvenement: SurEvenement, e: Evenement): Promise<void> {
   if (!surEvenement) return;
   try {
@@ -135,7 +135,6 @@ export function expandBuiltinConfigs(configs: readonly McpConfig[] | null | unde
 }
 
 interface OptionsCatalogue {
-  keywordsText?: string;
   allowedToolNames?: ReadonlySet<string> | null;
   memoryEnabled?: boolean;
   denyToolNames?: Iterable<string> | null;
@@ -172,14 +171,6 @@ function pourSousAgent(nom: string, definition: Dict): Dict {
       parameters: { ...params, properties: reste, ...(requis ? { required: requis } : {}) },
     },
   };
-}
-
-interface Catalogue {
-  /** Outil → config du serveur qui l'exécute. */
-  toolCfgMap: Map<string, McpConfig>;
-  toolsPayload: Dict[];
-  builtinHandlers: Map<string, OutilIntegre["handler"]>;
-  connectedServerNames: string[];
 }
 
 type RegleOutils = Pick<OptionsCatalogue, "readOnly" | "sousAgent">;
@@ -228,25 +219,14 @@ export async function collectMcpTools(
   builtinTools: ReadonlyMap<string, OutilIntegre> | Readonly<Record<string, OutilIntegre>> | null | undefined,
   surEvenement: SurEvenement,
   options: OptionsCatalogue = {},
-): Promise<Catalogue> {
+) {
   const refus = new Set(options.denyToolNames ?? []);
   const memoire = options.memoryEnabled ?? true;
+  /** Outil → config du serveur qui l'exécute. */
   const toolCfgMap = new Map<string, McpConfig>();
   let toolsPayload: Dict[] = [];
   const connectes: string[] = [];
-  let cachees = new Set(getHiddenCategories());
-  let masquesParPorte = 0;
-
-  const masque = (nom: string, explicites: ReadonlySet<string> = new Set()): boolean => {
-    if (!nom) return false;
-    if (!CTX.toolEnabled(nom)) return true;
-    if (!CTX.gatingEnabled()) return false;
-    const cat = categorize(nom);
-    if (!cat || cachees.has(cat)) return false;
-    if (explicites.has(cat)) return false;
-    if (!options.keywordsText) return false;
-    return CTX.categoryGatedOut(cat, options.keywordsText);
-  };
+  let switchedOff = 0;
 
   const cfgs = expandBuiltinConfigs(configs);
   const pool = options.pool ?? poolMcp;
@@ -267,7 +247,7 @@ export async function collectMcpTools(
       const permises = allowedCategories(cfg);
       let outils = readToolDescriptors(issue.value[1], serverName(cfg, "?"));
       const registreOk = manifestSource() !== "empty";
-      cachees = new Set(getHiddenCategories());
+      const cachees = new Set(getHiddenCategories());
       if (permises !== null && registreOk) {
         const ensemble = ensembleCategories(permises.names, cachees, memoire);
         outils = outils.filter((t) => ensemble.has(categorize(t.name)));
@@ -278,13 +258,12 @@ export async function collectMcpTools(
         );
       }
       outils = applyMemoryGate(outils, memoire, categorize);
-      const explicites = new Set<string>(permises?.names ?? []);
       for (const t of outils) {
         const nom = t.name;
         const lecture = toolTraits(nom, t).readOnly;
         if (!retenuParRegle(nom, options, refus, lecture, serveurIntegre(cfg))) continue;
-        if (masque(nom, explicites)) {
-          masquesParPorte++;
+        if (!CTX.toolEnabled(nom)) {
+          switchedOff++;
           continue;
         }
         if (!dansListePermise(nom, options.allowedToolNames, cachees)) continue;
@@ -332,8 +311,8 @@ export async function collectMcpTools(
   for (const [nom, info] of integres) {
     const lecture = info.readOnly ?? toolTraits(nom).readOnly;
     if (!retenuParRegle(nom, { ...options, readOnly: false }, refus, lecture, false)) continue;
-    if (masque(nom)) {
-      masquesParPorte++;
+    if (!CTX.toolEnabled(nom)) {
+      switchedOff++;
       continue;
     }
     const homonyme = toolCfgMap.get(nom);
@@ -351,8 +330,7 @@ export async function collectMcpTools(
     toolsPayload.push(info.definition);
     builtinHandlers.set(nom, info.handler);
   }
-  if (masquesParPorte > 0)
-    log.info(`tool_gating: ${masquesParPorte} tool(s) hidden (outside the active profile this turn)`);
+  if (switchedOff > 0) log.info(`[tools] ${switchedOff} tool(s) switched off (tools.<name>.enabled)`);
   toolsPayload = withoutUnavailableCharts(toolsPayload);
   return { toolCfgMap, toolsPayload, builtinHandlers, connectedServerNames: connectes };
 }

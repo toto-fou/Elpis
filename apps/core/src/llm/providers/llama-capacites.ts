@@ -111,33 +111,26 @@ export function parseBuild(buildInfo: string | undefined): number {
 const cache = new Map<string, [number, EngineCaps]>();
 const prevenus = new Set<string>();
 
-/** `[racine, en-têtes]` sondés : `baseUrl`, sinon `engine`, sinon le serveur de la cible courante ; moteur sans `/props` = racine vide. */
-function resoudre(
-  baseUrl: string,
-  engine: EngineRef | null | undefined,
-): [string, Record<string, string> | null] {
+/** Probed `[root, headers]`: `engine`, else the server of the current target; an engine without `/props` = empty root. */
+function resoudre(engine: EngineRef | null | undefined): [string, Record<string, string> | null] {
   let eng = engine ?? null;
-  if (eng === null && !baseUrl) {
+  if (eng === null) {
     try {
       eng = currentEngine();
     } catch {
       eng = null;
     }
   }
-  if (eng !== null) {
-    if (!eng.profil.capacites.props) return ["", null];
-    const h = eng.headerDict();
-    return [baseServeur(eng.baseRoot), Object.keys(h).length > 0 ? h : null];
-  }
-  return [baseServeur(baseUrl), null];
+  if (!eng?.profil.capacites.props) return ["", null];
+  const h = eng.headerDict();
+  return [baseServeur(eng.baseRoot), Object.keys(h).length > 0 ? h : null];
 }
 
-/** Capacités du moteur derrière `baseUrl` (ou `engine`, ou la cible courante) ; jamais d'exception. */
+/** Capabilities of `engine`, else of the current target's server; never an exception. */
 export async function engineCaps(
-  baseUrl = "",
   options: { force?: boolean; engine?: EngineRef | null } = {},
 ): Promise<EngineCaps> {
-  const [base, headers] = resoudre(baseUrl, options.engine);
+  const [base, headers] = resoudre(options.engine);
   if (!base) return UNKNOWN;
   const maintenant = monotonic();
   const hit = cache.get(base);
@@ -163,17 +156,13 @@ export async function engineCaps(
 }
 
 /** Dernières capacités connues, sans I/O ; `UNKNOWN` si jamais sondé. */
-export function cachedCaps(baseUrl = "", options: { engine?: EngineRef | null } = {}): EngineCaps {
-  const [base] = resoudre(baseUrl, options.engine);
+export function cachedCaps(options: { engine?: EngineRef | null } = {}): EngineCaps {
+  const [base] = resoudre(options.engine);
   return cache.get(base)?.[1] ?? UNKNOWN;
 }
 
-/** Oublie la sonde (un serveur, ou toutes). */
-export function invalidate(baseUrl = ""): void {
-  if (!baseUrl) {
-    cache.clear();
-    prevenus.clear();
-    return;
-  }
-  cache.delete(baseServeur(baseUrl));
+/** Forgets the probe of every server. */
+export function invalidate(): void {
+  cache.clear();
+  prevenus.clear();
 }

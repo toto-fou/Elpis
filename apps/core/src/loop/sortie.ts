@@ -120,12 +120,42 @@ async function elagageFinDeTour(ctx: RunContext, rec: RunRecord, workingMessages
   }
 }
 
-function usageCumule(rec: RunRecord): Dict {
+export function usageCumule(rec: RunRecord) {
   return {
     cache_read_input_tokens: rec.cumulCacheRead,
     cache_creation_input_tokens: rec.cumulCacheCreation,
     tool_input_tokens: rec.cumulToolIn,
   };
+}
+
+/** One usage row for a run that reached an exit (the input of a cut request is not counted), then its totals published. */
+function recordExit(
+  ctx: RunContext,
+  rec: RunRecord,
+  o: { thinkingTokens: number; iterations: number; status: string; errorKind?: string },
+): void {
+  recordTurnUsage({
+    ...o,
+    model: modeleDe(ctx),
+    path: "tools",
+    inputTokens: rec.cumulIn,
+    outputTokens: rec.cumulOut,
+    submittedTokens: rec.cumulIn,
+    usage: usageCumule(rec),
+    cacheReportedCalls: rec.cumulCacheReported,
+    cacheHitCalls: rec.cumulCacheHits,
+    durationMs: Math.trunc((Date.now() / 1000 - ctx.c.startTime) * 1000),
+  });
+  rec.usageRecorded = true;
+  rec.publierUsage();
+}
+
+/** Tool rounds of the run kept with the metrics of its answer. */
+function joinToolHistory(rec: RunRecord, metrics: Dict): void {
+  const history = rec.deltaSnapshot();
+  if (!history.length) return;
+  metrics["tool_history"] = history;
+  metrics["tool_history_delta"] = true;
 }
 
 function mesurerRaisonnement(ctx: RunContext, rec: RunRecord, texte: string): Promise<[number, boolean]> {
@@ -243,13 +273,7 @@ export async function finishOk(
   const [thinkTok, thinkEst] = await mesurerRaisonnement(ctx, rec, allThinkingText);
   const metrics = calculateMetrics(
     {
-      usage: {
-        prompt_tokens: rec.cumulIn,
-        completion_tokens: rec.cumulOut,
-        cache_read_input_tokens: rec.cumulCacheRead,
-        cache_creation_input_tokens: rec.cumulCacheCreation,
-        tool_input_tokens: rec.cumulToolIn,
-      },
+      usage: { prompt_tokens: rec.cumulIn, completion_tokens: rec.cumulOut, ...usageCumule(rec) },
       timings: rec.lastTimings,
       model: modeleDe(ctx),
       thinking: allThinkingText,
@@ -273,46 +297,19 @@ export async function finishOk(
   if (reasoningKept && (finalClean || "").trim()) metrics["final_reasoning"] = reasoningKept;
 
   const modeleReel = modeleDe(ctx);
-  recordTurnUsage({
-    model: modeleReel,
-    path: "tools",
-    inputTokens: rec.cumulIn,
-    outputTokens: rec.cumulOut,
-    submittedTokens: rec.cumulIn,
-    thinkingTokens: thinkTok,
-    usage: usageCumule(rec),
-    cacheReportedCalls: rec.cumulCacheReported,
-    cacheHitCalls: rec.cumulCacheHits,
-    durationMs: Math.trunc((Date.now() / 1000 - startTime) * 1000),
-    iterations: o.effectiveIter,
-    status: "ok",
-  });
-  rec.usageNote({ effectiveIter: o.effectiveIter, model: modeleDe(ctx), recorded: true });
+  recordExit(ctx, rec, { thinkingTokens: thinkTok, iterations: o.effectiveIter, status: "ok" });
   const debit = Number(metrics["write_tps"] ?? 0);
   if (debit > 0) logMetric("write_tps", debit, { model: modeleReel });
   logMetric("llm_latency", Date.now() / 1000 - startTime, { model: modeleReel });
   logMetric("llm_tool_iterations", o.effectiveIter, { model: modeleReel });
   effacerCapture(ctx);
-  const historique = rec.deltaSnapshot();
-  if (historique.length) {
-    metrics["tool_history"] = historique;
-    metrics["tool_history_delta"] = true;
-  }
+  joinToolHistory(rec, metrics);
   await elagageFinDeTour(ctx, rec, workingMessages);
   return [finalClean, rec.events, metrics];
 }
 
-interface CausesArret {
-  effectiveIter: number;
-  hardIter: number;
-  wallclockStop: boolean;
-  /** Conclusion demandée par le parent d'un enfant en fond (`task_send` wrap_up). */
-  wrapUpStop: boolean;
-  ctxSaturatedStop: boolean;
-  genCapStop: boolean;
-  cycleHardStopped: boolean;
-  emptyChoicesStop: boolean;
-}
+/** What stops a run before its budgets are spent; `wrap_up`: the parent of a background child asked it to conclude (`task_send`). */
+export type StopCause = "wrap_up" | "wallclock" | "ctx_saturated" | "gen_cap" | "cycle" | "empty_choices";
 
 /** Sortie sans réponse finale : cause réelle, `tool_limit`, tour de synthèse sans outils, filets de message, métriques et usage. */
 export async function finishOnLimit(
@@ -321,26 +318,12 @@ export async function finishOnLimit(
   resume: ResumeState,
   deps: LoopDeps,
   workingMessages: Dict[],
-  a: CausesArret,
+  a: { effectiveIter: number; hardIter: number; stop: StopCause | null },
 ): Promise<SortieRun> {
-  const { onEvent, model, username, chatId, samplingOverride, toolsPayload, startTime, signal } = ctx.c;
+  const { onEvent, model, username, chatId, samplingOverride, toolsPayload, signal } = ctx.c;
   const budget = ctx.c.effectiveIterBudget;
   const capDur = ctx.c.hardIterCap;
-  const cause = a.wrapUpStop
-    ? "wrap_up"
-    : a.wallclockStop
-      ? "wallclock"
-      : a.ctxSaturatedStop
-        ? "ctx_saturated"
-        : a.genCapStop
-          ? "gen_cap"
-          : a.cycleHardStopped
-            ? "cycle"
-            : a.emptyChoicesStop
-              ? "empty_choices"
-              : a.effectiveIter >= budget
-                ? "steps"
-                : "hard";
+  const cause = a.stop ?? (a.effectiveIter >= budget ? "steps" : "hard");
   const genre = cause === "hard" ? "hard" : "effective";
   if (cause === "steps")
     log.warn(
@@ -367,7 +350,7 @@ export async function finishOnLimit(
     hard_iterations_max: capDur,
     max_iterations: ctx.c.maxIter,
     tool_calls_done: appelsFaits,
-    reason: a.emptyChoicesStop ? "empty_choices" : "max_iter_reached",
+    reason: cause === "empty_choices" ? "empty_choices" : "max_iter_reached",
     limit_kind: genre,
     stop_reason: cause,
   });
@@ -380,17 +363,16 @@ export async function finishOnLimit(
   /** Synthèse coupée (délai dur, annulation) : son usage tel que le flux l'a vu rapporté par le moteur. */
   const coupee: { flux: FluxCoupe | null; envoyee: boolean } = { flux: null, envoyee: false };
   if (
-    !a.cycleHardStopped &&
-    (appelsFaits > 0 || a.wallclockStop || a.wrapUpStop) &&
+    cause !== "cycle" &&
+    (appelsFaits > 0 || cause === "wallclock" || cause === "wrap_up") &&
     !(ctx.c.isCancelled && ctx.c.isCancelled())
   ) {
     try {
-      const outilsTok = rec.toolsTokCounted ? Math.trunc(rec.toolsTokCounted[0]) : 0;
       const msgs = await fitContext([...workingMessages, { role: "user", content: consigne }], {
         ctxSize: rec.ctxSize,
         modelId: modeleDe(ctx) || null,
         thinkingMode: false,
-        toolsFixedTokens: outilsTok,
+        toolsFixedTokens: rec.toolsTokCounted ?? 0,
         statsOut: {},
         dropFloor: rec.budgetDropFloor,
         pruneKeys: rec.runPruneKeys,
@@ -455,12 +437,12 @@ export async function finishOnLimit(
   if (partiel) partiel = stripToolCallMarkup(partiel);
   const vide = (): boolean => !(partiel || "").trim();
   const resumeLabel = { resume: t("chat:message.body.resume") };
-  if (a.cycleHardStopped && vide()) partiel = t("server:turn.reply.action_loop");
-  if (a.ctxSaturatedStop && vide()) partiel = t("server:turn.reply.context_full");
-  if (a.genCapStop && vide()) partiel = t("server:turn.reply.generation_cap", resumeLabel);
-  if (a.emptyChoicesStop && vide())
+  if (cause === "cycle" && vide()) partiel = t("server:turn.reply.action_loop");
+  if (cause === "ctx_saturated" && vide()) partiel = t("server:turn.reply.context_full");
+  if (cause === "gen_cap" && vide()) partiel = t("server:turn.reply.generation_cap", resumeLabel);
+  if (cause === "empty_choices" && vide())
     partiel = t("server:turn.reply.engine_empty", { continue: t("chat:message.body.continue") });
-  if (a.wrapUpStop && vide())
+  if (cause === "wrap_up" && vide())
     partiel =
       "My parent asked me to wrap up before I could write my report." +
       (appelsFaits ? ` ${appelsFaits} tool call(s) succeeded.` : "") +
@@ -469,11 +451,12 @@ export async function finishOnLimit(
     const rounds = { attempts: a.hardIter, turns: a.effectiveIter, max: ctx.c.maxIter };
     partiel = t("server:turn.reply.limit", {
       ...resumeLabel,
-      reached: a.wallclockStop
-        ? t("server:turn.reply.limit_time")
-        : genre === "hard"
-          ? t("server:turn.reply.limit_failures", rounds)
-          : t("server:turn.reply.limit_rounds", rounds),
+      reached:
+        cause === "wallclock"
+          ? t("server:turn.reply.limit_time")
+          : genre === "hard"
+            ? t("server:turn.reply.limit_failures", rounds)
+            : t("server:turn.reply.limit_rounds", rounds),
       calls: appelsFaits ? t("server:turn.reply.limit_calls", { count: appelsFaits }) : "",
       advice: genre === "hard" ? "." : t("server:turn.reply.limit_advice"),
     });
@@ -502,39 +485,25 @@ export async function finishOnLimit(
   metrics["response_tokens"] = Math.max(0, rec.cumulOut - thinkTok);
   metrics["thinking_tokens_estimated"] = thinkEst;
   if (rec.allThinking.length) metrics["thinking"] = pensees;
-  if (a.ctxSaturatedStop) metrics["context_saturated"] = true;
-  if (a.genCapStop) metrics["gen_cap_stop"] = true;
+  if (cause === "ctx_saturated") metrics["context_saturated"] = true;
+  if (cause === "gen_cap") metrics["gen_cap_stop"] = true;
   if (synthese && syntheseCoupee) {
     metrics["truncated"] = true;
     metrics["max_steps_wrapup_truncated"] = true;
   }
-  if (a.emptyChoicesStop) {
+  if (cause === "empty_choices") {
     metrics["empty_choices_stop"] = true;
     metrics["truncated"] = true;
   }
-  const historique = rec.deltaSnapshot();
-  if (historique.length) {
-    metrics["tool_history"] = historique;
-    metrics["tool_history_delta"] = true;
-  }
+  joinToolHistory(rec, metrics);
   await elagageFinDeTour(ctx, rec, workingMessages);
   effacerCapture(ctx);
-  recordTurnUsage({
-    model: modeleDe(ctx),
-    path: "tools",
-    inputTokens: rec.cumulIn,
-    outputTokens: rec.cumulOut,
-    submittedTokens: rec.cumulIn,
+  recordExit(ctx, rec, {
     thinkingTokens: thinkTok,
-    usage: usageCumule(rec),
-    cacheReportedCalls: rec.cumulCacheReported,
-    cacheHitCalls: rec.cumulCacheHits,
-    durationMs: Math.trunc((Date.now() / 1000 - startTime) * 1000),
     iterations: a.effectiveIter,
     status: "tool_limit",
     errorKind: genre,
   });
-  rec.usageNote({ effectiveIter: a.effectiveIter, model: modeleDe(ctx), recorded: true });
   return [partiel, rec.events, metrics];
 }
 
@@ -553,7 +522,7 @@ export async function finishOnError(
     hardIter: number;
   },
 ): Promise<SortieRun> {
-  const { onEvent, startTime } = ctx.c;
+  const { onEvent } = ctx.c;
   const budget = ctx.c.effectiveIterBudget;
   const e = o.error;
   const texte = e instanceof LLMFailure ? e.message : llmErrorUserMessage(e);
@@ -589,11 +558,7 @@ export async function finishOnError(
     thinking: [...rec.allThinking, o.thinkingParts.join("")].filter((p) => p).join("\n\n"),
     truncated: Boolean(partiel),
   };
-  const historique = rec.deltaSnapshot();
-  if (historique.length) {
-    metrics["tool_history"] = historique;
-    metrics["tool_history_delta"] = true;
-  }
+  joinToolHistory(rec, metrics);
   if (rec.pruneKeysNew.length) await emit(onEvent, { type: "prune_state", keys: [...rec.pruneKeysNew] });
   effacerCapture(ctx);
   let thinkTok = 0;
@@ -603,21 +568,11 @@ export async function finishOnError(
     if (estErreurAnnulation(err) || ctx.c.signal?.aborted) throw err;
     log.debug(`measure_thinking_on_error: ${String(err)}`);
   }
-  recordTurnUsage({
-    model: modeleDe(ctx),
-    path: "tools",
-    inputTokens: rec.cumulIn,
-    outputTokens: rec.cumulOut,
-    submittedTokens: rec.cumulIn,
+  recordExit(ctx, rec, {
     thinkingTokens: thinkTok,
-    usage: usageCumule(rec),
-    cacheReportedCalls: rec.cumulCacheReported,
-    cacheHitCalls: rec.cumulCacheHits,
-    durationMs: Math.trunc((Date.now() / 1000 - startTime) * 1000),
     iterations: o.effectiveIter,
     status: "aborted",
     errorKind: o.errKind ?? "",
   });
-  rec.usageNote({ effectiveIter: o.effectiveIter, model: modeleDe(ctx), recorded: true });
   return [partiel, rec.events, metrics];
 }

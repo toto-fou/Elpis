@@ -13,11 +13,9 @@ const log = journal("llama_caps");
 
 /** Detected capabilities (module dict, mutated in place). */
 export const LLAMA_CAPABILITIES: Dict = {
-  probed: false,
   slots_endpoint: false,
   total_slots: null,
   loaded_model: null,
-  probe_error: null,
 };
 
 function texte(e: unknown): string {
@@ -71,16 +69,17 @@ async function essayerSlots(
 /** Sonde le serveur intégré : rôle, `total_slots`, modèle chargé, `/slots` ; jamais d'exception ; hors llama.cpp, rien à sonder. */
 export async function detectLlamaCapabilities(timeoutS = 3.0): Promise<Dict> {
   const caps: Dict = {
-    probed: true,
     slots_endpoint: false,
     total_slots: null,
     loaded_model: null,
     role: null,
     max_instances: null,
-    probe_error: null,
   };
   const moteur = builtinEngine();
-  if (!moteur.profil.capacites.props) return poserCapacites({ ...caps, engine: moteur.profil.type }, false);
+  if (!moteur.profil.capacites.props) {
+    Object.assign(LLAMA_CAPABILITIES, caps);
+    return caps;
+  }
   let baseUrl = moteur.baseRoot;
   if (!baseUrl) baseUrl = `http://${config.LLAMA_IP}:${config.LLAMA_PORT}`;
   const auth = moteur.headerDict();
@@ -90,22 +89,19 @@ export async function detectLlamaCapabilities(timeoutS = 3.0): Promise<Dict> {
     client = new ClientHttp({ delais: delais(timeoutS) });
     try {
       const r = await client.get(`${baseUrl}/props`, { headers });
-      if (r.statusCode === 200) {
-        const props = parseLlamaProps(r.json());
-        if (props === null) caps["probe_error"] = "/props: the reply is not a JSON object";
-        else {
-          caps["total_slots"] = props.total_slots ?? null;
-          caps["role"] = props.role ?? "single-model";
-          caps["max_instances"] = props.max_instances ?? null;
-          caps["loaded_model"] =
-            props.model_alias ??
-            props.model ??
-            props.default_generation_settings?.model ??
-            (props.model_path === undefined ? null : nomSansExtension(props.model_path));
-        }
+      const props = r.statusCode === 200 ? parseLlamaProps(r.json()) : null;
+      if (props !== null) {
+        caps["total_slots"] = props.total_slots ?? null;
+        caps["role"] = props.role ?? "single-model";
+        caps["max_instances"] = props.max_instances ?? null;
+        caps["loaded_model"] =
+          props.model_alias ??
+          props.model ??
+          props.default_generation_settings?.model ??
+          (props.model_path === undefined ? null : nomSansExtension(props.model_path));
       }
     } catch (e) {
-      caps["probe_error"] = `/props: ${texte(e)}`;
+      log.debug(`/props unreadable: ${texte(e)}`);
     }
     if (caps["role"] === "router") {
       const charge = await loadedModel(client, baseUrl, headers);
@@ -116,29 +112,19 @@ export async function detectLlamaCapabilities(timeoutS = 3.0): Promise<Dict> {
           `${baseUrl}/slots?model=${encodeURIComponent(charge)}&autoload=false`,
           headers,
         );
-      } else caps["slots_pending"] = true;
+      }
     } else caps["slots_endpoint"] = await essayerSlots(client, `${baseUrl}/slots`, headers);
-    if (!caps["slots_endpoint"] && !caps["probe_error"] && !caps["slots_pending"])
-      caps["probe_error"] =
-        "/slots not reachable: in router mode, check that the default model can be loaded and that " +
-        "llama-server was not started with --no-slots.";
   } catch (e) {
-    caps["probe_error"] = `connection: ${texte(e)}`;
+    log.debug(`probe client not created: ${texte(e)}`);
   } finally {
     await client?.aclose();
   }
-  return poserCapacites(caps, true);
-}
-
-function poserCapacites(caps: Dict, journaliser: boolean): Dict {
-  for (const cle of Object.keys(LLAMA_CAPABILITIES)) Reflect.deleteProperty(LLAMA_CAPABILITIES, cle);
   Object.assign(LLAMA_CAPABILITIES, caps);
-  if (journaliser)
-    log.info(
-      `probe done — role=${String(caps["role"])} slots=${String(caps["slots_endpoint"])} ` +
-        `total_slots=${String(caps["total_slots"])} max_instances=${String(caps["max_instances"])}`,
-    );
-  return { ...caps };
+  log.info(
+    `probe done — role=${String(caps["role"])} slots=${String(caps["slots_endpoint"])} ` +
+      `total_slots=${String(caps["total_slots"])} max_instances=${String(caps["max_instances"])}`,
+  );
+  return caps;
 }
 
 /** Copie des capacités détectées (défauts tant que la détection n'a pas eu lieu). */

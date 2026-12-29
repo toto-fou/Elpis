@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/prompts/system.ts — single system message (base, runtime header, read-only, memory, skills) and capability fragments by active tools; port of llm_core/_system_prompts.py. */
+/** apps/core/src/prompts/system.ts — single system message (base, runtime header, read-only, memory, skills) and capability fragments by active tools. */
 import { readdir, stat } from "node:fs/promises";
 import path from "node:path";
 
@@ -193,8 +193,6 @@ export async function buildSkillsBlock(
 
 export interface SystemInputs {
   customSys: string | null;
-  /** Ignored (no "Tool Protocols" block), kept for the callers. */
-  activeMcpServers?: unknown;
   userId?: number | null;
   pinnedSkills?: readonly unknown[] | null;
   memoryBlock?: string | null;

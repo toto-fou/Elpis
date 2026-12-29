@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/turn/evenements.ts — pompe NDJSON du tour : file bornée du worker, drain coalescé avec ping, filtre après un Stop, suivi réel du chargement d'un modèle, arrêt de la session du moteur (chatbot_app/turn/events.py). */
+/** apps/core/src/turn/evenements.ts — NDJSON pump of a turn: bounded queue of the worker, coalesced drain with a ping, filter after a Stop, real tracking of a model's loading, stop of the engine's session. */
 import { isDeepStrictEqual } from "node:util";
 
 import { fixedText, estDict } from "@elpis/common";
@@ -35,9 +35,9 @@ export async function cancelEngineStream(uid: number, chatId: string): Promise<v
       log.debug(`[chat.cancel_engine.resolve] ${String(e).slice(0, 120)}`);
     }
     if (!engine.profil.capacites.fluxReprenable) return;
-    const caps = engine.isBuiltin ? cachedCaps() : cachedCaps("", { engine });
+    const caps = engine.isBuiltin ? cachedCaps() : cachedCaps({ engine });
     if (caps.known && !caps.resumableStream) return;
-    const conv = conversationId(uid, chatId);
+    const conv = conversationId(chatId);
     if (!conv) return;
     const auth = engine.headerDict();
     await cancelStream(
@@ -231,7 +231,7 @@ export function startLoadWatch(
         if (pct !== null) ev["progress_pct"] = Number(fixedText(pct, 1));
         await onEvent({ type: "queue_status", ...ev });
       };
-      await watchLoad(model, "", surPas, { timeoutS: 600.0, signal: arret.signal });
+      await watchLoad(model, surPas, { timeoutS: 600.0, signal: arret.signal });
       if (!arret.signal.aborted) await onEvent({ type: "queue_cleared" });
     } catch (e) {
       log.debug(`[queue_status] load tracking abandoned: ${String(e).slice(0, 150)}`);

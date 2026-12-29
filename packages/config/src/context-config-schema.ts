@@ -9,16 +9,12 @@ import {
   flag,
   int,
   isPlainObject,
-  isUnset,
   offUnlessReadable,
   parseJsonFile,
   section,
   table,
-  tableRole,
   TEXT_FORM,
   textAsWritten,
-  UNREADABLE,
-  UNREADABLE_FORM,
 } from "./config-file-schema";
 import type { ConfigFallback } from "./config-file-schema";
 import { CHARS_PER_TOKEN } from "./contexte";
@@ -91,37 +87,6 @@ const ERROR_LABEL = z.object(
   { error: "expected an object" },
 );
 
-/** An unreadable gate keeps gated what it would gate: the map, every category; a rule that is not text, its category (both traced). */
-function gateForms(v: unknown, ctx: z.RefinementCtx): unknown {
-  if (v === undefined || v === UNREADABLE || isUnset(v)) return v;
-  if (!isPlainObject(v)) {
-    ctx.addIssue({
-      code: "custom",
-      message: "expected an object; every category stays gated",
-      input: v,
-      params: { replacement: UNREADABLE },
-    });
-    return v;
-  }
-  for (const [category, rule] of Object.entries(v)) {
-    const comment = category.startsWith("_") && !isPlainObject(rule);
-    if (comment || isUnset(rule) || typeof rule === "string" || rule === UNREADABLE) continue;
-    ctx.addIssue({
-      code: "custom",
-      message: "expected text; the category stays gated",
-      input: rule,
-      path: [category],
-      params: { replacement: UNREADABLE },
-    });
-  }
-  return v;
-}
-
-const GATES = z.preprocess(
-  gateForms,
-  tableRole(z.union([UNREADABLE_FORM, table(z.union([TEXT_FORM, UNREADABLE_FORM]), { commentKeys: true })])),
-);
-
 const contextConfigSchema = z.object({
   budgets: section({
     tokens_per_char: decimal(1 / CHARS_PER_TOKEN),
@@ -147,7 +112,8 @@ const contextConfigSchema = z.object({
   skills: section({ header: TEXT_NODE }),
   assembly: section({ separator: TEXT_NODE }),
   tools: table(TOOL_ENTRY, { commentKeys: true }),
-  tool_gating: section({ enabled: flag(false), gated: GATES }),
+  /** Without effect: `gated` is only listed in the warning written at start. */
+  tool_gating: section({ enabled: flag(false), gated: table(z.unknown(), { commentKeys: true }) }),
   errors: table(ERROR_LABEL, { commentKeys: true }),
 });
 

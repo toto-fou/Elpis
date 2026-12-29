@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/turn/suivi-run.ts — rejeu puis suite en direct du journal d'un run, pour se rattacher à un tour en cours (`/api/chat/{id}/run/events` de routes/chat_control.py). */
+/** apps/core/src/turn/suivi-run.ts — replay then live follow-up of a run's journal, to attach to a turn in progress (`/api/chat/{id}/run/events`). */
 import { statSync } from "node:fs";
 import { performance } from "node:perf_hooks";
 
@@ -35,21 +35,10 @@ export function reglerSuiviPourTests(r: Partial<ReglagesSuivi> | null): void {
   reglages = r === null ? { ...DEFAUTS } : { ...reglages, ...r };
 }
 
-interface SuiviRun {
-  readonly uid: number;
-  readonly chatId: string;
-  readonly runId: string;
-  readonly chemin: string;
-  readonly fromSeq: number;
-}
+type SuiviRun = Readonly<ReturnType<typeof preparerSuivi>>;
 
 /** Run demandé (paramètre `run_id`, sinon le courant) et premier numéro à rendre ; 404 `run_not_found` s'il n'est pas le run courant du chat. */
-export function preparerSuivi(
-  uid: number,
-  chatId: string,
-  runIdDemande: string | null,
-  from: string | null,
-): SuiviRun {
+export function preparerSuivi(uid: number, chatId: string, runIdDemande: string | null, from: string | null) {
   const cur = currentRun(uid, chatId);
   const runId = (runIdDemande ?? "").trim() || cur?.run_id;
   if (cur === null || !runId || cur.run_id !== runId) throw new HttpError(404, "run_not_found");
@@ -124,6 +113,7 @@ export async function* evenementsDuRun(s: SuiviRun, options: OptionsSuivi): Asyn
     if (signal.aborted) return;
     if (items.length) {
       lostSince = null;
+      await reglages.dormir(0, signal);
       continue;
     }
     if (!replayDone) {

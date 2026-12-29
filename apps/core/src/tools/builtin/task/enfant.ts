@@ -5,7 +5,6 @@ import type { SessionNavigateur, SousAgent } from "@elpis/security";
 import type { Dict } from "@elpis/common";
 
 import type { SurEvenement } from "../../../loop/evenements";
-import type { Priorite } from "../../../llm/scheduler";
 import type { AvertissementBudget, Bilan, Statut } from "./bilan";
 import { SuiviOutils } from "./bilan";
 import type { CompteTache } from "./controles";
@@ -14,21 +13,26 @@ import type { AgentSpec } from "./roster";
 import type { TourTaches } from "./tour";
 import type { TaskArguments } from "./task-arguments-schema";
 
-/** Ce que l'appel fixe avant le départ de l'enfant (aucun effet encore). */
-export interface Cadre {
-  readonly t: TourTaches;
+/** Ce que l'appel demande, lu sans rien valider encore ; `agentType` devient celui de l'agent repris. */
+export interface Demande {
   /** Entrée dans `task` en temps monotone (échéances) et en temps mural (origine de `queued_s`). */
   readonly debutMs: number;
   readonly debutS: number;
   readonly callId: string | null;
-  readonly agentType: string;
+  agentType: string;
   readonly prompt: string;
   readonly taskId: string;
   readonly description: string;
   /** Lancé en fond : rend son `task_id` tout de suite et vit hors du tour (ni son Stop ni son flux). */
   readonly fond: boolean;
+  readonly delaiMaxS: number;
   /** A background child goes after the account's interactive calls, like a routine. */
-  readonly prioriteRun: Priorite;
+  readonly prioriteRun: TourTaches["priority"];
+}
+
+/** Ce que l'appel fixe avant le départ de l'enfant (aucun effet encore). */
+export interface Cadre extends Readonly<Demande> {
+  readonly t: TourTaches;
   readonly resumed: Dict | null;
   readonly s: AgentSpec;
   readonly lus: TaskArguments;
@@ -67,20 +71,13 @@ interface PointsReprise {
 }
 
 /** Un enfant lancé : son cadre, ses messages et outils, ce que ses événements ont appris, son issue. */
-export interface RunEnfant extends Cadre {
-  readonly childId: string;
+export interface RunEnfant extends Cadre, PreparationEnfant {
   /** Périmètre porté aux outils : l'identifiant de l'enfant désigne sa session de navigateur privée. */
   readonly saRun: SousAgent;
   readonly childChatId: string;
   readonly slotKey: string;
   readonly k: string;
   readonly arret: AbortController;
-  readonly childMcpConfigs: McpConfig[];
-  readonly childAllowed: Set<string> | null;
-  readonly childDeny: Set<string>;
-  readonly childMessages: Dict[];
-  readonly childSampling: Dict;
-  readonly reflexion: boolean;
   /** Événements de l'enfant : au flux du tour ; en fond, à sa progression et au tour qui l'a lancé tant qu'il tourne. */
   relais: SurEvenement;
   pas: number;

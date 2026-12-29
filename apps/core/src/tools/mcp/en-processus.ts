@@ -7,13 +7,7 @@ import {
   ServiceMcpHttp,
   SCOPE_LOCAL_TOOLS,
 } from "@elpis/mcp-tools";
-import type {
-  DefinitionRessource,
-  FamilleAEnregistrer,
-  JetonAcces,
-  OptionsServeur,
-  ToolDefinition,
-} from "@elpis/mcp-tools";
+import type { FamilleAEnregistrer, JetonAcces, OptionsServeur } from "@elpis/mcp-tools";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 
 import { CTX } from "../../context/config-contexte";
@@ -46,16 +40,6 @@ export function serveurEnProcessus(): ServeurOutils | null {
 
 export function serviceEnProcessus(): ServiceMcpHttp | null {
   return service;
-}
-
-/** Famille du compte portée en TS (B3-05 et suivants) : enregistrée sur le serveur du process. */
-export function enregistrerFamilleEnProcessus(
-  famille: string,
-  outils: readonly ToolDefinition[],
-  ressources: readonly DefinitionRessource[] = [],
-): boolean {
-  if (serveur === null) throw new Error("in-process MCP server missing (main composition)");
-  return serveur.enregistrerFamille(famille, outils, ressources);
 }
 
 /** Vague de familles du compte portées en TS : enregistrées ensemble, extinctions de la configuration appliquées une fois ensuite. */

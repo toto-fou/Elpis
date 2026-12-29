@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/executions/chronologie.ts — chronologie d'une exécution (tours LLM, appels d'outils, exécutions filles) et export aux secrets masqués (port de shared_infra/observability/runs_timeline.py). */
+/** apps/core/src/executions/chronologie.ts — timeline of a run (LLM turns, tool calls, child runs) and its export with the secrets masked. */
 import {
   bestEffort,
   estDict,
@@ -74,7 +74,7 @@ export async function enfants(x: Executeur, runId: string, profondeur = 0): Prom
   return rendu;
 }
 
-/** `_argument_principal` : l'argument qui résume l'appel (commande, chemin, requête…), tronqué ; un entier au-delà de 2^53 garde ses chiffres. */
+/** The argument that sums a call up (command, path, query…), truncated; an integer beyond 2^53 keeps its digits. */
 export function argumentPrincipal(argumentsBruts: unknown): string {
   if (argumentsBruts === null || argumentsBruts === undefined) return "";
   const args = bestEffort(
@@ -95,7 +95,7 @@ export function argumentPrincipal(argumentsBruts: unknown): string {
   return safeSlice(stringifyExactInts(args), 0, ARGUMENT_MAX);
 }
 
-/** `_appels_du_message`: `{call_id: {name, argument, result}}` from the `tool_history` of the message that carries `runId`; an entry that does not read is skipped. */
+/** `{call_id: {name, argument, result}}` from the `tool_history` of the message that carries `runId`; an entry that does not read is skipped. */
 async function appelsDuMessage(
   x: Executeur,
   userId: number,

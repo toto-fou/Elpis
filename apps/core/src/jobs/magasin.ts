@@ -9,46 +9,12 @@ import type { Base, Executeur } from "@elpis/db";
 import { ETATS_ACTIFS, ETATS_TERMINAUX, lireCharge, nombre } from "./rendu";
 import type { ChargeEvenement, EtatJob } from "./rendu";
 
-export interface Job {
-  readonly id: string;
-  readonly userId: number;
-  readonly chatId: string;
-  readonly callId: string;
-  readonly label: string;
-  readonly command: string;
-  readonly cwd: string;
-  readonly state: EtatJob;
-  readonly wakeOn: string[];
-  readonly resumeNote: string;
-  readonly wake: boolean;
-  readonly depth: number;
-  readonly turn: Dict;
-  readonly host: string;
-  readonly pid: number | null;
-  readonly exitCode: number | null;
-  readonly signal: string | null;
-  readonly killBy: string;
-  readonly lastSeq: number;
-  readonly lastLine: string;
-  readonly createdAt: number;
-  readonly startedAt: number | null;
-  readonly endedAt: number | null;
-  /** Résultat déjà rendu par `execute_shell` (detach_and_wake) : tout événement du job est livré d'office. */
-  readonly inline: boolean;
-  /** `shell` : commande sur l'hôte d'outils ; `agent` : sous-agent lancé en fond, dans le process du core. */
-  readonly kind: GenreJob;
-  /** Sous-agent : identifiant, type, appel, progression, consommation, issue (`detail_json`). */
-  readonly detail: Dict;
-}
-
-type GenreJob = "shell" | "agent";
+export type Job = Readonly<ReturnType<typeof jobDeLigne>>;
 
 /** Événement non livré joint à son job (ce que le réveilleur et la livraison lisent). */
 export interface EvenementEnAttente {
   readonly id: number;
   readonly jobId: string;
-  readonly chatId: string;
-  readonly seq: number;
   readonly kind: string;
   readonly charge: ChargeEvenement;
   readonly label: string;
@@ -56,7 +22,6 @@ export interface EvenementEnAttente {
   readonly wake: boolean;
   readonly depth: number;
   readonly turn: Dict;
-  readonly createdAt: number;
 }
 
 export interface DemandeJob {
@@ -81,10 +46,10 @@ export type Enregistrement =
 const ACTIFS_SQL = `(${ETATS_ACTIFS.map((e) => `'${e}'`).join(", ")})`;
 const TERMINAUX_SQL = `(${ETATS_TERMINAUX.map((e) => `'${e}'`).join(", ")})`;
 
-function dictJson(v: unknown, defaut: Dict = {}): Dict {
-  if (typeof v !== "string") return defaut;
+function dictJson(v: unknown): Dict {
+  if (typeof v !== "string") return {};
   const d = bestEffort("[jobs] parse stored dict", () => JSON.parse(v) as unknown);
-  return estDict(d) ? d : defaut;
+  return estDict(d) ? d : {};
 }
 
 function listeJson(v: unknown): string[] {
@@ -95,22 +60,19 @@ function listeJson(v: unknown): string[] {
 
 const num = (v: unknown): number | null => (v === null || v === undefined ? null : nombre(v));
 
-function jobDeLigne(r: Dict): Job {
+function jobDeLigne(r: Dict) {
   return {
     id: String(r["id"]),
     userId: Number(r["user_id"]),
     chatId: String(r["chat_id"]),
-    callId: String(r["call_id"] ?? ""),
     label: String(r["label"] ?? ""),
     command: String(r["command"] ?? ""),
-    cwd: String(r["cwd"] ?? ""),
     state: String(r["state"]) as EtatJob,
     wakeOn: listeJson(r["wake_on_json"]),
     resumeNote: String(r["resume_note"] ?? ""),
     wake: Number(r["wake"]) !== 0,
     depth: Number(r["depth"] ?? 0),
     turn: dictJson(r["turn_json"]),
-    host: String(r["host"] ?? ""),
     pid: num(r["pid"]),
     exitCode: num(r["exit_code"]),
     signal: r["exit_signal"] === null || r["exit_signal"] === undefined ? null : String(r["exit_signal"]),
@@ -120,8 +82,11 @@ function jobDeLigne(r: Dict): Job {
     createdAt: Number(r["created_at"]),
     startedAt: num(r["started_at"]),
     endedAt: num(r["ended_at"]),
+    /** Résultat déjà rendu par `execute_shell` (detach_and_wake) : tout événement du job est livré d'office. */
     inline: Number(r["inline_result"] ?? 0) !== 0,
-    kind: r["kind"] === "agent" ? "agent" : "shell",
+    /** `shell` : commande sur l'hôte d'outils ; `agent` : sous-agent lancé en fond, dans le process du core. */
+    kind: r["kind"] === "agent" ? ("agent" as const) : ("shell" as const),
+    /** Sous-agent : identifiant, type, appel, progression, consommation, issue (`detail_json`). */
     detail: dictJson(r["detail_json"]),
   };
 }
@@ -376,8 +341,6 @@ export async function echouerLancementsPerdus(base: Base, avant: number, mainten
 interface Insertion {
   readonly job: Job;
   readonly change: boolean;
-  readonly charge: ChargeEvenement;
-  readonly kind: string;
   readonly livre: boolean;
 }
 
@@ -425,7 +388,7 @@ export async function insererEvenement(
     ],
   );
   const neuf = jobDeLigne((await tx.get("SELECT * FROM shell_jobs WHERE id=?", [job.id]))!);
-  return { job: neuf, change: neuf.state !== job.state, charge, kind, livre: livreA !== null };
+  return { job: neuf, change: neuf.state !== job.state, livre: livreA !== null };
 }
 
 export async function nombreEvenements(x: Executeur, jobId: string): Promise<number> {
@@ -439,7 +402,7 @@ export async function evenementExiste(x: Executeur, jobId: string, seq: number):
 }
 
 const SELECT_ATTENTE =
-  "SELECT e.id, e.job_id, e.chat_id, e.seq, e.kind, e.payload_json, e.created_at, j.label, j.resume_note, j.wake, j.depth, j.turn_json " +
+  "SELECT e.id, e.job_id, e.kind, e.payload_json, j.label, j.resume_note, j.wake, j.depth, j.turn_json " +
   "FROM shell_job_events e JOIN shell_jobs j ON j.id = e.job_id ";
 
 function evenementDeLigne(r: Dict): EvenementEnAttente | null {
@@ -448,8 +411,6 @@ function evenementDeLigne(r: Dict): EvenementEnAttente | null {
   return {
     id: Number(r["id"]),
     jobId: String(r["job_id"]),
-    chatId: String(r["chat_id"]),
-    seq: Number(r["seq"]),
     kind: String(r["kind"]),
     charge: { ...charge, trigger: String(r["kind"]) as ChargeEvenement["trigger"] },
     label: String(r["label"] ?? ""),
@@ -457,7 +418,6 @@ function evenementDeLigne(r: Dict): EvenementEnAttente | null {
     wake: Number(r["wake"]) !== 0,
     depth: Number(r["depth"] ?? 0),
     turn: dictJson(r["turn_json"]),
-    createdAt: Number(r["created_at"]),
   };
 }
 
@@ -470,41 +430,21 @@ export async function enAttente(x: Executeur, uid: number, chatId: string): Prom
   return lignes.map(evenementDeLigne).filter((e): e is EvenementEnAttente => e !== null);
 }
 
-/** Prise atomique des non livrés d'UN job de la conversation (rapport d'un sous-agent en fond rendu par `task_wait` ou `task_status`). */
-export async function prendreDuJob(
-  base: Base,
-  uid: number,
-  chatId: string,
-  jobId: string,
-  marque: string,
-  maintenant: number,
-): Promise<EvenementEnAttente[]> {
-  return base.ecriture(async (tx) => {
-    const r = await tx.run(
-      "UPDATE shell_job_events SET delivered_at=?, delivered_in=? WHERE user_id=? AND chat_id=? AND job_id=? AND delivered_at IS NULL",
-      [maintenant, marque, uid, chatId, jobId],
-    );
-    if (r.changes === 0) return [];
-    const lignes = await tx.all(
-      SELECT_ATTENTE + "WHERE e.user_id=? AND e.job_id=? AND e.delivered_in=? ORDER BY e.id",
-      [uid, jobId, marque],
-    );
-    return lignes.map(evenementDeLigne).filter((e): e is EvenementEnAttente => e !== null);
-  });
-}
-
-/** Prise atomique des non livrés d'une conversation (`UPDATE … WHERE delivered_at IS NULL`, marque unique) : ni perte ni doublon (JB-08). */
+/** Atomic take of the undelivered events of a chat, or of ONE of its jobs (a background sub-agent's report returned by `task_wait` or `task_status`): one `UPDATE … WHERE delivered_at IS NULL` under a unique mark, so nothing is lost or taken twice (JB-08). */
 export async function prendre(
   base: Base,
   uid: number,
   chatId: string,
   marque: string,
   maintenant: number,
+  jobId?: string,
 ): Promise<EvenementEnAttente[]> {
+  const cible = jobId === undefined ? [uid, chatId] : [uid, chatId, jobId];
+  const duJob = jobId === undefined ? "" : "AND job_id=? ";
   return base.ecriture(async (tx) => {
     const r = await tx.run(
-      "UPDATE shell_job_events SET delivered_at=?, delivered_in=? WHERE user_id=? AND chat_id=? AND delivered_at IS NULL",
-      [maintenant, marque, uid, chatId],
+      `UPDATE shell_job_events SET delivered_at=?, delivered_in=? WHERE user_id=? AND chat_id=? ${duJob}AND delivered_at IS NULL`,
+      [maintenant, marque, ...cible],
     );
     if (r.changes === 0) return [];
     const lignes = await tx.all(

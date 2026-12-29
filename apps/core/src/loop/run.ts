@@ -20,13 +20,13 @@ import { resultIsToolFailure } from "./contrat-resultat";
 import type { SurEvenement } from "./evenements";
 import type { McpConfig } from "@elpis/mcp";
 import { neutraliserMarqueursTour } from "@elpis/security";
-import type { SousAgent } from "@elpis/security";
 import type { Dict } from "@elpis/common";
 import type { OutilIntegre } from "../tools/catalogue";
 
 import type { LlamaChatFn } from "../context/compresseur";
-import type { CompactionThreshold } from "../context/porte-compaction";
+import type { SlotAffinity } from "../llm/constantes";
 import type { OptionsFlux } from "./flux-llm";
+import type { OptionsRun } from "./orchestrateur";
 import type { PreparedCall } from "./prepared-call";
 import type { UsageRequete, UsageRun } from "./usage-requete";
 
@@ -167,7 +167,8 @@ export interface LoopDeps {
   llamaChat: LlamaChatFn;
 }
 
-export interface ChampsRun {
+/** Options of a run, their defaults applied, and what its prelude resolved. */
+export interface ChampsRun extends Omit<OptionsRun, "messages"> {
   onEvent: SurEvenement;
   username: string;
   model: string | null;
@@ -176,26 +177,12 @@ export interface ChampsRun {
   samplingOverride: Dict | null;
   thinkingMode: boolean;
   isCancelled: (() => boolean) | null;
-  signal: AbortSignal | undefined;
   compressionEnabled: boolean | null;
   compactionMaxRounds: number | null;
   priority: string;
   liveShell: boolean;
-  /** Captures d'étape du navigateur demandées à l'hôte d'outils (`_meta.web_captures`) ; absent : aucune. */
-  webCaptures?: boolean;
-  /** Périmètre du sous-agent qui fait ce run, `null` pour un tour de premier niveau. */
-  subagent?: SousAgent | null;
   /** Conclusion demandée par le parent (`task_send` wrap_up) : coupe aussi l'appel d'outil en cours de l'enfant. */
   conclure?: AbortSignal | null;
-  wrapupSuffix?: string | null;
-  surTexteSynthese?: ((delta: string) => void) | null;
-  /** Affinité de slot llama.cpp du run (cf. `OptionsRun`). */
-  slotKey?: string | null;
-  slotAvoid?: (() => Iterable<number>) | null;
-  slotPrefere?: (() => number | null) | null;
-  surSlot?: ((slot: number) => void) | null;
-  /** Seuil de compaction du run, tel que reçu ; `null` : celui de l'instance. */
-  compactionThreshold?: CompactionThreshold | null;
   startTime: number;
   modelHasVision: boolean;
   chatKeySuffix: string;
@@ -223,14 +210,9 @@ export class RunContext {
   }
 
   /** Affinité de slot à joindre aux options de chaque appel au moteur du run. */
-  optionsSlot(): Pick<OptionsFlux, "slotKey" | "slotAvoid" | "slotPrefere" | "surSlot"> {
+  optionsSlot(): SlotAffinity {
     const { slotKey, slotAvoid, slotPrefere, surSlot } = this.c;
-    return {
-      ...(slotKey ? { slotKey } : {}),
-      ...(slotAvoid ? { slotAvoid } : {}),
-      ...(slotPrefere ? { slotPrefere } : {}),
-      ...(surSlot ? { surSlot } : {}),
-    };
+    return { slotKey, slotAvoid, slotPrefere, surSlot };
   }
 
   /** One engine call within the account's share, a `low` run after the account's interactive calls; `signal` also ends the wait for the share. */
@@ -245,24 +227,8 @@ export const SENTINELLE = JSON.stringify({
     "interrupted before completion: execution NOT confirmed (the tool may have partly acted); check the state before running it again",
 });
 
-/** Usage of a run as it builds up, read when the run dies before it could be recorded. */
-export interface RunUsageAcc {
-  in?: number;
-  out?: number;
-  cache_read?: number;
-  cache_creation?: number;
-  tool_in?: number;
-  cache_reported?: number;
-  cache_hits?: number;
-  iterations?: number;
-  model?: string | null;
-  inflight_in?: number;
-  recorded?: boolean;
-}
-
 /** Trace d'un run, complétée par chaque phase de la boucle. */
 export class RunRecord {
-  usageAcc: RunUsageAcc | null = null;
   events: Dict[] = [];
   runToolHistory: Dict[] = [];
   /** Liste de travail courante de la boucle (tête assemblée comprise), posée à chaque remplacement : compaction, aplatissement. */
@@ -285,6 +251,11 @@ export class RunRecord {
   cumulCacheHits = 0;
   toolDefsTokens: number | null = null;
   cumulReasoning: number | null = null;
+  /** Input of the request in flight, then model and iterations as of the last answered one: a run that dies is recorded with them. */
+  inflightIn = 0;
+  lastModel: string | null = null;
+  lastIter = 0;
+  usageRecorded = false;
   /** Requêtes coupées (échéance, délai, annulation) : usage rapporté par le moteur, hors des cumuls des requêtes abouties. */
   coupees: UsageRequete = { entree: 0, sortie: 0, cache: 0 };
   /** Reçoit l'usage cumulé après chaque requête (`OptionsRun.surUsage`). */
@@ -294,7 +265,7 @@ export class RunRecord {
   deltaPendingIter: number | null = null;
   ctxSize = 0;
   gaugeCtxTotal = 0;
-  toolsTokCounted: [number, boolean] | null = null;
+  toolsTokCounted: number | null = null;
   budgetDropFloor = 0;
   runPruneKeys = new Set<string>();
   pruneKeysNew: string[] = [];
@@ -314,7 +285,7 @@ export class RunRecord {
   ): void {
     try {
       if (this.toolDefsTokens === null) {
-        if (this.toolsTokCounted) this.toolDefsTokens = Math.trunc(this.toolsTokCounted[0]);
+        if (this.toolsTokCounted !== null) this.toolDefsTokens = this.toolsTokCounted;
         else if (toolsPayload && toolsPayload.length)
           this.toolDefsTokens = estTokensText(JSON.stringify(toolsPayload));
         else this.toolDefsTokens = 0;
@@ -334,21 +305,10 @@ export class RunRecord {
     if (usage.cacheRead > 0) this.cumulCacheHits += 1;
   }
 
-  usageNote(o: { effectiveIter: number; model: string | null | undefined; recorded?: boolean }): void {
-    if (this.usageAcc === null) return;
-    Object.assign(this.usageAcc, {
-      in: this.cumulIn,
-      out: this.cumulOut,
-      cache_read: this.cumulCacheRead,
-      cache_creation: this.cumulCacheCreation,
-      tool_in: this.cumulToolIn,
-      cache_reported: this.cumulCacheReported,
-      cache_hits: this.cumulCacheHits,
-      iterations: o.effectiveIter,
-      model: o.model,
-      inflight_in: 0,
-    });
-    if (o.recorded) this.usageAcc.recorded = true;
+  usageNote(o: { effectiveIter: number; model: string | null }): void {
+    this.lastIter = o.effectiveIter;
+    this.lastModel = o.model;
+    this.inflightIn = 0;
     this.publierUsage();
   }
 

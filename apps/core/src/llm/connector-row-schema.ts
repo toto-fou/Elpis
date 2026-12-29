@@ -61,10 +61,6 @@ function limit(name: string): z.ZodType<number | null> {
     .default(null);
 }
 
-const limitsSchema = z.object({
-  context_window: limit("context_window"),
-});
-
 const connectorRowSchema = z.object({
   id: identifier,
   owner_user_id: column("owner_user_id", identifier, null),
@@ -80,16 +76,11 @@ const connectorRowSchema = z.object({
   created_at: column("created_at", instant, null),
   updated_at: column("updated_at", instant, null),
   last_used: column("last_used", instant, null),
-  ...limitsSchema.shape,
+  context_window: limit("context_window"),
 });
 
 /** A connector row: the public columns in the order of the views, then the capacity limits. */
 type ConnectorRow = z.output<typeof connectorRowSchema>;
-
-/** The capacity limits of a row. */
-export function readLimits(row: Dict): z.output<typeof limitsSchema> {
-  return limitsSchema.parse(row);
-}
 
 /** The columns of a row; `null` (traced) for a row whose id does not read, which no writer makes: the id is the primary key. */
 export function readConnectorRow(row: Dict): ConnectorRow | null {

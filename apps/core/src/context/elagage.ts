@@ -75,8 +75,7 @@ export function truncateHeadTail(content: string, limit: number, reason = "tool 
   return `${head}\n…[${omitted} chars omitted — ${reason}]…\n${tail}`;
 }
 
-/** Fixed marker: still recognised (histories, vectors), no longer emitted. */
-export const PRUNE_CLEARED_MARKER = "[Old tool output cleared — use session_search to retrieve it]";
+/** Start and end of the marker left in stored histories. */
 const MARQUEUR_TETE = "[Old tool output cleared";
 const MARQUEUR_QUEUE = "use session_search to retrieve it]";
 /** A loaded procedure stays readable until compaction; script outputs and file reads are pruned like any tool output. */
@@ -961,7 +960,6 @@ interface OptionsFit {
   modelId: string | null | undefined;
   thinkingMode: boolean;
   toolsFixedTokens: number;
-  visionKeep?: number;
   realCtxTokens?: number | null;
   realCtxMsgCount?: number | null;
   statsOut?: FitStats | null;
@@ -974,7 +972,7 @@ interface OptionsFit {
 export async function fitContext(workingMessages: unknown[], options: OptionsFit): Promise<unknown[]> {
   const { ctxSize, statsOut } = options;
   let out = applyPruneMarks(workingMessages, options.pruneKeys);
-  out = pruneOldVisionFrames(out, options.visionKeep ?? VISION_KEEP, options.visionKeep ?? visionLimit());
+  out = pruneOldVisionFrames(out, VISION_KEEP, visionLimit());
   if (statsOut) {
     statsOut["fastpath"] = false;
     statsOut["dropped"] = 0;

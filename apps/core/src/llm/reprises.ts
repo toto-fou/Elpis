@@ -18,7 +18,6 @@ import {
   PoolTimeout,
   ReadTimeout,
   ReponseHttp,
-  WriteTimeout,
   ResponseNotRead,
 } from "./client-http";
 import { dormir, engineUrlHeaders, monotonic } from "./llama-http";
@@ -203,7 +202,7 @@ export function llmErrorKind(e: unknown): string {
     return KIND_UNKNOWN;
   }
   if (e instanceof ConnectError || e instanceof ConnectTimeout) return KIND_UNREACHABLE;
-  if (e instanceof ReadTimeout || e instanceof PoolTimeout || e instanceof WriteTimeout) return KIND_TIMEOUT;
+  if (e instanceof ReadTimeout || e instanceof PoolTimeout) return KIND_TIMEOUT;
   return KIND_UNKNOWN;
 }
 

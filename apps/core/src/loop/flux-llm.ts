@@ -19,7 +19,7 @@ import { measuredRequestTokens } from "../llm/tokens";
 import { currentTarget } from "../llm/cible";
 import type { LlmTarget } from "../llm/cible";
 import { delais, HTTPStatusError, streamTimeoutForCtx } from "../llm/client-http";
-import type { ClientHttp, Delais, ReponseFlux } from "../llm/client-http";
+import type { ClientHttp, Delais, ReponseHttp } from "../llm/client-http";
 import { anthropicChatWithToolsStream } from "../llm/providers/anthropic";
 import { engineCaps } from "../llm/providers/llama-capacites";
 import {
@@ -41,6 +41,7 @@ import {
 } from "../llm/providers/llamacpp";
 import * as oai from "../llm/providers/openai-compat";
 import { bornerLongueurALaFenetre } from "../llm/constantes";
+import type { SlotRequest } from "../llm/constantes";
 import { getModelContextSize } from "../llm/modeles";
 import { currentEngine } from "../llm/moteurs";
 import {
@@ -73,16 +74,17 @@ import {
 import { ThinkTagSplitter } from "./balises-flux";
 import { coalesceSystemMessages, extractThinking, http4xx } from "./chat-commun";
 import { captureLlmExchange } from "./journal-llm";
+import type { EchangeLlm } from "./journal-llm";
 import { controleRaisonnement } from "./ports";
 import { buildContentResumeTail, buildResumeTail } from "./reprise-raisonnement";
 import type { FluxCoupe } from "./usage-requete";
 
 const log = journal("boucle.flux-llm");
 
-export type SurTexte = ((t: string) => void | Promise<void>) | null | undefined;
+type SurTexte = ((t: string) => void | Promise<void>) | null | undefined;
 type SurDelta = ((index: unknown, nom: string, args: string) => void | Promise<void>) | null | undefined;
 
-export interface OptionsFlux {
+export interface OptionsFlux extends SlotRequest {
   modelOverride?: string | null;
   userId?: string | null;
   onThinkingToken?: SurTexte;
@@ -104,26 +106,15 @@ export interface OptionsFlux {
   toolChoice?: string;
   /** Profil d'échantillonnage (`chat` pour les appels uniques sans outils, sinon `tools`/`thinking`). */
   samplingTask?: string;
-  slotAvoidOwn?: boolean;
-  /** Affinité de slot llama.cpp : clé hachée (défaut : le chatId), slots à éviter, slot préféré (le dernier de l'appelant), observateur du slot retenu. */
-  slotKey?: string | null;
-  slotAvoid?: (() => Iterable<number>) | null;
-  slotPrefere?: (() => number | null) | null;
-  surSlot?: ((slot: number) => void) | null;
   /** Reçoit ce que le flux a vu d'une requête annulée (usage, `timings` par jeton de llama.cpp, progression du préremplissage) : sa consommation n'est pas perdue. */
   surFluxCoupe?: ((f: FluxCoupe) => void) | null;
 }
 
-/** Tâches détachées (arrêt d'un flux, capture du trafic LLM), gardées jusqu'à leur fin. */
-const TACHES_DETACHEES = new Set<Promise<unknown>>();
-
+/** Lets a promise run on its own (end of a stream, capture of the LLM traffic); a failure other than a cancellation is traced. */
 function detacher(p: Promise<unknown>): void {
-  const t = p
-    .catch((e: unknown) => {
-      if (!estErreurAnnulation(e)) warnThrottled("[loop] detached task", e);
-    })
-    .finally(() => TACHES_DETACHEES.delete(t));
-  TACHES_DETACHEES.add(t);
+  p.catch((e: unknown) => {
+    if (!estErreurAnnulation(e)) warnThrottled("[loop] detached task", e);
+  });
 }
 
 /** Racine du serveur à partir de l'URL de complétion (suffixes les plus longs d'abord). */
@@ -247,15 +238,10 @@ export function keepResumedText(previous: SseStreamResult | null, fresh: SseStre
   }
 }
 
-interface ContexteReprise {
+interface ContexteReprise extends OptionsFlux {
   reqId: string;
-  userId: unknown;
+  userId: string;
   previous: SseStreamResult;
-  isCancelled: (() => boolean) | null | undefined;
-  signal: AbortSignal | undefined;
-  onThinkingToken: SurTexte;
-  onContentToken: SurTexte;
-  onDecodeProgress: OptionsFlux["onDecodeProgress"];
   streamTimeout: Delais | null;
 }
 
@@ -295,15 +281,12 @@ async function resumeCutStream(
     try {
       if (r2.statusCode !== 200) return null;
       await consumeLlamaSse(r2, {
+        ...c,
         tagSplitter: new ThinkTagSplitter(),
-        reqId: c.reqId,
-        userId: c.userId,
-        isCancelled: c.isCancelled,
-        signal: c.signal,
         onThinkingToken: skipping(c.onThinkingToken, vusPensee),
         onContentToken: skipping(c.onContentToken, vusContenu),
         onToolCallDelta: null,
-        onDecodeProgress: c.onDecodeProgress ?? null,
+        onPromptProgress: null,
         sink: fresh,
       });
     } finally {
@@ -354,7 +337,6 @@ async function repli500(
 ): Promise<Dict> {
   log.info("[tools_stream] 500 on stream+tools → non-streaming fallback with tools");
   const fb: Dict = { ...payload, stream: false };
-  delete fb["thinking"];
   try {
     const r = await client.post(url, { json: fb, headers: entetes, signal: o.signal });
     r.raiseForStatus();
@@ -388,7 +370,6 @@ async function repli500(
     Object.entries(payload).filter(([k]) => k !== "tools" && k !== "tool_choice"),
   );
   sansOutils["stream"] = false;
-  delete sansOutils["thinking"];
   try {
     const r = await client.post(url, { json: sansOutils, headers: entetes, signal: o.signal });
     r.raiseForStatus();
@@ -491,30 +472,19 @@ export async function llamaChatWithToolsStream(
   const msgs = coalesceSystemMessages(stripInternalKeys([...messages]));
 
   const reqId = randomUUID().replace(/-/gu, "").slice(0, 8);
+  /** Keeps the exchange for the console's LLM traffic, without waiting for it. */
+  const capture = (e: EchangeLlm): void =>
+    detacher(captureLlmExchange({ reqId, userId, chatId, model: targetModel, path: "tools", ...e }));
   if (target.wire === "anthropic") {
-    const call = {
-      reqId,
-      userId,
-      chatId,
+    const requestPayload = {
       model: targetModel,
-      path: "tools",
-      requestPayload: {
-        model: targetModel,
-        messages: msgs.map((m) => (estDict(m) ? { ...m, reasoning_content: undefined } : m)),
-        tools: toolsPayload ?? [],
-      },
+      messages: msgs.map((m) => (estDict(m) ? { ...m, reasoning_content: undefined } : m)),
+      tools: toolsPayload ?? [],
     };
     const reply = anthropicChatWithToolsStream(coalesceSystemMessages([...messages]), toolsPayload ?? [], {
+      ...o,
       target,
       model: targetModel,
-      onThinkingToken: o.onThinkingToken ?? null,
-      onContentToken: o.onContentToken ?? null,
-      onToolCallDelta: o.onToolCallDelta ?? null,
-      isCancelled: o.isCancelled ?? null,
-      samplingOverride: o.samplingOverride,
-      thinkingMode,
-      chatId,
-      signal: o.signal,
     } as Parameters<typeof anthropicChatWithToolsStream>[2]);
     try {
       const res = await reply;
@@ -522,22 +492,18 @@ export async function llamaChatWithToolsStream(
       const message = choice["message"] as Dict;
       const { usage, timings } = res;
       log.info(`[LLM_REQ ${reqId}] END_TOOLS user=${userId} ${cacheTrace(usage, timings)}`);
-      detacher(
-        captureLlmExchange({
-          ...call,
-          content: message["content"] as string | null,
-          toolCalls: (message["tool_calls"] as unknown[] | undefined) ?? [],
-          usage,
-          timings,
-          finishReason: choice["finish_reason"] as string,
-        }),
-      );
+      capture({
+        requestPayload,
+        content: message["content"] as string | null,
+        toolCalls: (message["tool_calls"] as unknown[] | undefined) ?? [],
+        usage,
+        timings,
+        finishReason: choice["finish_reason"] as string,
+      });
       return res;
     } catch (e) {
       if (!estErreurAnnulation(e) && !o.signal?.aborted)
-        detacher(
-          captureLlmExchange({ ...call, status: "error", error: safeSlice(llmErrorDetail(e), 0, 1000) }),
-        );
+        capture({ requestPayload, status: "error", error: safeSlice(llmErrorDetail(e), 0, 1000) });
       throw e;
     }
   }
@@ -561,8 +527,8 @@ export async function llamaChatWithToolsStream(
   let reqHeaders = entetesCible;
   let convId = "";
   if (llamaNative && config.LLAMA_RESUMABLE_STREAM && chatId) {
-    if ((await engineCaps("", { engine: currentEngine() })).resumableStream) {
-      convId = conversationId(userId, chatId);
+    if ((await engineCaps({ engine: currentEngine() })).resumableStream) {
+      convId = conversationId(chatId);
       reqHeaders = headersWithConv(reqHeaders, convId);
     }
   }
@@ -572,7 +538,7 @@ export async function llamaChatWithToolsStream(
     champBudget !== null &&
     (!llamaNative ||
       !toolsPayload?.length ||
-      (await engineCaps("", { engine: currentEngine() })).payloadBudgetAvecOutils);
+      (await engineCaps({ engine: currentEngine() })).payloadBudgetAvecOutils);
 
   let resumeNative = false;
   if (o.resumeThink !== null && o.resumeThink !== undefined && llamacppSrv)
@@ -602,6 +568,7 @@ export async function llamaChatWithToolsStream(
       if (!nativeResume) tm = false;
     }
     const p = await buildLlamaPayload(m, {
+      ...o,
       targetModel,
       userId,
       samplingParams,
@@ -615,11 +582,6 @@ export async function llamaChatWithToolsStream(
       reasoningBudget:
         o.reasoningBudget ?? (tm && budgetNatif ? budgetReflexionInterface({}, o.samplingOverride) : null),
       champBudget,
-      slotAvoidOwn: o.slotAvoidOwn ?? false,
-      slotKey: o.slotKey ?? null,
-      slotAvoid: o.slotAvoid ?? null,
-      slotPrefere: o.slotPrefere ?? null,
-      surSlot: o.surSlot ?? null,
     });
     Object.assign(p, drapeaux);
     if (toolsPayload && toolsPayload.length) {
@@ -658,7 +620,7 @@ export async function llamaChatWithToolsStream(
     try {
       o.signal?.throwIfAborted();
       const debutMs = performance.now();
-      const resp: ReponseFlux = await client.stream("POST", reqUrl, {
+      const resp: ReponseHttp = await client.stream("POST", reqUrl, {
         json: payload,
         headers: reqHeaders,
         ...(streamTo !== null ? { timeout: streamTo } : {}),
@@ -685,29 +647,20 @@ export async function llamaChatWithToolsStream(
           thinkCb = reasoningGuard(thinkCb, cap, sse, client, target, targetModel, reqId);
         try {
           sse = await consumeLlamaSse(resp, {
+            ...o,
             tagSplitter: new ThinkTagSplitter(),
             reqId,
             userId,
-            isCancelled: o.isCancelled ?? null,
-            signal: o.signal,
-            onThinkingToken: thinkCb ?? null,
-            onContentToken: o.onContentToken ?? null,
-            onToolCallDelta: o.onToolCallDelta ?? null,
-            onPromptProgress: o.onPromptProgress ?? null,
-            onDecodeProgress: o.onDecodeProgress ?? null,
+            onThinkingToken: thinkCb,
             sink: sse,
           });
         } catch (coupure) {
           if (estErreurAnnulation(coupure)) throw coupure;
           const reprise = await resumeCutStream(client, target, convId, targetModel, coupure, {
+            ...o,
             reqId,
             userId,
             previous: sse,
-            isCancelled: o.isCancelled,
-            signal: o.signal,
-            onThinkingToken: o.onThinkingToken,
-            onContentToken: o.onContentToken,
-            onDecodeProgress: o.onDecodeProgress,
             streamTimeout: streamTo,
           });
           if (reprise === null) throw coupure;
@@ -767,23 +720,15 @@ export async function llamaChatWithToolsStream(
         );
         builtTcs = [];
       }
-      const fr = finishReason ? finishReason : builtTcs.length ? "tool_calls" : silentCut ? "length" : "stop";
-      detacher(
-        captureLlmExchange({
-          reqId,
-          userId,
-          chatId,
-          model: targetModel,
-          path: "tools",
-          requestPayload: payload,
-          content: finalContent,
-          toolCalls: builtTcs,
-          usage,
-          timings,
-          finishReason: fr,
-          status: "ok",
-        }),
-      );
+      const fr = finishReason || "length";
+      capture({
+        requestPayload: payload,
+        content: finalContent,
+        toolCalls: builtTcs,
+        usage,
+        timings,
+        finishReason: fr,
+      });
       if (
         (o.resumeContent !== null && o.resumeContent !== undefined) ||
         (o.resumeThink !== null && o.resumeThink !== undefined && resumeNative)
@@ -827,22 +772,15 @@ export async function llamaChatWithToolsStream(
           `[LLM_REQ ${reqId}] tools_stream interrupted after partial emission — no retry, returning the partial.`,
         );
         if (!(e instanceof HTTPStatusError)) fireCancelStream(client, target, convId, targetModel);
-        detacher(
-          captureLlmExchange({
-            reqId,
-            userId,
-            chatId,
-            model: targetModel,
-            path: "tools",
-            requestPayload: payload,
-            content: contentParts.join(""),
-            usage,
-            timings,
-            finishReason: "partial",
-            status: "partial",
-            error: safeSlice(String(e instanceof Error ? e.message : e), 0, 500),
-          }),
-        );
+        capture({
+          requestPayload: payload,
+          content: contentParts.join(""),
+          usage,
+          timings,
+          finishReason: "partial",
+          status: "partial",
+          error: safeSlice(String(e instanceof Error ? e.message : e), 0, 500),
+        });
         return {
           choices: [
             {
@@ -881,18 +819,10 @@ export async function llamaChatWithToolsStream(
         });
     }
   }
-  detacher(
-    captureLlmExchange({
-      reqId,
-      userId,
-      chatId,
-      model: targetModel,
-      path: "tools",
-      requestPayload: payload,
-      content: "",
-      status: "error",
-      error: safeSlice(llmErrorDetail(lastErr), 0, 1000),
-    }),
-  );
+  capture({
+    requestPayload: payload,
+    status: "error",
+    error: safeSlice(llmErrorDetail(lastErr), 0, 1000),
+  });
   throw new LLMFailure(lastErr, { attempts: llmErrorIsFatal(lastErr) ? 1 : retries + 1 });
 }

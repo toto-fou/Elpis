@@ -16,7 +16,7 @@ import type { Dict } from "@elpis/common";
 import { LLAMA_TOOL_PARALLELISM } from "../llm/constantes";
 import { journal } from "../journal";
 import { isJsonReadError } from "./json-errors";
-import type { ContexteParent, ShowImage } from "../tools/catalogue";
+import type { AppelIntegre } from "../tools/catalogue";
 import { categorize } from "../tools/categories";
 import { flattenExceptionMessage } from "../tools/mcp/clients";
 import { toolTraits } from "../tools/traits";
@@ -36,22 +36,16 @@ export interface Progression {
   message?: string | undefined;
 }
 
-export interface RappelsOutil {
+export interface RappelsOutil extends Partial<
+  Pick<AppelIntegre, "callId" | "parent" | "rendreSiAnnule" | "show">
+> {
   meta?: Dict | null;
-  /** Id de l'appel du modèle : les `task_step` d'un sous-agent le portent. */
-  callId?: string | null;
   /** Périmètre du sous-agent qui appelle : son échéance souple borne l'appel. */
   sousAgent?: SousAgent | null;
   /** Conclusion demandée par le parent du sous-agent : elle coupe l'appel comme l'échéance souple. */
   conclure?: AbortSignal | null;
-  /** Contexte du run appelant, transmis à l'outil intégré `task` (héritage `inherit`). */
-  parent?: (() => ContexteParent) | null;
   onProgress?: ((p: Progression) => void | Promise<void>) | null;
   onLog?: ((params: Dict) => void | Promise<void>) | null;
-  /** Un outil intégré y enregistre le résultat à rendre si le tour est annulé pendant l'appel (cf. `AppelIntegre`). */
-  rendreSiAnnule?: ((fournir: () => string | null) => void) | null;
-  /** Shows an image to the model after the round's results (cf. `AppelIntegre`). */
-  show?: ShowImage | null;
   signal?: AbortSignal | undefined;
 }
 
@@ -224,7 +218,6 @@ interface OptionsLot {
   chatId: string | null;
   onCancelSnapshot: () => Promise<void>;
   iteration: number;
-  emitProgressLog?: boolean;
   isCancelled?: (() => boolean) | null;
   signal?: AbortSignal | undefined;
   resultsOut?: Map<number, string>;
@@ -244,7 +237,6 @@ export async function executeToolBatch(
   const sem = new Semaphore(parallelisme);
   const limite = (nom: string): number => Math.max(1, Math.trunc(o.bornes?.get(nom) ?? 1));
   const semPropres = new Map([...(o.bornes?.keys() ?? [])].map((nom) => [nom, new Semaphore(limite(nom))]));
-  const emitProgressLog = o.emitProgressLog ?? true;
   const annulationReelle = (signalLot?: AbortSignal): boolean =>
     Boolean((o.isCancelled && o.isCancelled()) || o.signal?.aborted || signalLot?.aborted);
   let instantaneDuLot = false;
@@ -261,35 +253,30 @@ export async function executeToolBatch(
     const nom = p.tool_name;
     const signal = signalLot ?? o.signal;
     const callId = p.call_id;
-    const rappels: RappelsOutil = emitProgressLog
-      ? {
-          onProgress: async (pr: Progression) => {
-            try {
-              await emit(o.onEvent, {
-                type: "tool_progress",
-                name: nom,
-                call_id: callId,
-                progress: Number(pr.progress),
-                total: pr.total !== undefined && pr.total !== null ? Number(pr.total) : null,
-                message: pr.message || "",
-              });
-            } catch (e) {
-              if (estErreurAnnulation(e)) throw e;
-            }
-          },
-          onLog: async (params: Dict) => {
-            try {
-              await relayerJournal(o.onEvent, nom, p.call_id, params);
-            } catch (e) {
-              if (estErreurAnnulation(e)) throw e;
-              log.debug(`[tool_log emit] failure: ${String(e)}`);
-            }
-          },
-        }
-      : {};
     let rendu: (() => string | null) | null = null;
     const rappelsOutil: RappelsOutil = {
-      ...rappels,
+      onProgress: async (pr: Progression) => {
+        try {
+          await emit(o.onEvent, {
+            type: "tool_progress",
+            name: nom,
+            call_id: callId,
+            progress: Number(pr.progress),
+            total: pr.total !== undefined && pr.total !== null ? Number(pr.total) : null,
+            message: pr.message || "",
+          });
+        } catch (e) {
+          if (estErreurAnnulation(e)) throw e;
+        }
+      },
+      onLog: async (params: Dict) => {
+        try {
+          await relayerJournal(o.onEvent, nom, p.call_id, params);
+        } catch (e) {
+          if (estErreurAnnulation(e)) throw e;
+          log.debug(`[tool_log emit] failure: ${String(e)}`);
+        }
+      },
       rendreSiAnnule: (fournir) => {
         rendu = fournir;
       },

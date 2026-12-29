@@ -14,6 +14,7 @@ import {
   LLAMA_THINKING_OUTPUT_UNCAPPED,
   resolveSlotIdAsync,
 } from "../constantes";
+import type { SlotRequest } from "../constantes";
 import { getModelContextSize } from "../modeles";
 import { currentEngine } from "../moteurs";
 import { getReasoningEffortValues } from "../parametres";
@@ -82,7 +83,7 @@ export function coalesceTrailingAssistants(msgs: unknown[]): unknown[] {
   return [...msgs.slice(0, i), fusion];
 }
 
-interface OptionsPayload {
+interface OptionsPayload extends SlotRequest {
   targetModel: string;
   userId: string | number;
   samplingParams: Dict;
@@ -99,14 +100,6 @@ interface OptionsPayload {
   reasoningBudget?: number | null;
   /** Champ de la limite de réflexion du moteur (`ProfilMoteur.dialecte.champBudget`) ; absent : aucun. */
   champBudget?: string | null;
-  slotAvoidOwn?: boolean;
-  /** Clé hachée pour choisir le slot (llama.cpp) ; absente, le chatId. */
-  slotKey?: string | null;
-  /** Slots à éviter, relus au moment du choix ; `surSlot` reçoit le slot retenu. */
-  slotAvoid?: (() => Iterable<number>) | null;
-  /** Slot que l'appelant veut retrouver (son dernier), relu au moment du choix. */
-  slotPrefere?: (() => number | null) | null;
-  surSlot?: ((slot: number) => void) | null;
 }
 
 /** `valeur` posée au chemin pointé `champ` du corps (`parent.clé` : objet parent créé ou complété). */
@@ -202,12 +195,7 @@ export async function buildLlamaPayload(msgsEntree: unknown[], o: OptionsPayload
     }
   }
   if (o.localLlamacpp) {
-    const slot = await resolveSlotIdAsync(o.slotKey || o.chatId, {
-      avoidOwn: o.slotAvoidOwn ?? false,
-      avoid: o.slotAvoid ?? null,
-      prefere: o.slotPrefere ?? null,
-      surSlot: o.surSlot ?? null,
-    });
+    const slot = await resolveSlotIdAsync(o.slotKey || o.chatId, o);
     if (slot >= 0) payload["id_slot"] = slot;
     else if (LLAMA_FORCE_IDLE_SLOT) payload["id_slot"] = -1;
   }

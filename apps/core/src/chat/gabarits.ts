@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/chat/gabarits.ts — templates de prompt d'un compte (shared_infra/chat/prompt_templates_store.py), appelés par « /template <nom> ». */
+/** apps/core/src/chat/gabarits.ts — prompt templates of an account, called with "/template <name>". */
 import { safeSlice } from "@elpis/common";
 import { ErreurIntegrite } from "@elpis/db";
 import type { Base, Executeur, Ligne } from "@elpis/db";

@@ -275,9 +275,9 @@ async function modelesDuConnecteur(dep: DependancesLlm, req: FastifyRequest): Pr
     const eng = await resolveEngineForUser(uid, connectorKey(cid));
     if (eng !== null) {
       const force = query.fresh;
-      const caps = await engineCaps("", { engine: eng, force });
+      const caps = await engineCaps({ engine: eng, force });
       if (caps.known && caps.modelsApi) {
-        const st = await modelStatuses("", force, { engine: eng });
+        const st = await modelStatuses({ engine: eng, force });
         if (st.size > 0)
           return {
             ...out,
@@ -409,9 +409,9 @@ async function modelesDuServeur(
   };
   if (eng.profil.capacites.modelesServisCharges) return catalogueSansChargement(eng, vide);
   if (!eng.profil.capacites.chargement) return { ...vide, status: "unsupported" };
-  const caps = await engineCaps("", { engine: eng, force });
+  const caps = await engineCaps({ engine: eng, force });
   if (!caps.known) return vide;
-  const st = caps.modelsApi ? await modelStatuses("", force, { engine: eng }) : new Map<string, string>();
+  const st = caps.modelsApi ? await modelStatuses({ engine: eng, force }) : new Map<string, string>();
   const out: Dict = {
     ...vide,
     server_reachable: true,
@@ -610,7 +610,7 @@ async function chargerModele(dep: DependancesLlm, req: FastifyRequest): Promise<
   const eng = await moteurPour(dep, uid, data.engine || query.engine);
   await exigerGestion(dep, uid);
   if (!eng.profil.capacites.chargement) return sansChargement(eng);
-  if (!eng.isBuiltin) return chargerSurConnecteur(dep, eng, modelPath, nom);
+  if (!eng.isBuiltin) return onConnector(dep, eng, "load", modelPath, nom);
   diffuserLog(`[LLM] Loading model: ${modelPath} (by ${nom})`, "INFO");
   const libre = await waitForSlotsIdle(300.0, 2.0);
   if (!libre)
@@ -626,23 +626,24 @@ async function chargerModele(dep: DependancesLlm, req: FastifyRequest): Promise<
   return resultat;
 }
 
-/** `_connector_load`: load on this server, leaving the built-in server's mirrors alone. */
-async function chargerSurConnecteur(
+/** Load or unload on another server, leaving the built-in server's mirrors alone. */
+async function onConnector(
   dep: DependancesLlm,
   eng: EngineRef,
-  modelPath: string,
+  action: "load" | "unload",
+  model: string,
   nom: string,
 ): Promise<Dict> {
   const resultat = await useEngine(eng, async () => {
     await waitForSlotsIdle(300.0, 2.0);
-    return loadLlmModel(modelPath);
+    return action === "load" ? loadLlmModel(model) : unloadLlmModel(model);
   });
   invalidateStatuses(eng);
+  const ok = resultat["ok"] === true;
   dep.journal.info(
-    `[LLM] load ${modelPath} on ${eng.key} (by ${nom}) → ${resultat["ok"] === true ? "ok" : errorText(resultat["error"])}`,
+    `[LLM] ${action} ${model} on ${eng.key} (by ${nom}) → ${ok ? "ok" : errorText(resultat["error"])}`,
   );
-  if (resultat["ok"] === true)
-    dep.logMetric?.("model_load", 1, { model: modelPath, user: nom, engine: eng.key });
+  if (ok) dep.logMetric?.(`model_${action}`, 1, { model, user: nom, engine: eng.key });
   return resultat;
 }
 
@@ -656,7 +657,7 @@ async function dechargerModele(dep: DependancesLlm, req: FastifyRequest): Promis
   const eng = await moteurPour(dep, uid, data.engine || query.engine);
   await exigerGestion(dep, uid);
   if (!eng.profil.capacites.chargement) return sansChargement(eng);
-  if (!eng.isBuiltin) return dechargerSurConnecteur(dep, eng, modelId, nom);
+  if (!eng.isBuiltin) return onConnector(dep, eng, "unload", modelId, nom);
   diffuserLog(`[LLM] Waiting for requests to finish before unloading ${modelId} (by ${nom})…`, "INFO");
   if (!(await waitForSlotsIdle(300.0, 2.0)))
     diffuserLog(`[LLM] Timed out waiting for slots for ${modelId} — unload forced`, "WARNING");
@@ -681,25 +682,6 @@ function sansChargement(eng: EngineRef): Dict {
   };
 }
 
-async function dechargerSurConnecteur(
-  dep: DependancesLlm,
-  eng: EngineRef,
-  modelId: string,
-  nom: string,
-): Promise<Dict> {
-  const resultat = await useEngine(eng, async () => {
-    await waitForSlotsIdle(300.0, 2.0);
-    return unloadLlmModel(modelId);
-  });
-  invalidateStatuses(eng);
-  dep.journal.info(
-    `[LLM] unload ${modelId} on ${eng.key} (by ${nom}) → ${resultat["ok"] === true ? "ok" : errorText(resultat["error"])}`,
-  );
-  if (resultat["ok"] === true)
-    dep.logMetric?.("model_unload", 1, { model: modelId, user: nom, engine: eng.key });
-  return resultat;
-}
-
 const ENTETES_PROGRESSION = {
   "content-type": "text/event-stream; charset=utf-8",
   "cache-control": "no-cache",
@@ -717,7 +699,7 @@ async function progressionChargement(
   const modelId = query.model_id.trim();
   if (!modelId) throw new HttpError(400, "model_id required");
   const eng = await moteurPour(dep, uid, query.engine);
-  const caps = eng.isBuiltin ? await engineCaps() : await engineCaps("", { engine: eng });
+  const caps = eng.isBuiltin ? await engineCaps() : await engineCaps({ engine: eng });
   const sortie = ouvrirFlux(rep, ENTETES_PROGRESSION, dep.arret);
   const fin = new AbortController();
   try {
@@ -731,7 +713,6 @@ async function progressionChargement(
     const suivi = useEngine(eng.isBuiltin ? null : eng, () =>
       watchLoad(
         modelId,
-        "",
         (stage, pct, stages) => {
           file.deposer({
             pct,

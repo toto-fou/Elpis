@@ -192,20 +192,10 @@ export function gateTokens(gate: CompactionGate): number {
   return gate.triggerTokens;
 }
 
-export interface ResumeFenetre {
-  ctx_size: number;
-  buffer_tokens: number;
-  output_reserve: { chat: number; thinking: number };
-  /** Point de compaction automatique par mode ; `null` si elle est coupée pour le compte. */
-  compaction_at: { chat: number; thinking: number } | null;
-}
+export type ResumeFenetre = ReturnType<typeof resumeFenetre>;
 
 /** Fenêtre vue par le panneau Génération : réserve de sortie, marge et point de compaction, avec et sans réflexion. */
-export function resumeFenetre(
-  ctxSize: number,
-  threshold: CompactionThreshold,
-  compactionOn: boolean,
-): ResumeFenetre {
+export function resumeFenetre(ctxSize: number, threshold: CompactionThreshold, compactionOn: boolean) {
   const ctx = Math.max(0, Math.trunc(ctxSize || 0));
   const point = (thinkingMode: boolean): number =>
     compactionGate(ctx, { thinkingMode, threshold }).triggerTokens;
@@ -216,6 +206,7 @@ export function resumeFenetre(
       chat: ctx > 0 ? effectiveGenerationCap(false, ctx) : 0,
       thinking: ctx > 0 ? effectiveGenerationCap(true, ctx) : 0,
     },
+    /** Point de compaction automatique par mode ; `null` si elle est coupée pour le compte. */
     compaction_at: compactionOn && ctx > 0 ? { chat: point(false), thinking: point(true) } : null,
   };
 }

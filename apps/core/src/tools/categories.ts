@@ -341,20 +341,8 @@ export function getToolCategoriesDict(includeHidden = true): Record<string, stri
 }
 
 /** Every known tool name; empty = unknown (reject nothing). */
-export function allToolNames(includeHidden = true): Set<string> {
-  const reg = getRegistry();
-  const t2c = reg.tool_to_category;
-  if (includeHidden) return new Set(Object.keys(t2c));
-  const hiddenNames = new Set(
-    Object.entries(reg.descriptors)
-      .filter(([, d]) => d.hidden)
-      .map(([name]) => name),
-  );
-  return new Set(
-    Object.entries(t2c)
-      .filter(([, c]) => !hiddenNames.has(c))
-      .map(([t]) => t),
-  );
+export function allToolNames(): Set<string> {
+  return new Set(Object.keys(getRegistry().tool_to_category));
 }
 
 export function categorize(toolName: string | null | undefined): string {

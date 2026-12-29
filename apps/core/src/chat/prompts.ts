@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/chat/prompts.ts — prompts enregistrés et partagés (shared_infra/chat/prompts_store.py). */
+/** apps/core/src/chat/prompts.ts — saved and shared prompts. */
 import { HttpError } from "@elpis/common";
 import type { Base, Executeur, Ligne } from "@elpis/db";
 

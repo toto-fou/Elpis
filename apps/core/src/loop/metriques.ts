@@ -2,17 +2,11 @@
 /** apps/core/src/loop/metriques.ts — metrics of a run for the bubble and the message: speeds, input and output tokens, thinking share. */
 import type { Dict } from "@elpis/common";
 
-import type { ReportedTimings } from "../llm/usage";
+import type { ReportedTimings, Usage } from "../llm/usage";
 
 /** What the final answer measured over the run; the counts are the run's totals. */
 export interface MetricsInput {
-  readonly usage: {
-    readonly prompt_tokens: number;
-    readonly completion_tokens: number;
-    readonly cache_read_input_tokens: number;
-    readonly cache_creation_input_tokens: number;
-    readonly tool_input_tokens: number;
-  };
+  readonly usage: Omit<Usage, "total_tokens"> & { readonly tool_input_tokens: number };
   /** The `timings` of the last reply of the engine. */
   readonly timings: ReportedTimings;
   readonly model: string;

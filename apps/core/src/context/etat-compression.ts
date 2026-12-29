@@ -176,71 +176,43 @@ export function stripSummaryMessages(messages: readonly unknown[]): unknown[] {
   return out;
 }
 
-/** Tours : user (non éphémère), assistant à tool_calls, assistant pur sauf réponse finale après outils. */
-export function countTurns(messages: readonly unknown[]): number {
-  let turns = 0;
+/** For each message, whether it opens a turn: a user message (not ephemeral), an assistant message with tool calls, or a plain one unless it is the final answer after tools. */
+function turnOpenings(messages: readonly unknown[]): boolean[] {
   let prevWasTool = false;
-  for (const m of messages) {
+  return messages.map((m) => {
     const role = roleOf(m);
-    if (role === "user") {
-      if (!isEphemeral(m)) turns++;
-      prevWasTool = false;
-    } else if (role === "assistant") {
-      if (toolCallsOf(m) !== null) turns++;
-      else if (!prevWasTool) turns++;
-      prevWasTool = false;
-    } else if (role === "tool") prevWasTool = true;
-  }
-  return turns;
+    if (role === "tool") prevWasTool = true;
+    if (role !== "user" && role !== "assistant") return false;
+    const opens = role === "user" ? !isEphemeral(m) : toolCallsOf(m) !== null || !prevWasTool;
+    prevWasTool = false;
+    return opens;
+  });
 }
 
-/** Groupes de messages par tour (même découpage que `countTurns`), messages non-dict rattachés au tour courant. */
+export function countTurns(messages: readonly unknown[]): number {
+  return turnOpenings(messages).filter(Boolean).length;
+}
+
+/** The messages grouped by turn; one that opens none stays with the current turn. */
 export function leadingTurnGroups(messages: readonly unknown[]): unknown[][] {
+  const opens = turnOpenings(messages);
   const groups: unknown[][] = [];
-  let cur: unknown[] = [];
-  let prevWasTool = false;
-  for (const m of messages) {
-    const role = roleOf(m);
-    let isNew = false;
-    if (role === "user") {
-      isNew = !isEphemeral(m);
-      prevWasTool = false;
-    } else if (role === "assistant") {
-      isNew = toolCallsOf(m) !== null || !prevWasTool;
-      prevWasTool = false;
-    } else if (role === "tool") prevWasTool = true;
-    if (isNew && cur.length) {
-      groups.push(cur);
-      cur = [];
-    }
-    cur.push(m);
+  for (const [i, m] of messages.entries()) {
+    const current = groups.at(-1);
+    if (current === undefined || opens[i]) groups.push([m]);
+    else current.push(m);
   }
-  if (cur.length) groups.push(cur);
   return groups;
 }
 
-/** Retire les `nTurns` premiers tours non-system. */
+/** The messages without their first `nTurns` turns; the system ones stay. */
 export function dropLeadingTurns(messages: readonly unknown[], nTurns: number): unknown[] {
-  const out: unknown[] = [];
+  const opens = turnOpenings(messages);
   let turns = 0;
-  let prevWasTool = false;
-  for (const m of messages) {
-    const role = roleOf(m);
-    if (role === "system") {
-      out.push(m);
-      continue;
-    }
-    if (role === "user") {
-      if (!isEphemeral(m)) turns++;
-      prevWasTool = false;
-    } else if (role === "assistant") {
-      if (toolCallsOf(m) !== null) turns++;
-      else if (!prevWasTool) turns++;
-      prevWasTool = false;
-    } else if (role === "tool") prevWasTool = true;
-    if (turns > nTurns) out.push(m);
-  }
-  return out;
+  return messages.filter((m, i) => {
+    if (opens[i]) turns++;
+    return turns > nTurns || roleOf(m) === "system";
+  });
 }
 
 /** Ré-applique l'état : résumé dédoublonné, tours couverts retirés (drop partiel si l'historique a bougé), porteur inséré après les system de tête. */

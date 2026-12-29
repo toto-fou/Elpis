@@ -9,12 +9,10 @@ import {
   errorLabelOf,
   parseContextConfig,
   readJsonFile,
-  readTextNode,
   resolveRel,
   textNodeAt,
   toolEntryOf,
   toolsSwitchedOff,
-  UNREADABLE,
 } from "@elpis/config";
 import type { ContextConfigFile, ErrorLabel, TextNode, TextPath } from "@elpis/config";
 
@@ -27,7 +25,7 @@ export const CONTEXT_CONFIG_PATH = cheminContextConfig();
 
 const DECODEUR = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
-/** `_load_system_prompt_file` : UTF-8 strict, BOM gardé, fins de ligne universelles ; `""` au moindre échec. */
+/** Text of a prompt file: strict UTF-8, BOM kept, universal line ends; `""` on any failure. */
 function lirePrompt(chemin: string): string {
   if (!chemin.isWellFormed()) return "";
   try {
@@ -49,11 +47,6 @@ function nodeText(node: TextNode | null | undefined, defaut: string): string {
   return node.inline !== null && trimWhiteSpace(node.inline) !== "" ? node.inline : defaut;
 }
 
-/** Texte d'un nœud : chaîne telle quelle, `{"file"}` lu sous la racine (repli `inline`), `{"inline"}`, sinon `defaut`. */
-export function resolveText(node: unknown, defaut = ""): string {
-  return nodeText(readTextNode(node), defaut);
-}
-
 /** The text of a node that overrides a literal: a blank or absent text keeps `fallback`. */
 function overrideText(node: TextNode | null | undefined, fallback: string): string {
   if (!node) return fallback;
@@ -61,7 +54,7 @@ function overrideText(node: TextNode | null | undefined, fallback: string): stri
   return trimWhiteSpace(text) ? text : fallback;
 }
 
-/** Accès typés à `context_config.json`, résolution des textes, interrupteurs d'outils et gating par catégorie. */
+/** Typed access to `context_config.json`: its texts resolved, its tool switches. */
 export class ContextConfig {
   /** The file as the shared schema reads it, deep-frozen. */
   readonly view: ContextConfigFile;
@@ -112,24 +105,6 @@ export class ContextConfig {
     return this.view.tool_gating.enabled;
   }
 
-  /** True when a category of `tool_gating.gated` (`keyword:a,b`) has none of its keywords in the text; an unreadable gate keeps it gated. */
-  categoryGatedOut(category: string | null | undefined, keywordsText: string | null = ""): boolean {
-    if (!category || !this.gatingEnabled()) return false;
-    const gated = this.view.tool_gating.gated;
-    if (gated === UNREADABLE) return true;
-    const regle = Object.hasOwn(gated, category) ? gated[category] : undefined;
-    if (regle === UNREADABLE) return true;
-    if (regle === undefined || !regle.startsWith("keyword:")) return false;
-    const mots = regle
-      .slice("keyword:".length)
-      .split(",")
-      .map(trimWhiteSpace)
-      .filter((k) => k !== "")
-      .map((k) => k.toLowerCase());
-    const bas = (keywordsText || "").toLowerCase();
-    return !mots.some((k) => bas.includes(k));
-  }
-
   /** Estimation en tokens : `s.length` (unités UTF-16) × `budgets.tokens_per_char` (sinon 1/`CHARS_PER_TOKEN`). */
   estTokens(s: string | null | undefined): number {
     return Math.trunc((s || "").length * this.tpc);
@@ -153,8 +128,7 @@ export class ContextConfig {
 
   /** `tool_gating.gated` n'a aucun effet (gating par mots-clés non câblé) : le dire une fois au chargement. */
   private signalerGatingInerte(): void {
-    const gated = this.view.tool_gating.gated;
-    const noms = gated === UNREADABLE ? [] : Object.keys(gated);
+    const noms = Object.keys(this.view.tool_gating.gated);
     if (!this.gatingEnabled() || noms.length === 0) return;
     log.warn(
       `tool_gating.gated lists ${noms.length} category(ies) (${[...noms].sort().join(", ")}) but ` +
@@ -179,7 +153,7 @@ export class ContextConfig {
   }
 }
 
-/** `_load()` : `{}` si le fichier manque (replis partout) ; un échec de validation ne lève que sous `fail_on_overrun`. */
+/** The settings file; `{}` when it is missing (defaults everywhere); a failed validation throws under `fail_on_overrun` only. */
 export function chargerContextConfig(chemin: string = CONTEXT_CONFIG_PATH): ContextConfig {
   const cfg = new ContextConfig(readJsonFile(chemin));
   try {
@@ -191,9 +165,5 @@ export function chargerContextConfig(chemin: string = CONTEXT_CONFIG_PATH): Cont
   return cfg;
 }
 
-/** Singleton chargé au démarrage ; la liaison ESM suit `reload()`. */
-export let CTX: ContextConfig = chargerContextConfig();
-
-export function reload(): void {
-  CTX = chargerContextConfig();
-}
+/** Singleton read once at start. */
+export const CTX: ContextConfig = chargerContextConfig();

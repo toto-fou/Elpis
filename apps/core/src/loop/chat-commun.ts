@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/loop/chat-commun.ts — ce que la boucle reprend de `_chat_classic.py` (E23) : raisonnement dans le texte, system unique, refus 4xx. */
+/** apps/core/src/loop/chat-commun.ts — what the engine requests share: reasoning found in the text, a single system message, 4xx refusals. */
 
 import { messageText, roleOf } from "../llm/history-message";
 

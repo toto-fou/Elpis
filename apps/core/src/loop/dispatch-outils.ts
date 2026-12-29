@@ -620,21 +620,20 @@ async function handleTruncatedToolCall(
 export class TruncationGuard {
   streak = 0;
   ctxFull = false;
-  stop: "ctx_saturated" | "gen_cap" | null = null;
 
   reset(): void {
     this.streak = 0;
     this.ctxFull = false;
   }
 
-  /** Appel coupé, traité sans exécution ; vrai à la troisième coupe d'affilée (cause dans `stop`). */
+  /** A call cut off, handled without running it; the third in a row gives the cause that stops the run. */
   async cut(
     channel: string,
     ctx: RunContext,
     rec: RunRecord,
     workingMessages: Dict[],
     o: { usage: ReportedUsage; iterClean: string; iteration: number; citationPossible?: boolean },
-  ): Promise<boolean> {
+  ): Promise<"ctx_saturated" | "gen_cap" | null> {
     const plein = lengthCutIsCtxFull(o.usage, rec.ctxSize);
     await handleTruncatedToolCall(ctx, workingMessages, o.iterClean, o.iteration, {
       channel,
@@ -644,31 +643,17 @@ export class TruncationGuard {
     });
     this.streak += 1;
     if (plein === true) this.ctxFull = true;
-    if (this.streak < TRUNC_STREAK_MAX) return false;
-    if (this.ctxFull) {
-      this.stop = "ctx_saturated";
-      await emit(ctx.c.onEvent, {
-        type: "notice",
-        level: "warn",
-        message: t("server:turn.context_full"),
-      });
-      log.warn(
-        `[run_chat_multi_mcp] ${this.streak} tool calls cut off in a row (finish=length, ${channel}) → ` +
-          "context full, exit through the tool-limit path",
-      );
-      return true;
-    }
-    this.stop = "gen_cap";
+    if (this.streak < TRUNC_STREAK_MAX) return null;
     await emit(ctx.c.onEvent, {
       type: "notice",
       level: "warn",
-      message: t("server:turn.generation_cap"),
+      message: t(this.ctxFull ? "server:turn.context_full" : "server:turn.generation_cap"),
     });
     log.warn(
-      `[run_chat_multi_mcp] ${this.streak} tool calls cut off in a row (finish=length, ${channel}) by ` +
-        "the generation cap — window NOT full, exit through the tool-limit path",
+      `[run_chat_multi_mcp] ${this.streak} tool calls cut off in a row (finish=length, ${channel}) ` +
+        `${this.ctxFull ? "→ context full" : "by the generation cap — window NOT full"}, exit through the tool-limit path`,
     );
-    return true;
+    return this.ctxFull ? "ctx_saturated" : "gen_cap";
   }
 }
 
@@ -827,15 +812,9 @@ export async function openNativeRound(
       tool_name: toolName,
       final_args: sansIdentite(args as Dict),
       meta: buildCallMeta({
+        ...ctx.c,
         isLocal: isLocalTool(ctx.c.toolCfgMap, toolName),
-        username: ctx.c.username,
-        chatId: ctx.c.chatId,
-        liveShell: ctx.c.liveShell,
         callId,
-        runLogTok: ctx.c.runLogTok,
-        userId: ctx.c.userId,
-        subagent: ctx.c.subagent,
-        webCaptures: ctx.c.webCaptures ?? false,
         vision: NATIF.vision && ctx.c.modelHasVision,
       }),
       args_error: argsError,
@@ -855,15 +834,7 @@ export async function openNativeRound(
 }
 
 /** Réponse sans `tool_calls` natifs lue comme du texte : prose (purgée si ce n'était qu'un appel inconnu) et appels vers des outils connus. */
-interface TextReply {
-  rawText: string;
-  iterClean: string;
-  calls: AppelTexte[] | null;
-  /** Le texte s'arrête dans un appel vers un outil connu sans en être un : à relancer s'il a été coupé par la longueur, jamais exécuté. */
-  appelOuvert: boolean;
-  unknownText: string;
-  unknownNames: string[];
-}
+type TextReply = Awaited<ReturnType<typeof classifyTextReply>>;
 
 /** Seule une réponse faite d'appels en est un ; le balisage final d'une prose compte si le moteur déclare n'avoir aucun parseur d'outils. */
 export async function classifyTextReply(
@@ -871,7 +842,7 @@ export async function classifyTextReply(
   live: LiveText,
   iterClean: string,
   iteration: number,
-): Promise<TextReply> {
+) {
   let rawText = iterClean;
   let legacy = rawText ? Analyse.extractToolCalls(rawText) : null;
   if (!legacy) {
@@ -903,6 +874,7 @@ export async function classifyTextReply(
   }
   if (legacy) noterObservation(currentEngine(), "outils_en_texte");
   const ouvert = legacy || Analyse.LAST_PARSE_DIAGNOSTIC ? null : Analyse.openCallAtEnd(rawText);
+  /** Le texte s'arrête dans un appel vers un outil connu sans en être un : à relancer s'il a été coupé par la longueur, jamais exécuté. */
   const appelOuvert = ouvert === "" || (ouvert !== null && connus.has(ouvert));
   return { rawText, iterClean, calls: legacy, appelOuvert, unknownText, unknownNames };
 }
@@ -1033,15 +1005,9 @@ export function openTextRound(
       tool_name: toolName,
       final_args: sansIdentite(callArgs ?? {}),
       meta: buildCallMeta({
+        ...ctx.c,
         isLocal: isLocalTool(ctx.c.toolCfgMap, toolName),
-        username: ctx.c.username,
-        chatId: ctx.c.chatId,
-        liveShell: ctx.c.liveShell,
         callId,
-        runLogTok: ctx.c.runLogTok,
-        userId: ctx.c.userId,
-        subagent: ctx.c.subagent,
-        webCaptures: ctx.c.webCaptures ?? false,
         vision: TEXTE.vision && ctx.c.modelHasVision,
       }),
       ...(argsError !== null ? { args_error: argsError } : {}),
@@ -1156,6 +1122,7 @@ export async function runToolBatch(
   const seesImages = channel.vision && ctx.c.modelHasVision;
   const shown = new Map<string, Dict>();
   const resultats = await executeToolBatch(prepared, {
+    ...ctx.c,
     resultsOut,
     executeSingle: (nom, args, r) => {
       if (ctx.c.subagent && nom === "task")
@@ -1184,14 +1151,8 @@ export async function runToolBatch(
     },
     recordMetric: deps.recordMetric,
     isToolFailure: resultIsToolFailure,
-    onEvent,
-    username,
-    chatId: ctx.c.chatId,
     onCancelSnapshot: instantane,
     iteration: o.iteration,
-    emitProgressLog: true,
-    isCancelled: ctx.c.isCancelled,
-    signal,
     bornes,
     avantOutil: () => arretSiCompteSuspendu(ctx.c.userId),
   });

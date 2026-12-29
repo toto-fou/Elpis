@@ -1,8 +1,5 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/voice/client.ts — seul client des services vocaux du LAN (whisper.cpp, OpenAI, llama-audio ; elpis-tts, piper, OpenAI) : URL venue de la config seule, pannes traduites en messages actionnables. */
-import { randomBytes } from "node:crypto";
-import * as tls from "node:tls";
-
 import {
   parseStoredJson,
   bestEffort,
@@ -14,17 +11,19 @@ import {
 import type { Dict } from "@elpis/common";
 import { autoritesTls } from "@elpis/http";
 import { Agent, request } from "undici";
-import type { Dispatcher } from "undici";
 
 import { t } from "../language";
 import { decoderRemplacement } from "../bureau";
 import {
   AGENT_UTILISATEUR,
+  contexteTls,
   HTTPError,
+  multipartHttpx,
   ReponseHttp,
   TimeoutException,
   TransportError,
   traduireErreur,
+  versHeaders,
 } from "../llm/client-http";
 import { journal } from "../journal";
 import { audioCtxPour } from "./audio";
@@ -75,7 +74,7 @@ export function delaiStt(timeoutSec: number, dureeMs: number): number {
   return Math.trunc(Math.max(Math.trunc(timeoutSec), Math.min(proportionnel, STT_DELAI_PLAFOND_SEC)));
 }
 
-/** `_url` : base ou route complète, `/v1` jamais doublé ; adresse vide = fonction désactivée. */
+/** Base or full route, `/v1` never doubled; an empty address turns the feature off. */
 export function urlMoteur(base: string | null | undefined, suffixe: string): string {
   const b = trimEndChars(base ?? "", "/");
   if (!b) throw new VoiceDesactive("No address configured for the voice engine.");
@@ -125,7 +124,7 @@ function jsonReponse(r: ReponseHttp): unknown {
   return parseStoredJson(STRICT_UTF8.decode(r.content));
 }
 
-/** `_detail_http` : message d'erreur lisible (`error.message`, `error`, `detail`, sinon le texte), 200 caractères au plus. */
+/** Readable error message (`error.message`, `error`, `detail`, else the text), 200 characters at most. */
 export function detailHttp(r: ReponseHttp): string {
   let lu: string | null = null;
   try {
@@ -136,7 +135,7 @@ export function detailHttp(r: ReponseHttp): string {
   return safeSlice(lu ?? texteHttpx(r).trim(), 0, 200);
 }
 
-/** `_message_http` : ce que veut dire un code du moteur, et le geste qui le corrige. */
+/** What a status of the engine means, and what fixes it. */
 export function messageHttp(code: number): string {
   if (code === 401 || code === 403) return "Token refused by the voice engine: check the token.";
   if (code === 404 || code === 405)
@@ -144,18 +143,6 @@ export function messageHttp(code: number): string {
   if (code === 413) return "Request too large for the voice engine (text or audio too long).";
   if (code >= 500) return `The voice engine returned an error (HTTP ${code}): check its log.`;
   return `The voice engine answered HTTP ${code}.`;
-}
-
-const contextes = new WeakMap<readonly string[], tls.SecureContext>();
-
-function contexte(): tls.SecureContext {
-  const autorites = autoritesTls();
-  let ctx = contextes.get(autorites);
-  if (ctx === undefined) {
-    ctx = tls.createSecureContext({ ca: [...autorites] });
-    contextes.set(autorites, ctx);
-  }
-  return ctx;
 }
 
 type Corps = { octets: Uint8Array; type: string };
@@ -183,7 +170,7 @@ async function envoyer(methode: "GET" | "POST", url: string, o: OptionsEnvoi): P
     connect: {
       timeout: ms(o.connexion),
       rejectUnauthorized: o.verify,
-      ...(o.verify ? { secureContext: contexte() } : {}),
+      ...(o.verify ? { secureContext: contexteTls(autoritesTls()) } : {}),
     },
     allowH2: false,
   });
@@ -203,15 +190,10 @@ async function envoyer(methode: "GET" | "POST", url: string, o: OptionsEnvoi): P
     });
     recues = true;
     const contenu = new Uint8Array(await rep.body.arrayBuffer());
-    const h = new Headers();
-    for (const [k, v] of Object.entries(rep.headers as Dispatcher.ResponseData["headers"])) {
-      if (Array.isArray(v)) for (const x of v) h.append(k, x);
-      else if (v !== undefined) h.set(k, v);
-    }
     return new ReponseHttp({
       statusCode: rep.statusCode,
       request: { method: methode, url },
-      headers: h,
+      headers: versHeaders(rep.headers),
       content: contenu,
     });
   } catch (e) {
@@ -229,7 +211,7 @@ function enVoice(e: unknown, url: string): unknown {
   return e;
 }
 
-/** `_poste` : POST traduit ; tout autre statut que 200 = `VoiceRefus` portant le code du moteur. */
+/** Translated POST; any status but 200 is a `VoiceRefus` carrying the engine's status. */
 async function poste(url: string, o: OptionsEnvoi): Promise<ReponseHttp> {
   let r: ReponseHttp;
   try {
@@ -242,7 +224,7 @@ async function poste(url: string, o: OptionsEnvoi): Promise<ReponseHttp> {
   return r;
 }
 
-/** `_lit` : GET court (5 s, connexion 3 s), mêmes traductions de panne. */
+/** Short GET (5 s, 3 s to connect), failures translated the same way. */
 async function lit(url: string, cfg: SectionVoix): Promise<ReponseHttp> {
   let r: ReponseHttp;
   try {
@@ -263,43 +245,6 @@ async function lit(url: string, cfg: SectionVoix): Promise<ReponseHttp> {
 /** A JSON request body: compact, in UTF-8. */
 function corpsJson(valeur: unknown): Corps {
   return { octets: Buffer.from(JSON.stringify(valeur), "utf-8"), type: "application/json" };
-}
-
-/** Form-data parameter: `"` to `%22`, `\\` doubled, control characters (except ESC) as `%XX`. */
-function encoderParametre(valeur: string): string {
-  let sortie = "";
-  for (const c of valeur) {
-    const code = c.charCodeAt(0);
-    if (c === '"') sortie += "%22";
-    else if (c === "\\") sortie += "\\\\";
-    else if (code <= 0x1f && code !== 0x1b) sortie += `%${code.toString(16).toUpperCase().padStart(2, "0")}`;
-    else sortie += c;
-  }
-  return sortie;
-}
-
-/** Multipart body: fields then the file, 32-hex-character boundary. */
-export function multipartHttpx(
-  champs: readonly (readonly [string, string])[],
-  fichier: { champ: string; nom: string; type: string; data: Uint8Array },
-  frontiere = randomBytes(16).toString("hex"),
-): Corps {
-  const param = (nom: string, valeur: string): string => `${nom}="${encoderParametre(valeur)}"`;
-  const morceaux: Buffer[] = [];
-  for (const [nom, valeur] of champs)
-    morceaux.push(
-      Buffer.from(`--${frontiere}\r\nContent-Disposition: form-data; ${param("name", nom)}\r\n\r\n`),
-      Buffer.from(valeur, "utf-8"),
-      Buffer.from("\r\n"),
-    );
-  morceaux.push(
-    Buffer.from(
-      `--${frontiere}\r\nContent-Disposition: form-data; ${param("name", fichier.champ)}; ${param("filename", fichier.nom)}\r\nContent-Type: ${fichier.type}\r\n\r\n`,
-    ),
-    Buffer.from(fichier.data),
-    Buffer.from(`\r\n--${frontiere}--\r\n`),
-  );
-  return { octets: Buffer.concat(morceaux), type: `multipart/form-data; boundary=${frontiere}` };
 }
 
 export type Transcription = { text: string; avg_logprob: number | null; no_speech_prob: number | null };
@@ -338,7 +283,10 @@ export async function transcribe(wav: Uint8Array, cfg: SttConfig, dureeMs: numbe
       connexion: 5.0,
       verify: cfg.verify,
       entetes: tete,
-      corps: multipartHttpx(champs, { champ: "file", nom: "dictee.wav", type: "audio/wav", data: wav }),
+      corps: multipartHttpx({
+        champs,
+        fichiers: [{ nom: "file", nomFichier: "dictee.wav", type: "audio/wav", data: wav }],
+      }),
     });
   let reponse: ReponseHttp;
   try {
@@ -416,14 +364,10 @@ async function transcribeLlama(
 }
 
 /** Texte → `(octets audio, type MIME)` ; la voix vient de la section, jamais du navigateur. */
-export async function synthesize(
-  texteADire: string,
-  cfg: TtsConfig,
-  voix = "",
-): Promise<[Uint8Array, string]> {
+export async function synthesize(texteADire: string, cfg: TtsConfig): Promise<[Uint8Array, string]> {
   const timeout = cfg.timeout_sec;
   const tete = entetes(cfg.token);
-  const nomVoix = (voix || cfg.voice).trim();
+  const nomVoix = cfg.voice.trim();
   const vitesse = cfg.speed;
   let reponse: ReponseHttp;
   if (cfg.format === "piper-http") reponse = await synthesePiper(texteADire, cfg, nomVoix, timeout, tete);
@@ -526,7 +470,7 @@ export async function voixDisponibles(cfg: TtsConfig): Promise<string[]> {
   return liste.models.map((m) => m.id);
 }
 
-/** `_racine` : la base sans une route d'appel collée par l'administrateur. */
+/** The base without the call route an administrator pasted. */
 export function racineMoteur(base: string | null | undefined): string {
   const b = trimEndChars(base ?? "", "/");
   if (!b) throw new VoiceDesactive("No address given.");
@@ -545,7 +489,7 @@ function jsonAttendu(r: ReponseHttp): unknown {
   }
 }
 
-/** `_courant` : l'élément annoncé chargé, sinon celui configuré s'il existe, sinon l'unique élément. */
+/** The item announced as loaded, else the configured one if it exists, else the only item. */
 export function courant(
   ids: readonly string[],
   configure: string,

@@ -401,8 +401,6 @@ export const PROFILS: Readonly<Record<TypeMoteur, ProfilMoteur>> = figer({
   },
 });
 
-export const TYPES_MOTEUR: readonly TypeMoteur[] = Object.freeze(["llamacpp", "vllm", "sglang", "generic"]);
-
 /** Profile of an already normalised type (built-in engine, connector): exact match, else generic. */
 export function profilDuType(type: string): ProfilMoteur {
   return Object.hasOwn(PROFILS, type) ? PROFILS[type as TypeMoteur] : PROFILS.generic;

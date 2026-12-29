@@ -8,7 +8,6 @@ type Segment = [GenreSegment, string];
 
 const OPEN_TAGS: readonly string[] = ["<think>", "<|thinking|>"];
 const CLOSE_TAGS: readonly string[] = ["</think>", "<|/thinking|>"];
-export const MAX_TAG_LEN = Math.max(...[...OPEN_TAGS, ...CLOSE_TAGS].map((b) => b.length));
 
 /** Letters each tag character matches case-insensitively (İ and ı for i, Kelvin sign for k). */
 const EQUIVALENTS_RE: Readonly<Record<string, string>> = {

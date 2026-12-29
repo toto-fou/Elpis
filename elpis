@@ -3245,7 +3245,7 @@ cmd_upgrade() {
 (deploy/docker/sandbox/load_image.sh <archive>) or build it (./install.sh --sandbox build); $again."
     umask "$mask"
     migrate_mcp
-    info "Restarting (database migrations are applied at startup)…"
+    info "Restarting: replies in progress have 2 minutes to finish, database migrations are applied at startup…"
     if systemd_installed; then
         [ "$UPGRADE_SERVICES" -eq 0 ] || as_root "$ROOT/elpis" service install \
             || { UPGRADE_SERVICES=0; warn "Services not reinstalled (see above): rerun sudo ./elpis service install once fixed."; }

@@ -4,7 +4,8 @@
 only chains steps:
 
 1. admission (`admettreTour` from `apps/core/src/turn/ouverture.ts`, helpers in `apps/core/src/turn/admission.ts`):
-   409 if a manual compression or a generation is already running on the conversation;
+   409 if a manual compression or a generation is already running on the conversation, 503 `server_restarting`
+   once the process waits for its last replies before it stops (`apps/core/src/ops/drain.ts`);
 2. preparation (`apps/core/src/turn/preparation.ts`);
 3. presence lock, database resync after a handover, lock reservation;
 4. the turn (`apps/core/src/turn/execution.ts`), pumped by `apps/core/src/turn/evenements.ts`.

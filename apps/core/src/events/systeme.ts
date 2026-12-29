@@ -98,6 +98,7 @@ export class SystemEvents {
   private readonly relais = new Set<Relais>();
   private readonly options: OptionsSystemEvents;
   private fermeture: Message | undefined;
+  private notice: Message | undefined;
 
   constructor(options: OptionsSystemEvents = {}) {
     this.options = options;
@@ -139,6 +140,7 @@ export class SystemEvents {
         sid: options.sid ?? null,
         journal,
       });
+      if (this.notice) file.deposer(this.notice);
       if (journal) this.options.surAbonneJournal?.();
     }
     const desinscrire = (): void => void this.clients.delete(file);
@@ -230,6 +232,12 @@ export class SystemEvents {
   fermer(message: Message): number {
     this.fermeture = message;
     return this.disconnectUser(null, message);
+  }
+
+  /** Broadcasts what holds until the process stops: pages that subscribe later get it too. */
+  announce(message: Message): void {
+    this.notice = message;
+    this.broadcast(message);
   }
 
   /** Un `log` va à l'historique et au journal commun (relu par chaque process pour son staff) ; le reste est diffusé. */

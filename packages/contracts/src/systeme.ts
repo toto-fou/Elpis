@@ -29,6 +29,8 @@ export const schemaSystemeRedemarrage = z.object({
   reason: schemaRestartReason,
   started_at: z.number(),
 });
+/** Replies are in progress when main stops: those still running at `at` (epoch seconds) are interrupted. */
+export const schemaSystemRestartNotice = z.object({ type: z.literal("restart_notice"), at: z.number() });
 /** Relayé de main vers la console ; plus émis par le core TS, gardé pour le front qui le traite comme `restart`. */
 export const schemaSystemeRedemarrageApp = z.object({
   type: z.literal("app_restarting"),
@@ -135,6 +137,7 @@ export const schemaEvenementSysteme = z.discriminatedUnion("type", [
   schemaSystemeSessionExpiree,
   schemaSystemeRecyclage,
   schemaSystemeRedemarrage,
+  schemaSystemRestartNotice,
   schemaSystemeRedemarrageApp,
   schemaSystemeModeleChange,
   schemaSystemeJournal,
@@ -153,6 +156,7 @@ export const TYPES_EVENEMENTS_SYSTEME: readonly TypeEvenementSysteme[] = [
   "session_expired",
   "worker_recycling",
   "restart",
+  "restart_notice",
   "app_restarting",
   "model_changed",
   "log",

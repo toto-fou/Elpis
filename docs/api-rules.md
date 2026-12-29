@@ -232,6 +232,7 @@ SSE events emitted:
 ```
 data: {"type": "log", "message": "12:00:00 - INFO - ...", "level": "INFO"}
 data: {"type": "restart", "reason": "...", "started_at": 1700000000.0}
+data: {"type": "restart_notice", "at": 1700000120.0}
 data: {"type": "cache_invalidated", "by": "alice"}
 data: {"type": "worker_recycling"}
 data: {"type": "code.event", ...}

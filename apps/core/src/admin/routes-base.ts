@@ -175,18 +175,16 @@ export const module: CoreModule = {
   routes: (ctx) => {
     const journal = ctx.journal.child({ domaine: "admin" });
     const { versMain } = ctx.events;
-    const generations = knownGenerations(versMain);
     const restart = {
       cycle: ctx.cycle,
       journal,
       diffuserPartout: (m: Dict) => ctx.events.diffuserPartout(m),
-      generations,
       ...(versMain ? { jetonMain: versMain.jeton } : {}),
     };
     return creerFamilleAdminBase({
       base: ctx.base,
       journal,
-      generations,
+      generations: knownGenerations(versMain),
       recharger: () => redemarrerMainPuisSoi(restart, "database"),
     });
   },

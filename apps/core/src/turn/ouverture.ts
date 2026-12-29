@@ -12,6 +12,7 @@ import {
   acquireGenPresence,
   handoverRebaselineOk,
   manualCompressionActive,
+  refuseWhenClosed,
   reserverVerrou,
   sweepPendingGenLocks,
 } from "./admission";
@@ -40,8 +41,9 @@ export interface TourOuvert {
   readonly base: PersistBaseline;
 }
 
-/** Gardes communes aux tours (texte, « Images » et réveils) : compte suspendu (403), compression ou génération en cours (409) ; rend le chat demandé. */
+/** Guards common to every turn (text, "Images" and wake-ups): process about to stop (503), suspended account (403), compaction or generation in progress (409); returns the requested chat. */
 export async function admettreTour(dep: DependancesOuverture, uid: number, data: TurnBody): Promise<string> {
+  refuseWhenClosed();
   if (compteSuspendu(await ligneUtilisateur(dep.base, uid))) throw new HttpError(403, "account_suspended");
   const dormir = dep.dormir ?? ((s: number) => new Promise<void>((ok) => setTimeout(ok, s * 1000)));
   const chatId = data.chat_id;

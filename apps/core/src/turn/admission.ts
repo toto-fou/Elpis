@@ -92,19 +92,21 @@ export function handoverRebaselineOk(old: unknown, fresh: unknown): boolean {
   return false;
 }
 
-/** Verrou « gen » du chat, ou 409 ; après un Stop, attend jusqu'à 12 s l'unwind du run précédent (`attendu` reçoit alors `true`). */
+/** The "gen" lock of the chat, or 409, or 503 when the process stops since the turn was admitted: its end waits for the locks held. After a Stop, waits up to 12 s for the previous run to unwind (`attendu` then gets `true`). */
 export async function acquireGenPresence(
   uid: number,
   chatId: string,
   attendu?: boolean[],
   dormir: (s: number) => Promise<void> = (s) => new Promise((ok) => setTimeout(ok, s * 1000)),
 ): Promise<JetonVerrou> {
+  refuseWhenClosed();
   let jeton = verrousChat.acquire("gen", uid, chatId);
   if (jeton !== null) return jeton;
   if (isChatCancelled(uid, chatId)) {
     const limite = monotone() + HANDOVER_WAIT_S;
     while (monotone() < limite) {
       await dormir(HANDOVER_PAS_S);
+      refuseWhenClosed();
       jeton = verrousChat.acquire("gen", uid, chatId);
       if (jeton !== null) {
         attendu?.push(true);
@@ -113,6 +115,20 @@ export async function acquireGenPresence(
     }
   }
   throw new HttpError(409, "generation_running");
+}
+
+// ── End of the process ───────────────────────────────────────────────────────
+
+let closed = false;
+
+/** The process is about to stop: turns in progress go on, new ones are refused. */
+export function closeAdmission(): void {
+  closed = true;
+}
+
+/** 503 once the process is about to stop: the page sends its message again after the restart. */
+export function refuseWhenClosed(): void {
+  if (closed) throw new HttpError(503, "server_restarting");
 }
 
 // ── Compressions manuelles ───────────────────────────────────────────────────
@@ -140,4 +156,5 @@ export function manualCompressionEnd(uid: number, chatId: string): void {
 export function viderAdmissionPourTests(): void {
   pendingGenLocks.clear();
   compressions.clear();
+  closed = false;
 }

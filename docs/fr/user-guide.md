@@ -2247,7 +2247,9 @@ Votre session a atteint sa durée maximale, ou l'administrateur l'a fermée. Rec
 
 #### Le serveur redémarre…
 
-Un bandeau l'annonce pendant un redémarrage. La page se reconnecte seule ; attendez qu'il disparaisse avant d'envoyer un message.
+Une fenêtre l'annonce pendant un redémarrage. La page se reconnecte seule ; attendez qu'elle disparaisse avant d'envoyer un message.
+
+Si des réponses s'écrivent, le serveur les laisse finir pendant deux minutes au plus : la fenêtre « Redémarrage dans… » affiche le temps restant. Une réponse encore en cours à la fin du délai est interrompue ; ce qui est déjà écrit est gardé.
 
 ### Pendant une réponse
 

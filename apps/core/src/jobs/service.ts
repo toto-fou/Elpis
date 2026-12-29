@@ -54,7 +54,6 @@ import {
   poserDetail,
   poserLancement,
   prendre,
-  prendreDuJob,
   relacherEnVol,
   supprimerJobs,
   detacherJobsDesChats,
@@ -1155,7 +1154,7 @@ export class ServiceJobs {
   ): Promise<string | null> {
     const runId = String(instantaneTour(uid, chatId)?.["run_id"] ?? "");
     if (!runId || signal?.aborted) return null;
-    const evts = await prendreDuJob(this.base, uid, chatId, jobId, marque("tool", runId), this.maintenant());
+    const evts = await prendre(this.base, uid, chatId, marque("tool", runId), this.maintenant(), jobId);
     if (!evts.length) return null;
     if (signal?.aborted) {
       await liberer(

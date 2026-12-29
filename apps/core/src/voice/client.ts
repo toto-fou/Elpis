@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/voice/client.ts — seul client des services vocaux du LAN (whisper.cpp, OpenAI, llama-audio ; elpis-tts, piper, OpenAI) : URL venue de la config seule, pannes traduites en messages actionnables. */
-import { randomBytes } from "node:crypto";
-
 import {
   parseStoredJson,
   bestEffort,
@@ -20,6 +18,7 @@ import {
   AGENT_UTILISATEUR,
   contexteTls,
   HTTPError,
+  multipartHttpx,
   ReponseHttp,
   TimeoutException,
   TransportError,
@@ -248,43 +247,6 @@ function corpsJson(valeur: unknown): Corps {
   return { octets: Buffer.from(JSON.stringify(valeur), "utf-8"), type: "application/json" };
 }
 
-/** Form-data parameter: `"` to `%22`, `\\` doubled, control characters (except ESC) as `%XX`. */
-function encoderParametre(valeur: string): string {
-  let sortie = "";
-  for (const c of valeur) {
-    const code = c.charCodeAt(0);
-    if (c === '"') sortie += "%22";
-    else if (c === "\\") sortie += "\\\\";
-    else if (code <= 0x1f && code !== 0x1b) sortie += `%${code.toString(16).toUpperCase().padStart(2, "0")}`;
-    else sortie += c;
-  }
-  return sortie;
-}
-
-/** Multipart body: fields then the file, 32-hex-character boundary. */
-export function multipartHttpx(
-  champs: readonly (readonly [string, string])[],
-  fichier: { champ: string; nom: string; type: string; data: Uint8Array },
-  frontiere = randomBytes(16).toString("hex"),
-): Corps {
-  const param = (nom: string, valeur: string): string => `${nom}="${encoderParametre(valeur)}"`;
-  const morceaux: Buffer[] = [];
-  for (const [nom, valeur] of champs)
-    morceaux.push(
-      Buffer.from(`--${frontiere}\r\nContent-Disposition: form-data; ${param("name", nom)}\r\n\r\n`),
-      Buffer.from(valeur, "utf-8"),
-      Buffer.from("\r\n"),
-    );
-  morceaux.push(
-    Buffer.from(
-      `--${frontiere}\r\nContent-Disposition: form-data; ${param("name", fichier.champ)}; ${param("filename", fichier.nom)}\r\nContent-Type: ${fichier.type}\r\n\r\n`,
-    ),
-    Buffer.from(fichier.data),
-    Buffer.from(`\r\n--${frontiere}--\r\n`),
-  );
-  return { octets: Buffer.concat(morceaux), type: `multipart/form-data; boundary=${frontiere}` };
-}
-
 export type Transcription = { text: string; avg_logprob: number | null; no_speech_prob: number | null };
 
 /** WAV 16 kHz mono → texte et scores, dans le dialecte de la section (`whisper.cpp`, `openai`, `llama-audio`). */
@@ -321,7 +283,10 @@ export async function transcribe(wav: Uint8Array, cfg: SttConfig, dureeMs: numbe
       connexion: 5.0,
       verify: cfg.verify,
       entetes: tete,
-      corps: multipartHttpx(champs, { champ: "file", nom: "dictee.wav", type: "audio/wav", data: wav }),
+      corps: multipartHttpx({
+        champs,
+        fichiers: [{ nom: "file", nomFichier: "dictee.wav", type: "audio/wav", data: wav }],
+      }),
     });
   let reponse: ReponseHttp;
   try {

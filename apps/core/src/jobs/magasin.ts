@@ -430,41 +430,21 @@ export async function enAttente(x: Executeur, uid: number, chatId: string): Prom
   return lignes.map(evenementDeLigne).filter((e): e is EvenementEnAttente => e !== null);
 }
 
-/** Prise atomique des non livrés d'UN job de la conversation (rapport d'un sous-agent en fond rendu par `task_wait` ou `task_status`). */
-export async function prendreDuJob(
-  base: Base,
-  uid: number,
-  chatId: string,
-  jobId: string,
-  marque: string,
-  maintenant: number,
-): Promise<EvenementEnAttente[]> {
-  return base.ecriture(async (tx) => {
-    const r = await tx.run(
-      "UPDATE shell_job_events SET delivered_at=?, delivered_in=? WHERE user_id=? AND chat_id=? AND job_id=? AND delivered_at IS NULL",
-      [maintenant, marque, uid, chatId, jobId],
-    );
-    if (r.changes === 0) return [];
-    const lignes = await tx.all(
-      SELECT_ATTENTE + "WHERE e.user_id=? AND e.job_id=? AND e.delivered_in=? ORDER BY e.id",
-      [uid, jobId, marque],
-    );
-    return lignes.map(evenementDeLigne).filter((e): e is EvenementEnAttente => e !== null);
-  });
-}
-
-/** Prise atomique des non livrés d'une conversation (`UPDATE … WHERE delivered_at IS NULL`, marque unique) : ni perte ni doublon (JB-08). */
+/** Atomic take of the undelivered events of a chat, or of ONE of its jobs (a background sub-agent's report returned by `task_wait` or `task_status`): one `UPDATE … WHERE delivered_at IS NULL` under a unique mark, so nothing is lost or taken twice (JB-08). */
 export async function prendre(
   base: Base,
   uid: number,
   chatId: string,
   marque: string,
   maintenant: number,
+  jobId?: string,
 ): Promise<EvenementEnAttente[]> {
+  const cible = jobId === undefined ? [uid, chatId] : [uid, chatId, jobId];
+  const duJob = jobId === undefined ? "" : "AND job_id=? ";
   return base.ecriture(async (tx) => {
     const r = await tx.run(
-      "UPDATE shell_job_events SET delivered_at=?, delivered_in=? WHERE user_id=? AND chat_id=? AND delivered_at IS NULL",
-      [maintenant, marque, uid, chatId],
+      `UPDATE shell_job_events SET delivered_at=?, delivered_in=? WHERE user_id=? AND chat_id=? ${duJob}AND delivered_at IS NULL`,
+      [maintenant, marque, ...cible],
     );
     if (r.changes === 0) return [];
     const lignes = await tx.all(

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/client-http.ts — HTTP clients of the engine on undici: timeouts, bounded pool, explicit TLS and named transport errors. */
+import { randomBytes } from "node:crypto";
 import { STATUS_CODES } from "node:http";
 import * as tls from "node:tls";
 
@@ -322,6 +323,49 @@ export function corpsJsonSortant(valeur: unknown): Buffer {
 
 class ErreurEncodage extends Error {
   override name = "UnicodeEncodeError";
+}
+
+type FichierMultipart = { nom: string; nomFichier: string; type: string; data: Uint8Array };
+export type Multipart = {
+  champs: readonly (readonly [string, string])[];
+  fichiers: readonly FichierMultipart[];
+};
+
+const ECHAPPEMENTS_FORM: Readonly<Record<string, string>> = { '"': "%22", "\\": "\\\\" };
+
+/** Form-data parameter: quote, backslash and control characters (except ESC) escaped. */
+function parametreForm(nom: string, valeur: string): string {
+  let v = "";
+  for (const c of valeur) {
+    const code = c.charCodeAt(0);
+    const e = ECHAPPEMENTS_FORM[c];
+    if (e !== undefined) v += e;
+    else if (code <= 0x1f && code !== 0x1b) v += "%" + code.toString(16).toUpperCase().padStart(2, "0");
+    else v += c;
+  }
+  return `${nom}="${v}"`;
+}
+
+/** `multipart/form-data` body: fields then files, 32-hex-character boundary. */
+export function multipartHttpx(
+  m: Multipart,
+  frontiere = randomBytes(16).toString("hex"),
+): { octets: Buffer; type: string } {
+  const morceaux: Buffer[] = [];
+  for (const [nom, valeur] of m.champs) {
+    morceaux.push(
+      Buffer.from(`--${frontiere}\r\nContent-Disposition: form-data; ${parametreForm("name", nom)}\r\n\r\n`),
+    );
+    morceaux.push(Buffer.from(valeur, "utf-8"), Buffer.from("\r\n"));
+  }
+  for (const f of m.fichiers) {
+    const tete =
+      `--${frontiere}\r\nContent-Disposition: form-data; ${parametreForm("name", f.nom)}; ` +
+      `${parametreForm("filename", f.nomFichier)}\r\nContent-Type: ${f.type}\r\n\r\n`;
+    morceaux.push(Buffer.from(tete), Buffer.from(f.data), Buffer.from("\r\n"));
+  }
+  morceaux.push(Buffer.from(`--${frontiere}--\r\n`));
+  return { octets: Buffer.concat(morceaux), type: `multipart/form-data; boundary=${frontiere}` };
 }
 
 /** A query value as a form writes it: percent-encoded UTF-8, a space as `+`. */

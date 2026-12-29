@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/images/http.ts — transport des moteurs d'images : TLS du système (+ CA collée), réponses lues en flux et plafonnées, codes HTTP traduits. */
-import { randomBytes } from "node:crypto";
 import { createSecureContext, getCACertificates, rootCertificates } from "node:tls";
 import type { SecureContext } from "node:tls";
 
@@ -16,9 +15,11 @@ import {
   CancelledError,
   corpsJson,
   HTTPError,
+  multipartHttpx,
   TimeoutException,
   traduireErreur,
 } from "../llm/client-http";
+import type { Multipart } from "../llm/client-http";
 import { HINT_ADMIN, ImageError } from "./base";
 
 /** Réponses de contrôle (capacités, état d'un job, liste de modèles). */
@@ -125,49 +126,6 @@ export class Reply {
   }
 }
 
-type FichierMultipart = { nom: string; nomFichier: string; type: string; data: Uint8Array };
-type Multipart = {
-  champs: readonly (readonly [string, string])[];
-  fichiers: readonly FichierMultipart[];
-};
-
-const ECHAPPEMENTS_FORM: Readonly<Record<string, string>> = { '"': "%22", "\\": "\\\\" };
-
-/** Form-data parameter: quote, backslash and control characters (except ESC) escaped. */
-function parametreForm(nom: string, valeur: string): string {
-  let v = "";
-  for (const c of valeur) {
-    const code = c.charCodeAt(0);
-    const e = ECHAPPEMENTS_FORM[c];
-    if (e !== undefined) v += e;
-    else if (code <= 0x1f && code !== 0x1b) v += "%" + code.toString(16).toUpperCase().padStart(2, "0");
-    else v += c;
-  }
-  return `${nom}="${v}"`;
-}
-
-/** `multipart/form-data` body: fields then files, 32-hex-character boundary. */
-function multipartHttpx(
-  m: Multipart,
-  frontiere = randomBytes(16).toString("hex"),
-): { corps: Buffer; type: string } {
-  const morceaux: Buffer[] = [];
-  for (const [nom, valeur] of m.champs) {
-    morceaux.push(
-      Buffer.from(`--${frontiere}\r\nContent-Disposition: form-data; ${parametreForm("name", nom)}\r\n\r\n`),
-    );
-    morceaux.push(Buffer.from(valeur, "utf-8"), Buffer.from("\r\n"));
-  }
-  for (const f of m.fichiers) {
-    const tete =
-      `--${frontiere}\r\nContent-Disposition: form-data; ${parametreForm("name", f.nom)}; ` +
-      `${parametreForm("filename", f.nomFichier)}\r\nContent-Type: ${f.type}\r\n\r\n`;
-    morceaux.push(Buffer.from(tete), Buffer.from(f.data), Buffer.from("\r\n"));
-  }
-  morceaux.push(Buffer.from(`--${frontiere}--\r\n`));
-  return { corps: Buffer.concat(morceaux), type: `multipart/form-data; boundary=${frontiere}` };
-}
-
 type OptionsFetch = {
   limit?: number;
   headers?: Readonly<Record<string, string>>;
@@ -193,7 +151,7 @@ export async function fetch(
   let corps: Buffer | undefined;
   if (options.multipart !== undefined) {
     const m = multipartHttpx(options.multipart);
-    corps = m.corps;
+    corps = m.octets;
     entetes["content-type"] = m.type;
   } else if (options.json !== undefined) {
     corps = corpsJson(options.json);

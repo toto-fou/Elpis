@@ -226,7 +226,7 @@ export async function collectMcpTools(
   const toolCfgMap = new Map<string, McpConfig>();
   let toolsPayload: Dict[] = [];
   const connectes: string[] = [];
-  let masquesParPorte = 0;
+  let switchedOff = 0;
 
   const cfgs = expandBuiltinConfigs(configs);
   const pool = options.pool ?? poolMcp;
@@ -263,7 +263,7 @@ export async function collectMcpTools(
         const lecture = toolTraits(nom, t).readOnly;
         if (!retenuParRegle(nom, options, refus, lecture, serveurIntegre(cfg))) continue;
         if (!CTX.toolEnabled(nom)) {
-          masquesParPorte++;
+          switchedOff++;
           continue;
         }
         if (!dansListePermise(nom, options.allowedToolNames, cachees)) continue;
@@ -312,7 +312,7 @@ export async function collectMcpTools(
     const lecture = info.readOnly ?? toolTraits(nom).readOnly;
     if (!retenuParRegle(nom, { ...options, readOnly: false }, refus, lecture, false)) continue;
     if (!CTX.toolEnabled(nom)) {
-      masquesParPorte++;
+      switchedOff++;
       continue;
     }
     const homonyme = toolCfgMap.get(nom);
@@ -330,8 +330,7 @@ export async function collectMcpTools(
     toolsPayload.push(info.definition);
     builtinHandlers.set(nom, info.handler);
   }
-  if (masquesParPorte > 0)
-    log.info(`tool_gating: ${masquesParPorte} tool(s) hidden (outside the active profile this turn)`);
+  if (switchedOff > 0) log.info(`[tools] ${switchedOff} tool(s) switched off (tools.<name>.enabled)`);
   toolsPayload = withoutUnavailableCharts(toolsPayload);
   return { toolCfgMap, toolsPayload, builtinHandlers, connectedServerNames: connectes };
 }

@@ -13,7 +13,6 @@ import {
   textNodeAt,
   toolEntryOf,
   toolsSwitchedOff,
-  UNREADABLE,
 } from "@elpis/config";
 import type { ContextConfigFile, ErrorLabel, TextNode, TextPath } from "@elpis/config";
 
@@ -55,7 +54,7 @@ function overrideText(node: TextNode | null | undefined, fallback: string): stri
   return trimWhiteSpace(text) ? text : fallback;
 }
 
-/** Accès typés à `context_config.json`, résolution des textes, interrupteurs d'outils et gating par catégorie. */
+/** Typed access to `context_config.json`: its texts resolved, its tool switches. */
 export class ContextConfig {
   /** The file as the shared schema reads it, deep-frozen. */
   readonly view: ContextConfigFile;
@@ -129,8 +128,7 @@ export class ContextConfig {
 
   /** `tool_gating.gated` n'a aucun effet (gating par mots-clés non câblé) : le dire une fois au chargement. */
   private signalerGatingInerte(): void {
-    const gated = this.view.tool_gating.gated;
-    const noms = gated === UNREADABLE ? [] : Object.keys(gated);
+    const noms = Object.keys(this.view.tool_gating.gated);
     if (!this.gatingEnabled() || noms.length === 0) return;
     log.warn(
       `tool_gating.gated lists ${noms.length} category(ies) (${[...noms].sort().join(", ")}) but ` +

@@ -506,69 +506,22 @@ describe("routes internes de main : accès interne (boucle locale et jeton inter
     expect(b.evt.systemEvents.nombreClients).toBe(1);
   });
 
-  it("POST /api/internal/events : notification de l'admin poussée aux seuls flux de son destinataire, sans écho ; forme vérifiée", async () => {
+  it("POST /api/internal/events: a notification is refused, only main creates them", async () => {
     const b = await banc();
-    const auth = { authorization: `Bearer ${JETON_INTERNE}`, "content-type": "application/json" };
-    const poster = (payload: unknown) =>
-      b.app.inject({
-        method: "POST",
-        url: "/api/internal/events",
-        headers: auth,
-        payload: JSON.stringify(payload),
-      });
-    const donnees = {
-      user_id: ALICE,
-      id: 27,
-      kind: "routine_ok",
-      title: "Routine terminée",
-      body: "Résumé",
-      ref_type: "",
-      ref_id: null,
-      unread: 3,
-    };
     const alice = await flux(`${b.base}/api/system-events`, await session(b, ALICE));
-    const alice2 = await flux(`${b.base}/api/system-events`, await session(b, ALICE));
-    const bob = await flux(`${b.base}/api/system-events`, await session(b, BOB));
-    const admin = await flux(`${b.base}/api/system-events`, await session(b, ADMIN));
-    await attendreQue(() => b.evt.systemEvents.nombreClients === 4);
-    const seq = b.evt.canal?.dernierSeq;
-    const mauvaises: unknown[] = [
-      { type: "notification" },
-      { type: "notification", data: [] },
-      { type: "notification", data: { ...donnees, user_id: String(ALICE) } },
-      { type: "notification", data: { ...donnees, user_id: 0 } },
-      { type: "notification", data: { ...donnees, user_id: 1.5 } },
-      { type: "notification", data: { ...donnees, user_id: undefined } },
-      { type: "notification", data: { ...donnees, title: 7 } },
-      { type: "notification", data: { ...donnees, unread: -1 } },
-      { type: "notification", data: { ...donnees, ref_id: [1] } },
-      { type: "notification", data: { ...donnees, title: "x".repeat(301) } },
-      { type: "notification", data: { ...donnees, body: "x".repeat(281) } },
-      { type: "notification", data: { ...donnees, html: "<b>" } },
-      { type: "notification", data: donnees, force_logout: true },
-    ];
-    for (const m of mauvaises) {
-      const r = await poster(m);
-      expect([r.statusCode, r.json()], JSON.stringify(m)).toEqual([
-        400,
-        { detail: "Invalid event: malformed notification." },
-      ]);
-    }
-    expect((await poster({ type: "notification", data: donnees })).json()).toEqual({ ok: true });
-    const attendu =
-      'data: {"type":"notification","data":{"user_id":1,"id":27,"kind":"routine_ok",' +
-      '"title":"Routine terminée","body":"Résumé","ref_type":"","ref_id":null,"unread":3}}\r\n\r\n';
-    await alice.attendreTexte(attendu);
-    await alice2.attendreTexte(attendu);
-    expect(
-      (await poster({ type: "notification", data: { ...donnees, user_id: BOB, ref_id: "r-1" } })).json(),
-    ).toEqual({
-      ok: true,
+    await attendreQue(() => b.evt.systemEvents.nombreClients === 1);
+    const r = await b.app.inject({
+      method: "POST",
+      url: "/api/internal/events",
+      headers: { authorization: `Bearer ${JETON_INTERNE}`, "content-type": "application/json" },
+      payload: JSON.stringify({ type: "notification", data: { user_id: ALICE, kind: "k", unread: 1 } }),
     });
-    await bob.attendreTexte('"ref_id":"r-1"');
-    expect([bob.texte(), admin.texte()].map((t) => t.includes('"user_id":1,'))).toEqual([false, false]);
-    expect(admin.texte()).not.toContain("notification");
-    expect(alice.texte()).not.toContain('"user_id":2');
-    expect(b.evt.canal?.dernierSeq).toBe(seq);
+    expect([r.statusCode, r.json()]).toEqual([
+      400,
+      { detail: "Event type refused on this channel: notification" },
+    ]);
+    b.evt.systemEvents.broadcast({ type: "model_changed", data: {} });
+    await alice.attendreTexte("model_changed");
+    expect(alice.texte()).not.toContain("notification");
   });
 });

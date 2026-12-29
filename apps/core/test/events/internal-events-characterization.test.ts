@@ -75,7 +75,6 @@ describe("POST /api/internal/events: body forms", () => {
       restart: '{"type":"restart","pending":["llama.ip"],"x":1}',
       restartNan: '{"type":"restart","v":NaN}',
       modelRefresh: '{"type":"model_cache_refresh"}',
-      notificationBad: '{"type":"notification","data":{"user_id":"1"}}',
       notification: '{"type":"notification","data":{"user_id":2,"kind":"k","unread":1}}',
     };
     const got: Record<string, unknown> = {};
@@ -92,12 +91,7 @@ describe("POST /api/internal/events: body forms", () => {
       restart: [200, { ok: true }, [["broadcast", { type: "restart", pending: ["llama.ip"], x: 1 }]]],
       restartNan: [400, { detail: "Invalid JSON body." }, []],
       modelRefresh: [200, { ok: true }, []],
-      notificationBad: [400, { detail: "Invalid event: malformed notification." }, []],
-      notification: [
-        200,
-        { ok: true },
-        [["broadcast", { type: "notification", data: { user_id: 2, kind: "k", unread: 1 } }]],
-      ],
+      notification: [400, { detail: "Event type refused on this channel: notification" }, []],
     });
   });
 

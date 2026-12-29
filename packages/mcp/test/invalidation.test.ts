@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/mcp/test/invalidation.test.ts — registre de rappels d'invalidation : réglages d'un compte (ciblée, sur les configs résolues, secret compris) et manifeste (recyclage). */
+/** packages/mcp/test/invalidation.test.ts — callbacks that invalidate the MCP caches: settings of an account (only what changed, secret included) and shared server. */
 import "./environnement";
 
 import { describe, expect, it, vi } from "vitest";
@@ -64,13 +64,13 @@ describe("rappels d'invalidation", () => {
     const off3 = surInvalidationMcp(async (e) => {
       recus.push(`3:${e.type}`);
     });
-    await invaliderMcp({ type: "manifeste" });
-    expect(recus).toEqual(["1:manifeste", "3:manifeste"]);
+    await invaliderMcp({ type: "partage", avant: null });
+    expect(recus).toEqual(["1:partage", "3:partage"]);
     expect(journal.some((l) => l.message === "Pool invalidation error: rappel en panne")).toBe(true);
     off1();
     off2();
     off3();
-    await invaliderMcp({ type: "manifeste" });
+    await invaliderMcp({ type: "partage", avant: null });
     expect(recus).toHaveLength(2);
   });
 });
@@ -137,13 +137,12 @@ describe("serveurs perso modifiés", () => {
 });
 
 describe("pool abonné", () => {
-  it("réglages → invalidation ciblée ; manifeste → recyclage complet, pool toujours utilisable", async () => {
+  it("settings: only the connections they change are closed", async () => {
     const { pool, invalides, resets } = fauxPool();
     const off = brancherInvalidationPool(pool);
     await invaliderMcp({ type: "reglages", avant: await cfgs([B]), apres: [] });
     expect(invalides).toEqual(await cles(B));
-    await invaliderMcp({ type: "manifeste" });
-    expect(resets).toEqual([{ keepPersistent: false }]);
+    expect(resets).toEqual([]);
     off();
   });
 

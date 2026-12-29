@@ -261,7 +261,7 @@ describe("bus d'événements composé (main et admin)", () => {
     }
   });
 
-  it("notification créée par l'admin : poussée par le canal interne aux flux de main de son seul destinataire", async () => {
+  it("a notification created in main reaches the streams of its only recipient, those of the console through the internal channel", async () => {
     for (const nom of ["alice", "bob"])
       await t.base.run(
         "INSERT INTO users(username, pass_salt, pass_hash, created_at, is_admin) VALUES (?, 's', 'h', 0, 0)",
@@ -310,7 +310,7 @@ describe("bus d'événements composé (main et admin)", () => {
       ] as const;
       flux.push(fAlice, fBob, fAdmin, fAliceAdmin);
       await attendreQue(() => main.events.systemEvents.nombreClients === 3, 5_000, "flux de main");
-      installerPublicationNotifications((m) => void admin.events.diffuserPartout(m));
+      installerPublicationNotifications((m) => void main.events.diffuserPartout(m));
       const nid = await pousserNotification(t.base, alice, "routine_ok", "Routine terminée", {
         body: "Résumé",
       });

@@ -28,8 +28,7 @@ import { config, invalidateConfigCache, overrideConfig } from "@elpis/config";
 import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
-import { forgetManifest, setManifestEnvironment, surInvalidationMcp } from "@elpis/mcp";
-import type { EvenementMcp } from "@elpis/mcp";
+import { forgetManifest, setManifestEnvironment } from "@elpis/mcp";
 import { IDENTITY_HEADER, forgetAuditConfiguration } from "@elpis/security";
 import type { FastifyInstance, LightMyRequestResponse } from "fastify";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -330,8 +329,6 @@ describe("famille /api/admin des intégrations, prompts système et manifeste MC
   });
 
   it("rejoue les étapes et rend les mêmes réponses, au texte près (vecteurs) ; requêtes reçues et fichiers dans le même état", async () => {
-    const evenements: EvenementMcp[] = [];
-    const desabonner = surInvalidationMcp((e) => void evenements.push(e));
     vi.useFakeTimers({ toFake: ["Date"] });
     try {
       for (const [i, [nom, methode, chemin, corps]] of V.etapes.entries()) {
@@ -357,7 +354,6 @@ describe("famille /api/admin des intégrations, prompts système et manifeste MC
       }
     } finally {
       vi.useRealTimers();
-      desabonner();
     }
     const recues = faux.requetes
       .filter((q) => !["/tokenize", "/manifest", "/props"].includes(q.url.pathname))
@@ -383,7 +379,6 @@ describe("famille /api/admin des intégrations, prompts système et manifeste MC
             : `sha256:${createHash("sha256").update(octets).digest("hex")}`;
     }
     expect(fichiers).toEqual(V.fichiers_finaux);
-    expect(evenements.filter((e) => e.type === "manifeste")).toHaveLength(3);
   });
 
   it("export SSE : hôte sans /manifest exploitable, aucune entrée retirée sur sa foi (écart B2-06)", async () => {

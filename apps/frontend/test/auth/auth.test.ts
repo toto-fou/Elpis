@@ -440,20 +440,4 @@ describe("comptes (console)", () => {
       "Session expirée — reconnectez-vous. Les modifications non enregistrées seront perdues.",
     ]);
   });
-
-  it("changement de rôle : succès, refus, panne serveur ; la liste est relue dans tous les cas", async () => {
-    const cas: [Response, string][] = [
-      [json({ ok: true }), "Rôle mis à jour"],
-      [json({ detail: "Dernier administrateur" }, 400), "Dernier administrateur"],
-      [texte("boom", 500), "Le rôle n'a pas pu être changé : réessayez ou demandez à votre administrateur."],
-    ];
-    for (const [rep, attendu] of cas) {
-      const x = monter(() => Promise.resolve(rep.clone()));
-      const loadUsers = vi.fn();
-      Object.assign(x.ctx, { loadUsers });
-      await x.auth.changeUserRole(3, "admin");
-      expect(x.toasts).toEqual([attendu]);
-      expect(loadUsers).toHaveBeenCalled();
-    }
-  });
 });

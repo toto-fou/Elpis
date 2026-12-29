@@ -739,7 +739,7 @@ The administrator sets how many chats stay active, 100 by default. Beyond it, th
 - The sidebar search reads only titles. Give a meaningful title to the chats you will want to find again.
 - Export as **Markdown** to take the exchange into a document, as **JSON** to also keep the measurements of each answer.
 - If a chat shows "This chat no longer exists.", it was deleted from another tab or another computer. The list updates by itself.
-- The same chat can be open in two tabs or on two computers. If you write in the one that is behind, your message is not sent: the chat is brought up to date and your message comes back to the composer. Read what is new, then send it again.
+- The same chat open in two tabs, or on two computers, stays up to date on both sides. If you write while the other one moves on, your message is not sent: it comes back to the input area, under the chat brought up to date.
 
 ## Projects
 <!-- help: projects -->
@@ -1634,7 +1634,10 @@ Opening the list marks everything as read: the badge disappears.
 
 - The end of a [routine](#routines), successful or failed, depending on that routine's **Notifications** setting.
 
-The answer of a chat that you left while it was being written is announced differently: a message, for example "“Training budget 2027” — response ready", with an **Open** button. It is not kept in the bell.
+The end of an answer you are not watching is announced differently, and is not kept in the bell:
+
+- you are in another chat or on another page: a message, for example "“Training budget 2027” — response ready", or "error" if it failed, with an **Open** button;
+- you are in another window: the title of the tab shows **(1)**, with a system notification if you turned them on.
 
 ### Managing the list
 
@@ -1647,8 +1650,8 @@ The answer of a chat that you left while it was being written is announced diffe
 
 - The **View** button of the arrival message leads straight to the source, without going through the bell.
 - A frequent routine can flood the list. In its **Result** tab, set **Notifications** to **Failures only** or **None**, and limit **Notifications kept**.
-- To be warned outside the application, turn on **System notifications** in Settings › **Chat** › **Chat**. Your system then shows a notification (end of a routine) when the window is not in the foreground. The setting applies to this browser only, which asks for your permission the first time. If the switch is grayed out, your browser or the connection does not allow it: ask your administrator.
-- When the application's tab is in the background, its title shows the number of unread notifications in parentheses.
+- To be warned outside the application, turn on **System notifications** in Settings › **Chat** › **Chat**. Your system then shows a notification (end of an answer or of a routine) when the window is not in the foreground. The setting applies to this browser only, which asks for your permission the first time. If the switch is grayed out, your browser or the connection does not allow it: ask your administrator.
+- When the application is not in the foreground, the title of its tab shows, in parentheses, the number of unread notifications and of answers finished since you left.
 
 # Configuration
 

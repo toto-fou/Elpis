@@ -26,6 +26,8 @@ export interface GenerationStatus {
   generation_running?: boolean;
   resumable?: boolean;
   run_id?: string;
+  /** At rest: last turn of the chat, as its messages carry it. */
+  last_run_id?: string;
   /** Start of the run and server time at the reply, in seconds (server clock). */
   started_at?: number | null;
   server_now?: number;
@@ -66,6 +68,8 @@ export interface ChatLinks {
   handleStreamEvent(data: StreamData): Promise<void>;
   generateResponse(draft?: Draft): Promise<void>;
   giveBack(chatId: string): void;
+  /** A sent message is being edited in the thread. */
+  isEditing(): boolean;
   sendMessage(): Promise<void>;
   /** Secrets chosen on a new chat, sent with its first turn (`null`: the whole server set stays). */
   pendingSecrets(): number[] | null;
@@ -94,6 +98,8 @@ export interface ChatLinks {
   startCompressionTick(idx: number): void;
   stopCompressionTick(): void;
   loadChatsList(): Promise<void>;
+  /** Reads the thread on screen again, after a read already under way. */
+  readThread(id: string): Promise<void>;
   loadChat(id: string, opts?: { force?: boolean; noAttach?: boolean }): Promise<void>;
   loadAvailableModels(): Promise<void>;
   loadLlmConnectors(): Promise<void>;

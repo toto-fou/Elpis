@@ -43,6 +43,8 @@ The other chat routes:
   (`apps/core/src/turn/journal-run.ts`).
 - **Optimistic saving** on `updated_at` (`apps/core/src/turn/persistance.ts`): a conflict is reported, nothing
   is overwritten. Persistence precedes `kv_cache` and `final`.
+- **Every page of the account is told**: `chat_run` (event stream of the application) says that a run starts and how
+  it ends (`done`, `cancelled`, `error`), whatever opened it.
 - **NDJSON stream types**: registry `packages/contracts/src/stream-events.gen.ts`.
 
 ## Event order of a turn

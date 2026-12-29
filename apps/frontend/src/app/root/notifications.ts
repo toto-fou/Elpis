@@ -104,6 +104,8 @@ export function notifIcon(kind: string): string {
 export function createNotifications(dep: NotificationsDeps) {
   const notifications = ref<Notification[]>([]);
   const notifUnread = ref(0);
+  /** Replies that ended while the page did not have the focus. */
+  const endsAway = ref(0);
   const showNotifPanel = ref(false);
   // Per-device preference (the browser's permission belongs to the device, not the account).
   const notifyOSSupported = typeof window !== "undefined" && "Notification" in window;
@@ -314,12 +316,12 @@ export function createNotifications(dep: NotificationsDeps) {
     }
   }
 
-  /** System notification, only if turned on and the tab is in the background. */
+  /** System notification, only if turned on and the page does not have the focus (hidden, or behind another window). */
   function notifySystem(n: Notification | null): void {
     if (!n || !notifyOSEnabled.value || !notifyOSSupported) return;
     try {
       if (Notification.permission !== "granted") return;
-      if (document.visibilityState !== "hidden") return;
+      if (document.hasFocus()) return;
       const osn = new Notification(notifTitle(n) || t("shell:notifications.default_title"), {
         body: notifBody(n),
         tag: "elpis-notif-" + String(n.id),
@@ -429,39 +431,52 @@ export function createNotifications(dep: NotificationsDeps) {
     }
   }
 
-  /** Response ready for a chat started in the background: clickable toast, system notification, announcement. */
-  function notifyChatDone(chatId: string, title?: string): void {
+  /** End of a reply nobody watched: clickable toast and announcement, except on its own chat (`onScreen`), and system notification. */
+  function notifyChatEnd(
+    chatId: string,
+    { title, failed, onScreen }: { title: string; failed: boolean; onScreen: boolean },
+  ): void {
     const name = title || t("shell:notifications.chat_fallback");
-    dep.announce(t("shell:notifications.chat_ready_announce", { title: name }));
-    dep.showToast(t("shell:notifications.chat_ready_toast", { title: name }), "success", {
-      actionLabel: t("common:actions.open"),
-      onAction: () => dep.openChatById(chatId),
-    });
+    const open = (): void => dep.openChatById(chatId);
+    if (!onScreen) {
+      dep.announce(
+        failed
+          ? t("shell:notifications.chat_error_announce", { title: name })
+          : t("shell:notifications.chat_ready_announce", { title: name }),
+      );
+      dep.showToast(
+        failed
+          ? t("shell:notifications.chat_error_toast", { title: name })
+          : t("shell:notifications.chat_ready_toast", { title: name }),
+        failed ? "error" : "success",
+        { actionLabel: t("common:actions.open"), onAction: open },
+      );
+    }
+    if (!document.hasFocus()) endsAway.value++;
     notifySystem({
       id: "chat-" + chatId,
       kind: "chat_done",
       title: name,
-      body: t("shell:notifications.chat_ready_body"),
+      body: failed ? t("shell:notifications.chat_error_body") : t("shell:notifications.chat_ready_body"),
       ref_type: "",
       ref_id: null,
       read_at: null,
       created_at: 0,
-      _onClick: () => dep.openChatById(chatId),
+      _onClick: open,
     });
   }
 
-  // "(N) Elpis" badge in the background tab's title, removed on return or at zero.
+  // "(N) Elpis" badge in the title of a page without the focus: unread notifications and replies ended meanwhile.
   const pageTitle = typeof document !== "undefined" ? document.title || "Elpis" : "Elpis";
   function applyTitleBadge(): void {
     if (typeof document === "undefined") return;
-    const n = notifUnread.value || 0;
+    if (document.hasFocus()) endsAway.value = 0;
+    const n = (notifUnread.value || 0) + endsAway.value;
     const baseTitle = dep.appName?.value ?? pageTitle;
     document.title =
-      n > 0 && document.visibilityState === "hidden"
-        ? "(" + (n > 99 ? "99+" : String(n)) + ") " + baseTitle
-        : baseTitle;
+      n > 0 && !document.hasFocus() ? "(" + (n > 99 ? "99+" : String(n)) + ") " + baseTitle : baseTitle;
   }
-  watch([notifUnread, () => dep.appName?.value], applyTitleBadge, { immediate: true });
+  watch([notifUnread, endsAway, () => dep.appName?.value], applyTitleBadge, { immediate: true });
   watch(showNotifPanel, (open) => {
     if (open) startClock();
     else stopClock();
@@ -471,6 +486,7 @@ export function createNotifications(dep: NotificationsDeps) {
   function resetNotifications(): void {
     notifications.value = [];
     notifUnread.value = 0;
+    endsAway.value = 0;
     showNotifPanel.value = false;
   }
 
@@ -503,7 +519,7 @@ export function createNotifications(dep: NotificationsDeps) {
     notifHasMore,
     notifNowTick,
     onNotificationEvent,
-    notifyChatDone,
+    notifyChatEnd,
     applyTitleBadge,
     resetNotifications,
   };

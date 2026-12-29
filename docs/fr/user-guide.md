@@ -739,7 +739,7 @@ L'administrateur fixe le nombre de conversations qui restent actives, 100 par d�
 - La recherche de la barre latérale ne lit que les titres. Donnez un titre parlant aux conversations que vous voudrez retrouver.
 - Exportez en **Markdown** pour reprendre l'échange dans un document, en **JSON** pour garder aussi les mesures de chaque réponse.
 - Si une conversation affiche « Cette conversation n'existe plus. », elle a été supprimée depuis un autre onglet ou un autre poste. La liste se met à jour seule.
-- La même conversation peut être ouverte dans deux onglets ou sur deux postes. Si vous écrivez dans celui qui est en retard, votre message n'est pas envoyé : la conversation se met à jour et votre message revient dans la barre de saisie. Lisez la suite, puis renvoyez-le.
+- La même conversation ouverte dans deux onglets, ou sur deux postes, reste à jour des deux côtés. Si vous écrivez au moment où l'autre avance, votre message n'est pas envoyé : il revient dans la zone de saisie, sous la conversation à jour.
 
 ## Les projets
 <!-- help: projects -->
@@ -1634,7 +1634,10 @@ Ouvrir la liste marque tout comme lu : la pastille disparaît.
 
 - La fin d'une [routine](#les-routines), réussie ou en échec, selon le réglage **Notifications** de cette routine.
 
-La réponse d'une conversation que vous avez quittée pendant qu'elle s'écrivait s'annonce autrement : un message « réponse prête » avec le bouton **Ouvrir**. Elle n'est pas gardée dans la cloche.
+La fin d'une réponse que vous ne regardez pas s'annonce autrement, sans être gardée dans la cloche :
+
+- vous êtes dans une autre conversation ou une autre page : un message « réponse prête », ou « erreur » si elle a échoué, avec le bouton **Ouvrir** ;
+- vous êtes dans une autre fenêtre : le titre de l'onglet affiche **(1)**, et une notification système si vous les avez activées.
 
 ### Gérer la liste
 
@@ -1647,8 +1650,8 @@ La réponse d'une conversation que vous avez quittée pendant qu'elle s'écrivai
 
 - Le bouton **Voir** du message d'arrivée mène droit à la source, sans passer par la cloche.
 - Une routine fréquente peut noyer la liste. Dans son onglet **Résultat**, réglez **Notifications** sur **Échecs seulement** ou **Aucune**, et bornez **Notifications gardées**.
-- Pour être prévenu hors de l'application, activez **Notifications système** dans Paramètres › **Chat** › **Conversation**. Votre système affiche alors une notification (fin d'une routine) quand la fenêtre n'est pas au premier plan. Le réglage vaut pour ce navigateur seulement, qui vous demande son accord la première fois. Si l'interrupteur est grisé, votre navigateur ou la connexion ne le permet pas : demandez à votre administrateur.
-- Quand l'onglet de l'application est en arrière-plan, son titre affiche le nombre de notifications non lues entre parenthèses.
+- Pour être prévenu hors de l'application, activez **Notifications système** dans Paramètres › **Chat** › **Conversation**. Votre système affiche alors une notification (fin d'une réponse ou d'une routine) quand la fenêtre n'est pas au premier plan. Le réglage vaut pour ce navigateur seulement, qui vous demande son accord la première fois. Si l'interrupteur est grisé, votre navigateur ou la connexion ne le permet pas : demandez à votre administrateur.
+- Quand l'application n'est pas au premier plan, le titre de l'onglet affiche entre parenthèses le nombre de notifications non lues et de réponses terminées depuis votre départ.
 
 # Réglages
 

@@ -41,10 +41,12 @@ export interface CtxSse {
   checkAuth?(): Promise<unknown>;
 }
 
+export type ChatRunData = Extract<EvenementSysteme, { type: "chat_run" }>["data"];
 export type ChatJobData = Extract<EvenementSysteme, { type: "chat_job" }>["data"];
 export type ChatWakeData = Extract<EvenementSysteme, { type: "chat_wake" }>["data"];
 
 interface SseCallbacks {
+  onChatRun?(data: ChatRunData): void;
   onChatJob?(data: ChatJobData): void;
   onChatWake?(data: ChatWakeData): void;
   onReconnect?(): void;
@@ -333,6 +335,9 @@ export function setupChatSystemSSE(refs: SseRefs, ctx: CtxSse, callbacks: SseCal
         return;
       case "notification":
         callbacks.onNotification?.(ev.data);
+        return;
+      case "chat_run":
+        callbacks.onChatRun?.(ev.data);
         return;
       case "chat_job":
         callbacks.onChatJob?.(ev.data);

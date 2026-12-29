@@ -37,6 +37,7 @@ import { cancelEngineStream } from "../turn/evenements";
 import { currentRun, heureJournal, listActiveChatIds } from "../turn/journal-run";
 import { ENTETES_NDJSON, ligneNdjson } from "../turn/ndjson";
 import { jobsTour } from "../turn/ports-jobs";
+import { lastChatRun } from "../turn/stale-page";
 import { evenementsDuRun, preparerSuivi } from "../turn/suivi-run";
 import { requestAccountId } from "../accounts/routes";
 import type { CoreModule } from "../core-module";
@@ -136,8 +137,8 @@ async function taskCancel(dep: DependancesChatControle, req: FastifyRequest): Pr
   return { status: "cancelled", active };
 }
 
-/** Whether a generation runs, and what it takes to reattach to the run (journal not finished), with the server's clock to read its timestamps. */
-function generationStatus(req: FastifyRequest): Dict {
+/** Whether a generation runs, and what it takes to reattach to the run (journal not finished), with the server's clock to read its timestamps; at rest, the last turn of the chat. */
+async function generationStatus(dep: DependancesChatControle, req: FastifyRequest): Promise<Dict> {
   const uid = requestAccountId(req);
   const chatId = chatDuChemin(req);
   let running = isGenerationActive(uid, chatId);
@@ -160,7 +161,8 @@ function generationStatus(req: FastifyRequest): Dict {
   } catch (e) {
     log.debug(`[chat.generation_status.journal] ${String(e).slice(0, 120)}`);
   }
-  return out;
+  const last = running ? undefined : await lastChatRun(dep.base, uid, chatId);
+  return last === undefined ? out : { ...out, last_run_id: last };
 }
 
 /** Replays then follows the run as NDJSON; the folder is indexed by the account of the SESSION (never another account's run). */
@@ -202,7 +204,7 @@ export function creerFamilleChatControle(dep: DependancesChatControle): Famille 
       route("POST", "/api/chat/reasoning-end", (req) => reasoningEnd(dep, req)),
       route("POST", "/api/chat/cancel", (req) => cancel(dep, req)),
       route("POST", "/api/chat/task-cancel", (req) => taskCancel(dep, req)),
-      route("GET", "/api/chat/:chat_id/generation-status", (req) => generationStatus(req)),
+      route("GET", "/api/chat/:chat_id/generation-status", (req) => generationStatus(dep, req)),
       route("GET", "/api/chats/active-runs", (req) => ({
         chat_ids: listActiveChatIds(requestAccountId(req)),
       })),

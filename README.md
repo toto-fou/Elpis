@@ -43,8 +43,7 @@ server:
 
 The core is written in TypeScript and runs on Node.js 24. It talks to
 `llama-server` (llama.cpp) or any OpenAI-compatible endpoint. The interface
-and most of the documentation are still in French; the move to English has
-started with this README.
+is available in English and French.
 
 ## Why Elpis
 
@@ -252,7 +251,8 @@ sudo ./elpis service install   # systemd services
 
 ## Documentation
 
-Most of these documents are still in French.
+These documents are in English; the user guide and the administration guide
+also exist in French.
 
 - [ARCHITECTURE.md](ARCHITECTURE.md): map of the code (processes, packages,
   invariants).

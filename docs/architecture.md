@@ -295,7 +295,7 @@ An npm workspace at the root (Node 24, strict TypeScript, ESM):
      maintenance), `cli/` (behind `./elpis`), `observability/`, `events/`,
      `routines/`, `jobs/`, `executions/`, `notifications/`.
 2. **`apps/toolhost/`** — the tool host (`dist/main.mjs`): MCP families in
-   `src/mcp/` (files, shell, git, browser, desktop, office, skills, charts),
+   `src/mcp/` (files, shell, git, browser, desktop, office, skill scripts),
    sandbox API (`src/sandbox/`, `src/files/`, previews), terminal
    (`src/terminal/`, node-pty), threads of the Office engine
    (`src/office/engine/`).
@@ -305,8 +305,8 @@ An npm workspace at the root (Node 24, strict TypeScript, ESM):
    routes, system SSE and terminal WS, also consumed by the frontend), `db`
    (schema, SQLite/PostgreSQL dialects, migrations), `http` (Fastify base),
    `security` (encryption, passwords, identity header, audit journal), `auth`
-   (sessions, role guards, tokens), `locks` (file locks shared with the Python
-   services), `sandbox` (Docker CLI, profiles, lifecycle lock), `browser`
+   (sessions, role guards, tokens), `locks` (file locks shared between
+   processes), `sandbox` (Docker CLI, profiles, lifecycle lock), `browser`
    (shared browser, destination guard), `mcp` (MCP client side), `mcp-tools`
    (MCP server side of the tool families), `skills` (skill library), `images` (pixel handling), `office` (Word, PowerPoint and Excel files), `bureau`
    (screen-control agents, frozen).
@@ -334,8 +334,8 @@ A cancellation never goes through system events: a Stop ends the
 turn through its AbortSignal; the ✕ of a subagent targets the child, never the
 parent turn.
 
-`elpis.verrou.v1.1` lock (`@elpis/locks`, shared with the remaining Python;
-local disk only, checked by `./elpis doctor`): acquiring it creates the
+`elpis.verrou.v1.1` lock (`@elpis/locks`; local disk only, checked by
+`./elpis doctor`): acquiring it creates the
 file `R.lock` with `O_EXCL` (0600) and a JSON line
 `{"v":1,"pid","hote","debut" (ms),"proc","boot","nspid","peremption" (ms)}`.
 A lock is stale if, on the same machine, the same boot and the same PID
@@ -466,10 +466,10 @@ sequenceDiagram
 
 - A manual stop **keeps** the buffer on the client side.
 - "Continue" sends the history with the partial content **included** in the
-  last `assistant` message; the backend detects `is_continue` and adds
-  nothing — the model sees that it has started and carries on.
-- **No button for thinking models**: resuming an incomplete chain of thought
-  gives inconsistent results.
+  last `assistant` message; the backend follows it with a short instruction to
+  resume where it stopped, never stored.
+- **Thinking models** have the button too: reasoning interrupted before any
+  answer is kept and sent back to the engine (`resume_thinking`).
 - ⚠ A run's tool history (`RunRecord.runToolHistory`,
   `loop/run.ts`) is a **delta**, not a running total: a running total made
   "Generation interrupted" appear.
@@ -570,7 +570,7 @@ independent of the state of the Routines feature.
 | **Revocation** | `revoked_sessions` + `security.session.global_min_ts` | Logout really revokes server-side |
 | **Anti-fixation** | `apps/core/src/accounts/routes.ts` | Session cleared before the account is associated |
 | **Audit** | `packages/security/src/audit.ts` | Every login attempt (success/failure, real IP behind trusted proxies, reason) |
-| **Encryption at rest** | `packages/security/src/chiffrement.ts` | Fernet (format also read by the remaining Python): `decryptStrict` reads, without ever creating a key, the former LLM connector, image engine and MCP values and the AX site passwords being moved into the secrets vault |
+| **Encryption at rest** | `packages/security/src/chiffrement.ts` | Fernet: `decryptStrict` reads, without ever creating a key, the former LLM connector, image engine and MCP values and the AX site passwords being moved into the secrets vault |
 | **Secrets vault** | `packages/security/src/coffre.ts`, `apps/core/src/secrets/` | AES-256-GCM, AAD per secret, key outside the database (`/etc/elpis/vault.key`); a value reaches the tool host only, by the signed internal resolution; see [Secrets vault](secrets.md#secrets-vault) |
 | **Security headers** | `packages/http/src/entetes.ts` | `nosniff`, `Referrer-Policy`, `frame-ancestors` set if absent, errors included |
 | **Web preview** | `apps/core/src/web-preview/` | Servers of the sandbox shown by the editor under `/webview/<id>/`: their page has no origin (`sandbox` of the frame and of the reply), the id belongs to one session. A frame shows nothing else of Elpis than what Elpis frames itself |

@@ -141,5 +141,5 @@ the slots of a model.
 > a model "just to see": that is why the model selector auto-loads
 > nothing.
 
-**Cache invalidation**: when a model is loaded or unloaded,
-through `POST /api/admin/cache/invalidate`, or with the admin button.
+**Cache invalidation**: when a model is loaded or unloaded, or
+through `POST /api/admin/cache/invalidate`.

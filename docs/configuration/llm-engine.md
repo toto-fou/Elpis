@@ -93,15 +93,10 @@ python -m sglang.launch_server --model-path Qwen/Qwen3-8B --host 0.0.0.0 --port 
   `thinking_token_budget` (vLLM, with `--reasoning-parser`) and
   `custom_params.thinking_budget` (SGLang; exact only when the server runs with
   `--enable-strict-thinking`).
-- **Reasoning kept** (llama.cpp and SGLang, off by default): the switch in the
-  generation settings is offered when the model's template declares it
-  (llama.cpp, `/props`) or when the server has a `--reasoning-parser` (SGLang).
-  When on, the thinking of each tool call of the turn is sent back to the engine
-  (`reasoning_content` of the assistant message); the model's template decides
-  what it keeps (Qwen3, GLM-4.5/4.6, MiniMax-M2: the thinking that follows the
-  last question). The prompt of a tool turn grows by that much, and the next
-  question recomputes the tool calls of that turn: this thinking
-  is never recorded in the history. vLLM does not receive it.
+- **Returned reasoning**: each assistant message goes back to the engine with
+  its reasoning on later requests (`reasoning` for vLLM, `reasoning_content`
+  elsewhere); the model's template decides what it keeps (see
+  [the agent loop](../agent-loop.md#the-agent-loop)).
 - **Tools**: without a tool-call parser, the model cannot call Elpis's
   tools: `--enable-auto-tool-choice --tool-call-parser hermes`
   (vLLM, Qwen; `llama3_json` for Llama) or `--tool-call-parser qwen25`
@@ -187,8 +182,8 @@ upgrade; check the types to keep in the console.
 Each user also has settings in the database (`users.settings_json`).
 
 > **GLOBAL feature flags** (`config.json › features`): read by
-> `feature_enabled(name)` (default `true` if missing), **re-read from disk on every
-> call** (so multi-worker-safe and no restart needed), exposed to the front end by
+> `featureEnabled(name)` (default `true` if missing), **re-read from disk when the
+> file changes** (no restart needed), exposed to the front end by
 > `GET /api/public-config`, and **enforced on the backend** (404). Today:
 > `office_preview`. The front end also receives `agents` (derived from `llm.task.enabled`),
 > the master switch for subagents, as well as `voice_stt` and `voice_tts`

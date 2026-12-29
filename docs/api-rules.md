@@ -125,11 +125,9 @@ and the Stop button come back. During replay, no toasts and no opening of the
 editor (the writes are already done). Fallback without a journal: polling
 (`followRun`), now visible (bubble + Stop).
 
-⚠ The old in-memory parking (`_bgStream`, `_saveBgPartial`) is gone: it
-lost events that arrived while the destination chat was loading,
-could write one chat's messages into another, and its partial save made the
-run's final persistence fail (optimistic conflict). A conflict caused by a
-mere rename is recovered (`_persist_turn`).
+A conflict caused by a mere rename is recovered: the turn is written again on
+the new baseline, with the new title (`persistTurn`,
+`apps/core/src/turn/persistance.ts`).
 
 ## Multiple inference servers
 
@@ -140,7 +138,7 @@ target the server of the **current target** (`currentEngine()`, derived from the
 turn's target), with its authentication header; outside a chat turn,
 the built-in one.
 A provider that is not llama.cpp receives none of these probes. Per-model
-caches are indexed by server (`EngineRef.cache_key`: key unchanged for the
+caches are indexed by server (`EngineRef.cacheKey`: key unchanged for the
 built-in one, `conn:<id>|<model>` otherwise). Elpis queues no engine call:
 llama.cpp, like vLLM and SGLang, manages its own concurrency; the router
 inventory of each llama.cpp server tells the chat when a model is being

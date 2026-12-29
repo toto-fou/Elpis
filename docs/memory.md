@@ -22,7 +22,7 @@ of **entries** separated by `§` (alone on its line). Two stores:
 - `rewrite` accepts `---` or `§` as the entry separator. ⚠ It therefore re-splits
   a DOCUMENT: an entry containing a Markdown horizontal rule would be
   cut in two. Callers that already hold the entries one by one
-  (`PUT /api/memory/state/{kind}`) go through **`set_entries(list)`**, same
+  (`PUT /api/memory/state/{kind}`) go through **`setEntries(list)`**, same
   transaction and same safeguards, boundaries preserved.
 - **Manual editing** (Settings › Memory, "Edit" button): curation
   remains the assistant's job, but a wrong entry must be fixable

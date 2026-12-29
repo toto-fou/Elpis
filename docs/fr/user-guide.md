@@ -148,7 +148,7 @@ Ouvrir une page ne ferme pas votre conversation : vous la retrouvez telle quelle
 
 ### Pour en tirer le maximum
 
-- **Gagnez de la place.** **Réduire le panneau** replie la barre latérale en une colonne d'icônes : nouveau chat, recherche, MCP, Sandbox, Routines, Plus, compte, notifications, paramètres. **Ouvrir le panneau** le déplie.
+- **Gagnez de la place.** **Réduire le panneau** replie la barre latérale en une colonne d'icônes : nouveau chat, recherche, MCP, Sandbox, Routines, Projets, Plus, compte, notifications, paramètres. **Ouvrir le panneau** le déplie.
 - `Ctrl+Maj+O` ouvre un nouveau chat depuis n'importe quelle page, tant qu'aucune fenêtre n'est ouverte.
 - `Échap` ferme d'abord ce qui est au-dessus : un menu, puis une fenêtre, puis un panneau, puis la page ouverte.
 - **Survolez les icônes** : chacune affiche son nom, et son raccourci quand elle en a un.
@@ -1793,7 +1793,7 @@ La **Largeur** du fil se règle dans Paramètres › **Chat** › **Conversation
 L'onglet **Apparence** a deux autres parties.
 
 - **Éditeur** : **Selon le skin** (par défaut) donne à l'éditeur de code le style de l'habillage, **Classique** garde l'éditeur d'origine ; un habillage sans style d'éditeur garde l'éditeur classique. **Thème sombre** s'applique à l'éditeur seul, indépendamment du mode de la page.
-- **Mascotte** : **Accueil d'un nouveau chat** choisit ce qui s'affiche au-dessus de la barre de saisie. **Logo** garde le logo ; un personnage de la liste l'anime, Olivia en premier. Décochez **Animer l'accueil** pour une image fixe. Un habillage qui apporte sa mascotte l'affiche tant que vous ne l'avez pas coupée. Cette partie est absente si votre administrateur a retiré les mascottes.
+- **Mascotte** : **Accueil d'un nouveau chat** choisit ce qui s'affiche au-dessus de la barre de saisie. **Logo** garde le logo ; un personnage de la liste l'anime, Olivia en premier. Décochez **Animer l'accueil** pour une image fixe. Un habillage qui apporte sa mascotte l'affiche tant que vous ne l'avez pas coupée. Si votre administrateur a retiré les mascottes, cette partie porte un cadenas.
 
 ### Pour en tirer le maximum
 

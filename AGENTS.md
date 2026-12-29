@@ -180,8 +180,8 @@ enforce it, with a suppression baseline that only shrinks.
   rule, its reason. No audit trail in the code (date of finding, batch
   identifier, story of the old behavior): history goes in the commit
   message.
-- `from __future__ import annotations`; logging via
-  `logging.getLogger("uvicorn.error")`, messages prefixed `[domain]`.
+- `from __future__ import annotations`; logging through the program's named
+  logger (`elpis.deploy`, `elpis.agent`, `elpis-tts`, `desktop-agent`).
 - Errors: the rules of "Error handling" above apply (never `except: pass`);
   never swallow `BaseException` or `asyncio.CancelledError`; a deliberate broad
   `except` carries `# noqa: BLE001` and a reason.

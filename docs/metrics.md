@@ -12,19 +12,11 @@
 | **`usage_events`** | "Who consumed what, when, through which path?" — **one row per LLM turn**, ACTUAL backend usage, with `user_id`, `source`, `model`, `status` | `recordTurnUsage()` (`apps/core/src/observability/usage-contexte.ts`), called **in the LLM loop** |
 | `metric_events` | Non-LLM counters: sign-ins, sandbox writes, latency, throughput, `proc_*` | `logMetric()` (`observability/metriques-evenements.ts`) |
 
-**Why this split.** Consumption used to be measured *at the caller*: the chat route
-logged the turn's metrics. Two consequences, both
-visible in the console:
+**Why this split.** Consumption is measured in the LLM loop, not by its caller: a
+turn with tools is counted once, and routines, webhooks and subagents, which never
+go through the chat route, are counted too.
 
-1. **Double counting** — a turn with tools was logged by the loop
-   (`mode=mcp_native`) *and* by the route (`mode=mcp`): the token KPIs
-   were roughly doubled.
-2. **Off-hours blind spot** — routines, webhooks and subagents never go through
-   the route: their consumption was logged nowhere, and
-   the activity views (DAU, heatmap) read `message_sent`, emitted by the
-   interactive route only. Everything that ran without a browser showed 0.
-
-Responsibility is therefore inverted: **the loop measures, the caller names itself**
+**The loop measures, the caller names itself**
 through a `usageScope(...)` (async context, same idiom as `LlmTarget`).
 A path that forgets to name itself is not lost — it shows up as
 `source="unknown"`.

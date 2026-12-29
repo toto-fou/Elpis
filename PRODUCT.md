@@ -28,7 +28,7 @@ operators, power users, and the instance administrator.
   inference engines, accounts, sandbox, backups, monitoring.
 
 Mindset: focused, task-oriented, often watching a long generation or a
-running command. Working language: French for the interface,
+running command. Working language: English and French for the interface,
 English for the documentation.
 
 ## Product Purpose

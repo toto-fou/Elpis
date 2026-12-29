@@ -73,10 +73,9 @@ Gotchas:
   with no step screenshot on top; the core turns it into the event's `screenshot_url` only for the call's own
   session (`extractPwScreenshotUrl`).
 - **Any hook that reads the RAW arguments of a `pw_*` must go through
-  `pw_verb()`**, never through a hard-coded key: `_track_pw_session_ownership`
-  (session ownership, multi-user) and the loop's vision capture injection
-  (`run_tool_batch`, native channel) read `action`/`op` hard-coded — with
-  the synonyms, that made them blind to half of the calls.
+  `pwVerbOf()`** (`packages/browser/src/session.ts`), never through a hard-coded
+  key: `action` and `op` have synonyms, and a hook that reads one key misses
+  calls.
 - `pw_page(action="extract")` only extracts **tables** (`target=` to
   pick which one). For running text, use `action="text"`.
 
@@ -131,7 +130,7 @@ ignored (one info line from the tool host at start).
   the same way. Saved states (`save_state`) stay out of the sandbox: the tool host keeps them in the
   account's folder, beside `/work` (`.elpis-browser/`, private files, 30 days), and sends one back
   when a session loads it.
-- **Routing.** `serviceNavigateur(username)` (`packages/browser/src/mode.ts`) is the only
+- **Routing.** `browserService(username)` (`packages/browser/src/mode.ts`) is the only
   resolver: the account's socket and sandbox token. The `pw_*` tools, the screenshot route (chat
   images and vision models) and the AX session URL of the core use it; the socket is opened
   without following links (`O_PATH|O_NOFOLLOW`, checked to be a socket). At startup, main sends

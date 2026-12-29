@@ -28,7 +28,7 @@ hallucinations (`voice/filtre.ts`) — two runtime guarantees that hold
 for any caller.
 
 **Reading a tool-using turn.** Once a `tool_call` has passed, the frontend routes
-**all** content to the pre-content buffer (`_preContentBuf`), step narration
+**all** content to the pre-content buffer (`preContentBuf`), step narration
 AND final answer — it cannot tell them apart. The
 `voice_reply_tools_enabled` setting opens this channel to voice; without it, a tool-using turn
 stays silent until `final`. At the end of the turn, `data.assistant` carries the

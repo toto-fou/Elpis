@@ -1,284 +1,161 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/files/tar.ts — lecture en flux d'une archive tar, gzip ou non (`tarfile.open(mode="r:*")` pour le miroir des skills) : en-têtes ustar, GNU et pax, membres contenus extraits sous un dossier. */
-import { createWriteStream, mkdirSync, realpathSync } from "node:fs";
+/** apps/toolhost/src/files/tar.ts — extraction of a tar archive, gzip or not, under a folder and within bounds (skills mirror pushed by main): ustar headers, long names of GNU and pax. */
+import { isUtf8 } from "node:buffer";
+import { mkdirSync, realpathSync } from "node:fs";
+import { writeFile } from "node:fs/promises";
 import path from "node:path";
 import { Readable } from "node:stream";
-import { pipeline } from "node:stream/promises";
 import { createGunzip } from "node:zlib";
 
-import { trimEndChars, UTF8 } from "@elpis/common";
+import { errorMessage, TAR_BLOCK_SIZE, tarChecksum } from "@elpis/common";
 
-const BLOC = 512;
+/** Unreadable archive. */
+export class ErreurTar extends Error {}
 
-/** Archive illisible (`tarfile.ReadError` et erreurs de décompression). */
-export class ErreurTar extends Error {
-  override name = "ErreurTar";
-}
+/** Bounds exceeded. */
+export class ArchiveTropGrosse extends Error {}
 
-/** Bornes dépassées (`_ArchiveTooBig`). */
-export class ArchiveTropGrosse extends Error {
-  override name = "ArchiveTropGrosse";
-}
+/** Bytes read at once, and longest extended header (it is held in memory). */
+const CHUNK = 1 << 20;
 
-/** Lecteur de blocs sur un flux d'octets. */
-class Lecteur {
-  private tampon: Buffer = Buffer.alloc(0);
-  private fini = false;
-  private readonly it: AsyncIterator<Buffer>;
+type Read = (n: number) => Promise<Buffer>;
 
-  constructor(source: AsyncIterable<Buffer>) {
-    this.it = source[Symbol.asyncIterator]();
-  }
-
-  /** Jusqu'à `n` octets (moins en fin de flux). */
-  async lire(n: number): Promise<Buffer> {
-    while (this.tampon.length < n && !this.fini) {
-      let r: IteratorResult<Buffer>;
-      try {
-        r = await this.it.next();
-      } catch (e) {
-        throw new ErreurTar(`zlib error: ${(e as Error).message}`);
-      }
-      if (r.done) this.fini = true;
-      else this.tampon = this.tampon.length ? Buffer.concat([this.tampon, r.value]) : r.value;
+/** Reads a stream by counts of bytes, fewer at its end only. */
+function reader(source: AsyncIterable<Buffer>): Read {
+  const it = source[Symbol.asyncIterator]();
+  let held: Buffer = Buffer.alloc(0);
+  return async (n) => {
+    while (held.length < n) {
+      const r = await it.next().catch((e: unknown) => {
+        throw new ErreurTar(errorMessage(e), { cause: e });
+      });
+      if (r.done) break;
+      held = held.length ? Buffer.concat([held, r.value]) : r.value;
     }
-    const sortie = this.tampon.subarray(0, n);
-    this.tampon = this.tampon.subarray(sortie.length);
-    return sortie;
-  }
+    const out = held.subarray(0, n);
+    held = held.subarray(n);
+    return out;
+  };
+}
 
-  async fermer(): Promise<void> {
-    await this.it.return?.();
+/** Content of a member by chunks, its padding read and dropped. */
+async function* content(read: Read, size: number): AsyncGenerator<Buffer> {
+  for (let left = size; left > 0; left -= CHUNK) {
+    const wanted = Math.min(Math.ceil(left / TAR_BLOCK_SIZE) * TAR_BLOCK_SIZE, CHUNK);
+    const chunk = await read(wanted);
+    if (chunk.length < wanted) throw new ErreurTar("unexpected end of data");
+    yield chunk.subarray(0, left);
   }
 }
 
-/** `nti` : nombre octal (NUL et blancs de fin tolérés) ou base 256 (0x80 / 0xff). */
-function nti(b: Buffer): number {
-  if (b[0] === 0x80 || b[0] === 0xff) {
-    let n = 0n;
-    for (let i = 1; i < b.length; i++) n = (n << 8n) + BigInt(b[i] ?? 0);
-    if (b[0] === 0xff) n = -((1n << BigInt(8 * (b.length - 1))) - n);
-    return Number(n);
-  }
-  const fin = b.indexOf(0);
-  const s = b
-    .subarray(0, fin < 0 ? b.length : fin)
-    .toString("latin1")
-    .trim();
-  if (!s) return 0;
-  if (!/^[0-7]+$/u.test(s)) throw new ErreurTar("invalid header");
-  return parseInt(s, 8);
+/** Bytes up to the first NUL. */
+const cut = (b: Buffer): Buffer => (b.includes(0) ? b.subarray(0, b.indexOf(0)) : b);
+
+/** Text of a field; `null` when it is not UTF-8. */
+const text = (b: Buffer): string | null => (isUtf8(cut(b)) ? cut(b).toString() : null);
+
+/** Number of a field: octal, or base 256 after a first byte 0x80 (0xff when negative). */
+function numberOf(b: Buffer): number {
+  const below = b[0] === 0xff ? 1n << BigInt(8 * b.length - 8) : 0n;
+  if (b[0] === 0x80 || below) return Number(BigInt(`0x${b.toString("hex", 1)}`) - below);
+  const digits = cut(b).toString("latin1").trim() || "0";
+  return /^[0-7]+$/u.test(digits) ? parseInt(digits, 8) : NaN;
 }
 
-/** `nts` : texte jusqu'au premier NUL, UTF-8 strict (`null` s'il n'en est pas). */
-function nts(b: Buffer): string | null {
-  const fin = b.indexOf(0);
-  try {
-    return UTF8.strict.decode(b.subarray(0, fin < 0 ? b.length : fin));
-  } catch (e) {
-    if (!(e instanceof TypeError)) throw e;
-    return null;
-  }
+/** A whole header block with the right checksum, its bytes taken as unsigned or signed. */
+function isHeader(b: Buffer): boolean {
+  const signs = b.filter((byte, i) => byte > 127 && (i < 148 || i >= 156)).length * 256;
+  return b.length === TAR_BLOCK_SIZE && [0, signs].includes(tarChecksum(b) - numberOf(b.subarray(148, 156)));
 }
 
-/** Somme de contrôle valide, octets non signés ou signés (`calc_chksums`). */
-function sommeValide(bloc: Buffer): boolean {
-  let attendue: number;
-  try {
-    attendue = nti(bloc.subarray(148, 156));
-  } catch (e) {
-    if (!(e instanceof ErreurTar)) throw e;
-    return false;
-  }
-  let nonSigne = 256;
-  let signe = 256;
-  for (let i = 0; i < BLOC; i++) {
-    if (i >= 148 && i < 156) continue;
-    const o = bloc[i] ?? 0;
-    nonSigne += o;
-    signe += o > 127 ? o - 256 : o;
-  }
-  return attendue === nonSigne || attendue === signe;
+/** Name in a header (cut at 100 bytes when an extended header gives it whole); `null` when it is not UTF-8. */
+function nameOf(b: Buffer): string | null {
+  const [name, prefix] = [text(b.subarray(0, 100)), text(b.subarray(345, 500))];
+  return name === null || prefix === null ? null : (prefix && `${prefix}/`) + name;
 }
 
-interface Entete {
-  nom: string | null;
-  type: string;
-  taille: number;
+/** What an extended header says of the member that follows. */
+interface Extended {
+  path?: string | null;
+  size?: number;
 }
 
-/** En-tête brut d'un bloc ; `null` en fin d'archive (bloc nul, fin de flux, ou en-tête invalide après le premier). */
-function entete(bloc: Buffer, premier: boolean): Entete | null {
-  if (bloc.length === 0) {
-    if (premier) throw new ErreurTar("empty file");
-    return null;
-  }
-  if (bloc.length !== BLOC) {
-    if (premier) throw new ErreurTar("truncated header");
-    return null;
-  }
-  if (bloc.every((o) => o === 0)) return null;
-  if (!sommeValide(bloc)) {
-    if (premier) throw new ErreurTar("bad checksum");
-    return null;
-  }
-  let type = bloc.toString("latin1", 156, 157);
-  let nom = nts(bloc.subarray(0, 100));
-  const prefixe = nts(bloc.subarray(345, 500));
-  if (type === "\0" && nom !== null && nom.endsWith("/")) type = "5";
-  if (type === "5" && nom !== null) nom = trimEndChars(nom, "/");
-  if (prefixe && nom !== null && !["L", "K", "S", "M", "N", "V", "D"].includes(type))
-    nom = `${prefixe}/${nom}`;
-  if (prefixe === null) nom = null;
-  return { nom, type, taille: nti(bloc.subarray(124, 136)) };
-}
-
-/** Enregistrements pax `longueur clé=valeur\n` : `path` et `size`. */
-function pax(donnees: Buffer): { path?: string | null; size?: number } {
-  const sortie: { path?: string | null; size?: number } = {};
-  let pos = 0;
-  while (pos < donnees.length && donnees[pos] !== 0) {
-    const espace = donnees.indexOf(0x20, pos);
-    if (espace < 0) throw new ErreurTar("invalid header");
-    const longueur = Number(donnees.toString("latin1", pos, espace));
-    if (!Number.isInteger(longueur) || longueur <= espace - pos) throw new ErreurTar("invalid header");
-    const enreg = donnees.subarray(espace + 1, pos + longueur - 1);
-    const egal = enreg.indexOf(0x3d);
-    if (egal < 0) throw new ErreurTar("invalid header");
-    const cle = enreg.toString("utf8", 0, egal);
-    const valeur = enreg.subarray(egal + 1);
-    if (cle === "path") sortie.path = nts(valeur);
-    else if (cle === "size") {
-      sortie.size = Number(valeur.toString("latin1"));
-      if (!Number.isSafeInteger(sortie.size) || sortie.size < 0) throw new ErreurTar("invalid header");
+/** `path` and `size` among the pax records `<length> key=value\n`. */
+function paxFields(b: Buffer): Extended {
+  const fields: Extended = {};
+  for (let at = 0; at < b.length && b[at] !== 0;) {
+    const space = b.indexOf(0x20, at);
+    const end = at + Number(b.toString("latin1", at, Math.max(at, space)));
+    const equal = b.indexOf(0x3d, space);
+    if (space < 0 || !Number.isInteger(end) || end <= space || equal < 0 || equal > end - 2)
+      throw new ErreurTar("invalid header");
+    const key = b.toString("utf8", space + 1, equal);
+    const value = b.subarray(equal + 1, end - 1);
+    if (key === "path") fields.path = text(value);
+    if (key === "size") {
+      fields.size = Number(value.toString("latin1"));
+      if (!Number.isSafeInteger(fields.size) || fields.size < 0) throw new ErreurTar("invalid header");
     }
-    pos += longueur;
+    at = end;
   }
-  return sortie;
+  return fields;
 }
 
-/** Longest extended header read (it is held in memory). */
-const EXTENSION_MAX = 1 << 20;
-
-const arrondi = (n: number): number => Math.ceil(n / BLOC) * BLOC;
-
-/** Membre d'archive : nom (`null` s'il n'est pas de l'UTF-8), genre, taille. */
-interface Membre {
-  readonly nom: string | null;
-  readonly genre: "fichier" | "dossier" | "autre";
-  readonly taille: number;
-}
-
-/** Membres d'une archive tar (en-têtes étendus appliqués) ; le contenu d'un fichier non lu par `contenu` est sauté. */
-async function* membres(source: AsyncIterable<Buffer>): AsyncGenerator<[Membre, Lecteur]> {
-  const l = new Lecteur(source);
-  try {
-    let premier = true;
-    let etendu: { path?: string | null; size?: number } = {};
-    let suiteAttendue = false;
-    for (;;) {
-      const bloc = await l.lire(BLOC);
-      let e: Entete | null;
-      try {
-        e = entete(bloc, premier);
-      } catch (err) {
-        if (suiteAttendue) throw new ErreurTar((err as Error).message);
-        throw err;
-      }
-      if (e === null) {
-        if (suiteAttendue) throw new ErreurTar("missing or bad subsequent header");
-        return;
-      }
-      premier = false;
-      if (e.type === "x" || e.type === "g" || e.type === "L" || e.type === "K") {
-        if (e.taille > EXTENSION_MAX) throw new ErreurTar("extended header too large");
-        const donnees = await l.lire(arrondi(e.taille));
-        if (donnees.length < e.taille) throw new ErreurTar("unexpected end of data");
-        const utiles = donnees.subarray(0, e.taille);
-        suiteAttendue = true;
-        if (e.type === "x") etendu = { ...etendu, ...pax(utiles) };
-        else if (e.type === "L") etendu = { ...etendu, path: nts(utiles) };
-        continue;
-      }
-      const nom = Object.hasOwn(etendu, "path") ? (etendu.path ?? null) : e.nom;
-      const taille = etendu.size ?? e.taille;
-      etendu = {};
-      suiteAttendue = false;
-      const genre = ["0", "\0", "7"].includes(e.type) ? "fichier" : e.type === "5" ? "dossier" : "autre";
-      yield [{ nom: genre === "dossier" && nom !== null ? trimEndChars(nom, "/") : nom, genre, taille }, l];
-      const reste = genre === "fichier" || genre === "autre" ? taille : 0;
-      if (reste > 0) await sauter(l, arrondi(reste) - (consommes.get(l) ?? 0));
-      consommes.delete(l);
-    }
-  } finally {
-    await l.fermer();
-  }
-}
-
-const consommes = new WeakMap<Lecteur, number>();
-
-async function sauter(l: Lecteur, n: number): Promise<void> {
-  let reste = n;
-  while (reste > 0) {
-    const b = await l.lire(Math.min(reste, 1 << 20));
-    if (b.length === 0) throw new ErreurTar("unexpected end of data");
-    reste -= b.length;
-  }
-}
-
-/** Contenu d'un fichier par blocs ; les octets lus sont décomptés du saut qui suit. */
-async function* contenu(l: Lecteur, taille: number): AsyncGenerator<Buffer> {
-  let reste = taille;
-  while (reste > 0) {
-    const b = await l.lire(Math.min(reste, 1 << 20));
-    if (b.length === 0) throw new ErreurTar("unexpected end of data");
-    reste -= b.length;
-    consommes.set(l, (consommes.get(l) ?? 0) + b.length);
-    yield b;
-  }
-}
-
-/** Flux décompressé : gzip reconnu à sa signature, sinon tar nu ; bzip2 et xz refusés (ni l'un ni l'autre dans Node). */
-function decompresser(donnees: Buffer): AsyncIterable<Buffer> {
-  if (donnees[0] === 0x1f && donnees[1] === 0x8b) return Readable.from([donnees]).pipe(createGunzip());
-  return (async function* () {
-    yield donnees;
-  })();
-}
-
-/** `_extract_tar_bounded` : membres contenus (ni `..`, ni absolu, ni lien, ni spécial) écrits sous `dossier` ; nombre de fichiers écrits. */
+/** Files and folders written under `dossier`, except those whose path is absolute, has `..` or is not UTF-8; links and special files are skipped. A bad header ends the archive, unless it is the first one or follows an extended one. Returns the number of files. */
 export async function extraireTarBorne(
   donnees: Buffer,
   dossier: string,
   o: { maxTotal: number; maxMembres: number },
 ): Promise<number> {
-  const racine = realpathSync(dossier);
-  let n = 0;
+  const root = realpathSync(dossier);
+  const gzip = donnees[0] === 0x1f && donnees[1] === 0x8b;
+  const source = gzip ? Readable.from([donnees]).pipe(createGunzip()) : Readable.from([donnees]);
+  const read = reader(source);
+  let extended: Extended = {};
+  let previous: string | null = null;
+  let files = 0;
   let total = 0;
-  let vus = 0;
-  for await (const [m, l] of membres(decompresser(donnees))) {
-    vus += 1;
-    if (vus > o.maxMembres) throw new ArchiveTropGrosse();
-    if (m.nom === null) continue;
-    const brut = m.nom;
-    const tete =
-      brut.startsWith("//") && !brut.startsWith("///") ? ["//"] : brut.startsWith("/") ? ["/"] : [];
-    const parties = [...tete, ...brut.split("/").filter((p) => p !== "" && p !== ".")].filter(
-      (p) => p !== "/",
-    );
-    if (!parties.length || parties.includes("..") || brut.startsWith("/")) continue;
-    if (m.genre === "autre") continue;
-    const dest = path.join(racine, ...parties);
-    if (dest !== racine && !dest.startsWith(racine + path.sep)) continue;
-    if (m.genre === "dossier") {
-      mkdirSync(dest, { recursive: true });
-      continue;
+  let seen = 0;
+  try {
+    for (;;) {
+      const block = await read(TAR_BLOCK_SIZE);
+      const last = block.length === TAR_BLOCK_SIZE && block.every((byte) => byte === 0);
+      if (last || !isHeader(block)) {
+        if (previous === null ? !last : "xgLK".includes(previous)) throw new ErreurTar("bad header");
+        return files;
+      }
+      const type = block.toString("latin1", 156, 157);
+      previous = type;
+      const length = numberOf(block.subarray(124, 136));
+      if (Number.isNaN(length)) throw new ErreurTar("invalid header");
+      if ("xgLK".includes(type)) {
+        if (length < 0 || length > CHUNK) throw new ErreurTar("extended header too large");
+        const data = (await read(Math.ceil(length / TAR_BLOCK_SIZE) * TAR_BLOCK_SIZE)).subarray(0, length);
+        if (data.length < length) throw new ErreurTar("unexpected end of data");
+        if (type === "x") extended = { ...extended, ...paxFields(data) };
+        else if (type === "L") extended = { ...extended, path: text(data) };
+        continue;
+      }
+      if (++seen > o.maxMembres) throw new ArchiveTropGrosse();
+      const name = ("path" in extended ? extended.path : nameOf(block)) ?? "";
+      const size = extended.size ?? length;
+      extended = {};
+      const parts = name.split("/").filter((p) => p !== "" && p !== ".");
+      const inside = parts.length > 0 && !name.startsWith("/") && !parts.includes("..");
+      const dest = path.join(root, ...parts);
+      const isFolder = type === "5" || (type === "\0" && text(block.subarray(0, 100))?.endsWith("/"));
+      const body = content(read, isFolder ? 0 : size);
+      if (inside && isFolder) mkdirSync(dest, { recursive: true });
+      else if (inside && "0\u00007".includes(type)) {
+        total += Math.max(0, size);
+        if (total > o.maxTotal) throw new ArchiveTropGrosse();
+        mkdirSync(path.dirname(dest), { recursive: true });
+        await writeFile(dest, body);
+        files += 1;
+      }
+      while (!(await body.next()).done);
     }
-    total += Math.max(0, m.taille);
-    if (total > o.maxTotal) throw new ArchiveTropGrosse();
-    mkdirSync(path.dirname(dest), { recursive: true });
-    await pipeline(Readable.from(contenu(l, m.taille)), createWriteStream(dest));
-    n += 1;
+  } finally {
+    source.destroy();
   }
-  return n;
 }

@@ -65,7 +65,7 @@ export {
 export { contentTypeOf } from "./mimetypes";
 export { setBounded } from "./bounded-map";
 export { blocsCorrespondants, getCloseMatches, ratio, unifiedDiff } from "./difflib";
-export { finishTarArchive, paxRecord, signTarHeader, TAR_BLOCK_SIZE, tarPadding } from "./tar";
+export { finishTarArchive, TAR_BLOCK_SIZE, tarChecksum, tarMember } from "./tar";
 export {
   archiveEnd,
   ArchiveZip,

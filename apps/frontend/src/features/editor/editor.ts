@@ -86,7 +86,6 @@ export function setupEditor(session: SessionManager, refs: SharedRefs, ctxIn: Ed
     tabIsDirty: (p) => tabs._tabIsDirty(p),
     pushNav: () => tabs._pushNav(),
     scheduleDirtyRefresh: () => tabs._scheduleDirtyRefresh(),
-    scrollTabIntoView: (p) => tabs.scrollTabIntoView(p),
     closeTabCtxMenu: () => tabs.closeTabCtxMenu(),
     rememberRecent: (p) => recents._rememberRecent(p),
     setSplitFile: (p) => split.setSplitFile(p),
@@ -94,16 +93,11 @@ export function setupEditor(session: SessionManager, refs: SharedRefs, ctxIn: Ed
     enterSplitPreview: () => split.enterSplitPreview(),
     saveEditorContent: (o) => saving.saveEditorContent(o),
     scheduleLint: (p, c) => saving.scheduleLint(p, c),
-    formatPython: (m) => saving._formatPython(m),
-    loadHistorySession: () => saving.loadHistorySession(),
     isStreamActive: (p) => stream.isStreamActive(p),
     updateDiffView: () => diff.updateDiffView(),
     showDiffForMessage: (p, a, b) => diff.showDiffForMessage(p, a, b),
-    proposeAiEdit: (p) => diff.proposeAiEdit(p),
-    rejectAiProposal: (o) => diff.rejectAiProposal(o),
     scheduleScmRefresh: (p) => diff._scheduleScmRefresh(p),
     clearScm: (p) => diff._clearScm(p),
-    headText: (p) => diff.headText(p),
     robustLayout: () => page.robustLayout(),
     rightEditor() {
       monacoRef.instance2 = editors?.right() ?? null;
@@ -114,9 +108,6 @@ export function setupEditor(session: SessionManager, refs: SharedRefs, ctxIn: Ed
       monacoRef.diff = d?.diff ?? null;
       return d;
     },
-    closeEditorCtxMenu: () => tools.closeEditorCtxMenu(),
-    editorCtxComplete: () => ai.editorCtxComplete(),
-    monacoConsumesEscape: (ev) => keys.monacoConsumesEscape(ev),
     revealActiveInTree: (p) => tools.revealActiveInTree(p),
     scheduleTreeRefreshAfterCommand: () => tools._scheduleTreeRefreshAfterCommand(),
     registerTermLinks: (t) => tools._registerTermLinks(t),

@@ -8,7 +8,6 @@ import type { setupEditorDisk } from "./disk";
 import type { CodeEditor, DiffEditor, Model } from "./state";
 import type { setupEditorSandboxFs } from "./files";
 import type { setupEditorGit } from "./git";
-import type { AiProposal } from "./ai";
 import type { setupEditorTabMemory } from "./tab-memory";
 import type { ModelRegistry } from "./models";
 import type { SaveService } from "./save-service";
@@ -50,7 +49,6 @@ export interface EditorLinks {
   tabIsDirty(path: string | null | undefined): boolean;
   pushNav(): void;
   scheduleDirtyRefresh(): void;
-  scrollTabIntoView(path: string | null): void;
   closeTabCtxMenu(): void;
   rememberRecent(path: string): void;
   setSplitFile(path: string): void;
@@ -58,24 +56,16 @@ export interface EditorLinks {
   enterSplitPreview(): void;
   saveEditorContent(opts?: SaveOptions): Promise<void>;
   scheduleLint(path: string, code?: string): void;
-  formatPython(model: Model): Promise<Array<{ range: ReturnType<Model["getFullModelRange"]>; text: string }>>;
-  loadHistorySession(): Promise<void>;
   isStreamActive(path: string | null | undefined): boolean;
   updateDiffView(): void;
   showDiffForMessage(path: string, before: string | null, base?: string): void;
-  proposeAiEdit(p: AiProposal): boolean;
-  rejectAiProposal(opts?: { silent?: boolean }): void;
   scheduleScmRefresh(path: string): void;
   clearScm(path: string): void;
-  headText(path: string): string | null;
   robustLayout(): void;
   /** Right-pane editor, created when first needed. */
   rightEditor(): CodeEditor | null;
   /** Diff editor and original model, created when first needed. */
   diffs(): { diff: DiffEditor; original: Model } | null;
-  closeEditorCtxMenu(): void;
-  editorCtxComplete(): Promise<void>;
-  monacoConsumesEscape(e: KeyboardEvent): boolean;
   revealActiveInTree(path?: string): void;
   scheduleTreeRefreshAfterCommand(): void;
   registerTermLinks(term: Terminal): void;

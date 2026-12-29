@@ -693,7 +693,6 @@ export function setupEditorTabs(
     _restoreViewStateFor,
     _tabIsDirty,
     _scheduleDirtyRefresh,
-    scrollTabIntoView,
     pickTabFromOverflow,
     openTabCtxMenu,
     closeTabCtxMenu,

@@ -106,7 +106,7 @@ describe("moteurs vLLM (intégré) et SGLang (connecteur) de bout en bout", () =
       }),
       secret: () => SECRET,
       jetonService: () => "",
-      revoquerOauth: async () => 0,
+      revokeGrants: async () => 0,
       maintenant: () => T,
     };
     const c = await composeCore(mode, t.base, journalMuet, dep);

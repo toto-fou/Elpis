@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   adresseIpOuNul,
+  bareIp,
   estBoucleIp,
   estGlobaleIp,
   estLienLocalIp,
@@ -672,4 +673,22 @@ describe("special-purpose IP ranges", () => {
       ).toBe(true);
     expect(inputs.filter((s) => s.includes("%")).length).toBe(6);
   });
+});
+
+it("reads an address without its brackets and zone, in linear time", () => {
+  const read = (text: string): string | null => {
+    const ip = bareIp(text);
+    return ip === null ? null : texteIp(ip);
+  };
+  expect(["[::1]", "[[fe80::1%eth0]", "::ffff:10.0.0.1", "[fe80::1]%eth0", "[]", ""].map(read)).toEqual([
+    "::1",
+    "fe80::1",
+    "10.0.0.1",
+    null,
+    null,
+    null,
+  ]);
+  const start = performance.now();
+  expect(read(`x${"[".repeat(200_000)}x`)).toBeNull();
+  expect(performance.now() - start).toBeLessThan(1000);
 });

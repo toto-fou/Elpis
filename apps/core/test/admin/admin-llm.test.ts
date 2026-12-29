@@ -168,7 +168,7 @@ describe.each(MOTEURS)("famille /api/admin du moteur LLM (%s)", (moteur) => {
       }),
       secret: () => SECRET,
       jetonService: () => "",
-      revoquerOauth: async () => 0,
+      revokeGrants: async () => 0,
       maintenant: () => T,
     };
     const c = await composeCore(mode, t.base, journalMuet, dep);

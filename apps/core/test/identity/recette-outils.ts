@@ -202,7 +202,7 @@ export async function ouvrirBancRecette(publicUrl: string, ca: string): Promise<
     }),
     secret: () => "secret-de-recette",
     jetonService: () => "",
-    revoquerOauth: (uid: number) => revoquerOauthDuCompte(t.base, uid, 1),
+    revokeGrants: (uid: number) => revoquerOauthDuCompte(t.base, uid, 1),
   };
   const main = await appTest({
     ...(await composeCore("main", t.base, journalMuet, dep)),

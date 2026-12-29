@@ -685,7 +685,7 @@ describe("sonde du modèle et montage", () => {
       }),
       secret: () => "secret-de-test",
       jetonService: () => "",
-      revoquerOauth: async () => 0,
+      revokeGrants: async () => 0,
       maintenant: () => 1_791_331_200,
     };
     await createUser(t.base, "alice", "pw-alice-12");

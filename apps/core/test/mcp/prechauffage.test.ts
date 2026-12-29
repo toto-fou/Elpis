@@ -80,7 +80,7 @@ const dep = (): DependancesAuth & DependancesJetons => ({
   }),
   secret: () => SECRET,
   jetonService: () => "",
-  revoquerOauth: async () => 0,
+  revokeGrants: async () => 0,
   maintenant: () => T,
 });
 

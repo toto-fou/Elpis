@@ -122,7 +122,7 @@ describe.each(MOTEURS)("cycle de vie (%s)", (moteur) => {
       );
     }
     [alice, bob] = ids as [number, number];
-    dep = { base: t.base, config: () => config, maintenant: () => horloge, revoquerOauth: async () => 0 };
+    dep = { base: t.base, config: () => config, maintenant: () => horloge, revokeGrants: async () => 0 };
   });
 
   afterEach(async () => {
@@ -296,14 +296,14 @@ describe.each(MOTEURS)("cycle de vie (%s)", (moteur) => {
     await creerJeton(dep, alice, "tools", "", ["fs"]);
     await creerJeton(dep, bob, "tools", "", ["fs"]);
     const oauth: number[] = [];
-    dep.revoquerOauth = async (uid) => {
+    dep.revokeGrants = async (uid) => {
       oauth.push(uid);
       return 2;
     };
     expect(await revoquerTousAcces(dep, alice)).toEqual({ tokens: 2, grants: 2 });
     expect(oauth).toEqual([alice]);
     const avis: string[] = [];
-    dep.revoquerOauth = () => Promise.reject(new Error("oauth indisponible"));
+    dep.revokeGrants = () => Promise.reject(new Error("oauth indisponible"));
     dep.avertir = (m, e) => avis.push(`${m} : ${(e as Error).message}`);
     const failure = await revoquerTousAcces(dep, bob).then(
       () => null,
@@ -317,7 +317,7 @@ describe.each(MOTEURS)("cycle de vie (%s)", (moteur) => {
   it("an OAuth revocation that throws: tool tokens deleted first, then AccessRevocationError with their count and the cause, nothing logged", async () => {
     await creerJeton(dep, alice, "tools", "", ["git"]);
     const seen: string[] = [];
-    dep.revoquerOauth = async () => {
+    dep.revokeGrants = async () => {
       seen.push(`tool tokens left: ${(await listerJetons(t.base, alice)).length}`);
       throw new Error("oauth store unavailable");
     };
@@ -339,7 +339,7 @@ describe.each(MOTEURS)("cycle de vie (%s)", (moteur) => {
   });
 
   it("an OAuth revocation that throws without a warning port: rejected all the same", async () => {
-    dep.revoquerOauth = () => Promise.reject(new Error("oauth store unavailable"));
+    dep.revokeGrants = () => Promise.reject(new Error("oauth store unavailable"));
     await expect(revoquerTousAcces(dep, bob)).rejects.toBeInstanceOf(AccessRevocationError);
   });
 });

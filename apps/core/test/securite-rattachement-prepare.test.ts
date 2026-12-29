@@ -158,7 +158,7 @@ describe.each(MOTEURS)("rattachements préparés : résolution et preuve (%s)", 
       base: t.base,
       acces: {
         ...dependancesParDefaut(t.base),
-        revoquerOauth: async (uid: number) => (oauthRevoques.push(uid), 2),
+        revokeGrants: async (uid: number) => (oauthRevoques.push(uid), 2),
       },
       maintenant: () => T,
       publierSuspension: async () => true,

@@ -180,7 +180,7 @@ describe.each(MOTEURS)("routes de comptes (%s)", (moteur) => {
       }),
       secret: () => "secret-de-test",
       jetonService: () => "",
-      revoquerOauth: (uid) => revoquerOauthDuCompte(t.base, uid, Date.now() / 1000),
+      revokeGrants: (uid) => revoquerOauthDuCompte(t.base, uid, Date.now() / 1000),
     };
     const c = await composeCore("main", t.base, journalMuet, dep);
     app = await appTest({ ...c });

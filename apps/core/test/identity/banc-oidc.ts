@@ -159,7 +159,7 @@ export async function ouvrirBancOidc(
     }),
     secret: () => "secret-de-test",
     jetonService: () => "",
-    revoquerOauth: (uid: number) => revoquerOauthDuCompte(t.base, uid, 1),
+    revokeGrants: (uid: number) => revoquerOauthDuCompte(t.base, uid, 1),
   };
   const monter = async (mode: "main" | "admin"): Promise<FastifyInstance> =>
     appTest({

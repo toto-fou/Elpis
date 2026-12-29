@@ -52,7 +52,7 @@ const dep = (): Parameters<typeof composeCore>[3] => ({
   attributsCookie: () => ({ cookie_name: "s", same_site: "lax", https_only: false, max_age: 86400 }),
   secret: () => "secret-de-test",
   jetonService: () => "",
-  revoquerOauth: async () => 0,
+  revokeGrants: async () => 0,
   maintenant: () => 1_791_331_200,
 });
 

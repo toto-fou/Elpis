@@ -571,7 +571,7 @@ describe("token row: form → resolved token", () => {
         base: { get: async () => row } as unknown as DependancesJetons["base"],
         config: () => ({}),
         maintenant: () => NOW,
-        revoquerOauth: async () => 0,
+        revokeGrants: async () => 0,
       };
       const r = await resoudreJeton(dep, TOKEN, false);
       return r === null

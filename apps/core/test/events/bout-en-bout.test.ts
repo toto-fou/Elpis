@@ -166,7 +166,7 @@ describe("bus d'événements composé (main et admin)", () => {
       }),
       secret: () => SECRET,
       jetonService: () => "",
-      revoquerOauth: async () => 0,
+      revokeGrants: async () => 0,
     };
     const portMain = await portFerme();
     process.env["MAIN_INTERNAL_URL"] = `http://127.0.0.1:${portMain}`;
@@ -279,7 +279,7 @@ describe("bus d'événements composé (main et admin)", () => {
       }),
       secret: () => SECRET,
       jetonService: () => "",
-      revoquerOauth: async () => 0,
+      revokeGrants: async () => 0,
     };
     const portMain = await portFerme();
     process.env["MAIN_INTERNAL_URL"] = `http://127.0.0.1:${portMain}`;

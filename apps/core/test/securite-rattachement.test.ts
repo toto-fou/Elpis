@@ -91,7 +91,7 @@ describe.each(MOTEURS)("rattachement et détachement des comptes (%s)", (moteur)
       attributsCookie: auth.attributsCookie,
       secret: () => "secret-de-test",
       jetonService: () => "",
-      revoquerOauth: (uid: number) => revoquerOauthDuCompte(b.t.base, uid, 1),
+      revokeGrants: (uid: number) => revoquerOauthDuCompte(b.t.base, uid, 1),
     };
     main = await appTest({ ...(await composeCore("main", b.t.base, journalMuet, dep)) });
   };

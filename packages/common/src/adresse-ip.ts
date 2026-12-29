@@ -2,6 +2,8 @@
 /** packages/common/src/adresse-ip.ts — IP addresses: strict parsing, canonical form, predicates and networks. */
 import { isIP } from "node:net";
 
+import { trimChars } from "./text-slicing";
+
 export interface AdresseIp {
   version: 4 | 6;
   valeur: bigint;
@@ -168,7 +170,7 @@ export function ipv4Mappee(a: AdresseIp): AdresseIp | null {
 
 /** Address of a text without its brackets and zone, a mapped IPv4 given as IPv4. */
 export function bareIp(text: string): AdresseIp | null {
-  const a = adresseIpOuNul((text || "").replace(/^[[\]]+|[[\]]+$/gu, "").split("%")[0] ?? "");
+  const a = adresseIpOuNul(trimChars(text || "", "[]").split("%")[0] ?? "");
   return a === null ? null : (ipv4Mappee(a) ?? a);
 }
 

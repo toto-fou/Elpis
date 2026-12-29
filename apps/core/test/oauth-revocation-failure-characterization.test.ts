@@ -192,7 +192,7 @@ beforeEach(async () => {
     // The account journal, as `composeCore` wires these two.
     avertir: (message, error) => accounts.warn({ err: error }, message),
     informer: (message) => accounts.info(message),
-    revoquerOauth: async (uid) => {
+    revokeGrants: async (uid) => {
       oauthCalls.push(uid);
       throw new Error(OAUTH_DOWN);
     },
@@ -477,7 +477,7 @@ describe("identity links whose OAuth revocation fails", () => {
     expect(lignesAuditRecentes()).toEqual([]);
   };
   const recoverOauth = (): void => {
-    auth.revoquerOauth = async (uid) => {
+    auth.revokeGrants = async (uid) => {
       oauthCalls.push(uid);
       return 3;
     };

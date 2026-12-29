@@ -124,7 +124,7 @@ export async function demarrerCore(mode: "main" | "admin" = "main"): Promise<Cor
     attributsCookie: () => ({ ...CONFIG_COOKIE }),
     secret: () => "secret-de-test-contrats",
     jetonService: () => "",
-    revoquerOauth: async () => 0,
+    revokeGrants: async () => 0,
   };
   const composition = await composeCore(mode, t.base, journalMuet, dep);
   const app = await appTest({ ...composition, mode });

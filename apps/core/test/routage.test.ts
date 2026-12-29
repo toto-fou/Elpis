@@ -93,7 +93,7 @@ beforeAll(async () => {
     }),
     secret: () => "secret-de-test",
     jetonService: () => "",
-    revoquerOauth: async () => 0,
+    revokeGrants: async () => 0,
     maintenant: () => 1_791_331_200,
   };
   for (const mode of ["main", "admin"] as const) {

@@ -68,7 +68,7 @@ export async function ouvrirConsole(
     }),
     secret: () => SECRET,
     jetonService: () => "",
-    revoquerOauth: async () => 0,
+    revokeGrants: async () => 0,
     maintenant: () => T,
   });
   const app = await appTest({ ...c, mode: "admin" });

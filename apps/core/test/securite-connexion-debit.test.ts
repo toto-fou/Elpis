@@ -88,7 +88,7 @@ describe("POST /api/login-lite : débit", () => {
       }),
       secret: () => "secret-de-test",
       jetonService: () => "",
-      revoquerOauth: (uid: number) => revoquerOauthDuCompte(t.base, uid, T0),
+      revokeGrants: (uid: number) => revoquerOauthDuCompte(t.base, uid, T0),
       maintenant: () => horloge,
     };
     app = await appTest({ ...(await composeCore("main", t.base, journalMuet, dep)) });

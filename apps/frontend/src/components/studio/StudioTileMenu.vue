@@ -3,6 +3,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 
+import { MENU_ITEM } from "../../features/chat/page/chat-menu";
 import { useStudioDomain } from "../../features/studio/domain";
 import { isVideo } from "../../features/studio/video";
 import { t } from "../../platform/i18n";
@@ -17,9 +18,6 @@ function run(action: () => unknown): void {
   emit("close");
   void action();
 }
-
-const ITEM =
-  "w-full text-left px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-100 focus:bg-slate-100 focus:outline-none rounded-lg flex items-center gap-2.5 transition-colors";
 </script>
 
 <template>
@@ -27,7 +25,7 @@ const ITEM =
     <button
       type="button"
       role="menuitem"
-      :class="ITEM"
+      :class="MENU_ITEM"
       data-menu-action="open"
       @click="run(() => image && d.selectStudioImage(image.id))"
     >
@@ -37,7 +35,7 @@ const ITEM =
       v-if="d.studioCanEdit && !isVideo(image)"
       type="button"
       role="menuitem"
-      :class="ITEM"
+      :class="MENU_ITEM"
       data-menu-action="edit"
       @click="run(() => image && d.openStudioEditor(image))"
     >
@@ -47,7 +45,7 @@ const ITEM =
       v-if="d.studioCanEditWithAi && !isVideo(image)"
       type="button"
       role="menuitem"
-      :class="ITEM"
+      :class="MENU_ITEM"
       data-menu-action="edit-ai"
       @click="run(() => image && d.openStudioEditor(image, 'instruction'))"
     >
@@ -57,7 +55,7 @@ const ITEM =
       v-if="d.studioEngine?.available && d.studioEngine.video?.start_image && !isVideo(image)"
       type="button"
       role="menuitem"
-      :class="ITEM"
+      :class="MENU_ITEM"
       data-menu-action="animate"
       @click="run(() => image && d.studioCreation.animate(image))"
     >
@@ -67,7 +65,7 @@ const ITEM =
       v-if="image.prompt && d.studioEngine?.available"
       type="button"
       role="menuitem"
-      :class="ITEM"
+      :class="MENU_ITEM"
       data-menu-action="reuse"
       @click="run(() => image && d.studioCreation.reuse(image))"
     >
@@ -77,7 +75,7 @@ const ITEM =
     <button
       type="button"
       role="menuitem"
-      :class="ITEM"
+      :class="MENU_ITEM"
       data-menu-action="download"
       @click="run(() => image && d.downloadStudioImage(image))"
     >
@@ -88,7 +86,7 @@ const ITEM =
       v-if="image.prompt"
       type="button"
       role="menuitem"
-      :class="ITEM"
+      :class="MENU_ITEM"
       data-menu-action="copy-prompt"
       @click="run(() => image && d.copyStudioPrompt(image))"
     >
@@ -98,7 +96,7 @@ const ITEM =
       v-if="image.chat_id"
       type="button"
       role="menuitem"
-      :class="ITEM"
+      :class="MENU_ITEM"
       data-menu-action="open-chat"
       @click="run(() => image?.chat_id && d.openStudioConversation(image.chat_id))"
     >
@@ -109,7 +107,7 @@ const ITEM =
     <button
       type="button"
       role="menuitem"
-      :class="[ITEM, 'text-red-600 hover:bg-red-50 focus:bg-red-50']"
+      :class="[MENU_ITEM, 'text-red-600 hover:bg-red-50 focus:bg-red-50']"
       data-menu-action="delete"
       @click="run(() => image && d.deleteStudioImage(image))"
     >

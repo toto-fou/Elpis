@@ -10,6 +10,7 @@ import { setLanguageConfig, t } from "../../platform/i18n";
 import { PRODUCT_VERSION } from "../../platform/version";
 import { reportFailure } from "../../platform/http/result";
 import type { ApiResult } from "../../platform/http/result";
+import { LOGIN_DEFAULTS } from "../common/login-colors";
 import { ELPIS_LOGO, logoUrl } from "../common/logo";
 import type { SessionAccount, SessionManager } from "./session";
 import { httpsUrl, browserEnv, setupSso } from "./sso";
@@ -110,19 +111,7 @@ export function setupAuth(refs: AuthRefs, ctx: CtxAuth, dep: AuthDeps) {
     height: 112,
     image_b64: ELPIS_LOGO,
   });
-  const loginConfig = ref<Record<string, unknown>>({
-    title: "",
-    subtitle: "",
-    icon_type: "phosphor",
-    icon: "ph-robot",
-    icon_color: "#ffffff",
-    icon_bg: "#2563eb",
-    logo_b64: "",
-    bg_color: "",
-    card_color: "",
-    text_color: "",
-    btn_color: "",
-  });
+  const loginConfig = ref<Record<string, unknown>>({ ...LOGIN_DEFAULTS });
 
   const env = dep.ssoEnv ?? browserEnv;
   const sso = setupSso(

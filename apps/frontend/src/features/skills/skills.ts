@@ -218,13 +218,6 @@ export function createSkills(api: SkillsApi, refs: RefsSkills, ctx: CtxSkills) {
     skillDetail.value = sk;
   }
 
-  function cancelEdit(): void {
-    resetEditor();
-  }
-  function backToSkillsList(): void {
-    resetEditor();
-  }
-
   async function saveSkill(): Promise<void> {
     const f = skillForm.value;
     if (!f.name.trim() || !f.body.trim()) {
@@ -724,8 +717,8 @@ export function createSkills(api: SkillsApi, refs: RefsSkills, ctx: CtxSkills) {
     viewSkill,
     startCreate,
     startEdit,
-    cancelEdit,
-    backToSkillsList,
+    cancelEdit: resetEditor,
+    backToSkillsList: resetEditor,
     saveSkill,
     deleteSkill,
     promoteSkill,

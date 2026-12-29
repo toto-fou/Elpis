@@ -2,7 +2,7 @@
 <!-- apps/frontend/src/components/secrets/SecretList.vue — Settings › Secrets › Web secrets: one block per secret, like Git accounts and tokens (name and states, type, username, last use, sites), actions on the right (verify, rotation, edit, link to the connector, delete confirmed on the same button), panel inside the block, focus restored after each action. -->
 <script setup lang="ts">
 import type { Secret } from "@elpis/contracts";
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { nextTick, ref } from "vue";
 
 import { scopeText } from "../../features/secrets/format";
 import { useSecrets } from "../../features/secrets/manager";
@@ -14,6 +14,7 @@ import {
   whenUsed,
   collapsibleSites,
   usageCount,
+  useSecretRows,
 } from "../../features/secrets/presentation";
 import { t } from "../../platform/i18n";
 import SecretPanel from "./SecretPanel.vue";
@@ -21,6 +22,7 @@ import SecretPanel from "./SecretPanel.vue";
 const g = useSecrets();
 const root = ref<HTMLElement | null>(null);
 const { expanded, collapsible, shownSites, hiddenCount, toggleSites } = collapsibleSites();
+const { announcement, announceId, neighbours, focusLost } = useSecretRows(root, outside, restoreFocus);
 
 // Literal table: an icon class built on the fly would be missing from the generated stylesheet.
 const ICONS: Readonly<Record<string, string>> = {
@@ -45,21 +47,10 @@ function actions(id: number | null | undefined, action = ""): HTMLElement | null
   );
 }
 
-/** Neighbouring blocks of a block, read before the DOM update (a removed block is no longer there after). */
-function neighbours(id: number): { next?: number; previous?: number } {
-  const ids = [...(root.value?.querySelectorAll<HTMLElement>("[data-secret-id]") ?? [])].map((e) =>
-    Number(e.dataset["secretId"]),
-  );
-  const i = ids.indexOf(id);
-  return i < 0 ? {} : { next: ids[i + 1], previous: ids[i - 1] };
-}
-
 /** Focus given back to the button of the action done; a neighbour's actions if the block vanished, else the list. */
 function restoreFocus(id: number, v: { next?: number; previous?: number }, action = ""): void {
   (actions(id, action) ?? actions(v.next) ?? actions(v.previous) ?? root.value)?.focus();
 }
-
-const focusLost = (active: Element | null): boolean => !active || active === globalThis.document.body;
 
 /** The armed trash button and its confirmation line (with "Cancel"): what does not disarm it. */
 function insideConfirmation(eventTarget: EventTarget | null): boolean {
@@ -87,18 +78,6 @@ function onCancel(id: number): void {
   g.cancelDelete();
   void nextTick(() => actions(id, "supprimer")?.focus());
 }
-onMounted(() => globalThis.document.addEventListener("pointerdown", outside, true));
-onBeforeUnmount(() => {
-  globalThis.document.removeEventListener("pointerdown", outside, true);
-  g.resetView();
-});
-
-// Delete armed: announced to screen readers, and said under the block.
-const announcement = computed(() => {
-  const s = g.secrets.find((x) => x.id === g.confirming);
-  return s ? t("secrets:list.confirm_announce", { name: s.name }) : "";
-});
-const announceId = `secrets-confirmation-${g.scope}`;
 
 /** The same button arms then deletes; block gone, focus goes to a neighbour; delete refused, it returns to the trash button. */
 async function onDelete(id: number): Promise<void> {
@@ -109,24 +88,6 @@ async function onDelete(id: number): Promise<void> {
   if (!g.secrets.some((s) => s.id === id)) restoreFocus(id, around);
   else if (armed && focusLost(globalThis.document.activeElement)) restoreFocus(id, around, "supprimer");
 }
-
-// Panel open: focus on its first field or button; closed with focus inside, focus given back to the button that opened it.
-watch(
-  () => g.panel,
-  async (p, before) => {
-    const active = globalThis.document.activeElement;
-    const withinPanel = focusLost(active) || !!active?.closest("[data-panneau]");
-    const around = before ? neighbours(before.id) : {};
-    await nextTick();
-    if (p)
-      root.value
-        ?.querySelector<HTMLElement>(
-          `[data-panneau="${p.id}"] input, [data-panneau="${p.id}"] button:not(:disabled)`,
-        )
-        ?.focus();
-    else if (before && withinPanel) restoreFocus(before.id, around, before.mode);
-  },
-);
 </script>
 
 <template>

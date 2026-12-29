@@ -114,6 +114,13 @@ export function useTurn(entry: () => MessageEntry) {
     return linked ? { key: b.key, url: c.url, pending: c.pending } : null;
   });
 
+  /** Time of a step: since its start while it runs, then its own. */
+  function duration(s: ToolStep): string {
+    if (s.status === "running")
+      return typeof s.startedAt === "number" ? fmtDuration(now.value - s.startedAt) : "";
+    return typeof s.durationMs === "number" ? fmtDuration(s.durationMs) : "";
+  }
+
   function toggle(key: string): void {
     thread.setMsgUi(entry(), { _threadOpen: { ...openMap.value, [key]: !openMap.value[key] } });
   }
@@ -160,6 +167,7 @@ export function useTurn(entry: () => MessageEntry) {
     viewer,
     preview,
     viewCapture,
+    duration,
     toggle,
     thinkingOpen,
     toggleThinking,

@@ -3,6 +3,7 @@
 <script setup lang="ts">
 import { nextTick, ref, useTemplateRef } from "vue";
 
+import { MENU_ITEM } from "../../features/chat/page/chat-menu";
 import { useDomain } from "../../features/chat/page/domains";
 import { focusFirst, navigateMenu } from "../../features/chat/page/menu-keyboard";
 import { PROJECTS_KEY } from "../../features/projects/projects";
@@ -13,8 +14,6 @@ const p = useDomain(PROJECTS_KEY);
 const open = ref(false);
 const button = useTemplateRef<HTMLButtonElement>("button");
 const menu = useTemplateRef<HTMLDivElement>("menu");
-const ITEM =
-  "w-full text-left px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-100 focus:bg-slate-100 focus:outline-none rounded-lg flex items-center gap-2.5 transition-colors";
 
 function toggle(): void {
   open.value = !open.value;
@@ -70,7 +69,7 @@ function onKey(e: KeyboardEvent): void {
         class="menu-ancre-gauche absolute bottom-full left-0 mb-2 w-56 max-h-72 overflow-y-auto bg-white border border-slate-200 rounded-xl shadow-xl z-[100] p-1.5 space-y-0.5"
         @keydown="onKey"
       >
-        <button type="button" role="menuitem" :class="ITEM" @click="pick(null)">
+        <button type="button" role="menuitem" :class="MENU_ITEM" @click="pick(null)">
           <span class="flex-1 truncate">{{ t("projects:none") }}</span>
           <i v-if="p.chatProject === null" class="ph ph-check text-blue-600" aria-hidden="true"></i>
         </button>
@@ -79,13 +78,13 @@ function onKey(e: KeyboardEvent): void {
           :key="x.id"
           type="button"
           role="menuitem"
-          :class="ITEM"
+          :class="MENU_ITEM"
           @click="pick(x.id)"
         >
           <span class="flex-1 truncate">{{ x.name }}</span>
           <i v-if="p.chatProject === x.id" class="ph ph-check text-blue-600" aria-hidden="true"></i>
         </button>
-        <button type="button" role="menuitem" :class="ITEM" @click="create">
+        <button type="button" role="menuitem" :class="MENU_ITEM" @click="create">
           <i class="ph ph-plus text-slate-500" aria-hidden="true"></i> {{ t("projects:new_menu") }}
         </button>
       </div>

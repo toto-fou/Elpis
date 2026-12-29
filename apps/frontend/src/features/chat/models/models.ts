@@ -665,26 +665,6 @@ export function setupChatModels(vue: VueModels, refs: ModelsRefs, ctx: CtxModels
     });
   }
 
-  function onModelMenuKeydown(e: KeyboardEvent): void {
-    const opts = optionsMenu();
-    if (e.key === "Escape") {
-      e.preventDefault();
-      showModelManager.value = false;
-      document.querySelector<HTMLElement>("[data-model-manager] > button")?.focus();
-      return;
-    }
-    if (!opts.length) return;
-    const cur = opts.indexOf(document.activeElement as HTMLElement);
-    const go = (i: number): void => {
-      e.preventDefault();
-      opts[i]?.focus();
-    };
-    if (e.key === "ArrowDown") go((cur + 1 + opts.length) % opts.length);
-    else if (e.key === "ArrowUp") go((cur - 1 + opts.length) % opts.length);
-    else if (e.key === "Home") go(0);
-    else if (e.key === "End") go(opts.length - 1);
-  }
-
   function isModelFailed(modelId: string): boolean {
     return failedModelIds.value.includes(modelId);
   }
@@ -981,7 +961,6 @@ export function setupChatModels(vue: VueModels, refs: ModelsRefs, ctx: CtxModels
     modelsLoading,
     modelsError,
     toggleModelMenu,
-    onModelMenuKeydown,
     pickerConnectors,
     pickerConnModels,
     pickerConnFree,

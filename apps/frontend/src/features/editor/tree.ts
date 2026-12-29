@@ -259,20 +259,19 @@ export function draggedPaths(dt: DataTransfer | null | undefined): string[] {
   return one ? [one] : [];
 }
 
+/** Files and folders dropped by the system, read at once: the `DataTransfer` is emptied when the handler returns. */
+export function droppedEntries(dt: DataTransfer): FileSystemEntry[] {
+  if (!dt.items?.length || typeof DataTransferItem === "undefined") return [];
+  return [...dt.items].flatMap((it) => (it.kind === "file" && it.webkitGetAsEntry?.()) || []);
+}
+
 /** Drop on a folder: import if the OS dropped folders or files, else internal paths to move (target folder, its ancestors and its direct content set aside). */
 export function dropOnFolder(
   dt: DataTransfer,
   folder: string,
   parentOf: (p: string) => string,
 ): { imported: boolean; sources: string[] } {
-  const entries: FileSystemEntry[] = [];
-  if (dt.items?.length && typeof DataTransferItem !== "undefined") {
-    for (const it of dt.items) {
-      if (it.kind !== "file") continue;
-      const entry = it.webkitGetAsEntry?.();
-      if (entry) entries.push(entry);
-    }
-  }
+  const entries = droppedEntries(dt);
   const importer = getImporter();
   if (entries.length && importer) {
     markDropHandled();

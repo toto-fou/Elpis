@@ -66,7 +66,7 @@ const KIND_LABELS = {
 
 const echarts = (): Echarts | undefined => (globalThis as { echarts?: Echarts }).echarts;
 
-function isDark(): boolean {
+export function darkSurface(): boolean {
   try {
     return document.body.classList.contains("elpis-dark-surface");
   } catch (err) {
@@ -75,7 +75,7 @@ function isDark(): boolean {
   }
 }
 
-const tokens = (): Tokens => (isDark() ? TOKENS.dark : TOKENS.light);
+const tokens = (): Tokens => (darkSurface() ? TOKENS.dark : TOKENS.light);
 
 /** Conventions of the interface language, read at each render (a change of language follows). */
 const FORMATS: ChartFormats = {
@@ -112,7 +112,7 @@ function escape(s: unknown): string {
 }
 
 function renderKpi(host: HTMLElement, raw: RawOption): void {
-  const dark = isDark();
+  const dark = darkSurface();
   const card = dark ? "border-slate-700" : "border-slate-200";
   const sub = dark ? "text-slate-400" : "text-slate-500";
   const title =
@@ -145,7 +145,7 @@ function cellCount(v: unknown): number | null {
 
 /** Escaped HTML table, sortable by column (numeric recognised). */
 export function renderTable(host: HTMLElement, table: Table, title?: string): void {
-  const dark = isDark();
+  const dark = darkSurface();
   const cols = table.columns || [];
   const rows = (table.rows || []).slice();
   const numeric = cols.map(
@@ -261,7 +261,7 @@ export function render(host: Host, raw: RawOption, opts: RenderOptions = {}): Ec
   host.innerHTML = "";
   host.classList.add("elpis-graphique");
   host.style.height = String(opts.height || el.height || HEIGHT[el.kind || ""] || 320) + "px";
-  const chart = e.init(host, isDark() ? "elpis-dark" : "elpis-light", {
+  const chart = e.init(host, darkSurface() ? "elpis-dark" : "elpis-light", {
     renderer: "canvas",
     locale: findLanguage(activeLanguage.value)?.echarts ?? "EN",
   });
@@ -306,7 +306,7 @@ export function disposeAll(): void {
 }
 
 function themeCard(card: HTMLElement): void {
-  const dark = isDark();
+  const dark = darkSurface();
   card.classList.toggle("bg-white", !dark);
   card.classList.toggle("border-slate-200", !dark);
   card.classList.toggle("bg-slate-800", dark);
@@ -381,7 +381,7 @@ function zoom(raw: RawOption): void {
     "position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,0.85);" +
     "display:flex;align-items:center;justify-content:center;padding:24px;";
   const box = document.createElement("div");
-  box.className = "rounded-xl p-4 " + (isDark() ? "bg-slate-800 text-slate-100" : "bg-white");
+  box.className = "rounded-xl p-4 " + (darkSurface() ? "bg-slate-800 text-slate-100" : "bg-white");
   box.style.cssText = "width:min(1200px,100%);max-height:100%;overflow:auto;";
   const host = document.createElement("div") as Host;
   box.appendChild(host);

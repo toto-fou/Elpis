@@ -10,7 +10,7 @@ import type { MessageEntry } from "../../../features/chat/message/types";
 import { fmtDuration } from "../../../features/chat/tools/format";
 import { lastLines } from "../../../features/chat/tools/output";
 import type { ToolStep } from "../../../features/chat/tools/types";
-import { stepLabel } from "../../../features/chat/tools/verbs";
+import { stepText } from "../../../features/chat/tools/verbs";
 import { t } from "../../../platform/i18n";
 
 import MarkdownContent from "../MarkdownContent.vue";
@@ -24,7 +24,6 @@ import StreamText from "../StreamText.vue";
 const props = defineProps<{ entry: MessageEntry }>();
 const {
   thread,
-  now,
   blocks,
   openMap,
   detail,
@@ -34,6 +33,7 @@ const {
   viewer,
   preview,
   viewCapture,
+  duration,
   thinkingOpen,
   toggleThinking,
   toggleDetail,
@@ -58,16 +58,6 @@ function toggleBlock(): void {
 
 const liveStep = computed(() => [...steps.value].reverse().find((e) => e.step.status === "running") ?? null);
 const failures = computed(() => steps.value.filter((e) => e.step._is_error).length);
-
-function stepText(s: ToolStep): string {
-  const l = stepLabel(s);
-  return [l.verb ?? l.tool, l.object].filter(Boolean).join(" ");
-}
-function duration(s: ToolStep): string {
-  if (s.status === "running")
-    return typeof s.startedAt === "number" ? fmtDuration(now.value - s.startedAt) : "";
-  return typeof s.durationMs === "number" ? fmtDuration(s.durationMs) : "";
-}
 
 const title = computed(() => {
   const v = liveStep.value;

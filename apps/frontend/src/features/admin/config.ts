@@ -6,7 +6,7 @@ import { shallowRef } from "vue";
 import type { Ref } from "vue";
 
 import { isObject, asObjectArray, asObject, asString } from "../../utils/json-read";
-import { chosenLoginColors } from "../common/login-colors";
+import { chosenLoginColors, LOGIN_DEFAULTS } from "../common/login-colors";
 import { SHIPPED_MASCOTS } from "../../utils/look-names";
 import { objectSchema, reportFailure } from "./failure";
 import type { BaseAdmin } from "./state";
@@ -89,19 +89,7 @@ const FORM_DEFAULTS = {
       global_min_ts: 0,
     },
   },
-  login_page: {
-    title: "",
-    subtitle: "",
-    icon_type: "phosphor",
-    icon: "ph-robot",
-    icon_color: "#ffffff",
-    icon_bg: "#2563eb",
-    logo_b64: "",
-    bg_color: "",
-    card_color: "",
-    text_color: "",
-    btn_color: "",
-  },
+  login_page: LOGIN_DEFAULTS,
   app_info: {
     name: "Elpis",
     version: PRODUCT_VERSION,

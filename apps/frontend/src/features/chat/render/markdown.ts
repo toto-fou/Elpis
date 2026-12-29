@@ -38,7 +38,7 @@ export interface StreamResult {
 const CACHE_MAX = 300;
 const CACHE_BLOCKS_MAX = 600;
 const PROSE_MAX = 12000;
-const CARET = '<span class="elpis-stream-caret" aria-hidden="true"></span>';
+export const CARET = '<span class="elpis-stream-caret" aria-hidden="true"></span>';
 const FILE = /---\s*FILE:\s*(.+?)\s*---\r?\n[\s\S]*?---\s*END FILE\s*---/g;
 
 function escapeStream(s: string): string {

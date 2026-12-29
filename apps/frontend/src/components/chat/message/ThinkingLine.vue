@@ -8,11 +8,7 @@ import { t } from "../../../platform/i18n";
 
 import LiveLabel from "../../common/LiveLabel.vue";
 import StreamText from "../StreamText.vue";
-
-/** Carrier reference for the reasoning being streamed. */
-interface LiveText {
-  readonly value: string;
-}
+import type { LiveText } from "../StreamText.vue";
 
 const props = defineProps<{
   text: string;

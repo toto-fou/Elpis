@@ -11,9 +11,10 @@ import { z } from "zod";
 import { readNdjson } from "../../../platform/streams/ndjson";
 import type { SessionManager } from "../../auth/session";
 import { StreamTracker } from "../stream-tracker";
+import { assistantBubble } from "./generation.ts";
 import type { ReadRun } from "./state.ts";
 import type { ChatCore, GenerationStatus } from "./links.ts";
-import type { StreamData, ChatMessageData } from "./types.ts";
+import type { StreamData } from "./types.ts";
 
 const TRACKING_POLL_MS = 4000;
 const TRACKING_MAX_TURNS = 5400;
@@ -303,17 +304,6 @@ export function createRuns(c: ChatCore, session: SessionManager) {
   function reconcileThread(st: GenerationStatus, wake?: ResumeReveil): void {
     const msgs = r.messages.value;
     const base = Math.max(0, Number(st.base_count) || 0);
-    const bubble = (): ChatMessageData => ({
-      role: "assistant",
-      content: "",
-      thinking: "",
-      thinkingOpen: false,
-      _statusLine: "",
-      isStreaming: true,
-      isError: false,
-      errorMessage: "",
-      isTruncated: false,
-    });
     if (st.is_continue) {
       let li = -1;
       for (let i = msgs.length - 1; i >= 0; i--)
@@ -330,7 +320,7 @@ export function createRuns(c: ChatCore, session: SessionManager) {
           errorMessage: "",
           iterBudget: null,
         });
-      else msgs.push(bubble());
+      else msgs.push(assistantBubble());
       return;
     }
     const keep = base > 0 ? base - 1 : msgs.length;
@@ -339,7 +329,7 @@ export function createRuns(c: ChatCore, session: SessionManager) {
       msgs.push(
         Object.assign({ role: "user", content: st.user_message }, wake ? { origin: "job_wake", wake } : {}),
       );
-    msgs.push(bubble());
+    msgs.push(assistantBubble());
   }
 
   /** Wake turn: the question asked in place of the user becomes a wake line. */

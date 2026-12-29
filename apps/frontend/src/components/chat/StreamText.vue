@@ -4,7 +4,7 @@
 import { computed, onMounted, useTemplateRef, watch } from "vue";
 
 /** Holder reference (reasoning in progress). */
-interface LiveText {
+export interface LiveText {
   readonly value: string;
 }
 

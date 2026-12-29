@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: MIT -->
 <!-- apps/frontend/src/components/secrets/SecretsTable.vue — table of the instance's secrets (console): name (type, version, states), what it is used for (one whole site per line), username, last use; ⋯ menu by keyboard (rotation, edit, verification, link to the connector, delete confirmed in place), panel under the row, focus restored after each action; Settings has its own list, SecretList. -->
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { nextTick, ref, watch } from "vue";
 
 import { scopeText } from "../../features/secrets/format";
 import { useSecrets } from "../../features/secrets/manager";
@@ -13,6 +13,7 @@ import {
   whenUsed,
   collapsibleSites,
   usageCount,
+  useSecretRows,
 } from "../../features/secrets/presentation";
 import { t } from "../../platform/i18n";
 import { moveFocus } from "../../utils/focus";
@@ -30,11 +31,6 @@ function outside(e: Event): void {
   const menu = root.value?.querySelector(`#secret-menu-${g.menu}`);
   if (!menu?.contains(e.target) && !triggerEl(g.menu)?.contains(e.target)) g.closeMenu();
 }
-onMounted(() => globalThis.document.addEventListener("pointerdown", outside, true));
-onBeforeUnmount(() => {
-  globalThis.document.removeEventListener("pointerdown", outside, true);
-  g.resetView();
-});
 
 function menuItems(id: number): HTMLElement[] {
   const menu = root.value?.querySelector(`#secret-menu-${id}`);
@@ -46,21 +42,10 @@ function triggerEl(id: number | null | undefined): HTMLElement | null {
   return root.value?.querySelector<HTMLElement>(`[data-declencheur="${id}"]`) ?? null;
 }
 
-/** Neighbouring rows of a row, read before the DOM update (a removed row is no longer there after). */
-function neighbours(id: number): { next?: number; previous?: number } {
-  const ids = [...(root.value?.querySelectorAll<HTMLElement>("tr[data-secret-id]") ?? [])].map((tr) =>
-    Number(tr.dataset["secretId"]),
-  );
-  const i = ids.indexOf(id);
-  return i < 0 ? {} : { next: ids[i + 1], previous: ids[i - 1] };
-}
-
 /** Focus given back to the row's ⋯ button, to a neighbour's if it vanished, else to the table. */
 function restoreFocus(id: number, v: { next?: number; previous?: number }): void {
   (triggerEl(id) ?? triggerEl(v.next) ?? triggerEl(v.previous) ?? root.value)?.focus();
 }
-
-const focusLost = (active: Element | null): boolean => !active || active === globalThis.document.body;
 
 // Menu open: focus on the first entry; closed without an open panel (Escape, click outside, delete), focus given back.
 watch(
@@ -75,12 +60,8 @@ watch(
   },
 );
 
-// Delete armed: announced outside the menu (a menu only holds its entries).
-const announcement = computed(() => {
-  const s = g.secrets.find((x) => x.id === g.confirming);
-  return s ? t("secrets:list.confirm_announce", { name: s.name }) : "";
-});
-const announceId = `secrets-confirmation-${g.scope}`;
+// After the menu's watch: a panel that closes gives the focus back last.
+const { announcement, announceId, neighbours, focusLost } = useSecretRows(root, outside, restoreFocus);
 
 function onMenuKey(e: KeyboardEvent, id: number): void {
   if (e.key === "Escape") {
@@ -90,24 +71,6 @@ function onMenuKey(e: KeyboardEvent, id: number): void {
   } else if (e.key === "Tab") g.closeMenu();
   else moveFocus(e, menuItems(id));
 }
-
-// Panel open: focus on its first field or button; closed with focus inside, focus given back to the ⋯ button.
-watch(
-  () => g.panel,
-  async (p, before) => {
-    const active = globalThis.document.activeElement;
-    const withinMenu = focusLost(active) || !!active?.closest("[data-panneau]");
-    const around = before ? neighbours(before.id) : {};
-    await nextTick();
-    if (p)
-      root.value
-        ?.querySelector<HTMLElement>(
-          `[data-panneau="${p.id}"] input, [data-panneau="${p.id}"] button:not(:disabled)`,
-        )
-        ?.focus();
-    else if (before && withinMenu) restoreFocus(before.id, around);
-  },
-);
 </script>
 
 <template>

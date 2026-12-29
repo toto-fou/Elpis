@@ -217,6 +217,9 @@ export interface ReadRun {
   known: Map<string, boolean>;
   gen: number;
   chatId: string | null;
+  /** A request that carries it is under way. */
+  sending?: boolean;
+  /** The server took it: until then, leaving the chat does not cut its request. */
   posted: boolean;
   detached: boolean;
   attached?: boolean;
@@ -225,6 +228,8 @@ export interface ReadRun {
   /** Chat created by this turn, model title not yet received by the stream. */
   expectedTitle?: boolean;
 }
+
+export type UnsentMessage = Draft & { run: Pick<ReadRun, "id" | "chatId"> & Partial<ReadRun> };
 
 /** Internal stream state (outside reactivity): buffers, timers, generation guard. */
 export interface StreamState {
@@ -253,8 +258,11 @@ export interface StreamState {
   /** Runs of the thread shown: `true` once the page has the end of the answer. */
   knownRuns: Map<string, boolean>;
   /** Messages the server has not accepted. */
-  unsent: (Draft & { run: ReadRun })[];
+  unsent: UnsentMessage[];
 }
+
+/** Id of a chat for the server; empty for a page whose chat it did not create. */
+export const serverId = (chatId: string | null): string => (chatId && !chatId.startsWith("__") ? chatId : "");
 
 export function createStreamState(): StreamState {
   return {

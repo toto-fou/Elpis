@@ -130,7 +130,7 @@ export interface SettingsContext {
   loadSandboxFiles?(): unknown;
   checkExternalModsSoon?(delay: number): unknown;
   loadChatsList?(): unknown;
-  /** Leaves the thread shown when it is one of the deleted chats (all those of the list by default). */
+  /** These chats are gone for good, all those of the list by default: the thread shown leaves with them, with what waited there. */
   leaveDeletedChats?(ids?: readonly string[]): void;
   autoResize?(): unknown;
   /** Fills in a template and inserts it in the message; a trial only shows the window. */

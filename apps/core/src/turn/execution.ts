@@ -54,6 +54,7 @@ import { reclamerVerrou } from "./admission";
 import {
   clearChatCancellation,
   isChatCancelled,
+  isRunCancelled,
   markChatCancelled,
   registerChatTask,
   unregisterChatTask,
@@ -478,7 +479,9 @@ export async function* runTurn(
   const estAnnule = (): boolean => isChatCancelled(uid, chatId);
 
   const corpsWorker = async (): Promise<void> => {
-    clearChatCancellation(uid, chatId);
+    // A stop that names this run came while it was being prepared; any other one is over.
+    if (isRunCancelled(uid, chatId, plan.runId)) controleur.abort(new CancelledError("chat canceled"));
+    else clearChatCancellation(uid, chatId);
     let finalAssistant = "";
     let tourPersiste = false;
     let annule = false;
@@ -725,6 +728,7 @@ export async function* runTurn(
             tools: doTools
               ? [...plan.uiToolCats, ...plan.uiExtIds, ...plan.uiExcl.map((n) => "-" + n)]
               : null,
+            toolsBefore: plan.existingChat?.tools ?? null,
             planModeOff: planOff,
             ctxUsage: doCtx ? ctxSnap : null,
             userSuffixes: suffixes,

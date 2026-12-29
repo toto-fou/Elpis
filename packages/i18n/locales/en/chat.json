@@ -1373,7 +1373,6 @@
       "background": "Generating in the background…",
       "session_expired": "Session expired, reconnecting...",
       "reconnecting": "Reconnecting ({{attempt}}/{{max}})...",
-      "not_saved": "Chat not saved on the server: this answer will be lost if you reload the page. Copy what matters to you.",
       "stop_failed": "The stop could not be requested from the server. Try again, or ask your administrator if the problem persists.",
       "regenerate_title": "Regenerate this answer?",
       "regenerate": "Regenerate"

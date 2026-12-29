@@ -21,7 +21,7 @@ export function normChatId(chatId: string | null): string {
 
 const cle = (uid: number, cid: string): string => `${uid}\x00${cid}`;
 
-const annules = new Map<string, Entree<number>>();
+const annules = new Map<string, Entree<number> & { readonly run?: string | undefined }>();
 const taches = new Map<string, Entree<AbortController>>();
 const presences = new Map<string, JetonVerrou>();
 const instantanes = new Map<string, Readonly<Dict>>();
@@ -39,13 +39,18 @@ export function isChatCancelled(uid: number, chatId: string | null = null): bool
   return annules.has(cle(uid, normChatId(chatId)));
 }
 
-/** Pose le drapeau d'annulation ; sans chat (`null`) : tous les tours en cours du compte. */
-export function markChatCancelled(uid: number, chatId: string | null = null): void {
+/** Was the stop of this chat asked for this very run? */
+export function isRunCancelled(uid: number, chatId: string, run: string): boolean {
+  return annules.get(cle(uid, normChatId(chatId)))?.run === run;
+}
+
+/** Sets the cancellation flag, with the run it names if any; without a chat (`null`): every turn in progress of the account. */
+export function markChatCancelled(uid: number, chatId: string | null = null, run?: string): void {
   if (chatId === null) {
     for (const [k, e] of taches) if (e.uid === uid) annules.set(k, { uid, cid: e.cid, valeur: nowSeconds() });
   } else {
     const cid = normChatId(chatId);
-    annules.set(cle(uid, cid), { uid, cid, valeur: nowSeconds() });
+    annules.set(cle(uid, cid), { uid, cid, valeur: nowSeconds(), run });
   }
   balayerAnnulations();
 }

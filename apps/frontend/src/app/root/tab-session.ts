@@ -7,6 +7,7 @@ import { validOAuthNext } from "../../features/auth/sso";
 import { copyImageFields } from "../../features/images/formats";
 import { restoredCaptures } from "../../features/chat/history/history";
 import { toolSegments } from "../../features/chat/tools/segments";
+import type { UnsentMessage } from "../../features/chat/core/state";
 import type { ChatMessageData } from "../../features/chat/core/types";
 import { t } from "../../platform/i18n";
 import { safely, safelyOrWarn, log } from "../../platform/log";
@@ -23,6 +24,10 @@ interface TabChat {
   applyChatTools?(cats: unknown[]): unknown;
   scrollToBottom?(force?: boolean): unknown;
   loadChat?(id: string, opts?: { force?: boolean; resumed?: boolean }): unknown;
+  /** Messages the server has not accepted, of any chat. */
+  unsent?(): readonly UnsentMessage[];
+  restoreUnsent?(left: readonly UnsentMessage[]): void;
+  giveBack?(chatId: string): void;
 }
 
 interface TabSessionDeps {
@@ -50,52 +55,61 @@ export function createTabSession(dep: TabSessionDeps) {
     if (!dep.user.value) return;
     const key = sessionKey(dep.user.value);
     try {
+      const chat = dep.chat();
+      const unsent = chat?.unsent?.() ?? [];
       const msgs = dep.messages.value.filter(worthKeeping);
-      if (!msgs.length) {
+      if (!msgs.length && !unsent.length) {
         sessionStorage.removeItem(key);
         return;
       }
-      const chat = dep.chat();
       const todos = chat?.todoList?.value;
-      sessionStorage.setItem(
-        key,
-        JSON.stringify({
-          chatId: dep.currentChatId.value,
-          title: chat?.currentChatTitle ? chat.currentChatTitle.value : "",
-          // Tool toggles and tasks: the resume bypasses loadChat, which therefore does not replay them.
-          tools: chat?.activeToolCats ? chat.activeToolCats() : null,
-          todos: Array.isArray(todos) ? todos : [],
-          messages: msgs.map((m) => ({
-            role: m.role,
-            content: m.content,
-            images: m.images,
-            files: m.files,
-            displayContent: m.displayContent,
-            thinking: m.thinking,
-            isError: m.isError,
-            errorMessage: m.errorMessage,
-            errorDetail: m.errorDetail,
-            errorKind: m.errorKind,
-            tool_meta: m.tool_meta,
-            _thinkingMs: m._thinkingMs,
-            metrics: m.metrics,
-            tool_history: m.tool_history,
-            tool_history_delta: m.tool_history_delta,
-            taskRuns: m.taskRuns,
-            isTruncated: m.isTruncated,
-            kind: m.kind,
-            ts: m.ts,
-            round: m.round,
-            tokens_after: m.tokens_after,
-            summary: m.summary,
-            files_changed: m.files_changed,
-            origin: m.origin,
-            wake: m.wake,
-            ...copyImageFields(m),
-          })),
-          savedAt: Date.now(),
-        }),
-      );
+      const snapshot = {
+        chatId: dep.currentChatId.value,
+        title: chat?.currentChatTitle ? chat.currentChatTitle.value : "",
+        // Tool toggles and tasks: the resume bypasses loadChat, which therefore does not replay them.
+        tools: chat?.activeToolCats ? chat.activeToolCats() : null,
+        todos: Array.isArray(todos) ? todos : [],
+        savedAt: Date.now(),
+      };
+      const messages = msgs.map((m) => ({
+        role: m.role,
+        content: m.content,
+        images: m.images,
+        files: m.files,
+        displayContent: m.displayContent,
+        thinking: m.thinking,
+        isError: m.isError,
+        errorMessage: m.errorMessage,
+        errorDetail: m.errorDetail,
+        errorKind: m.errorKind,
+        tool_meta: m.tool_meta,
+        _thinkingMs: m._thinkingMs,
+        metrics: m.metrics,
+        tool_history: m.tool_history,
+        tool_history_delta: m.tool_history_delta,
+        taskRuns: m.taskRuns,
+        isTruncated: m.isTruncated,
+        kind: m.kind,
+        ts: m.ts,
+        round: m.round,
+        tokens_after: m.tokens_after,
+        summary: m.summary,
+        files_changed: m.files_changed,
+        origin: m.origin,
+        wake: m.wake,
+        ...copyImageFields(m),
+      }));
+      // Too large with its photos: the server has the thread, this page alone has what was not sent.
+      for (const kept of [
+        { messages, unsent },
+        { messages: [], unsent },
+      ])
+        try {
+          sessionStorage.setItem(key, JSON.stringify({ ...snapshot, ...kept }));
+          return;
+        } catch (err) {
+          log.debug("[app] tab session snapshot too large", err);
+        }
     } catch (err) {
       log.debug("[app] tab session snapshot not stored", err);
     }
@@ -113,10 +127,13 @@ export function createTabSession(dep: TabSessionDeps) {
         tools?: unknown;
         todos?: unknown;
         messages?: ChatMessageData[];
+        unsent?: UnsentMessage[];
         savedAt?: number;
       } | null;
-      if (!data?.messages?.length) return;
-      if ((asked !== null && data.chatId !== asked) || Date.now() - (data.savedAt ?? 0) > MAX_AGE_MS) {
+      if (!data?.messages) return;
+      const recent = Date.now() - (data.savedAt ?? 0) <= MAX_AGE_MS;
+      if (recent) dep.chat()?.restoreUnsent?.(data.unsent ?? []);
+      if (!recent || (asked !== null && data.chatId !== asked)) {
         sessionStorage.removeItem(key);
         return;
       }
@@ -139,7 +156,8 @@ export function createTabSession(dep: TabSessionDeps) {
       });
       // Interleaved text/tools view rebuilt from tool_history, as when a chat loads.
       let previousHistory: unknown[] | null = null;
-      dep.messages.value = data.messages.map((m) => {
+      // A page without a chat holds nothing but messages that have not left: they go back to the composer.
+      dep.messages.value = (data.chatId ? data.messages : []).map((m) => {
         const msg: ChatMessageData = {
           ...m,
           events: [],
@@ -181,6 +199,7 @@ export function createTabSession(dep: TabSessionDeps) {
         void dep.chat()?.scrollToBottom?.(true);
       }, 200);
       if (data.chatId) void chat?.loadChat?.(data.chatId, { force: true, resumed: true });
+      else chat?.giveBack?.("");
     } catch (err) {
       log.warn("[app] tab session snapshot unreadable", err);
       safely("[app] unreadable tab session snapshot not purged", () => sessionStorage.removeItem(key));

@@ -9,9 +9,11 @@ import { copyText } from "../../../utils/dom";
 import { nextTick } from "vue";
 
 import { ASSISTANTS, framingLines, FEATURE_PREFIX, initialValues, SETTING_PREFIX } from "./assistants.ts";
+import { openingChat } from "../history/opening.ts";
 import { answerText } from "../interrupted.ts";
 import type { ChatCore } from "./links.ts";
-import type { Draft } from "./state.ts";
+import { serverId } from "./state.ts";
+import type { Draft, ReadRun } from "./state.ts";
 import type { ChatMessageData, Dict } from "./types.ts";
 import type { Skill } from "../composer/catalogue.ts";
 
@@ -21,7 +23,7 @@ interface SendDeps {
   /** The open "/" menu takes the send: its active row runs. */
   slashEnter(): boolean;
   pinnedSkills: { value: Skill[] };
-  ensureServerChat(source: string): Promise<string | false>;
+  ensureServerChat(source: string, run: Pick<ReadRun, "detached">): Promise<string | false>;
   startNewChat(): Promise<void>;
 }
 
@@ -37,6 +39,8 @@ export function focusInput(c: ChatCore, onlyIfFree = false): void {
 
 export function createSend(c: ChatCore, dep: SendDeps) {
   const { r, ctx, e, f, l } = c;
+  /** Message sent that the composer still holds: its chat is being created. */
+  let onItsWay: Pick<ReadRun, "id" | "chatId" | "detached"> | null = null;
 
   function restoreFocus(): void {
     focusInput(c);
@@ -50,17 +54,36 @@ export function createSend(c: ChatCore, dep: SendDeps) {
     }
   }
 
+  /** A read-only chat must exist before its first turn; false: the message has not left. */
+  async function prepareChat(): Promise<boolean> {
+    const way = { id: "", chatId: r.currentChatId.value, detached: false };
+    onItsWay = way;
+    try {
+      way.chatId ??= (await dep.ensureServerChat(r.inputMessage.value.trim(), way)) || null;
+      if (way.detached) return false;
+      if (way.chatId) return true;
+      ctx.showToast(t("chat:core.send.plan_unsafe"), "error", { duration: 10000 });
+      return false;
+    } finally {
+      if (onItsWay === way) onItsWay = null;
+    }
+  }
+
+  /** The chat is left: a message on its way stays in it, back in the composer when the chat is opened again. */
+  function leaveComposer(): void {
+    if (!onItsWay) return;
+    onItsWay.detached = true;
+    const text = r.inputMessage.value.trim();
+    f.unsent.push({ text, files: e.attachedFiles.value, skills: dep.pinnedSkills.value, run: onItsWay });
+    r.inputMessage.value = "";
+    onItsWay = null;
+  }
+
   async function sendMessage(): Promise<void> {
     dep.closeMentionDropdown();
-    if (dep.slashEnter() || r.isStreaming.value) return;
-    // Read-only armed on a blank chat: the chat must exist before the stream (refusal without consuming anything).
-    if (e.planMode.value && !r.currentChatId.value) {
-      const ok = await dep.ensureServerChat(r.inputMessage.value.trim());
-      if (!ok) {
-        ctx.showToast(t("chat:core.send.plan_unsafe"), "error", { duration: 10000 });
-        return;
-      }
-    }
+    // While another chat opens, the one on screen is not the one the message is for.
+    if (dep.slashEnter() || r.isStreaming.value || onItsWay || openingChat.value !== null) return;
+    if (e.planMode.value && !r.currentChatId.value && !(await prepareChat())) return;
     let text = r.inputMessage.value.trim();
     const draft: Draft = { text, files: [...e.attachedFiles.value], skills: [...dep.pinnedSkills.value] };
     let files: { name: string; lines: number }[] = [];
@@ -93,10 +116,11 @@ export function createSend(c: ChatCore, dep: SendDeps) {
     await l.generateResponse(draft);
   }
 
-  /** The messages sent to the chat on screen that its thread does not hold go back to the composer, ahead of what was typed since. */
+  /** The messages sent to the chat on screen that its thread does not hold go back to the composer, ahead of what was typed since; one still on its way waits for its answer. */
   function giveBack(id: string): void {
-    const back = f.unsent.filter((d) => d.run.chatId === id && !f.knownRuns.has(recordedRun(d.run.id)));
-    f.unsent = f.unsent.filter((d) => d.run.chatId !== id);
+    const mine = f.unsent.filter((d) => !d.run.sending && serverId(d.run.chatId) === id);
+    const back = mine.filter((d) => !f.knownRuns.has(recordedRun(d.run.id)));
+    f.unsent = f.unsent.filter((d) => !mine.includes(d));
     if (!back.length) return;
     for (const d of back) d.run.stopped = true;
     r.inputMessage.value = [...back.map((d) => d.text), r.inputMessage.value].filter(Boolean).join("\n\n");
@@ -199,6 +223,7 @@ export function createSend(c: ChatCore, dep: SendDeps) {
 
   return {
     sendMessage,
+    leaveComposer,
     giveBack,
     imagePromptFor,
     imageRequestFor,

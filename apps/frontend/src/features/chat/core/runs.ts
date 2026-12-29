@@ -315,15 +315,18 @@ export function createRuns(c: ChatCore, session: SessionManager) {
     }
     run.detached = true;
     f.pendingReattach = null;
-    if (id && !String(id).startsWith("__")) markRunActive(id);
     f.activeGen++;
-    if (run.posted) e.abortController.value?.abort();
+    if (run.posted) {
+      markRunActive(id);
+      e.abortController.value?.abort();
+    }
     e.abortController.value = null;
     l.closeToolStreamsFor(id || null);
     resetStreamState();
     l.abandonStream({ shell: true });
     r.isStreaming.value = false;
     e.isThinking.value = false;
+    e.reconnecting.value = false;
     e.statusText.value = "";
     e.pendingWrite.value = null;
     f.streamingForChatId = null;

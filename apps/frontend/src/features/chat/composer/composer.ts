@@ -13,7 +13,7 @@ import { compareText } from "../../../platform/format";
 import { t } from "../../../platform/i18n";
 import { log } from "../../../platform/log";
 import { captureSession, onGenerationChange } from "../../auth/session-guard";
-import { failureMessage } from "../../../platform/http/result";
+import { failureMessage, reportFailure } from "../../../platform/http/result";
 import type { ApiResult } from "../../../platform/http/result";
 
 export interface Attachment {
@@ -309,10 +309,7 @@ export function createComposer(vue: ComposerVue, refs: ComposerRefs, ctx: Compos
         return;
       }
       attachedFiles.value.push({ name: file.path, content, isMention: true });
-    } else {
-      const message = failureMessage(res, t("chat:composer.files.read_failed", { name: file.name }));
-      if (message !== null) showToast(message, "error");
-    }
+    } else reportFailure(showToast, res, t("chat:composer.files.read_failed", { name: file.name }));
   }
 
   const templates = createTemplates(vue, { inputRef, inputMessage }, ctx);
@@ -382,7 +379,6 @@ export function createComposer(vue: ComposerVue, refs: ComposerRefs, ctx: Compos
     mentionRecentCount,
     isMentionLoading,
     mentionHasMore,
-    loadMoreMentionFiles,
     onMentionScroll,
     closeMentionDropdown,
     selectMention,

@@ -5,7 +5,7 @@ import { t } from "../../platform/i18n";
 import { log } from "../../platform/log";
 import { computed, nextTick, ref, watch } from "vue";
 
-import { purifySvg } from "../chat/render/instance";
+import { purifySvg } from "../chat/render/enrichment";
 import type { EditorContext, EditorState } from "./state";
 import type { EditorLinks, EditorServices } from "./links";
 import { perFrame, trackDrag } from "./resize";

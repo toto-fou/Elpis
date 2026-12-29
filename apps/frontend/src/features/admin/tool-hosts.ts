@@ -12,13 +12,9 @@ import type { Ref } from "vue";
 import type { HttpClient } from "../../platform/http/client";
 import { valueOrNull } from "../../platform/http/result";
 import { t } from "../../platform/i18n";
+import type { PageDialogs } from "../../utils/dialogs";
 
-interface CtxToolHostsAdmin {
-  showToast?(message: string, type?: string): void;
-  openConfirm?(title: string, message: string, danger: boolean, label?: string): Promise<boolean>;
-}
-
-export function setupAdminToolHosts(ctx: CtxToolHostsAdmin | null | undefined, http: HttpClient) {
+export function setupAdminToolHosts(ctx: PageDialogs | null | undefined, http: HttpClient) {
   const toast = (m: string, type?: string): void => ctx?.showToast?.(m, type);
   const toolhosts: Ref<ReponseHotesOutils | null> = ref(null);
   const toolhostMoveTarget: Ref<Record<string, string>> = ref({});
@@ -64,11 +60,7 @@ export function setupAdminToolHosts(ctx: CtxToolHostsAdmin | null | undefined, h
         );
         toolhostMoveTarget.value[userId] = "";
       } else {
-        const detail =
-          r.type === "rejected" || r.type === "forbidden" || r.type === "server" || r.type === "conflict"
-            ? r.error.detail
-            : null;
-        toast(detail || t("admin:sandbox.hosts.failed"), "error");
+        toast(("error" in r && r.error.detail) || t("admin:sandbox.hosts.failed"), "error");
       }
     } finally {
       toolhostBusy.value = false;

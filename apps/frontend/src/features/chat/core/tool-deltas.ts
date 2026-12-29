@@ -7,7 +7,7 @@ import {
   reEsc,
 } from "../../../utils/helpers-json.ts";
 import type { StringFieldState } from "../../../utils/helpers-json.ts";
-import { fmtTokens } from "./formats.ts";
+import { fmtTokenCount } from "../../../utils/pure-utils.ts";
 import type { ChatCore } from "./links.ts";
 import type { StreamData } from "./types.ts";
 import { t } from "../../../platform/i18n";
@@ -346,7 +346,7 @@ export function createToolDeltas(c: ChatCore) {
     if (data.name_delta) deltaNames.set(k, name);
     const argsLength = (deltaSizes.get(k) || 0) + (data.args_delta || "").length;
     deltaSizes.set(k, argsLength);
-    const size = fmtTokens(argsLength);
+    const size = fmtTokenCount(argsLength);
     const label =
       argsLength >= 1000
         ? name

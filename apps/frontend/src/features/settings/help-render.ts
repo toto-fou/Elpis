@@ -4,7 +4,7 @@ import * as marked from "marked";
 
 import { t } from "../../platform/i18n";
 import { reducedMotion } from "../../platform/motion";
-import { escapeHtml } from "../../utils/pure-utils";
+import { escapeHtml, foldText } from "../../utils/pure-utils";
 import { enrichBlock } from "../chat/render/enrichment";
 import { wrapCodeBlocks } from "../chat/render/code-blocks";
 import { markdownEngine, purifier } from "../chat/render/instance";
@@ -56,14 +56,6 @@ export function headingAnchor(title: string): string {
     .toLowerCase()
     .replace(/[^\p{L}\p{M}\p{N}\p{Pc} -]/gu, "")
     .replace(/ /g, "-");
-}
-
-/** Text folded for the search: without accents or case. */
-export function foldText(text: string): string {
-  return text
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase();
 }
 
 // Free anchor for this heading: a heading already seen gets a suffix, in document order.

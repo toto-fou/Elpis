@@ -5,10 +5,10 @@ import { z } from "zod";
 
 import { compactionSkipLabel } from "./formats.ts";
 import type { ChatCore } from "./links.ts";
-import type { Dict } from "./types.ts";
 import { failureMessage } from "../../../platform/http/result";
 import { t } from "../../../platform/i18n";
 import { log } from "../../../platform/log";
+import { isObject } from "../../../utils/json-read";
 
 const schemaBody = z.unknown();
 
@@ -18,8 +18,6 @@ interface CompactionOutcome {
   summary?: string;
   reason?: string;
 }
-
-const isObject = (v: unknown): v is Dict => !!v && typeof v === "object" && !Array.isArray(v);
 
 export function createManualCompaction(c: ChatCore) {
   const { r, ctx, e, f, l } = c;

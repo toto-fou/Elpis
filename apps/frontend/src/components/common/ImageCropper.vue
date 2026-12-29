@@ -24,13 +24,13 @@ import {
   pixelDensity,
   drawCrop,
   listenWindowKeys,
-  activeElement,
   CropError,
   exportCrop,
   scheduleDraw,
 } from "../../features/common/crop-dom";
 import type { DecodedImage } from "../../features/common/crop-dom";
 import { t } from "../../platform/i18n";
+import { activeElement } from "../../utils/focus";
 import { useLayer } from "../../utils/layers";
 
 const props = withDefaults(

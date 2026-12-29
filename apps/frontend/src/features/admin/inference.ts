@@ -15,6 +15,7 @@ import type { ApiResult } from "../../platform/http/result";
 import { reportReadFailure, failureText, send, whileBusy } from "./failure";
 import type { BaseAdmin } from "./state";
 import { focusKeeper as createFocusGuard, trapTab } from "../../utils/focus";
+import { toggleItem } from "../../utils/pure-utils";
 import { t } from "../../platform/i18n";
 import type { TextKey } from "../../platform/i18n";
 
@@ -257,9 +258,7 @@ export function createInference(b: BaseAdmin) {
   }
   function toggleAdmAllowed(pt: string): void {
     const current = admLlmAllowed.value.slice();
-    const i = current.indexOf(pt);
-    if (i >= 0) current.splice(i, 1);
-    else current.push(pt);
+    toggleItem(current, pt);
     admLlmAllowed.value = current;
   }
   async function saveAdmAllowed(): Promise<boolean> {

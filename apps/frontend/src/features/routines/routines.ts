@@ -42,6 +42,7 @@ import { t } from "../../platform/i18n";
 import type { TextKey } from "../../platform/i18n";
 import type { ApiResult } from "../../platform/http/result";
 import { log } from "../../platform/log";
+import { toggleItem } from "../../utils/pure-utils";
 import { categoryLabel } from "../../utils/tool-categories";
 
 const KEEP_CAP = 500;
@@ -317,9 +318,7 @@ export function createRoutines(api: RoutinesApi, refs: RefsRoutines, ctx: CtxRou
   }
   function toggleWeekday(n: number): void {
     const w = schedule.value.weekdays;
-    const i = w.indexOf(n);
-    if (i >= 0) w.splice(i, 1);
-    else w.push(n);
+    toggleItem(w, n);
     schedule.value.weekdays = w;
   }
 
@@ -423,9 +422,7 @@ export function createRoutines(api: RoutinesApi, refs: RefsRoutines, ctx: CtxRou
   }
   function toggleRoutineLocalCat(name: string): void {
     const cats = routineForm.value.localCats;
-    const i = cats.indexOf(name);
-    if (i >= 0) cats.splice(i, 1);
-    else cats.push(name);
+    toggleItem(cats, name);
     routineForm.value.localCats = cats;
   }
   function isExternalOn(id: unknown): boolean {

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/chat/composer/slash-search.ts — search of the "/" menu: how close a row is to the typed text, and a typing mistake in a command name. */
-import { stripAccents } from "../../settings/rail.ts";
+import { foldText } from "../../../utils/pure-utils.ts";
 
 interface Searchable {
   readonly title: string;
@@ -15,18 +15,18 @@ const plainTexts = new Map<string, string>();
 export const forgetTexts = (): void => plainTexts.clear();
 function plain(text = ""): string {
   let known = plainTexts.get(text);
-  if (known === undefined) plainTexts.set(text, (known = stripAccents(text)));
+  if (known === undefined) plainTexts.set(text, (known = foldText(text)));
   return known;
 }
 
 export const wordsOf = (text: string): string[] =>
-  stripAccents(text)
+  foldText(text)
     .split(/[^\p{L}\p{N}.]+/u)
     .filter(Boolean);
 
 /** Rank of the rows for a typed text, the closest first: 0 same title, 1 its start, 2 its words, 3 the keywords, 4 inside the title, 5 the detail; `null` when nothing matches up to `last`. */
 export function rankFor(typed: string, last = 5): (row: Searchable) => number | null {
-  const q = stripAccents(typed).trim().replace(/^-+/, "");
+  const q = foldText(typed).trim().replace(/^-+/, "");
   const words = wordsOf(q);
   // Each typed word starts one of the text; long prompts are not split on every key.
   const starts = words.map((w) => new RegExp(`(?<![\\p{L}\\p{N}.])${w.replaceAll(".", "\\.")}`, "u"));

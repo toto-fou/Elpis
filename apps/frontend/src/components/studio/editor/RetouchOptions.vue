@@ -3,6 +3,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 
+import { CHIP, CHIP_OFF, CHIP_ON, LABEL, SECONDARY } from "../../../features/studio/editor/classes";
 import { useImageEditor } from "../../../features/studio/editor/domain";
 import { CROP_RATIOS } from "../../../features/studio/editor/geometry";
 import type { CropRatio } from "../../../features/studio/editor/geometry";
@@ -48,15 +49,8 @@ function setAdjustment(key: keyof Adjustments, value: number): void {
 
 const signed = (v: number): string => (v > 0 ? `+${v}` : String(v));
 
-const CHIP =
-  "h-7 px-2.5 rounded-md text-[12.5px] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500";
-const CHIP_ON = "bg-blue-50 text-blue-700 font-semibold ring-1 ring-inset ring-blue-200";
-const CHIP_OFF = "bg-slate-100 text-slate-700 hover:bg-slate-200";
 const FIELD =
   "w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-[13px] text-slate-800 tabular-nums focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500";
-const LABEL = "block mb-1 text-[12.5px] font-semibold text-slate-600";
-const SECONDARY =
-  "inline-flex items-center justify-center gap-1.5 h-8 px-3 rounded-lg bg-slate-100 text-[13px] font-medium text-slate-800 hover:bg-slate-200 transition-colors disabled:opacity-45 disabled:pointer-events-none focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500";
 const PRIMARY =
   "inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-blue-600 text-[13px] font-medium text-white hover:bg-blue-700 transition-colors disabled:opacity-45 disabled:pointer-events-none focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500";
 </script>

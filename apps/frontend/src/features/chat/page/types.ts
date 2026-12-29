@@ -269,7 +269,6 @@ export interface ModelsDomain {
   readonly visionModels: readonly string[];
   readonly effectiveParamsData: ParametersData | null;
   toggleModelMenu(): void;
-  onModelMenuKeydown(e: KeyboardEvent): void;
   pickLocalModel(m: string): unknown;
   pickConnectorModel(conn: LlmConnector, m: string): unknown;
   isModelFailed(m: string): boolean;

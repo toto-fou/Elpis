@@ -8,6 +8,7 @@ import type { ApiResult } from "../../../platform/http/result";
 import { t } from "../../../platform/i18n";
 import type { TextKey } from "../../../platform/i18n";
 import { log } from "../../../platform/log";
+import { isObject } from "../../../utils/json-read";
 import { categoryLabel } from "../../../utils/tool-categories";
 
 import type { McpCategory, ManifestServer } from "./state.ts";
@@ -15,8 +16,6 @@ import type { ChatCore } from "./links.ts";
 import { captureSession } from "../../auth/session-guard";
 import type { SessionManager } from "../../auth/session";
 import type { Dict } from "./types.ts";
-
-const isObject = (v: unknown): v is Dict => !!v && typeof v === "object" && !Array.isArray(v);
 
 const schemaBody = z.unknown();
 
@@ -351,7 +350,6 @@ export function createChatTools(c: ChatCore, session: SessionManager) {
     applyChatPlanMode,
     applyChatCtxUsage,
     setPlanMode,
-    loadManifestServers,
     loadMcpUserCategories,
     defaultToolKeys,
   };

@@ -16,8 +16,9 @@ import {
 } from "../../utils/office-model";
 import type { OfficeKind, ViewMode } from "../../utils/office-model";
 import type { HttpClient } from "../../platform/http/client";
+import { reportFailure } from "../../platform/http/result";
 import type { ApiResult } from "../../platform/http/result";
-import { reportFailure, withAdvice } from "./failure";
+import { withAdvice } from "./failure";
 import { readRaw } from "./sandbox-schemas";
 import { readHead, hexDump } from "./reading";
 import type { HexLine } from "./reading";

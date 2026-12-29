@@ -6,9 +6,10 @@ import { computed } from "vue";
 import { useAdminDomain } from "../../features/admin/domain";
 import { t } from "../../platform/i18n";
 import ConsoleCardHead from "./ConsoleCardHead.vue";
-import ConsoleNumberField from "./ConsoleNumberField.vue";
+import ConsoleNumberRow from "./ConsoleNumberRow.vue";
 import ConsoleRow from "./ConsoleRow.vue";
-import ConsoleSwitch from "./ConsoleSwitch.vue";
+import ConsoleSwitchRow from "./ConsoleSwitchRow.vue";
+import ConsoleTextRow from "./ConsoleTextRow.vue";
 
 const adm = useAdminDomain();
 const video = computed(() => adm.configForm?.video);
@@ -25,37 +26,32 @@ const PEM_EXAMPLE = "-----BEGIN CERTIFICATE-----";
       :hint="t('admin:connections.video.help')"
     />
     <div v-if="video" class="adm-rows">
-      <ConsoleRow
+      <ConsoleSwitchRow
+        id="cnx-video-on"
+        v-model="video.enabled"
+        data-field="config:video.enabled"
         bare
         :label="t('admin:connections.voice.activation')"
         :hint="t('admin:connections.video.enable_help')"
-        for="cnx-video-on"
-      >
-        <ConsoleSwitch id="cnx-video-on" v-model="video.enabled" data-field="config:video.enabled" />
-      </ConsoleRow>
-      <ConsoleRow
+      />
+      <ConsoleTextRow
+        id="cnx-video-url"
+        v-model="video.url"
+        data-field="config:video.url"
         bare
         :label="t('admin:connections.video.url')"
         :hint="t('admin:connections.video.url_help')"
-        for="cnx-video-url"
-      >
-        <input
-          id="cnx-video-url"
-          v-model="video.url"
-          data-field="config:video.url"
-          :placeholder="URL_EXAMPLE"
-          class="set-input font-mono text-xs"
-        />
-      </ConsoleRow>
+        :placeholder="URL_EXAMPLE"
+        class="set-input font-mono text-xs"
+      />
       <template v-if="video.url.startsWith('https')">
-        <ConsoleRow bare :label="t('admin:connections.video.verify')" for="cnx-video-verify">
-          <ConsoleSwitch
-            id="cnx-video-verify"
-            v-model="video.verify"
-            data-field="config:video.verify"
-            :off-label="t('admin:connections.images.unverified')"
-          />
-        </ConsoleRow>
+        <ConsoleSwitchRow
+          id="cnx-video-verify"
+          v-model="video.verify"
+          data-field="config:video.verify"
+          :label="t('admin:connections.video.verify')"
+          :off-label="t('admin:connections.images.unverified')"
+        />
         <ConsoleRow
           v-if="video.verify"
           bare
@@ -74,7 +70,7 @@ const PEM_EXAMPLE = "-----BEGIN CERTIFICATE-----";
           ></textarea>
         </ConsoleRow>
       </template>
-      <ConsoleRow bare :label="t('admin:connections.voice.check')" class="adm-row--top">
+      <ConsoleRow :label="t('admin:connections.voice.check')" class="adm-row--top">
         <div class="min-w-0">
           <button
             type="button"
@@ -100,47 +96,38 @@ const PEM_EXAMPLE = "-----BEGIN CERTIFICATE-----";
           </p>
         </div>
       </ConsoleRow>
-      <ConsoleRow bare :label="t('admin:connections.video.max_seconds')" for="cnx-video-seconds">
-        <ConsoleNumberField
-          id="cnx-video-seconds"
-          v-model="video.max_seconds"
-          data-field="config:video.max_seconds"
-          min="1"
-          max="30"
-          :unit="t('admin:fields.unit_s')"
-        />
-      </ConsoleRow>
-      <ConsoleRow
+      <ConsoleNumberRow
+        id="cnx-video-seconds"
+        v-model="video.max_seconds"
+        data-field="config:video.max_seconds"
+        :label="t('admin:connections.video.max_seconds')"
+        min="1"
+        max="30"
+        :unit="t('admin:fields.unit_s')"
+      />
+      <ConsoleNumberRow
+        id="cnx-video-side"
+        v-model="video.max_side"
+        data-field="config:video.max_side"
         bare
         :label="t('admin:connections.images.max_side')"
         :hint="t('admin:connections.video.max_side_help')"
-        for="cnx-video-side"
-      >
-        <ConsoleNumberField
-          id="cnx-video-side"
-          v-model="video.max_side"
-          data-field="config:video.max_side"
-          min="256"
-          max="4096"
-          step="64"
-          :unit="t('admin:fields.unit_px')"
-        />
-      </ConsoleRow>
-      <ConsoleRow
+        min="256"
+        max="4096"
+        step="64"
+        :unit="t('admin:fields.unit_px')"
+      />
+      <ConsoleNumberRow
+        id="cnx-video-timeout"
+        v-model="video.timeout_sec"
+        data-field="config:video.timeout_sec"
         bare
         :label="t('admin:connections.engine.timeout')"
         :hint="t('admin:connections.images.timeout_help')"
-        for="cnx-video-timeout"
-      >
-        <ConsoleNumberField
-          id="cnx-video-timeout"
-          v-model="video.timeout_sec"
-          data-field="config:video.timeout_sec"
-          min="60"
-          max="14400"
-          :unit="t('admin:fields.unit_s')"
-        />
-      </ConsoleRow>
+        min="60"
+        max="14400"
+        :unit="t('admin:fields.unit_s')"
+      />
     </div>
   </section>
 </template>

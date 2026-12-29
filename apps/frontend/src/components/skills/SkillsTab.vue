@@ -25,6 +25,34 @@ const GROUP_TITLES = {
   learned: "skills:group.learned",
   global: "skills:group.global",
 } as const satisfies Record<string, TextKey>;
+const IMPORTS = [
+  {
+    icon: "ph-file-zip",
+    label: "skills:tab.import_zip",
+    hint: "skills:tab.import_zip_hint",
+    name: "skills:tab.import_zip_label",
+    files: { accept: ".zip,application/zip" },
+    load: (e: Event) => ks.importSkillZip(e),
+  },
+  {
+    icon: "ph-folder-open",
+    label: "skills:tab.import_folder",
+    hint: "skills:tab.import_folder_hint",
+    name: "skills:tab.import_folder_label",
+    files: { webkitdirectory: "" },
+    load: (e: Event) => ks.importSkillFolder(e),
+  },
+  {
+    icon: "ph-file-md",
+    label: "skills:tab.import_md",
+    hint: "skills:tab.import_md_hint",
+    name: "skills:tab.import_md_label",
+    files: { accept: ".md,.markdown,text/markdown" },
+    load: (e: Event) => ks.importSkillMd(e),
+  },
+] as const;
+const LABEL = "text-[11px] font-medium text-slate-500 block mb-1";
+const CHIP = "text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-100 text-slate-500";
 const rg = useSettingsDomain();
 const section = computed(() => currentSection(rg, "skills"));
 const currentPart = computed<SkillsPart>(() => (section.value?.id === "perso" ? "perso" : "global"));
@@ -158,72 +186,24 @@ function setImportBtn(el: unknown): void {
                 class="menu-ancre-droite absolute right-0 top-full mt-1 z-50 w-72 bg-white border border-slate-200 rounded-lg shadow-xl py-1"
               >
                 <label
+                  v-for="i in IMPORTS"
+                  :key="i.icon"
                   role="menuitem"
                   class="skl-menu-item w-full flex items-start gap-2.5 px-3 py-2 cursor-pointer"
                 >
-                  <i class="ph ph-file-zip text-slate-400 text-base mt-0.5 shrink-0"></i>
+                  <i :class="['ph', i.icon, 'text-slate-400 text-base mt-0.5 shrink-0']"></i>
                   <span class="min-w-0">
-                    <span class="block text-xs font-medium text-slate-700">{{
-                      t("skills:tab.import_zip")
-                    }}</span>
-                    <span class="block text-[11px] text-slate-500">{{
-                      t("skills:tab.import_zip_hint")
-                    }}</span>
+                    <span class="block text-xs font-medium text-slate-700">{{ t(i.label) }}</span>
+                    <span class="block text-[11px] text-slate-500">{{ t(i.hint) }}</span>
                   </span>
                   <input
                     type="file"
-                    accept=".zip,application/zip"
+                    v-bind="i.files"
                     class="sr-only"
-                    :aria-label="t('skills:tab.import_zip_label')"
+                    :aria-label="t(i.name)"
                     @change="
                       ks.showSkillImportMenu = false;
-                      ks.importSkillZip($event);
-                    "
-                  />
-                </label>
-                <label
-                  role="menuitem"
-                  class="skl-menu-item w-full flex items-start gap-2.5 px-3 py-2 cursor-pointer"
-                >
-                  <i class="ph ph-folder-open text-slate-400 text-base mt-0.5 shrink-0"></i>
-                  <span class="min-w-0">
-                    <span class="block text-xs font-medium text-slate-700">{{
-                      t("skills:tab.import_folder")
-                    }}</span>
-                    <span class="block text-[11px] text-slate-500">{{
-                      t("skills:tab.import_folder_hint")
-                    }}</span>
-                  </span>
-                  <input
-                    type="file"
-                    webkitdirectory
-                    class="sr-only"
-                    :aria-label="t('skills:tab.import_folder_label')"
-                    @change="
-                      ks.showSkillImportMenu = false;
-                      ks.importSkillFolder($event);
-                    "
-                  />
-                </label>
-                <label
-                  role="menuitem"
-                  class="skl-menu-item w-full flex items-start gap-2.5 px-3 py-2 cursor-pointer"
-                >
-                  <i class="ph ph-file-md text-slate-400 text-base mt-0.5 shrink-0"></i>
-                  <span class="min-w-0">
-                    <span class="block text-xs font-medium text-slate-700">{{
-                      t("skills:tab.import_md")
-                    }}</span>
-                    <span class="block text-[11px] text-slate-500">{{ t("skills:tab.import_md_hint") }}</span>
-                  </span>
-                  <input
-                    type="file"
-                    accept=".md,.markdown,text/markdown"
-                    class="sr-only"
-                    :aria-label="t('skills:tab.import_md_label')"
-                    @change="
-                      ks.showSkillImportMenu = false;
-                      ks.importSkillMd($event);
+                      i.load($event);
                     "
                   />
                 </label>
@@ -445,17 +425,10 @@ function setImportBtn(el: unknown): void {
           </div>
 
           <div class="flex flex-wrap gap-1.5 mb-3">
-            <span
-              v-if="ks.skillDetail.domain"
-              class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-100 text-slate-500"
-              >{{ t("skills:tab.domain_chip", { domain: ks.skillDetail.domain }) }}</span
-            >
-            <span
-              v-for="tag in ks.skillDetail.tags || []"
-              :key="tag"
-              class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-100 text-slate-500"
-              >#{{ tag }}</span
-            >
+            <span v-if="ks.skillDetail.domain" :class="CHIP">{{
+              t("skills:tab.domain_chip", { domain: ks.skillDetail.domain })
+            }}</span>
+            <span v-for="tag in ks.skillDetail.tags || []" :key="tag" :class="CHIP">#{{ tag }}</span>
           </div>
 
           <!-- Sous-skills (enfants directs) → navigation -->
@@ -629,9 +602,7 @@ function setImportBtn(el: unknown): void {
 
           <!-- scope selector (only meaningful when >1 scope editable) -->
           <div>
-            <label class="text-[11px] font-medium text-slate-500 block mb-1">{{
-              t("skills:form.scope")
-            }}</label>
+            <label :class="LABEL">{{ t("skills:form.scope") }}</label>
             <select
               v-model="ks.skillForm.scope"
               :disabled="ks.skillEditMode === 'edit'"
@@ -646,9 +617,7 @@ function setImportBtn(el: unknown): void {
 
           <div class="grid grid-cols-2 gap-2">
             <div>
-              <label class="text-[11px] font-medium text-slate-500 block mb-1">{{
-                t("skills:form.name")
-              }}</label>
+              <label :class="LABEL">{{ t("skills:form.name") }}</label>
               <input
                 v-model="ks.skillForm.name"
                 :disabled="ks.skillEditMode === 'edit'"
@@ -664,9 +633,7 @@ function setImportBtn(el: unknown): void {
               </p>
             </div>
             <div>
-              <label class="text-[11px] font-medium text-slate-500 block mb-1">{{
-                t("skills:form.domain")
-              }}</label>
+              <label :class="LABEL">{{ t("skills:form.domain") }}</label>
               <input
                 v-model="ks.skillForm.domain"
                 :placeholder="t('skills:form.domain_placeholder')"
@@ -680,7 +647,7 @@ function setImportBtn(el: unknown): void {
           </div>
 
           <div>
-            <label class="text-[11px] font-medium text-slate-500 block mb-1"
+            <label :class="LABEL"
               >{{ t("skills:form.description") }}
               <span class="text-slate-400">{{ t("skills:form.description_hint") }}</span></label
             >
@@ -692,7 +659,7 @@ function setImportBtn(el: unknown): void {
           </div>
 
           <div>
-            <label class="text-[11px] font-medium text-slate-500 block mb-1"
+            <label :class="LABEL"
               >{{ t("skills:form.tags") }}
               <span class="text-slate-400">{{ t("skills:form.tags_hint") }}</span></label
             >
@@ -704,9 +671,7 @@ function setImportBtn(el: unknown): void {
           </div>
 
           <div>
-            <label class="text-[11px] font-medium text-slate-500 block mb-1">{{
-              t("skills:form.body")
-            }}</label>
+            <label :class="LABEL">{{ t("skills:form.body") }}</label>
             <textarea
               v-model="ks.skillForm.body"
               rows="14"

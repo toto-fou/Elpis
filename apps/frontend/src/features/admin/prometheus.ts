@@ -6,13 +6,9 @@ import type { z } from "zod";
 
 import type { HttpClient } from "../../platform/http/client";
 import { t } from "../../platform/i18n";
+import type { PageDialogs } from "../../utils/dialogs";
 
-interface CtxPrometheusAdmin {
-  showToast?(message: string, type?: string): void;
-  openConfirm?(title: string, message: string, danger: boolean, label?: string): Promise<boolean>;
-}
-
-export function setupAdminPrometheus(ctx: CtxPrometheusAdmin | null | undefined, http: HttpClient) {
+export function setupAdminPrometheus(ctx: PageDialogs | null | undefined, http: HttpClient) {
   const toast = (m: string, type?: string): void => ctx?.showToast?.(m, type);
   const scrapeToken = ref({ configured: false, token: null as string | null, loading: false });
   const set = (j: z.infer<typeof schemaReponseJetonScrape>): void => {

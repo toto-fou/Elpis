@@ -6,7 +6,7 @@ import { computed, inject, reactive, ref } from "vue";
 import type { InjectionKey, Ref, ShallowUnwrapRef } from "vue";
 
 import type { HttpClient } from "../../platform/http/client";
-import { failureMessage } from "../../platform/http/result";
+import { reportFailure } from "../../platform/http/result";
 import type { ApiResult } from "../../platform/http/result";
 import { compareText } from "../../platform/format";
 import { t } from "../../platform/i18n";
@@ -91,8 +91,7 @@ export function createProjects(refs: ProjectsRefs, ctx: ProjectsContext) {
 
   function report(r: ApiResult<unknown>, text?: string): void {
     const taken = r.type === "conflict" && r.error.detail === "project_name_taken";
-    const message = failureMessage(r, text ?? t(taken ? "projects:name_taken" : "projects:save_failed"));
-    if (message !== null) ctx.showToast(message, "error");
+    reportFailure(ctx.showToast, r, text ?? t(taken ? "projects:name_taken" : "projects:save_failed"));
   }
 
   /** Puts a written project in the list, in name order. */

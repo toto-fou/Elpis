@@ -68,24 +68,15 @@ export function fmtNoticeTs(ts: unknown): string {
   }
 }
 
-/** Abbreviated token count, in the interface language ("1.2 k", "3 M"). */
-export function fmtTokens(n: unknown): string {
-  return fmtTokenCount(n);
-}
-
-export function fmtToolMs(ms: unknown): string {
-  return fmtDuration(Number(ms) || 0);
-}
-
 export function fmtCtxUsage(u: { used?: unknown; total?: unknown } | null | undefined): string {
   if (!u || !(Number(u.total) > 0)) return "";
-  return `${fmtTokens(u.used)}/${fmtTokens(u.total)}`;
+  return `${fmtTokenCount(u.used)}/${fmtTokenCount(u.total)}`;
 }
 
 export function fmtKvCache(metrics: Dict | null | undefined): string {
   const kv = metrics?.["kv_cache"] as { used?: unknown; total?: unknown } | null | undefined;
   if (!kv || !kv.total) return "";
-  return `${fmtTokens(kv.used)}/${fmtTokens(kv.total)}`;
+  return `${fmtTokenCount(kv.used)}/${fmtTokenCount(kv.total)}`;
 }
 
 const count = (x: unknown): number => Number(x) || 0;

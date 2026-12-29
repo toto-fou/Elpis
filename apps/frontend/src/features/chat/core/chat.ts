@@ -442,11 +442,7 @@ export function setupChat(
     }
     if (explicit) generation.stopGeneration();
     else {
-      try {
-        e.abortController.value?.abort();
-      } catch (err) {
-        log.debug("[chat] abort on logout", err);
-      }
+      e.abortController.value?.abort();
       e.abortController.value = null;
       isStreaming.value = false;
       e.isThinking.value = false;

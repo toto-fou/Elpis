@@ -9,10 +9,6 @@ export interface Highlighter {
   highlightAuto(code: string, subset?: readonly string[]): { value: string };
 }
 
-interface Deadline {
-  timeRemaining(): number;
-}
-
 /** Languages tried for a block with no known language: the most common in replies (scripts, data, web, SQL, patches), taken from the 36 of the shipped distribution. */
 export const AUTO_LANGUAGES: readonly string[] = [
   "bash",
@@ -197,7 +193,7 @@ function warm(hl: Highlighter, lang: string): void {
   }
 }
 
-function slice(deadline: Deadline): void {
+function slice(deadline: Pick<IdleDeadline, "timeRemaining">): void {
   program = false;
   if (typeof window === "undefined") return;
   const hl = highlighter();

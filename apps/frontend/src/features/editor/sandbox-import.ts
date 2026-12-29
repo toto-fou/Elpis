@@ -12,7 +12,7 @@ import type { HttpClient } from "../../platform/http/client";
 import { sendXhr } from "../../platform/http/xhr";
 import type { XhrControl, XhrResponse } from "../../platform/http/xhr";
 import { wasDropHandled } from "../../utils/drop";
-import { draggedPaths } from "./tree";
+import { draggedPaths, droppedEntries } from "./tree";
 import { attachImporter } from "./importer";
 
 export interface ImportProgress {
@@ -514,15 +514,7 @@ export function createSandboxImport(dep: ImportDeps) {
     if (wasDropHandled(200)) return;
     const dt = event.dataTransfer;
     if (!dt) return;
-    // Entries read at once: the DataTransfer is invalidated when the handler returns.
-    const entries: FileSystemEntry[] = [];
-    if (dt.items?.length && typeof DataTransferItem !== "undefined") {
-      for (const it of dt.items) {
-        if (it.kind !== "file") continue;
-        const e = it.webkitGetAsEntry?.();
-        if (e) entries.push(e);
-      }
-    }
+    const entries = droppedEntries(dt);
     if (entries.length) {
       void uploadDroppedEntries(entries, "");
       return;

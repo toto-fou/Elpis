@@ -10,6 +10,7 @@ import type { HttpClient } from "../../platform/http/client";
 import { failureMessage } from "../../platform/http/result";
 import { t } from "../../platform/i18n";
 import { log } from "../../platform/log.ts";
+import { asObject, asStringArray, isObject } from "../../utils/json-read.ts";
 
 const THINKING_BUDGET_DEFAULT = 8192;
 const KNOWN_EFFORTS: readonly string[] = ["none", "minimal", "low", "medium", "high", "xhigh", "max"];
@@ -100,9 +101,6 @@ const NUMBER_KEYS: readonly NumberKey[] = [
   "thinking_budget_tokens",
 ];
 
-const isPlainObject = (v: unknown): v is Record<string, unknown> =>
-  typeof v === "object" && v !== null && !Array.isArray(v);
-
 /** Settings overridden for this chat; the thinking budget set by default is not one. */
 export function changedKeys(o: Partial<SamplingOverride>): OverrideKey[] {
   return (Object.keys(emptyOverride()) as OverrideKey[]).filter((k) => {
@@ -115,7 +113,7 @@ export function changedKeys(o: Partial<SamplingOverride>): OverrideKey[] {
 /** Reads only the known keys, finite numbers or listed values: a corrupt value injects nothing. */
 export function readOverride(raw: unknown): SamplingOverride {
   const target = emptyOverride();
-  if (!isPlainObject(raw)) return target;
+  if (!isObject(raw)) return target;
   const effort = raw["reasoning_effort"];
   if (typeof effort === "string" && KNOWN_EFFORTS.includes(effort)) target.reasoning_effort = effort;
   for (const k of NUMBER_KEYS) {
@@ -146,12 +144,11 @@ export function referenceValue(d: ParametersData | null, key: NumberKey): number
 
 /** `effective-params` response read field by field (contract `schemaParametresEffectifs`); `null` if it is not an object. */
 function readParams(raw: unknown): ParametersData | null {
-  if (!isPlainObject(raw)) return null;
+  if (!isObject(raw)) return null;
   const bool = (v: unknown): boolean | null | undefined =>
     typeof v === "boolean" ? v : v === null ? null : undefined;
-  const effortList = raw["reasoning_effort_values"];
-  const sources = isPlainObject(raw["sources"]) ? raw["sources"] : null;
-  const defaults = isPlainObject(raw["agent_defaults"]) ? raw["agent_defaults"] : null;
+  const sources = isObject(raw["sources"]) ? raw["sources"] : null;
+  const defaults = isObject(raw["agent_defaults"]) ? raw["agent_defaults"] : null;
   const numberOf = (v: unknown): number | undefined => (typeof v === "number" ? v : undefined);
   const out: ParametersData = { ...(raw as ParametersData) };
   out.model_id = typeof raw["model_id"] === "string" ? raw["model_id"] : null;
@@ -160,15 +157,13 @@ function readParams(raw: unknown): ParametersData | null {
   const effort = bool(raw["supports_reasoning_effort"]) ?? null;
   // A refusal without the model's properties only says that they could not be read.
   out.supports_reasoning_effort = effort === false && raw["props_unavailable"] === true ? null : effort;
-  out.reasoning_effort_values = Array.isArray(effortList)
-    ? effortList.filter((e): e is string => typeof e === "string")
-    : [];
+  out.reasoning_effort_values = asStringArray(raw["reasoning_effort_values"]);
   if (sources) {
     out.sources = {
       ...sources,
-      props: isPlainObject(sources["props"]) ? sources["props"] : {},
-      task_profile: isPlainObject(sources["task_profile"]) ? sources["task_profile"] : {},
-      user_override: isPlainObject(sources["user_override"]) ? sources["user_override"] : {},
+      props: asObject(sources["props"]),
+      task_profile: asObject(sources["task_profile"]),
+      user_override: asObject(sources["user_override"]),
     };
   }
   if (defaults) {
@@ -178,8 +173,7 @@ function readParams(raw: unknown): ParametersData | null {
       thinking_budget_tokens: numberOf(defaults["thinking_budget_tokens"]),
     };
   }
-  const ignored = raw["ignored_keys"];
-  out.ignored_keys = Array.isArray(ignored) ? ignored.filter((k): k is string => typeof k === "string") : [];
+  out.ignored_keys = asStringArray(raw["ignored_keys"]);
   out.engine_label = typeof raw["engine_label"] === "string" ? raw["engine_label"] : undefined;
   out.context_window = readWindow(raw["context_window"]);
   return out;
@@ -189,11 +183,11 @@ type ContextWindow = NonNullable<ParametresEffectifs["context_window"]>;
 
 /** `context_window` read: positive integers, chat and thinking pairs complete; otherwise absent. */
 function readWindow(raw: unknown): ContextWindow | undefined {
-  if (!isPlainObject(raw)) return undefined;
+  if (!isObject(raw)) return undefined;
   const n = (v: unknown): number =>
     typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.trunc(v) : 0;
   const pair = (v: unknown): { chat: number; thinking: number } | null =>
-    isPlainObject(v) ? { chat: n(v["chat"]), thinking: n(v["thinking"]) } : null;
+    isObject(v) ? { chat: n(v["chat"]), thinking: n(v["thinking"]) } : null;
   const outputReserve = pair(raw["output_reserve"]);
   if (!outputReserve) return undefined;
   return {

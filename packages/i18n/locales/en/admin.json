@@ -12,12 +12,6 @@
       "sso_settings_title": "SSO OpenID Connect › Roles and groups",
       "mapping": "Mapping",
       "member_access": "Member access",
-      "servers": "Servers",
-      "no_server": "No server",
-      "disabled": "disabled",
-      "no_server_checked": "No server checked: no access",
-      "models_title": "Load / unload models",
-      "models": "Models",
       "models_aria": "Manage models",
       "order_help": "Account rule first; otherwise groups add up; with no rule, everything is open. Models: a single group set to Yes is enough.",
       "order": "Order:",
@@ -42,17 +36,11 @@
       },
       "servers_rule": {
         "none_help": "This group does not restrict servers",
-        "all": "All",
-        "all_help": "All servers, including those added later",
-        "list": "List",
-        "list_help": "Only the checked servers"
+        "all_help": "All servers, including those added later"
       },
       "models_rule": {
         "none_help": "This group does not set this right",
-        "allow": "Yes",
-        "allow_help": "Can load and unload models",
-        "deny": "No",
-        "deny_help": "Can neither load nor unload"
+        "allow_help": "Can load and unload models"
       }
     }
   },

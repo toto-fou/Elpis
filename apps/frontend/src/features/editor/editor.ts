@@ -33,7 +33,7 @@ import { readTextOrBinary } from "./reading";
 import type { EditorLinks, EditorServices } from "./links";
 import { setupEditorTabMemory } from "./tab-memory";
 import { setupEditorLayout } from "./layout";
-import { ModelRegistry } from "./models";
+import { ModelRegistry, showModel } from "./models";
 import { setupEditorTabs } from "./open-tabs";
 import { createRecentFiles, setupEditorQuickOpen } from "./quick-open";
 import { nameSearchSchema } from "./sandbox-schemas";
@@ -748,12 +748,7 @@ export function setupEditor(session: SessionManager, refs: SharedRefs, ctxIn: Ed
       await tabs.openFile(p, true);
       return;
     }
-    try {
-      const m = models[p];
-      if (m) monacoRef.instance?.setModel(m);
-    } catch (err) {
-      log.debug("[editor] editor already disposed:", err);
-    }
+    showModel(monacoRef.instance, models[p]);
     tabs._restoreViewStateFor(p);
     page.robustLayout();
   }

@@ -21,11 +21,12 @@ import {
 } from "./opening";
 import type { SearchVueApi } from "./search";
 import type { HttpClient } from "../../../platform/http/client";
-import { failureMessage } from "../../../platform/http/result";
-import type { ApiResult, MessageOptions } from "../../../platform/http/result";
+import { failureMessage, reportFailure } from "../../../platform/http/result";
+import type { ApiResult } from "../../../platform/http/result";
 import { t } from "../../../platform/i18n";
 import { log } from "../../../platform/log";
 import { captureSession } from "../../auth/session-guard";
+import { toggleItem } from "../../../utils/pure-utils";
 
 export interface SavedChat {
   id: string;
@@ -342,17 +343,6 @@ export function chatsOf(body: unknown): SavedChat[] {
   return Array.isArray(items) ? (items as SavedChat[]).filter((c) => !pendingDeletes.has(String(c.id))) : [];
 }
 
-/** Failure toast of a history screen: nothing when the session ended or the response is stale. */
-function report(
-  showToast: CtxHistory["showToast"],
-  r: ApiResult<unknown>,
-  fallback: string,
-  opts: MessageOptions = {},
-): void {
-  const message = failureMessage(r, fallback, opts);
-  if (message !== null) showToast(message, "error");
-}
-
 function parseObject(text: string): Record<string, unknown> {
   const body: unknown = JSON.parse(text);
   return isRecord(body) ? body : {};
@@ -594,7 +584,7 @@ export function createChatHistory(
         void loadChatsList();
       } else {
         failedChat.value = id;
-        report(showToast, r, t("chat:history.load_failed"), {
+        reportFailure(showToast, r, t("chat:history.load_failed"), {
           network: t("chat:history.load_network"),
         });
       }
@@ -624,7 +614,7 @@ export function createChatHistory(
     } else {
       void loadChatsList();
       const failure = replies.find((r) => r.type !== "ok");
-      report(showToast, failure ?? { type: "network", reason: "" }, t("chat:history.restore_failed"), {
+      reportFailure(showToast, failure ?? { type: "network", reason: "" }, t("chat:history.restore_failed"), {
         unconfirmed: t("chat:history.restore_unconfirmed"),
       });
     }
@@ -661,7 +651,7 @@ export function createChatHistory(
     // Reopened only if still on the blank chat opened by the archive.
     const blank = currentChatId.value === null && !messages.value.length && !refs.attachedFiles?.value.length;
     if (wasCurrent && blank && !isStreaming.value) void loadChat(idStr);
-    report(showToast, result, t("chat:history.archive_failed"), {
+    reportFailure(showToast, result, t("chat:history.archive_failed"), {
       unconfirmed: t("chat:history.archive_unconfirmed"),
     });
   }
@@ -681,7 +671,7 @@ export function createChatHistory(
     if (r.type === "ok") return true;
     if (chat && prevTitle !== undefined && chat.title === title) chat.title = prevTitle;
     if (isCurrent && currentChatTitle.value === title) currentChatTitle.value = prevCurrentTitle;
-    report(showToast, r, t("chat:history.rename_failed"), {
+    reportFailure(showToast, r, t("chat:history.rename_failed"), {
       unconfirmed: t("chat:history.rename_unconfirmed"),
     });
     return false;
@@ -769,7 +759,7 @@ export function createChatHistory(
       const r = await http.request("/api/saved/chats/" + id, { method: "DELETE" });
       if (r.type !== "ok" && sessionAlive()) {
         restoreRow();
-        report(showToast, r, t("chat:history.delete_failed"), {
+        reportFailure(showToast, r, t("chat:history.delete_failed"), {
           unconfirmed: t("chat:history.delete_unconfirmed"),
         });
       }
@@ -801,11 +791,7 @@ export function createChatHistory(
     chatSelected.value = [];
   }
 
-  function toggleChatSelect(id: string): void {
-    const i = chatSelected.value.indexOf(id);
-    if (i >= 0) chatSelected.value.splice(i, 1);
-    else chatSelected.value.push(id);
-  }
+  const toggleChatSelect = (id: string): void => toggleItem(chatSelected.value, id);
 
   function finishGroup(message: string, type = "success", undo?: () => void): void {
     if (message)

@@ -5,8 +5,8 @@ import type { MetaOutils } from "@elpis/contracts";
 
 import type { ToolStep } from "./types.ts";
 import { log } from "../../../platform/log";
-
-type ObjectLike = Record<string, unknown>;
+import { isObject } from "../../../utils/json-read";
+import type { JsonObject } from "../../../utils/json-read";
 
 interface ShellFields {
   shellRc: number | null;
@@ -15,7 +15,7 @@ interface ShellFields {
 }
 
 interface RebuiltStep extends ToolStep {
-  args: ObjectLike | null;
+  args: JsonObject | null;
   result: string | null;
   status: string;
   seg: number;
@@ -39,8 +39,6 @@ interface OptionsSegments {
 
 /** Excerpt of a result kept on reload; the full length is reported. */
 export const RELOAD_RESULT_MAX = 2000;
-
-const isObject = (v: unknown): v is ObjectLike => !!v && typeof v === "object" && !Array.isArray(v);
 
 /** Tool result in error: `{"error": …}` alone or wrapped in `{"ok": false, …}`. */
 export function resultIsError(result: unknown): boolean {
@@ -78,7 +76,7 @@ export function shellFieldsFromResult(resStr: unknown): ShellFields | null {
   }
 }
 
-function stepKind(name: string, args: ObjectLike | null): string | undefined {
+function stepKind(name: string, args: JsonObject | null): string | undefined {
   if (name === "task") return "task";
   if (name === "todowrite") return "todo";
   if (name === "memory") {
@@ -188,7 +186,7 @@ export function parseToolHistorySegments(
       const a = isObject(call) ? call : {};
       const fn = isObject(a["function"]) ? a["function"] : {};
       const name = String(fn["name"] || "?");
-      let args: ObjectLike | null = null;
+      let args: JsonObject | null = null;
       const fa = fn["arguments"];
       if (typeof fa === "string" && fa) {
         try {

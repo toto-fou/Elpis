@@ -11,17 +11,18 @@ const value = defineModel<number>({ required: true });
 defineProps<{
   id: string;
   label: string;
-  hint: string;
+  hint?: string;
   bounds: readonly [number, number];
   unitKey: TextKey;
   errorKey: TextKey;
   step?: string;
   zero?: boolean;
+  bare?: boolean;
 }>();
 </script>
 
 <template>
-  <ConsoleRow :label="label" :hint="hint" :for="id">
+  <ConsoleRow :label="label" :hint="hint" :for="id" :bare="bare">
     <div class="flex items-center gap-2">
       <input
         :id="id"

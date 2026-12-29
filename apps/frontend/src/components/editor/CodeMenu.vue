@@ -25,6 +25,9 @@ const KEYS = {
   references: "⇧F12",
   rename: "F2",
 } as const;
+const ROW =
+  "w-full text-left px-3 py-1.5 flex items-center gap-2.5 hover:bg-white/[0.06] transition-colors cursor-pointer";
+const KBD = "ml-auto text-[9px] bg-white/[0.07] px-1.5 py-0.5 rounded font-mono text-slate-500";
 </script>
 
 <template>
@@ -66,7 +69,7 @@ const KEYS = {
         </p>
         <button
           :disabled="ed.fimLoading"
-          class="w-full text-left px-3 py-1.5 flex items-center gap-2.5 hover:bg-white/[0.06] transition-colors cursor-pointer disabled:opacity-40"
+          :class="[ROW, 'disabled:opacity-40']"
           @mousedown.stop.prevent="ed.editorCtxComplete()"
         >
           <i
@@ -76,15 +79,13 @@ const KEYS = {
           <span class="text-[13px] text-slate-200">{{
             ed.fimLoading ? t("editor:code_menu.in_progress") : t("editor:code_menu.complete_here")
           }}</span>
-          <kbd class="ml-auto text-[9px] bg-white/[0.07] px-1.5 py-0.5 rounded font-mono text-slate-500">{{
-            KEYS.complete
-          }}</kbd>
+          <kbd :class="KBD">{{ KEYS.complete }}</kbd>
         </button>
         <template v-if="ed.editorCtxMenu.hasSelection">
           <button
             v-for="x in AI_ACTIONS"
             :key="x.action"
-            class="w-full text-left px-3 py-1.5 flex items-center gap-2.5 hover:bg-white/[0.06] transition-colors cursor-pointer"
+            :class="ROW"
             @mousedown.stop.prevent="ed.editorCtxRunAI(x.action)"
           >
             <i class="ph text-base shrink-0" :class="x.icon"></i>
@@ -96,17 +97,13 @@ const KEYS = {
       <div class="py-1 border-b border-white/[0.06]">
         <button
           v-if="ed.editorCtxMenu.hasSelection"
-          class="w-full text-left px-3 py-1.5 flex items-center gap-2.5 hover:bg-white/[0.06] transition-colors cursor-pointer"
+          :class="ROW"
           @mousedown.stop.prevent="ed.askChatAboutSelection()"
         >
           <i class="ph ph-chat-circle-text text-blue-400 text-base shrink-0"></i>
           <span class="text-[13px] text-slate-200">{{ t("editor:code_menu.ask_chat") }}</span>
         </button>
-        <button
-          v-if="ed.canRunActive()"
-          class="w-full text-left px-3 py-1.5 flex items-center gap-2.5 hover:bg-white/[0.06] transition-colors cursor-pointer"
-          @mousedown.stop.prevent="ed.runActiveFile()"
-        >
+        <button v-if="ed.canRunActive()" :class="ROW" @mousedown.stop.prevent="ed.runActiveFile()">
           <i class="ph ph-play text-emerald-400 text-base shrink-0"></i>
           <span class="text-[13px] text-slate-300">{{ t("editor:code_menu.run_file") }}</span>
         </button>
@@ -116,36 +113,24 @@ const KEYS = {
         <p class="px-3 pt-1.5 pb-0.5 text-xs text-slate-500 font-semibold">
           {{ t("editor:shortcuts.groups.editing") }}
         </p>
-        <button
-          class="w-full text-left px-3 py-1.5 flex items-center gap-2.5 hover:bg-white/[0.06] transition-colors cursor-pointer"
-          @mousedown.stop.prevent="ed.editorCtxToggleComment()"
-        >
+        <button :class="ROW" @mousedown.stop.prevent="ed.editorCtxToggleComment()">
           <i class="ph ph-hash text-slate-400 text-base shrink-0"></i>
           <span class="text-[13px] text-slate-300">{{ t("editor:code_menu.toggle_comment") }}</span>
-          <kbd class="ml-auto text-[9px] bg-white/[0.07] px-1.5 py-0.5 rounded font-mono text-slate-500">{{
-            KEYS.comment
-          }}</kbd>
+          <kbd :class="KBD">{{ KEYS.comment }}</kbd>
         </button>
-        <button
-          class="w-full text-left px-3 py-1.5 flex items-center gap-2.5 hover:bg-white/[0.06] transition-colors cursor-pointer"
-          @mousedown.stop.prevent="ed.editorCtxFormatDoc()"
-        >
+        <button :class="ROW" @mousedown.stop.prevent="ed.editorCtxFormatDoc()">
           <i class="ph ph-magic-wand text-slate-400 text-base shrink-0"></i>
           <span class="text-[13px] text-slate-300">{{ t("editor:shortcuts.editing.format") }}</span>
-          <kbd class="ml-auto text-[9px] bg-white/[0.07] px-1.5 py-0.5 rounded font-mono text-slate-500">{{
-            KEYS.format
-          }}</kbd>
+          <kbd :class="KBD">{{ KEYS.format }}</kbd>
         </button>
         <button
           v-if="ed.editorCtxMenu.hasSelection"
-          class="w-full text-left px-3 py-1.5 flex items-center gap-2.5 hover:bg-white/[0.06] transition-colors cursor-pointer"
+          :class="ROW"
           @mousedown.stop.prevent="ed.editorCtxCopy()"
         >
           <i class="ph ph-copy text-slate-400 text-base shrink-0"></i>
           <span class="text-[13px] text-slate-300">{{ t("editor:code_menu.copy_selection") }}</span>
-          <kbd class="ml-auto text-[9px] bg-white/[0.07] px-1.5 py-0.5 rounded font-mono text-slate-500">{{
-            KEYS.copy
-          }}</kbd>
+          <kbd :class="KBD">{{ KEYS.copy }}</kbd>
         </button>
       </div>
 
@@ -153,37 +138,22 @@ const KEYS = {
         <p class="px-3 pt-1.5 pb-0.5 text-xs text-slate-500 font-semibold">
           {{ t("editor:shortcuts.groups.navigation") }}
         </p>
-        <button
-          class="w-full text-left px-3 py-1.5 flex items-center gap-2.5 hover:bg-white/[0.06] transition-colors cursor-pointer"
-          @mousedown.stop.prevent="ed.editorCtxGoToDef()"
-        >
+        <button :class="ROW" @mousedown.stop.prevent="ed.editorCtxGoToDef()">
           <i class="ph ph-arrow-square-out text-slate-400 text-base shrink-0"></i>
           <span class="text-[13px] text-slate-300">{{
             t("editor:shortcuts.navigation.go_to_definition")
           }}</span>
-          <kbd class="ml-auto text-[9px] bg-white/[0.07] px-1.5 py-0.5 rounded font-mono text-slate-500">{{
-            KEYS.definition
-          }}</kbd>
+          <kbd :class="KBD">{{ KEYS.definition }}</kbd>
         </button>
-        <button
-          class="w-full text-left px-3 py-1.5 flex items-center gap-2.5 hover:bg-white/[0.06] transition-colors cursor-pointer"
-          @mousedown.stop.prevent="ed.editorCtxFindRefs()"
-        >
+        <button :class="ROW" @mousedown.stop.prevent="ed.editorCtxFindRefs()">
           <i class="ph ph-magnifying-glass text-slate-400 text-base shrink-0"></i>
           <span class="text-[13px] text-slate-300">{{ t("editor:code_menu.find_references") }}</span>
-          <kbd class="ml-auto text-[9px] bg-white/[0.07] px-1.5 py-0.5 rounded font-mono text-slate-500">{{
-            KEYS.references
-          }}</kbd>
+          <kbd :class="KBD">{{ KEYS.references }}</kbd>
         </button>
-        <button
-          class="w-full text-left px-3 py-1.5 flex items-center gap-2.5 hover:bg-white/[0.06] transition-colors cursor-pointer"
-          @mousedown.stop.prevent="ed.editorCtxRename()"
-        >
+        <button :class="ROW" @mousedown.stop.prevent="ed.editorCtxRename()">
           <i class="ph ph-pencil-simple text-slate-400 text-base shrink-0"></i>
           <span class="text-[13px] text-slate-300">{{ t("editor:code_menu.rename_symbol") }}</span>
-          <kbd class="ml-auto text-[9px] bg-white/[0.07] px-1.5 py-0.5 rounded font-mono text-slate-500">{{
-            KEYS.rename
-          }}</kbd>
+          <kbd :class="KBD">{{ KEYS.rename }}</kbd>
         </button>
       </div>
     </div>

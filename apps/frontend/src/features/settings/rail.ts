@@ -4,6 +4,7 @@ import type { BetaFeature } from "@elpis/contracts";
 
 import { t } from "../../platform/i18n";
 import type { TextKey } from "../../platform/i18n";
+import { foldText } from "../../utils/pure-utils";
 
 /** Part of a tab: a submenu item, with the title and help of its page. */
 export interface RailSection {
@@ -252,10 +253,6 @@ export const LEGACY_TABS: Readonly<Record<string, { tab: string; section: string
   connectors: { tab: "secrets", section: "git" },
 };
 
-export function stripAccents(text: string): string {
-  return text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-}
-
 /** Rail entry by its id. */
 export function railEntry(id: string): RailEntry | undefined {
   return RAIL_GROUPS.flatMap((g) => g.entries).find((e) => e.id === id);
@@ -263,10 +260,10 @@ export function railEntry(id: string): RailEntry | undefined {
 
 /** Groups cut down to the entries whose label, former name, keywords or a section hold the query, in the interface language. */
 export function filterRail(query: string, available: (id: BetaFeature) => boolean = () => true): RailGroup[] {
-  const q = stripAccents(query.trim());
+  const q = foldText(query.trim());
   const matches = (e: RailEntry): boolean =>
     !q ||
-    stripAccents(
+    foldText(
       `${t(e.label)} ${e.former ? t(e.former) : ""} ${t(e.keywords)} ${(e.sections ?? []).map((s) => `${t(s.label)} ${t(s.keywords)}`).join(" ")}`,
     ).includes(q);
   const res: RailGroup[] = [];

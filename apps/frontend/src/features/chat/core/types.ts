@@ -5,8 +5,9 @@ import type { Ref } from "vue";
 
 import type { HttpClient } from "../../../platform/http/client";
 import type { BlockStreamState } from "../render/stream-blocks.ts";
-import type { StreamHolder } from "../render/stream-holder.ts";
+import type { RenderedBlock, StreamHolder } from "../render/stream-holder.ts";
 import type { RoutinesSurface } from "../../routines/routines";
+import type { ChatConfig } from "../../settings/types";
 import type { AgentsSlash } from "../composer/slash-commands.ts";
 import type { TextKey } from "../../../platform/i18n";
 
@@ -113,11 +114,6 @@ export interface ChatCapture {
   args?: unknown;
   pending?: boolean;
   [key: string]: unknown;
-}
-
-export interface RenderedBlock {
-  i: number;
-  html: string;
 }
 
 /** Conversation message: persisted fields and stream display fields (`_md*`, `_pp*`, status). */
@@ -237,16 +233,11 @@ interface ChatSettings {
   [key: string]: unknown;
 }
 
-interface ConfigChat {
-  active_mcp_ids: string[];
-  [key: string]: unknown;
-}
-
 /** Shared refs provided by the root. */
 export interface ChatRootRefs {
   user: Ref<User | null>;
   settings: Ref<ChatSettings>;
-  config: Ref<ConfigChat>;
+  config: Ref<ChatConfig>;
   messages: Ref<ChatMessageData[]>;
   currentChatId: Ref<string | null>;
   inputMessage: Ref<string>;

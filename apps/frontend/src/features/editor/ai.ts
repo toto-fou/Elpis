@@ -9,7 +9,8 @@ import { activeLanguage, t } from "../../platform/i18n";
 import type { TextKey } from "../../platform/i18n";
 import { log } from "../../platform/log";
 import type { HttpClient } from "../../platform/http/client";
-import { reportFailure, withAdvice } from "./failure";
+import { reportFailure } from "../../platform/http/result";
+import { withAdvice } from "./failure";
 
 export interface EditorContextMenu {
   show: boolean;

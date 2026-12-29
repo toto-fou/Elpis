@@ -2,8 +2,8 @@
 /** apps/frontend/src/features/chat/render/html-block.ts — HTML of a stream block set in the DOM (`v-html-block` directive): a code block that only grows, or closes, and a text that grows just before the stream caret receive only their new characters at the end of their text node (a selection made inside survives); any other change resets the HTML. */
 import type { ObjectDirective } from "vue";
 
-/** Stream caret as the Markdown engine inserts it in the active block. */
-export const CARET = '<span class="elpis-stream-caret" aria-hidden="true"></span>';
+import { CARET } from "./markdown.ts";
+
 const ENTITY = /&(amp|lt|gt|quot|#39|#x27);/g;
 const ENTITIES: Readonly<Record<string, string>> = {
   amp: "&",

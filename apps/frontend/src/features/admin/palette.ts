@@ -7,7 +7,7 @@ import type { TextKey } from "../../platform/i18n";
 import { log } from "../../platform/log";
 import { reducedMotion } from "../../platform/motion";
 import { skinLabel } from "../../utils/look-names";
-import { fuzzyMatch } from "../../utils/pure-utils";
+import { foldText, fuzzyMatch } from "../../utils/pure-utils";
 import { ADMIN_FIELDS, fieldControl, fieldHint, fieldLabel } from "./field-index";
 import type { SurfaceNavigation } from "./navigation";
 import type { BaseAdmin } from "./state";
@@ -50,8 +50,6 @@ const KIND_LABELS = {
 const KIND_ORDER: Readonly<Record<ElementKind, number>> = { page: 0, action: 1, field: 2 };
 const SEPARATOR = /[\s'’›&(/._:-]/;
 
-const normalize = (value: unknown): string =>
-  String(value).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const range = (start: number, length: number): number[] => Array.from({ length }, (_, k) => start + k);
 
 function segments(text: string, indices: readonly number[]): Segment[] {
@@ -78,8 +76,8 @@ function compactBlur(q: string, text: string, n: string): Ranking | null {
 
 /** Contiguous sub-word first (word start first), then all the words typed, then compact fuzzy match. */
 function classer(q: string, text: string, blurAllowed: boolean): Ranking | null {
-  const hay = normalize(text);
-  const n = normalize(q).trim();
+  const hay = foldText(text);
+  const n = foldText(q).trim();
   if (!n) return null;
   const pos = hay.indexOf(n);
   if (pos >= 0) {

@@ -5,11 +5,11 @@ import ConsoleRow from "./ConsoleRow.vue";
 
 defineOptions({ inheritAttrs: false });
 const value = defineModel<string>();
-defineProps<{ id: string; label: string; hint: string }>();
+defineProps<{ id: string; label: string; hint?: string; bare?: boolean }>();
 </script>
 
 <template>
-  <ConsoleRow :label="label" :hint="hint" :for="id">
+  <ConsoleRow :label="label" :hint="hint" :for="id" :bare="bare">
     <input :id="id" v-model="value" v-bind="$attrs" />
   </ConsoleRow>
 </template>

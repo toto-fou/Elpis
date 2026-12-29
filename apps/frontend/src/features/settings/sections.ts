@@ -2,7 +2,8 @@
 /** apps/frontend/src/features/settings/sections.ts — settings sub-menus: why a section is locked, the section shown, the section found by a search. */
 import { t } from "../../platform/i18n";
 import type { TextKey } from "../../platform/i18n";
-import { railEntry, stripAccents } from "./rail";
+import { foldText } from "../../utils/pure-utils";
+import { railEntry } from "./rail";
 import type { RailSection } from "./rail";
 
 /** What the display conditions read (part of the settings domain). */
@@ -56,8 +57,8 @@ export function currentSection(c: SectionsContext, tab: string): RailSection | n
 
 /** First section of a tab whose label or keywords, in the interface language, hold the query. */
 export function foundSection(tab: string, query: string): string | null {
-  const q = stripAccents(query.trim());
+  const q = foldText(query.trim());
   if (!q) return null;
-  const s = railEntry(tab)?.sections?.find((x) => stripAccents(`${t(x.label)} ${t(x.keywords)}`).includes(q));
+  const s = railEntry(tab)?.sections?.find((x) => foldText(`${t(x.label)} ${t(x.keywords)}`).includes(q));
   return s?.id ?? null;
 }

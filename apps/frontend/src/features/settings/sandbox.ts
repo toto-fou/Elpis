@@ -11,7 +11,7 @@ import type { Ref } from "vue";
 import { z } from "zod";
 
 import { log } from "../../platform/log";
-import { failureMessage } from "../../platform/http/result";
+import { reportFailure } from "../../platform/http/result";
 import { t } from "../../platform/i18n";
 import { profileName } from "../../utils/network-profile";
 import { snapshotName } from "../../utils/snapshot-name";
@@ -427,10 +427,7 @@ export function createSandbox(vue: VueApi, ctx: SettingsContext) {
       method: "DELETE",
     });
     if (r.type === "ok") showToast(t("settings:sandbox.snapshot_delete.done"), "success");
-    else {
-      const message = failureMessage(r, failureText());
-      if (message !== null) showToast(message, "error");
-    }
+    else reportFailure(showToast, r, failureText());
     await loadSpaceAndSnapshots();
   }
 

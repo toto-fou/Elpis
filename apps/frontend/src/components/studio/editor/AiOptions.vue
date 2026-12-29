@@ -3,6 +3,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 
+import { CHIP, CHIP_OFF, CHIP_ON, LABEL, SECONDARY } from "../../../features/studio/editor/classes";
 import { useImageEditor } from "../../../features/studio/editor/domain";
 import { ZONE_MODES, hasZone } from "../../../features/studio/editor/zone";
 import type { ZoneMode } from "../../../features/studio/editor/zone";
@@ -46,13 +47,6 @@ const used = computed(() =>
 );
 const percent = computed(() => (run.value.phase === "running" ? run.value.percent : null));
 
-const CHIP =
-  "h-7 px-2.5 rounded-md text-[12.5px] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500";
-const CHIP_ON = "bg-blue-50 text-blue-700 font-semibold ring-1 ring-inset ring-blue-200";
-const CHIP_OFF = "bg-slate-100 text-slate-700 hover:bg-slate-200";
-const LABEL = "block mb-1 text-[12.5px] font-semibold text-slate-600";
-const SECONDARY =
-  "inline-flex items-center justify-center gap-1.5 h-8 px-3 rounded-lg bg-slate-100 text-[13px] font-medium text-slate-800 hover:bg-slate-200 transition-colors disabled:opacity-45 disabled:pointer-events-none focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500";
 const PRIMARY =
   "inline-flex items-center justify-center gap-1.5 h-8 px-3 rounded-lg bg-blue-600 text-[13px] font-medium text-white hover:bg-blue-700 transition-colors disabled:opacity-45 disabled:pointer-events-none focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500";
 </script>

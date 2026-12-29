@@ -3,6 +3,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 
+import SwitchRow from "../SwitchRow.vue";
 import { useSettingsDomain } from "../../../features/settings/domain";
 import { currentSection } from "../../../features/settings/sections";
 import { t } from "../../../platform/i18n";
@@ -25,72 +26,51 @@ async function openStudio(): Promise<void> {
   <div class="space-y-5 max-w-xl">
     <div v-if="section?.id === 'modules'">
       <div class="bg-slate-50 rounded-xl divide-y divide-slate-200/70">
-        <label class="set-row cursor-pointer hover:bg-white/60 transition-colors first:rounded-t-xl">
-          <i class="ph ph-plug text-slate-400 text-lg w-5"></i>
-          <div class="flex-1 min-w-0">
-            <div class="text-sm text-slate-800">{{ t("settings:features.modules.mcp") }}</div>
-            <div class="text-xs text-slate-500">{{ t("settings:features.modules.mcp_help") }}</div>
-
-            <div
-              v-if="!settings.settings.enable_mcp"
-              class="text-xs text-amber-600 mt-1 flex items-start gap-1"
-            >
-              <i class="ph ph-warning-circle mt-px shrink-0" aria-hidden="true"></i>
-              <span>{{ t("settings:features.modules.mcp_off") }}</span>
-            </div>
-          </div>
-          <div class="relative inline-flex items-center shrink-0">
-            <input v-model="settings.settings.enable_mcp" type="checkbox" class="sr-only peer" />
-            <div class="set-switch-track peer-checked:bg-blue-600 peer-checked:border-blue-600"></div>
-          </div>
-        </label>
-
-        <label
-          v-if="settings.settings.image_ready"
-          class="set-row cursor-pointer hover:bg-white/60 transition-colors"
-          data-feat-image
+        <SwitchRow
+          v-model="settings.settings.enable_mcp"
+          class="first:rounded-t-xl"
+          icon="ph-plug"
+          :label="t('settings:features.modules.mcp')"
+          :help="t('settings:features.modules.mcp_help')"
         >
-          <i class="ph ph-image text-slate-400 text-lg w-5"></i>
-          <div class="flex-1 min-w-0">
-            <div class="text-sm text-slate-800">{{ t("settings:features.modules.images") }}</div>
-            <div class="text-xs text-slate-500">{{ t("settings:features.modules.images_help") }}</div>
+          <div
+            v-if="!settings.settings.enable_mcp"
+            class="text-xs text-amber-600 mt-1 flex items-start gap-1"
+          >
+            <i class="ph ph-warning-circle mt-px shrink-0" aria-hidden="true"></i>
+            <span>{{ t("settings:features.modules.mcp_off") }}</span>
           </div>
-          <div class="relative inline-flex items-center shrink-0">
-            <input v-model="settings.settings.image_enabled" type="checkbox" class="sr-only peer" />
-            <div class="set-switch-track peer-checked:bg-blue-600 peer-checked:border-blue-600"></div>
-          </div>
-        </label>
+        </SwitchRow>
 
-        <label class="set-row cursor-pointer hover:bg-white/60 transition-colors last:rounded-b-xl">
-          <i class="ph ph-cube text-slate-400 text-lg w-5"></i>
-          <div class="flex-1 min-w-0">
-            <div class="text-sm text-slate-800">{{ t("settings:features.modules.sandbox") }}</div>
-            <div class="text-xs text-slate-500">{{ t("settings:features.modules.sandbox_help") }}</div>
-          </div>
-          <div class="relative inline-flex items-center shrink-0">
-            <input v-model="settings.settings.enable_editor" type="checkbox" class="sr-only peer" />
-            <div class="set-switch-track peer-checked:bg-blue-600 peer-checked:border-blue-600"></div>
-          </div>
-        </label>
+        <SwitchRow
+          v-if="settings.settings.image_ready"
+          v-model="settings.settings.image_enabled"
+          icon="ph-image"
+          :label="t('settings:features.modules.images')"
+          :help="t('settings:features.modules.images_help')"
+          data-feat-image
+        />
+
+        <SwitchRow
+          v-model="settings.settings.enable_editor"
+          class="last:rounded-b-xl"
+          icon="ph-cube"
+          :label="t('settings:features.modules.sandbox')"
+          :help="t('settings:features.modules.sandbox_help')"
+        />
       </div>
     </div>
 
     <div v-if="section?.id === 'images' && settings.settings.image_prefs" data-feat-images>
       <div class="bg-slate-50 rounded-xl divide-y divide-slate-200/70">
-        <label
+        <SwitchRow
           v-if="!settings.imageStatus || settings.imageStatus.tool_enabled !== false"
-          class="set-row cursor-pointer hover:bg-white/60 transition-colors first:rounded-t-xl"
+          v-model="settings.settings.image_tool_enabled"
+          class="first:rounded-t-xl"
+          icon="ph-robot"
+          :label="t('settings:features.images.by_model')"
           :title="t('settings:features.images.by_model_title')"
-        >
-          <i class="ph ph-robot text-slate-400 text-lg w-5"></i>
-          <div class="flex-1 min-w-0 text-sm text-slate-800">
-            {{ t("settings:features.images.by_model") }}
-          </div>
-          <div class="relative inline-flex items-center shrink-0">
-            <input v-model="settings.settings.image_tool_enabled" type="checkbox" class="sr-only peer" />
-            <div class="set-switch-track peer-checked:bg-blue-600 peer-checked:border-blue-600"></div>
-          </div>
-        </label>
+        />
         <div v-if="!settings.imageFixedSizes.length" class="set-row" data-pref-ratio>
           <i class="ph ph-crop text-slate-400 text-lg w-5"></i>
           <div class="flex-1 min-w-0 text-sm text-slate-800">{{ t("settings:features.images.format") }}</div>
@@ -160,18 +140,13 @@ async function openStudio(): Promise<void> {
             <option v-for="k in settings.imageMaxN" :key="k" :value="k">×{{ k }}</option>
           </select>
         </div>
-        <label
+        <SwitchRow
           v-if="!settings.imageStatus || settings.imageStatus.enhance_enabled !== false"
-          class="set-row cursor-pointer hover:bg-white/60 transition-colors"
+          v-model="settings.settings.image_prefs.enhance"
+          icon="ph-magic-wand"
+          :label="t('settings:features.images.enhance')"
           :title="t('settings:features.images.enhance_title')"
-        >
-          <i class="ph ph-magic-wand text-slate-400 text-lg w-5"></i>
-          <div class="flex-1 min-w-0 text-sm text-slate-800">{{ t("settings:features.images.enhance") }}</div>
-          <div class="relative inline-flex items-center shrink-0">
-            <input v-model="settings.settings.image_prefs.enhance" type="checkbox" class="sr-only peer" />
-            <div class="set-switch-track peer-checked:bg-blue-600 peer-checked:border-blue-600"></div>
-          </div>
-        </label>
+        />
         <div
           v-if="settings.imageStatus && settings.imageStatus.keep_per_user"
           class="set-row last:rounded-b-xl"
@@ -200,19 +175,13 @@ async function openStudio(): Promise<void> {
         {{ t("settings:features.routines.title") }}
       </div>
       <div class="bg-slate-50 rounded-xl divide-y divide-slate-200/70">
-        <label
-          class="set-row cursor-pointer hover:bg-white/60 transition-colors first:rounded-t-xl last:rounded-b-xl"
+        <SwitchRow
+          v-model="settings.settings.routine_tool_enabled"
+          class="first:rounded-t-xl last:rounded-b-xl"
+          icon="ph-clock-countdown"
+          :label="t('settings:features.routines.create')"
           :title="t('settings:features.routines.create_title')"
-        >
-          <i class="ph ph-clock-countdown text-slate-400 text-lg w-5"></i>
-          <div class="flex-1 min-w-0 text-sm text-slate-800">
-            {{ t("settings:features.routines.create") }}
-          </div>
-          <div class="relative inline-flex items-center shrink-0">
-            <input v-model="settings.settings.routine_tool_enabled" type="checkbox" class="sr-only peer" />
-            <div class="set-switch-track peer-checked:bg-blue-600 peer-checked:border-blue-600"></div>
-          </div>
-        </label>
+        />
       </div>
     </div>
 
@@ -297,28 +266,19 @@ async function openStudio(): Promise<void> {
             </div>
           </div>
 
-          <label class="set-row cursor-pointer hover:bg-white/60 transition-colors">
-            <i class="ph ph-map-trifold text-slate-400 text-lg w-5"></i>
-            <div class="flex-1 min-w-0">
-              <div class="text-sm text-slate-800">{{ t("settings:features.editor.minimap") }}</div>
-              <div class="text-xs text-slate-500">{{ t("settings:features.editor.minimap_help") }}</div>
-            </div>
-            <div class="relative inline-flex items-center shrink-0">
-              <input v-model="settings.settings.editor_minimap" type="checkbox" class="sr-only peer" />
-              <div class="set-switch-track peer-checked:bg-blue-600 peer-checked:border-blue-600"></div>
-            </div>
-          </label>
+          <SwitchRow
+            v-model="settings.settings.editor_minimap"
+            icon="ph-map-trifold"
+            :label="t('settings:features.editor.minimap')"
+            :help="t('settings:features.editor.minimap_help')"
+          />
 
-          <label class="set-row cursor-pointer hover:bg-white/60 transition-colors last:rounded-b-xl">
-            <i class="ph ph-list-numbers text-slate-400 text-lg w-5"></i>
-            <div class="flex-1 min-w-0 text-sm text-slate-800">
-              {{ t("settings:features.editor.line_numbers") }}
-            </div>
-            <div class="relative inline-flex items-center shrink-0">
-              <input v-model="settings.settings.editor_line_numbers" type="checkbox" class="sr-only peer" />
-              <div class="set-switch-track peer-checked:bg-blue-600 peer-checked:border-blue-600"></div>
-            </div>
-          </label>
+          <SwitchRow
+            v-model="settings.settings.editor_line_numbers"
+            class="last:rounded-b-xl"
+            icon="ph-list-numbers"
+            :label="t('settings:features.editor.line_numbers')"
+          />
         </div>
       </div>
 
@@ -327,45 +287,27 @@ async function openStudio(): Promise<void> {
           {{ t("settings:features.editor.behavior") }}
         </div>
         <div class="bg-slate-50 rounded-xl divide-y divide-slate-200/70">
-          <label class="set-row cursor-pointer hover:bg-white/60 transition-colors first:rounded-t-xl">
-            <i class="ph ph-magic-wand text-slate-400 text-lg w-5"></i>
-            <div class="flex-1 min-w-0">
-              <div class="text-sm text-slate-800">{{ t("settings:features.editor.auto_open") }}</div>
-              <div class="text-xs text-slate-500">{{ t("settings:features.editor.auto_open_help") }}</div>
-            </div>
-            <div class="relative inline-flex items-center shrink-0">
-              <input
-                v-model="settings.settings.auto_open_editor_on_write"
-                type="checkbox"
-                class="sr-only peer"
-              />
-              <div class="set-switch-track peer-checked:bg-blue-600 peer-checked:border-blue-600"></div>
-            </div>
-          </label>
+          <SwitchRow
+            v-model="settings.settings.auto_open_editor_on_write"
+            class="first:rounded-t-xl"
+            icon="ph-magic-wand"
+            :label="t('settings:features.editor.auto_open')"
+            :help="t('settings:features.editor.auto_open_help')"
+          />
 
-          <label class="set-row cursor-pointer hover:bg-white/60 transition-colors">
-            <i class="ph ph-eye text-slate-400 text-lg w-5"></i>
-            <div class="flex-1 min-w-0">
-              <div class="text-sm text-slate-800">{{ t("settings:features.editor.preview") }}</div>
-              <div class="text-xs text-slate-500">{{ t("settings:features.editor.preview_help") }}</div>
-            </div>
-            <div class="relative inline-flex items-center shrink-0">
-              <input v-model="settings.settings.enable_preview" type="checkbox" class="sr-only peer" />
-              <div class="set-switch-track peer-checked:bg-blue-600 peer-checked:border-blue-600"></div>
-            </div>
-          </label>
+          <SwitchRow
+            v-model="settings.settings.enable_preview"
+            icon="ph-eye"
+            :label="t('settings:features.editor.preview')"
+            :help="t('settings:features.editor.preview_help')"
+          />
 
-          <label class="set-row cursor-pointer hover:bg-white/60 transition-colors">
-            <i class="ph ph-highlighter text-slate-400 text-lg w-5"></i>
-            <div class="flex-1 min-w-0">
-              <div class="text-sm text-slate-800">{{ t("settings:features.editor.highlight") }}</div>
-              <div class="text-xs text-slate-500">{{ t("settings:features.editor.highlight_help") }}</div>
-            </div>
-            <div class="relative inline-flex items-center shrink-0">
-              <input v-model="settings.settings.editor_edit_highlight" type="checkbox" class="sr-only peer" />
-              <div class="set-switch-track peer-checked:bg-blue-600 peer-checked:border-blue-600"></div>
-            </div>
-          </label>
+          <SwitchRow
+            v-model="settings.settings.editor_edit_highlight"
+            icon="ph-highlighter"
+            :label="t('settings:features.editor.highlight')"
+            :help="t('settings:features.editor.highlight_help')"
+          />
 
           <div class="set-row">
             <i class="ph ph-floppy-disk text-slate-400 text-lg w-5"></i>
@@ -385,29 +327,20 @@ async function openStudio(): Promise<void> {
             </select>
           </div>
 
-          <label class="set-row cursor-pointer hover:bg-white/60 transition-colors">
-            <i class="ph ph-crosshair text-slate-400 text-lg w-5"></i>
-            <div class="flex-1 min-w-0">
-              <div class="text-sm text-slate-800">{{ t("settings:features.editor.follow") }}</div>
-              <div class="text-xs text-slate-500">{{ t("settings:features.editor.follow_help") }}</div>
-            </div>
-            <div class="relative inline-flex items-center shrink-0">
-              <input v-model="settings.settings.editor_follow_active" type="checkbox" class="sr-only peer" />
-              <div class="set-switch-track peer-checked:bg-blue-600 peer-checked:border-blue-600"></div>
-            </div>
-          </label>
+          <SwitchRow
+            v-model="settings.settings.editor_follow_active"
+            icon="ph-crosshair"
+            :label="t('settings:features.editor.follow')"
+            :help="t('settings:features.editor.follow_help')"
+          />
 
-          <label class="set-row cursor-pointer hover:bg-white/60 transition-colors last:rounded-b-xl">
-            <i class="ph ph-browsers text-slate-400 text-lg w-5"></i>
-            <div class="flex-1 min-w-0">
-              <div class="text-sm text-slate-800">{{ t("settings:features.editor.remember_tabs") }}</div>
-              <div class="text-xs text-slate-500">{{ t("settings:features.editor.remember_tabs_help") }}</div>
-            </div>
-            <div class="relative inline-flex items-center shrink-0">
-              <input v-model="settings.settings.editor_persist_tabs" type="checkbox" class="sr-only peer" />
-              <div class="set-switch-track peer-checked:bg-blue-600 peer-checked:border-blue-600"></div>
-            </div>
-          </label>
+          <SwitchRow
+            v-model="settings.settings.editor_persist_tabs"
+            class="last:rounded-b-xl"
+            icon="ph-browsers"
+            :label="t('settings:features.editor.remember_tabs')"
+            :help="t('settings:features.editor.remember_tabs_help')"
+          />
         </div>
       </div>
     </template>

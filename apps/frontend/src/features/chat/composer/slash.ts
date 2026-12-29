@@ -5,7 +5,7 @@ import type { Ref } from "vue";
 
 import { t } from "../../../platform/i18n";
 import { log } from "../../../platform/log";
-import { stripAccents } from "../../settings/rail.ts";
+import { foldText } from "../../../utils/pure-utils.ts";
 import { createCommands, searchRows } from "./slash-commands.ts";
 import type { SlashCommand, SlashContext, SlashRow } from "./slash-commands.ts";
 import { closest, forgetTexts, oneMistake, rankFor, wordsOf } from "./slash-search.ts";
@@ -121,7 +121,7 @@ export function createSlashMenu(refs: SlashRefs, ctx: SlashDeps) {
 
   /** First level: commands, then what the direct lists hold, the closest first; `null` while these are read. In a sentence, a path is not a command: only what starts a name or a title is found. */
   function searchAll(text: string, leads: boolean): SlashRow[] | null {
-    const q = stripAccents(text).trim();
+    const q = foldText(text).trim();
     if (!q) return commands().map((c) => ({ ...commandRow(c), group: t(c.group) }));
     // Two letters only find names and titles.
     const rankOf = rankFor(q, !leads ? 1 : q.length > 2 ? 4 : 2);

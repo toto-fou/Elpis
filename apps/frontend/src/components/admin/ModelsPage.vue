@@ -3,6 +3,7 @@
 <script setup lang="ts">
 import { useAdminDomain } from "../../features/admin/domain";
 import ConsoleCardHead from "./ConsoleCardHead.vue";
+import ConsoleNumberRow from "./ConsoleNumberRow.vue";
 import ConsoleRow from "./ConsoleRow.vue";
 import ConsoleSwitchRow from "./ConsoleSwitchRow.vue";
 import { t } from "../../platform/i18n";
@@ -29,59 +30,41 @@ const TOKENS_PLACEHOLDER = "80000";
             :off-label="t('admin:models.compression.forbidden')"
           />
 
-          <ConsoleRow
+          <ConsoleNumberRow
             v-if="adm.compressionCfg.enabled"
+            id="llm-comp-max"
+            v-model="adm.compressionCfg.max_per_chat"
+            data-field="compression:max_per_chat"
             :label="t('admin:models.compression.max')"
             :hint="t('admin:models.compression.max_help')"
-            for="llm-comp-max"
-          >
-            <input
-              id="llm-comp-max"
-              v-model.number="adm.compressionCfg.max_per_chat"
-              data-field="compression:max_per_chat"
-              type="number"
-              min="0"
-              max="10"
-              class="set-input adm-num"
-            />
-          </ConsoleRow>
+            min="0"
+            max="10"
+          />
 
-          <ConsoleRow
+          <ConsoleNumberRow
             v-if="adm.compressionCfg.enabled"
+            id="llm-comp-threshold"
+            v-model="adm.compressionCfg.threshold_pct"
+            data-field="compression:threshold_pct"
             :label="t('admin:models.compression.threshold_pct')"
             :hint="t('admin:models.compression.threshold_pct_help')"
-            for="llm-comp-threshold"
-          >
-            <input
-              id="llm-comp-threshold"
-              v-model.number="adm.compressionCfg.threshold_pct"
-              data-field="compression:threshold_pct"
-              type="number"
-              min="0"
-              max="100"
-              step="5"
-              class="set-input adm-num"
-            />
-          </ConsoleRow>
+            min="0"
+            max="100"
+            step="5"
+          />
 
-          <ConsoleRow
+          <ConsoleNumberRow
             v-if="adm.compressionCfg.enabled"
+            id="llm-comp-threshold-tk"
+            v-model="adm.compressionCfg.threshold_tokens"
+            data-field="compression:threshold_tokens"
             :label="t('admin:models.compression.threshold_tokens')"
             :hint="t('admin:models.compression.threshold_tokens_help')"
-            for="llm-comp-threshold-tk"
-          >
-            <input
-              id="llm-comp-threshold-tk"
-              v-model.number="adm.compressionCfg.threshold_tokens"
-              data-field="compression:threshold_tokens"
-              type="number"
-              min="0"
-              max="4000000"
-              step="1000"
-              :placeholder="TOKENS_PLACEHOLDER"
-              class="set-input adm-num"
-            />
-          </ConsoleRow>
+            min="0"
+            max="4000000"
+            step="1000"
+            :placeholder="TOKENS_PLACEHOLDER"
+          />
 
           <details v-if="adm.compressionCfg.enabled" class="adm-details">
             <summary>{{ t("admin:models.compression.when") }}</summary>

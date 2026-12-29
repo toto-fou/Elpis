@@ -12,16 +12,12 @@ import type { Ref } from "vue";
 import type { HttpClient } from "../../platform/http/client";
 import { valueOrNull } from "../../platform/http/result";
 import { t } from "../../platform/i18n";
+import type { PageDialogs } from "../../utils/dialogs";
 
 type ClientOauth = (typeof schemaReponseClientsOauth)["_output"]["items"][number];
 type Manifest = (typeof schemaReponseManifesteAdmin)["_output"]["manifest"];
 
-interface CtxMcpAdmin {
-  showToast?(message: string, type?: string): void;
-  openConfirm?(title: string, message: string, danger: boolean, label?: string): Promise<boolean>;
-}
-
-export function setupAdminMcp(ctx: CtxMcpAdmin | null | undefined, http: HttpClient) {
+export function setupAdminMcp(ctx: PageDialogs | null | undefined, http: HttpClient) {
   const toast = (m: string, type?: string): void => ctx?.showToast?.(m, type);
   const oauthClients: Ref<ClientOauth[]> = ref([]);
   const mcpManifest: Ref<Manifest | null> = ref(null);

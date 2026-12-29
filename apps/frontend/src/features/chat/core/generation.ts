@@ -9,13 +9,13 @@ import { writeLocal } from "../../../platform/browser-storage";
 import { t } from "../../../platform/i18n";
 import { log } from "../../../platform/log";
 
-import { fmtElapsed } from "../../../utils/pure-utils.ts";
+import { isObject } from "../../../utils/json-read.ts";
+import { fmtElapsed, fmtTokenCount } from "../../../utils/pure-utils.ts";
 import { readNdjson } from "../../../platform/streams/ndjson";
 import type { SessionManager } from "../../auth/session";
 import { StreamTracker } from "../stream-tracker";
 import { endTurn } from "./turn-end.ts";
 import type { Draft, ReadRun } from "./state.ts";
-import { fmtTokens } from "./formats.ts";
 import { bubbleHead } from "../list/grouping.ts";
 import { WAITING_PHRASES } from "./waiting-phrase.ts";
 import { INTERRUPTED_MARKER } from "../interrupted.ts";
@@ -36,7 +36,6 @@ const RESUME_CLEAR: Readonly<Dict> = Object.freeze({
 /** Id of a new run: 16 hexadecimal digits. */
 const newRunId = (): string =>
   Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, "0")).join("");
-const isObject = (v: unknown): v is Dict => !!v && typeof v === "object" && !Array.isArray(v);
 const wait = (ms: number): Promise<void> => new Promise((res) => setTimeout(res, ms));
 
 /** Empty assistant bubble of a new turn. */
@@ -117,10 +116,10 @@ export function createGeneration(c: ChatCore, session: SessionManager) {
         tokPerSec: live.rate === null ? null : Math.round(live.rate),
         ctxLabel:
           live.total > 0
-            ? fmtTokens(used) +
-              (inProgress > 0 ? " + " + fmtTokens(inProgress) : "") +
+            ? fmtTokenCount(used) +
+              (inProgress > 0 ? " + " + fmtTokenCount(inProgress) : "") +
               " / " +
-              fmtTokens(live.total)
+              fmtTokenCount(live.total)
             : "",
         pct: used > 0 ? Math.min(100, Math.round(((used + inProgress) / live.total) * 100)) : 0,
         part: used > 0 ? Math.min(1, (used + inProgress) / live.total) : 0,
@@ -543,11 +542,7 @@ export function createGeneration(c: ChatCore, session: SessionManager) {
         if (rep.ok && secrets && run.chatId && !run.chatId.startsWith("__")) l.sentSecrets(run.chatId);
         if (run.detached) {
           if (rep.ok) l.markRunActive(run.chatId);
-          try {
-            ctl.abort();
-          } catch (err) {
-            log.debug("[chat] abort already done", err);
-          }
+          ctl.abort();
           return;
         }
         if (rep.ok) l.markRunActive(run.chatId);
@@ -614,11 +609,7 @@ export function createGeneration(c: ChatCore, session: SessionManager) {
         pasteAtBottom();
       }
       if (e.abortController.value) {
-        try {
-          e.abortController.value.abort();
-        } catch (err) {
-          log.debug("[chat] abort already done", err);
-        }
+        e.abortController.value.abort();
         e.abortController.value = null;
         await wait(0);
       }
@@ -778,14 +769,8 @@ export function createGeneration(c: ChatCore, session: SessionManager) {
     // Chat of the run (followed or re-attached), not necessarily the displayed conversation.
     const chatStop = String(f.streamingForChatId || e.followedRunChatId.value || r.currentChatId.value || "");
     cancelSide(chatStop);
-    if (e.abortController.value) {
-      try {
-        e.abortController.value.abort();
-      } catch (err) {
-        log.debug("[chat] abort already done", err);
-      }
-      e.abortController.value = null;
-    }
+    e.abortController.value?.abort();
+    e.abortController.value = null;
     l.stopFollowRun();
     r.isStreaming.value = false;
     e.isThinking.value = false;
@@ -851,14 +836,8 @@ export function createGeneration(c: ChatCore, session: SessionManager) {
     }
     const cid = r.currentChatId.value || "";
     requestStop(cid);
-    if (e.abortController.value) {
-      try {
-        e.abortController.value.abort();
-      } catch (err) {
-        log.debug("[chat] abort already done", err);
-      }
-      e.abortController.value = null;
-    }
+    e.abortController.value?.abort();
+    e.abortController.value = null;
     l.stopThinkFlush();
     l.stopPreContentFlush();
     l.stopStreamFlush();

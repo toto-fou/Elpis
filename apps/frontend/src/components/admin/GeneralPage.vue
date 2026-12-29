@@ -10,6 +10,7 @@ import { LOGIN_COLORS, LOGIN_COLOR_KEYS } from "../../features/common/login-colo
 import { PRODUCT_VERSION } from "../../platform/version";
 import ImageCropper from "../common/ImageCropper.vue";
 import ConsoleCardHead from "./ConsoleCardHead.vue";
+import ConsoleNumberRow from "./ConsoleNumberRow.vue";
 import ConsoleRow from "./ConsoleRow.vue";
 import ConsoleSwitch from "./ConsoleSwitch.vue";
 import ConsoleSwitchRow from "./ConsoleSwitchRow.vue";
@@ -762,21 +763,15 @@ const skinColors = computed({
         />
         <div class="adm-rows">
           <template v-if="adm.configForm.app">
-            <ConsoleRow
+            <ConsoleNumberRow
+              id="cfg-recent"
+              v-model="adm.configForm.app.max_recent_chats"
+              data-field="config:app.max_recent_chats"
               :label="t('admin:general.application.recent')"
               :hint="t('admin:general.application.recent_help')"
-              for="cfg-recent"
-            >
-              <input
-                id="cfg-recent"
-                v-model.number="adm.configForm.app.max_recent_chats"
-                data-field="config:app.max_recent_chats"
-                type="number"
-                min="1"
-                max="500"
-                class="set-input adm-num"
-              />
-            </ConsoleRow>
+              min="1"
+              max="500"
+            />
           </template>
         </div>
       </section>

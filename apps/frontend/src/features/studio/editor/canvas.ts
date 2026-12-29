@@ -3,10 +3,8 @@
 import { markRaw } from "vue";
 
 import type { Dimensions } from "../../common/crop";
-import { adjustPixels, planOperation } from "./operations";
+import { adjustPixels, IDENTITY, planOperation } from "./operations";
 import type { Adjustments, EditOperation, Matrix } from "./operations";
-
-const IDENTITY: Matrix = [1, 0, 0, 1, 0, 0];
 
 function createSurface(size: Dimensions): HTMLCanvasElement {
   const canvas = document.createElement("canvas");

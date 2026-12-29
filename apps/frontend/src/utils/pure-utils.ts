@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/utils/pure-utils.ts — pure helpers: escaping, paths, durations, tokens, fuzzy search, built-in agents. */
+/** apps/frontend/src/utils/pure-utils.ts — helpers without DOM or state: escaping, paths, durations, tokens, fuzzy search, choice lists, built-in agents. */
 import { formatNumber } from "../platform/format";
 import type { TextKey } from "../platform/i18n";
 
-interface PathParts {
+export interface FilePlace {
   path: string;
   line: number;
   col: number;
@@ -23,6 +23,16 @@ export interface TokenDetail {
   thinking: number;
   response: number;
   cache_pct: number;
+}
+
+/** Token counters of a run or of one of its events. */
+export interface TokenRow {
+  input_tokens?: unknown;
+  output_tokens?: unknown;
+  cache_read_tokens?: unknown;
+  thinking_tokens?: unknown;
+  tool_tokens?: unknown;
+  cache_creation_tokens?: unknown;
 }
 
 interface BuiltInAgent {
@@ -60,7 +70,7 @@ export function stripWorkPrefix(s: string): string {
 }
 
 /** A plausible file path (chat message, terminal): { path, line, col } or null. */
-export function parsePath(s: unknown): PathParts | null {
+export function parsePath(s: unknown): FilePlace | null {
   const t = String(s == null ? "" : s).trim();
   if (!t || t.length > 300 || /\s/.test(t) || /:\/\//.test(t)) return null;
   if (!stripWorkPrefix(t)) return { path: "", line: 0, col: 0 };
@@ -73,7 +83,7 @@ export function parsePath(s: unknown): PathParts | null {
   const ext = dot > 0 ? base.slice(dot + 1).toLowerCase() : base.toLowerCase();
   const hasSlash = path.indexOf("/") >= 0 || !!lead;
   const dotfile = dot === 0 && base.length > 1;
-  const parts = (): PathParts => ({
+  const parts = (): FilePlace => ({
     path,
     line: m[3] ? Number(m[3]) : 0,
     col: m[4] ? Number(m[4]) : 0,
@@ -142,12 +152,17 @@ export function tokenBreakdown(
   };
 }
 
+export const rowBreakdown = (r: TokenRow | null | undefined): TokenDetail =>
+  tokenBreakdown(r?.input_tokens, r?.output_tokens, r?.cache_read_tokens, r?.thinking_tokens, r?.tool_tokens);
+
+/** Text folded for a search: without accents or case. */
+export const foldText = (text: string): string => text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+
 /** Accent-insensitive subsequence: { score, idx } (positions in `hay`) or null. */
 export function fuzzyMatch(needle: unknown, hay: unknown): { score: number; idx: number[] } | null {
   if (!needle) return null;
-  const strip = (s: unknown): string => String(s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-  const n = strip(needle);
-  const h = strip(hay);
+  const n = foldText(String(needle));
+  const h = foldText(String(hay));
   const idx: number[] = [];
   let hi = 0;
   let score = 0;
@@ -171,6 +186,13 @@ export function fuzzyMatch(needle: unknown, hay: unknown): { score: number; idx:
   }
   const compactness = n.length / Math.max(1, h.length);
   return { score: score * (0.5 + compactness * 0.5), idx };
+}
+
+/** An item of a list chosen by clicks: added, or taken out when it is already there. */
+export function toggleItem<T>(list: T[], item: T): void {
+  const i = list.indexOf(item);
+  if (i >= 0) list.splice(i, 1);
+  else list.push(item);
 }
 
 /** Canonical form of a sandbox path (mirror of the server's strip_work_prefix); `sbRoot`: host prefix shown. */

@@ -2,6 +2,7 @@
 /** apps/frontend/src/features/admin/tree.ts — expanded tree of the console (groups and pages always visible) and search filter of the pages. */
 import { t } from "../../platform/i18n";
 import type { TextKey } from "../../platform/i18n";
+import { foldText } from "../../utils/pure-utils";
 import { ADMIN_FIELDS, fieldLabel } from "./field-index";
 import type { PageAdmin } from "./registry";
 
@@ -58,8 +59,6 @@ export const EXPANDED_TREE: readonly GroupTree[] = Object.freeze([
   },
 ]);
 
-const normalize = (text: string): string => text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-
 /** Label of the group that files a page in the expanded tree, or "" if it is not there. */
 export function expandedGroupLabel(idPage: string): string {
   const group = EXPANDED_TREE.find((g) => g.pages.includes(idPage));
@@ -78,11 +77,11 @@ export function filterTree(
   admin: boolean,
   request: string,
 ): DisplayedGroup[] {
-  const q = normalize(request.trim());
+  const q = foldText(request.trim());
   const settingsPerPage = new Map<string, string>();
   if (q) {
     for (const c of ADMIN_FIELDS) {
-      settingsPerPage.set(c.page, `${settingsPerPage.get(c.page) ?? ""} ${normalize(fieldLabel(c))}`);
+      settingsPerPage.set(c.page, `${settingsPerPage.get(c.page) ?? ""} ${foldText(fieldLabel(c))}`);
     }
   }
   const output: DisplayedGroup[] = [];
@@ -94,11 +93,11 @@ export function filterTree(
       if (!page || (page.role === "admin" && !admin)) continue;
       if (q) {
         const perPage =
-          normalize(t(page.labelKey)).includes(q) ||
-          (page.keywordsKey !== null && normalize(t(page.keywordsKey)).includes(q)) ||
+          foldText(t(page.labelKey)).includes(q) ||
+          (page.keywordsKey !== null && foldText(t(page.keywordsKey)).includes(q)) ||
           (settingsPerPage.get(id) ?? "").includes(q);
         const tab = page.tabs.find(
-          (o) => (o.role !== "admin" || admin) && normalize(t(o.labelKey)).includes(q),
+          (o) => (o.role !== "admin" || admin) && foldText(t(o.labelKey)).includes(q),
         );
         if (!perPage && !tab) continue;
         if (!perPage && tab) foundTab[id] = tab.id;

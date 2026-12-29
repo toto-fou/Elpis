@@ -3,6 +3,7 @@
 import { schemaMetaOutils } from "@elpis/contracts";
 import { t } from "../../../platform/i18n";
 import { log } from "../../../platform/log";
+import { asString, isObject } from "../../../utils/json-read";
 import { nextTick } from "vue";
 
 import { decodeText } from "../../editor/reading";
@@ -35,8 +36,6 @@ interface Turn {
   toast: Toast;
 }
 
-const isObject = (v: unknown): v is Dict => !!v && typeof v === "object" && !Array.isArray(v);
-const string = (v: unknown): string => (typeof v === "string" ? v : "");
 const countOr = (v: unknown, fallback: number): number => (typeof v === "number" ? v : fallback);
 const MEMORY_MUTANTS = ["add", "replace", "remove", "rewrite"];
 const SILENT_REASONS = ["threshold_not_reached", "nothing_to_compress", "disabled", "not_run"];
@@ -136,16 +135,16 @@ export function createStreamView(c: ChatCore) {
     const d = turn.data;
     const pct = typeof d["progress_pct"] === "number" ? Math.max(0, Math.min(100, d["progress_pct"])) : null;
     const before = e.queueStatus.value;
-    const kind = string(d["kind"]) || "loading";
+    const kind = asString(d["kind"]) || "loading";
     const state = {
       kind,
-      model: string(d["model"]),
+      model: asString(d["model"]),
       loaded: d["loaded"] || null,
       position: Number(d["position"]) || 1,
       active: Number(d["active"]) || 1,
       est_ms: Number(d["est_ms"]) || 15000,
       pct,
-      stage: string(d["stage"]),
+      stage: asString(d["stage"]),
       stages: Array.isArray(d["stages"]) ? (d["stages"] as unknown[]) : [],
       started_at: before && before.kind === kind ? before.started_at : streamInstant(f),
     };
@@ -153,7 +152,7 @@ export function createStreamView(c: ChatCore) {
     if (turn.idx >= 0) {
       const loading =
         d["kind"] === "loading"
-          ? { model: string(d["model"]), pct: state.pct, stage: string(d["stage"]), stages: state.stages }
+          ? { model: asString(d["model"]), pct: state.pct, stage: asString(d["stage"]), stages: state.stages }
           : null;
       if (loading || turn.msgs[turn.idx]?._modelLoad) l.patch(turn.idx, { _modelLoad: loading });
     }
@@ -196,7 +195,7 @@ export function createStreamView(c: ChatCore) {
     const tokens = Number(d["tokens"]) || 0;
     const size = Number(d["ctx_size"]) || 0;
     const pct = size && tokens ? Math.round((tokens / size) * 100) : 0;
-    const path = string(d["path"]) || "self";
+    const path = asString(d["path"]) || "self";
     const est_ms = l.estimateCompressionMs(path);
     const started_at = streamInstant(f);
     if (turn.idx >= 0) {
@@ -210,12 +209,12 @@ export function createStreamView(c: ChatCore) {
         seg: segs.length - 1,
         path,
         external: !!d["external"],
-        model: string(d["model"]),
+        model: asString(d["model"]),
         turns: Number(d["turns"]) || 0,
         tokens,
         ctx_size: size,
         pct,
-        reason: string(d["reason"]),
+        reason: asString(d["reason"]),
         threshold: Number(d["threshold"]) || 0,
         est_ms,
         started_at,
@@ -232,7 +231,7 @@ export function createStreamView(c: ChatCore) {
     e.compressionStatus.value = {
       path,
       external: !!d["external"],
-      model: string(d["model"]),
+      model: asString(d["model"]),
       turns: Number(d["turns"]) || 0,
       tokens,
       ctx_size: size,
@@ -247,7 +246,7 @@ export function createStreamView(c: ChatCore) {
   function onCompressionEnd(turn: Turn): void {
     const stats = isObject(turn.data["stats"]) ? turn.data["stats"] : {};
     if (stats["compressed"] && stats["duration_ms"])
-      l.recordCompressionDuration(string(stats["path"]) || "self", Number(stats["duration_ms"]));
+      l.recordCompressionDuration(asString(stats["path"]) || "self", Number(stats["duration_ms"]));
     const cs = e.compressionStatus.value;
     const target = cs && typeof cs.msg_idx === "number" ? cs.msg_idx : turn.idx;
     if (target >= 0) {
@@ -291,7 +290,7 @@ export function createStreamView(c: ChatCore) {
     const before = (isObject(cur["_toolImageProgress"]) ? cur["_toolImageProgress"] : {}) as Dict;
     const preview = d["preview"];
     const prog = {
-      state: string(d["state"]) || "generating",
+      state: asString(d["state"]) || "generating",
       queue_position: d["queue_position"] || null,
       elapsed_s: Number(d["elapsed_s"]) || 0,
       eta_s: d["eta_s"] || null,
@@ -405,13 +404,13 @@ export function createStreamView(c: ChatCore) {
     f.streamBuf = "";
     if (f.streamToolPhase && !diffuse.trim() && (cur._pendingPreContent || "").trim())
       diffuse = cur._pendingPreContent || "";
-    const assistant = string(d["assistant"]);
+    const assistant = asString(d["assistant"]);
     const content = assistant && assistant.length >= diffuse.length ? assistant : diffuse || assistant || "";
     const withTools = !!(cur.toolSteps && cur.toolSteps.length > 0);
     const streamMetrics = isObject(d["metrics"]) ? d["metrics"] : null;
     const thinking = withTools
       ? cur.thinking || ""
-      : cur.thinking || string(d["thinking"]) || string(streamMetrics?.["thinking"]) || "";
+      : cur.thinking || asString(d["thinking"]) || asString(streamMetrics?.["thinking"]) || "";
     const cutInThinking = !!d["truncated_in_think"];
     const expand = !content && !!thinking;
     const base = streamMetrics || cur.metrics || {};
@@ -429,7 +428,7 @@ export function createStreamView(c: ChatCore) {
       ...(meta?.success ? { tool_meta: meta.data } : {}),
       content,
       thinking,
-      reasoning_content: string(d["reasoning_content"]) || undefined,
+      reasoning_content: asString(d["reasoning_content"]) || undefined,
       thinkingOpen: expand,
       thinkingTruncated: cutInThinking,
       _pendingPreContent: "",
@@ -614,9 +613,9 @@ export function createStreamView(c: ChatCore) {
           {
             id: null,
             callId: d.call_id || null,
-            agent: string(args?.["subagent_type"]) || "agent",
-            label: string(args?.["description"]),
-            prompt: string(args?.["prompt"]),
+            agent: asString(args?.["subagent_type"]) || "agent",
+            label: asString(args?.["description"]),
+            prompt: asString(args?.["prompt"]),
             state: "running",
             tokens: 0,
             steps_total: 0,
@@ -688,23 +687,26 @@ export function createStreamView(c: ChatCore) {
     return update;
   }
 
+  /** Last step that the first test to find one accepts; -1 without any. */
+  function lastStep(steps: readonly ChatStep[], ...tests: ((s: ChatStep) => boolean)[]): number {
+    for (const test of tests) {
+      const i = steps.findLastIndex(test);
+      if (i >= 0) return i;
+    }
+    return -1;
+  }
+
   // Matching: by call_id (parallel calls), then running name, then last running one.
   function pair(steps: ChatStep[], d: StreamData, update: (s: ChatStep) => ChatStep): void {
-    const name = d.name || "";
-    const attempts: ((s: ChatStep) => boolean)[] = [];
-    if (d.call_id) attempts.push((s) => s.callId === d.call_id && s.status === "running");
-    attempts.push(
-      (s) => s.name === name && s.status === "running",
-      (s) => s.status === "running",
+    const running = (s: ChatStep): boolean => s.status === "running";
+    const i = lastStep(
+      steps,
+      (s) => !!d.call_id && s.callId === d.call_id && running(s),
+      (s) => s.name === (d.name || "") && running(s),
+      running,
     );
-    for (const attempt of attempts)
-      for (let i = steps.length - 1; i >= 0; i--) {
-        const s = steps[i];
-        if (s && attempt(s)) {
-          steps[i] = update(s);
-          return;
-        }
-      }
+    const step = steps[i];
+    if (step) steps[i] = update(step);
   }
 
   // Playwright tool without capture (step captures off, failure): the last thumbnail no longer waits for one.
@@ -717,7 +719,7 @@ export function createStreamView(c: ChatCore) {
   // Screenshot of a Playwright tool: downloaded as a blob, revoked if the chat or the message changed.
   function captureScreen(turn: Turn, name: string, steps: ChatStep[]): void {
     const d = turn.data;
-    const url = string(d["screenshot_url"]);
+    const url = asString(d["screenshot_url"]);
     const cur = turn.msgs[turn.idx];
     if (!url || !cur) return;
     const before = (cur.webScreenshots || []).map((s) => (s.pending ? { ...s, pending: false } : s));
@@ -728,7 +730,7 @@ export function createStreamView(c: ChatCore) {
       tool: name,
       stepIdx: steps.length - 1,
       step,
-      sid: string(d["screenshot_session"]) || null,
+      sid: asString(d["screenshot_session"]) || null,
       ts: streamInstant(f),
       args: steps[steps.length - 1]?.args || null,
       pending: true,
@@ -843,7 +845,7 @@ export function createStreamView(c: ChatCore) {
     try {
       let ok = true;
       try {
-        const p: unknown = JSON.parse(string(turn.data.result));
+        const p: unknown = JSON.parse(asString(turn.data.result));
         if (isObject(p) && p["ok"] === false) ok = false;
       } catch (err) {
         log.debug("[chat] tool result is not JSON", err instanceof Error ? err.name : "unknown");
@@ -879,7 +881,7 @@ export function createStreamView(c: ChatCore) {
       if (d["screenshot_url"]) captureScreen(turn, name, steps);
       else finishCaptureWait(turn);
     }
-    let path = string(d["path"]) || e.pendingWrite.value?.path || null;
+    let path = asString(d["path"]) || e.pendingWrite.value?.path || null;
     if (path) path = subRoot(path, r.settings.value.sandbox_path_display);
     // Log replay: write already done, only the close of a still-open stream is handled.
     const replayedStream = f.replaying && !!path && !!ctx.isStreamActive?.(path);
@@ -931,7 +933,7 @@ export function createStreamView(c: ChatCore) {
         value: progression || 0,
         total,
         pct: total ? Math.max(0, Math.min(100, Math.round((progression / total) * 100))) : null,
-        message: string(d["message"]),
+        message: asString(d["message"]),
         at: streamInstant(f),
       },
     };
@@ -948,30 +950,22 @@ export function createStreamView(c: ChatCore) {
     if (!s) return;
     const before = s.logs || [];
     const line = {
-      level: string(d["level"]) || "info",
-      message: string(d["message"]),
-      logger: string(d["logger"]),
+      level: asString(d["level"]) || "info",
+      message: asString(d["message"]),
+      logger: asString(d["logger"]),
       at: streamInstant(f),
     };
     steps[i] = { ...s, logs: before.length >= 50 ? [...before.slice(-49), line] : [...before, line] };
     l.patch(turn.idx, { toolSteps: steps });
   }
 
-  function shellStepIndex(steps: ChatStep[], d: StreamData): number {
-    const name = d.name || "";
-    const attempts: ((s: ChatStep) => boolean)[] = [];
-    if (d.call_id) attempts.push((s) => s.callId === d.call_id);
-    attempts.push(
-      (s) => s.name === name && s.status === "running",
-      (s) => s.name === name,
+  const shellStepIndex = (steps: ChatStep[], d: StreamData): number =>
+    lastStep(
+      steps,
+      (s) => !!d.call_id && s.callId === d.call_id,
+      (s) => s.name === (d.name || "") && s.status === "running",
+      (s) => s.name === (d.name || ""),
     );
-    for (const attempt of attempts)
-      for (let i = steps.length - 1; i >= 0; i--) {
-        const s = steps[i];
-        if (s && attempt(s)) return i;
-      }
-    return -1;
-  }
 
   // Live terminal: chunks coalesced per step (no patch here), end applied at once.
   function onShellOutput(turn: Turn): void {
@@ -1033,7 +1027,7 @@ export function createStreamView(c: ChatCore) {
   }
 
   function subAgentEnd(run: TaskRun, d: StreamData): void {
-    run.state = string(d["state"]) || "completed";
+    run.state = asString(d["state"]) || "completed";
     run.steps_total = Number(d["steps_total"]) || 0;
     readUsage(run, d);
     run.duration_ms = Number(d["duration_ms"]) || 0;
@@ -1049,9 +1043,9 @@ export function createStreamView(c: ChatCore) {
   function subAgentStep(run: TaskRun, d: StreamData): void {
     const tools = [...(run.tools || [])];
     const expanded: TranscriptEntry[] = [...(run.transcript || [])];
-    const tool = string(d["tool"]);
+    const tool = asString(d["tool"]);
     if (d["status"] === "running") {
-      const entry = { tool, args_preview: string(d["args_preview"]), status: "running" };
+      const entry = { tool, args_preview: asString(d["args_preview"]), status: "running" };
       run.tools = tools.length >= 50 ? [...tools.slice(-49), entry] : [...tools, entry];
       if (expanded.length < 120) expanded.push({ ...entry, result_preview: "" });
       run.transcript = expanded;
@@ -1065,14 +1059,14 @@ export function createStreamView(c: ChatCore) {
     for (let j = tools.length - 1; j >= 0; j--) {
       const o = tools[j];
       if (o && o.status === "running" && o.tool === tool) {
-        tools[j] = { ...o, status: string(d["status"]) };
+        tools[j] = { ...o, status: asString(d["status"]) };
         break;
       }
     }
     for (let j = expanded.length - 1; j >= 0; j--) {
       const o = expanded[j];
       if (o && o.status === "running" && o.tool === tool) {
-        expanded[j] = { ...o, status: string(d["status"]), result_preview: string(d["result_preview"]) };
+        expanded[j] = { ...o, status: asString(d["status"]), result_preview: asString(d["result_preview"]) };
         break;
       }
     }
@@ -1083,8 +1077,8 @@ export function createStreamView(c: ChatCore) {
   // Sub-agent: the line of its `task` call (call_id); without call_id, the running run with the same id.
   function onSubAgentStep(turn: Turn): void {
     const d = turn.data;
-    const cid = string(d["child_id"]);
-    const call = string(d["call_id"]);
+    const cid = asString(d["child_id"]);
+    const call = asString(d["call_id"]);
     l.mergeFilesChanged(turn.idx, d["files"]);
     const cur = turn.msgs[turn.idx];
     if (!cur) return;
@@ -1163,7 +1157,7 @@ export function createStreamView(c: ChatCore) {
   }
 
   function onNoticeMessage(turn: Turn): void {
-    const message = string(turn.data["message"]);
+    const message = asString(turn.data["message"]);
     if (!message) return;
     const alert = turn.data["level"] === "warn";
     turn.toast(message, alert ? "warning" : "info", { duration: alert ? 12000 : 7000 });

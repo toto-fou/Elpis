@@ -3,14 +3,14 @@
 import { markRaw, shallowRef } from "vue";
 import type { ShallowRef } from "vue";
 
-interface DisplayedBlock {
+export interface RenderedBlock {
   i: number;
   html: string;
 }
 
 /** Frozen blocks and active-block HTML of a stream part. */
 export interface BlockDisplay {
-  readonly blocks: readonly DisplayedBlock[] | null;
+  readonly blocks: readonly RenderedBlock[] | null;
   readonly active: string;
 }
 
@@ -23,9 +23,9 @@ export interface StreamHolder {
 /** Message fields the carrier mirrors. */
 interface HolderSource {
   thinking?: string | null;
-  _mdBlocks?: readonly DisplayedBlock[] | null;
+  _mdBlocks?: readonly RenderedBlock[] | null;
   _mdActiveHtml?: string | null;
-  _ppBlocks?: readonly DisplayedBlock[] | null;
+  _ppBlocks?: readonly RenderedBlock[] | null;
   _ppActiveHtml?: string | null;
 }
 
@@ -37,7 +37,7 @@ export function createHolder(): StreamHolder {
 
 function setBlocks(
   ref: ShallowRef<BlockDisplay>,
-  blocks: readonly DisplayedBlock[] | null,
+  blocks: readonly RenderedBlock[] | null,
   active: string,
 ): void {
   const v = ref.value;

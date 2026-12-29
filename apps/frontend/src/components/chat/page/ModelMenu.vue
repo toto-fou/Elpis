@@ -17,6 +17,7 @@ import type { ModelAction, ModelRow } from "../../../features/chat/page/model-me
 import { changedKeys } from "../../../features/settings/sampling";
 import { formatNumber } from "../../../platform/format";
 import { t } from "../../../platform/i18n";
+import { moveFocus } from "../../../utils/focus";
 import { fmtTokenCount } from "../../../utils/pure-utils";
 import TransitionMenu from "../../common/TransitionMenu.vue";
 
@@ -152,19 +153,10 @@ function onKeyField(e: KeyboardEvent): void {
 
 function onKeyOption(e: KeyboardEvent, l: ModelRow): void {
   const opts = options();
-  const i = opts.indexOf(e.currentTarget as HTMLElement);
-  const go = (j: number): void => {
-    e.preventDefault();
-    opts[j]?.focus();
-  };
-  if (e.key === "ArrowDown") go((i + 1) % opts.length);
-  else if (e.key === "ArrowUp" && i === 0 && field.value) {
+  if (e.key === "ArrowUp" && e.currentTarget === opts[0] && field.value) {
     e.preventDefault();
     field.value.focus();
-  } else if (e.key === "ArrowUp") go((i - 1 + opts.length) % opts.length);
-  else if (e.key === "Home") go(0);
-  else if (e.key === "End") go(opts.length - 1);
-  else if (e.key === "Enter" || e.key === " ") {
+  } else if (e.key === "Enter" || e.key === " ") {
     e.preventDefault();
     pick(l);
   } else if (e.key === "ArrowRight" || e.key === "ContextMenu" || (e.key === "F10" && e.shiftKey)) {
@@ -173,7 +165,7 @@ function onKeyOption(e: KeyboardEvent, l: ModelRow): void {
       "[data-actions]",
     );
     if (anchor && l.actions.length) openActions(l, anchor, true);
-  }
+  } else moveFocus(e, opts);
 }
 
 function openActions(l: ModelRow, anchor: HTMLElement, keyboard: boolean): void {

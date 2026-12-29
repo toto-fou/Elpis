@@ -681,7 +681,7 @@
     },
     "os_notifications": {
       "label": "System notifications",
-      "help": "Shows an operating system notification (routines, scenarios…) when this window is not in the foreground.",
+      "help": "Shows an operating system notification (end of an answer, of a routine…) when this window is not in the foreground.",
       "unsupported": "Not supported by this browser.",
       "insecure": "Unavailable: requires HTTPS or http://localhost (insecure page)."
     },

@@ -247,7 +247,7 @@ export function createGeneration(c: ChatCore, session: SessionManager) {
     if (!shown()) return run.detached;
     const unsent = f.unsent.some((d) => d.run.chatId === id);
     epilogue(run, run.gen);
-    await l.loadChat(id, { force: true });
+    await l.readThread(id);
     // Not read: a message sent meanwhile, if any, is refused in turn.
     if (shown() && f.knownRuns === run.known) return f.activeGen !== run.gen;
     if (shown() && !unsent && !f.knownRuns.has(recordedRun(run.id)))

@@ -345,12 +345,15 @@ export function setupChat(
       onReconnect: () => {
         void models.loadAvailableModels();
         void history.loadChatsList();
+        void runs.refreshActiveRuns();
+        void runs.resync();
         void jobs.jobsReload();
         ctx.refreshNotifBadge?.();
       },
       onModelStatus: (data) => models._applyModelData(data),
       onModelChanged: () => void models.loadAvailableModels(),
       onNotification: (data) => ctx.onNotificationEvent?.(data),
+      onChatRun: (data) => runs.onChatRun(data),
       onChatJob: (data) => jobs.jobsOnChatJob(data),
       onChatWake: (data) => jobs.jobsOnChatWake(data),
       pollModels: () => void models.loadAvailableModels(),
@@ -388,6 +391,7 @@ export function setupChat(
     ...tools,
     ...filesCard,
     ...chatRender,
+    isEditing: () => edition.editingMessageIndex.value !== null,
     vsEnsureTail: scrollWindow._vsEnsureTail,
     estimateCompressionMs: compression._estimateCompressionMs,
     recordCompressionDuration: compression._recordCompressionDuration,

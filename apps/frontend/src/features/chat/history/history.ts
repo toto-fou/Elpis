@@ -517,8 +517,9 @@ export function createChatHistory(
     return Number.isFinite(updated) ? updated : null;
   }
 
+  /** Opens a chat; `force` reads the one on screen again, without leaving the current view. */
   async function loadChat(id: string, opts?: LoadOptions): Promise<void> {
-    currentView.value = "chat";
+    if (!opts?.force) currentView.value = "chat";
     if (currentChatId.value === id && !opts?.force) {
       // Back on a preview whose re-read was overtaken (another chat opened): it is re-read.
       if (toReread?.id === id && toReread.seq !== sequence) return loadChat(id, { ...opts, force: true });

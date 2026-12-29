@@ -3,6 +3,7 @@
 import { recordedRun } from "@elpis/common/thread-runs";
 import { schemaResumeReveil } from "@elpis/contracts";
 import type { ResumeReveil } from "@elpis/contracts";
+import { readLocal, writeLocal } from "../../../platform/browser-storage";
 import { t } from "../../../platform/i18n";
 import { safely, log } from "../../../platform/log";
 import { nextTick, watch } from "vue";
@@ -10,12 +11,20 @@ import { z } from "zod";
 
 import { readNdjson } from "../../../platform/streams/ndjson";
 import type { SessionManager } from "../../auth/session";
+import type { ChatRunData } from "../../auth/system-sse";
+import { failedChat } from "../history/opening";
 import { StreamTracker } from "../stream-tracker";
 import { assistantBubble } from "./generation.ts";
 import type { ReadRun } from "./state.ts";
 import type { ChatCore, GenerationStatus } from "./links.ts";
 import type { StreamData } from "./types.ts";
 
+/** Safety net under the `chat_run` events. */
+const ACTIVE_POLL_MS = 30_000;
+/** Last run whose end was watched or announced by a page of this browser. */
+const SEEN_KEY = "elpis.seen_run";
+/** Time left to the page that has the focus to say it watched the end. */
+const SEEN_WAIT_MS = 300;
 const TRACKING_POLL_MS = 4000;
 const TRACKING_MAX_TURNS = 5400;
 const TRACKING_MAX_FAILURES = 15;
@@ -28,6 +37,7 @@ export function createRuns(c: ChatCore, session: SessionManager) {
   let trackingTimer: ReturnType<typeof setTimeout> | null = null;
   let trackingTurns = 0;
   let trackingFailures = 0;
+  const isShown = (id: string): boolean => String(r.currentChatId.value || "") === id;
 
   function markRunActive(chatId: unknown): void {
     const id = String(chatId || "");
@@ -47,14 +57,85 @@ export function createRuns(c: ChatCore, session: SessionManager) {
     runsTimer = setTimeout(() => {
       runsTimer = null;
       void refreshActiveRuns();
-    }, 5000);
+    }, ACTIVE_POLL_MS);
   }
 
-  // A run that leaves the list while its conversation is not displayed: reply ready (notification).
+  /** Announces the end of a run once per browser; not when a page with the focus shows its chat. */
+  function announceEnd(id: string, runId: string, failed: boolean): void {
+    const onScreen = isShown(id) && r.currentView.value === "chat";
+    const announce = (): void => {
+      if (!r.user.value || (runId && readLocal(SEEN_KEY) === runId)) return;
+      if (runId) writeLocal(SEEN_KEY, runId);
+      if (onScreen && document.hasFocus()) return;
+      const title = e.chats.value.find((x) => String(x.id) === id)?.title ?? "";
+      ctx.notifyChatEnd?.(id, { title, failed, onScreen });
+    };
+    if (document.hasFocus()) announce();
+    else setTimeout(announce, SEEN_WAIT_MS);
+  }
+
+  let reading: Promise<void> = Promise.resolve();
+
+  /** Reads the thread on screen again, after a read already under way, unless `known`; a message sent or edited meanwhile is left alone. */
+  function readThread(id: string, known = (): boolean => false): Promise<void> {
+    return (reading = reading.then(() =>
+      isShown(id) && !r.isStreaming.value && !l.isEditing() && !known()
+        ? l.loadChat(id, { force: true })
+        : undefined,
+    ));
+  }
+
+  let heard = 0;
+
+  /** A run of the account starts or ends, here or elsewhere: list up to date, end announced, thread on screen caught up. */
+  function onChatRun({ chat_id: id, run_id: runId, status, origin }: ChatRunData): void {
+    const run = recordedRun(runId);
+    heard++;
+    if (status === "started") {
+      markRunActive(id);
+      // An archived chat that gets a message is active again.
+      if (!e.chats.value.some((c) => String(c.id) === id && !c["archived"])) void l.loadChatsList();
+    } else {
+      if ((isShown(id) || e.activeRunIds.value.includes(id)) && status !== "cancelled")
+        announceEnd(id, runId, status === "error");
+      markRunDone(id);
+      // The page that reads the run reads the list again at the end of its stream.
+      if (!isShown(id) || !f.knownRuns.has(run)) void l.loadChatsList();
+    }
+    // A failed run leaves no answer to read. A wake-up has its own event, followed with the background tasks.
+    const known = (): boolean =>
+      status === "started" || status === "error" ? f.knownRuns.has(run) : !!f.knownRuns.get(run);
+    if (origin === "user" && isShown(id)) void readThread(id, known);
+  }
+
+  /** Last turn the thread was read again for: one it does not carry is not looked for twice. */
+  let looked = "";
+
+  /** Page back on screen, or event stream found again: the thread on screen catches up with what it missed. */
+  async function resync(): Promise<void> {
+    const id = String(r.currentChatId.value || "");
+    if (!id || !r.user.value || r.isStreaming.value) return;
+    const st = await readStatus(id);
+    if (!st) return;
+    const { generation_running: running, last_run_id: last = "" } = st;
+    const missed = last !== looked && !!last && !f.knownRuns.has(last);
+    if (missed) looked = last;
+    if (running || missed || failedChat.value === id) await readThread(id);
+  }
+
+  async function readStatus(id: string): Promise<GenerationStatus | null> {
+    const rep = await ctx.http.get("/api/chat/" + encodeURIComponent(id) + "/generation-status", schemaBody);
+    return rep.type === "ok" && rep.value && typeof rep.value === "object" ? rep.value : null;
+  }
+
+  // A run that leaves the list while its conversation is not displayed: its end event was missed.
   async function refreshActiveRuns(): Promise<void> {
     if (!r.user.value) return;
     let ids: string[] | null = null;
+    const before = heard;
     const rep = await ctx.http.get("/api/chats/active-runs", schemaBody);
+    // A run started or ended meanwhile: this list may be older.
+    if (before !== heard) return refreshActiveRuns();
     if (rep.type === "ok") {
       const d = rep.value;
       const raw = d && typeof d === "object" ? (d as { chat_ids?: unknown }).chat_ids : null;
@@ -73,11 +154,7 @@ export function createRuns(c: ChatCore, session: SessionManager) {
     e.activeRunIds.value = Array.from(new Set(live.concat(keep)));
     if (finished.length) {
       safely("[chat] chat list refresh failed", () => void l.loadChatsList());
-      for (const id of finished) {
-        if (id === shown) continue;
-        const title = e.chats.value.find((x) => String(x.id) === id)?.title ?? "";
-        safely("[chat] chat done notification failed", () => ctx.notifyChatDone?.(id, title));
-      }
+      for (const id of finished) if (id !== shown) announceEnd(id, "", false);
     }
     schedulePolling();
   }
@@ -90,7 +167,9 @@ export function createRuns(c: ChatCore, session: SessionManager) {
     { immediate: true },
   );
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible" && r.user.value) void refreshActiveRuns();
+    if (document.visibilityState !== "visible" || !r.user.value) return;
+    void refreshActiveRuns();
+    void resync();
   });
 
   // Follow bubble: removed by search (it is no longer the last as soon as a message follows it).
@@ -255,16 +334,9 @@ export function createRuns(c: ChatCore, session: SessionManager) {
   async function reattachOrFollow(chatId: string, wake?: ResumeReveil): Promise<void> {
     const id = String(chatId || "");
     if (!id) return;
-    let st: GenerationStatus | null = null;
-    const rep = await ctx.http.get("/api/chat/" + encodeURIComponent(id) + "/generation-status", schemaBody);
-    if (rep.type === "ok") {
-      const d = rep.value;
-      st = d && typeof d === "object" ? (d as GenerationStatus) : null;
-    }
-    if (String(r.currentChatId.value) !== id) {
-      if (st?.generation_running) markRunActive(id);
-      return;
-    }
+    const st = await readStatus(id);
+    if (st) (st.generation_running ? markRunActive : markRunDone)(id);
+    if (!isShown(id)) return;
     if (!st || !st.generation_running) {
       try {
         await l.loadChat(id, { force: true, noAttach: true });
@@ -300,9 +372,12 @@ export function createRuns(c: ChatCore, session: SessionManager) {
       else msgs.push(assistantBubble());
       return;
     }
-    const keep = base > 0 ? base - 1 : msgs.length;
+    // Question already read with the thread: kept, with the images and files the log does not carry.
+    const question = msgs[base - 1];
+    const known = question?.role === "user" && (question.content ?? "").startsWith(st.user_message ?? "");
+    const keep = base > 0 ? base - (known ? 0 : 1) : msgs.length;
     if (msgs.length > keep) msgs.splice(keep);
-    if (st.user_message)
+    if (st.user_message && !known)
       msgs.push(
         Object.assign({ role: "user", content: st.user_message }, wake ? { origin: "job_wake", wake } : {}),
       );
@@ -486,6 +561,10 @@ export function createRuns(c: ChatCore, session: SessionManager) {
   return {
     markRunActive,
     markRunDone,
+    refreshActiveRuns,
+    readThread,
+    onChatRun,
+    resync,
     setFollowBubble,
     stopFollowRun,
     followRun,

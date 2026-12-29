@@ -65,7 +65,7 @@ import { autoloadSuffix, getModelContextSize } from "./modeles";
 import { resolveEngineForUser, useEngine } from "./moteurs";
 import type { EngineRef } from "./moteurs";
 import { describeEffectiveParams, describeEffectiveParamsDegraded } from "./parametres";
-import { diffusion, ErreurPortAbsent } from "./ports";
+import { broadcast } from "./ports";
 import { profilDe, vuePubliqueProfil } from "./profils";
 import { contexteAnnonce, getLlmHealth, setLoadedModelCache } from "./sante";
 import { infosServeur } from "./sonde-moteur";
@@ -122,13 +122,9 @@ async function nomDe(dep: DependancesLlm, uid: number): Promise<string> {
   return moi?.username ?? "?";
 }
 
-/** `system_events.broadcast` : port absent (bus pas encore branché), rien n'est diffusé. */
+/** A line of the live log. */
 function diffuserLog(message: string, level: string): void {
-  try {
-    diffusion().diffuser({ type: "log", message, level });
-  } catch (e) {
-    if (!(e instanceof ErreurPortAbsent)) throw e;
-  }
+  broadcast({ type: "log", message, level });
 }
 
 /** `_is_local_model` : servi par le llama-server LOCAL ; ouvert tant que le cache n'est pas peuplé. */

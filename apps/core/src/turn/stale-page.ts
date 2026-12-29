@@ -24,3 +24,12 @@ export async function refuseStalePage(
   )
     throw new HttpError(409, "chat_changed");
 }
+
+/** Id of the last turn of a chat, as its messages carry it. */
+export async function lastChatRun(x: Executeur, uid: number, chatId: string): Promise<string | undefined> {
+  const r = await x.get<{ id: string }>(
+    "SELECT id FROM runs WHERE chat_id = ? AND user_id = ? AND kind = 'chat' ORDER BY started_at DESC LIMIT 1",
+    [chatId, uid],
+  );
+  return r?.id;
+}

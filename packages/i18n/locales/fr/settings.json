@@ -693,7 +693,7 @@
     },
     "os_notifications": {
       "label": "Notifications système",
-      "help": "Affiche une notification du système d'exploitation (routines, scénarios…) quand cette fenêtre n'est pas au premier plan.",
+      "help": "Affiche une notification du système d'exploitation (fin d'une réponse, d'une routine…) quand cette fenêtre n'est pas au premier plan.",
       "unsupported": "Non supporté par ce navigateur.",
       "insecure": "Indisponible : nécessite HTTPS ou http://localhost (page non sécurisée)."
     },

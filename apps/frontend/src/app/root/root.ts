@@ -391,8 +391,8 @@ function createCtx(l: CtxLinks) {
       const n = l.notifs();
       void (n.showNotifPanel.value ? n.loadNotifications() : n.refreshNotifUnread());
     },
-    notifyChatDone(id: string, title: string): void {
-      l.notifs().notifyChatDone(id, title);
+    notifyChatEnd(id: string, o: { title: string; failed: boolean; onScreen: boolean }): void {
+      l.notifs().notifyChatEnd(id, o);
     },
     /** Models of an inference server (routines); the chat's server without an id. */
     engineModels(connector: unknown): unknown[] {
@@ -707,7 +707,8 @@ export function createRoot(options: RootOptions = {}) {
     document.addEventListener("dragend", sandboxImport.dragEnd);
     // Capture: before any stopPropagation of the tree rows.
     document.addEventListener("drop", sandboxImport.dragEnd, true);
-    document.addEventListener("visibilitychange", n.applyTitleBadge);
+    window.addEventListener("focus", n.applyTitleBadge);
+    window.addEventListener("blur", n.applyTitleBadge);
     // The sign-in that follows is applied by the account watcher, once.
     await m.auth?.checkAuth(m.auth.loadPublicConfig());
   });
@@ -721,7 +722,8 @@ export function createRoot(options: RootOptions = {}) {
     window.removeEventListener(SKIN_CORRECTION_EVENT, onSkinCorrection);
     document.removeEventListener("dragend", sandboxImport.dragEnd);
     document.removeEventListener("drop", sandboxImport.dragEnd, true);
-    document.removeEventListener("visibilitychange", n.applyTitleBadge);
+    window.removeEventListener("focus", n.applyTitleBadge);
+    window.removeEventListener("blur", n.applyTitleBadge);
     m.chat?.disconnectSystemEvents();
     m.settings?.stopInboxPolling();
   });

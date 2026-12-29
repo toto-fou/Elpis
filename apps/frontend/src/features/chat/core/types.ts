@@ -282,7 +282,8 @@ export interface ChatContext {
   checkAuth?: () => Promise<unknown>;
   clearSavedSession?: () => void;
   loadChatsList?: () => unknown;
-  notifyChatDone?: (id: string, title: string) => void;
+  /** End of a reply nobody watched; `onScreen`: its chat is displayed, behind another window. */
+  notifyChatEnd?: (id: string, o: { title: string; failed: boolean; onScreen: boolean }) => void;
   refreshNotifBadge?: () => void;
   onNotificationEvent?: (data: unknown) => void;
   openSettingsTab?: (tab?: string) => unknown;

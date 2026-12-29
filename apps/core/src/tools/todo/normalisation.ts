@@ -35,22 +35,6 @@ const STATUS_SYNONYMS: ReadonlyMap<string, string> = new Map([
 
 const SUITES_DE_BLANCS = /\p{White_Space}+/gu;
 
-/** `_strict_item_schema` : schéma d'une tâche vu par le modèle (content et status obligatoires, status énuméré, aucune clé en plus) ; modifie `schema`. */
-export function strictItemSchema(schema: Dict): void {
-  let props = schema["properties"];
-  if (!estDict(props)) {
-    props = {};
-    schema["properties"] = props;
-  }
-  (props as Dict)["status"] = {
-    type: "string",
-    enum: [...VALID_STATUS],
-    description: "pending | in_progress | completed | cancelled",
-  };
-  schema["required"] = ["content", "status"];
-  schema["additionalProperties"] = false;
-}
-
 /** A text field of an item, `""` when it is not text. */
 function textOf(v: unknown): string {
   return typeof v === "string" ? v : "";

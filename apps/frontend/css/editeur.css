@@ -37,7 +37,6 @@
   --ed-ok: #86c48a;
   --ed-warn: #dcb76e;
   --ed-danger: #f0897c;
-  --ed-ok-fond: rgb(134 196 138 / 0.14);
   --ed-warn-fond: rgb(220 183 110 / 0.14);
   --ed-danger-fond: rgb(240 137 124 / 0.14);
   --ed-ombre: 0 14px 36px -12px rgb(0 0 0 / 0.65), 0 2px 8px -2px rgb(0 0 0 / 0.45);
@@ -68,7 +67,6 @@
   --ed-ok: var(--ok-text);
   --ed-warn: var(--warn-text);
   --ed-danger: var(--danger-text);
-  --ed-ok-fond: var(--ok-surface);
   --ed-warn-fond: var(--warn-surface);
   --ed-danger-fond: var(--danger-surface);
   --ed-ombre: 0 14px 36px -12px rgb(15 23 42 / 0.3), 0 2px 8px -2px rgb(15 23 42 / 0.14);
@@ -121,7 +119,6 @@ body
   :is(
     .border-white\/5,
     .border-white\/10,
-    .border-white\/20,
     .border-white\/\[0\.04\],
     .border-white\/\[0\.06\],
     .border-white\/\[0\.08\],
@@ -146,7 +143,7 @@ body .ed2.ed2 .group:hover :is(.group-hover\:text-white, .group-hover\:text-slat
   color: var(--ed-ink);
 }
 /* Couleurs décoratives : monochrome ; la couleur ne dit qu'un état. */
-body .ed2.ed2 :is(.text-orange-400, .text-purple-400, .text-sky-400, .text-violet-400, .text-pink-400) {
+body .ed2.ed2 :is(.text-orange-400, .text-purple-400, .text-sky-400, .text-pink-400) {
   color: var(--ed-ink-2);
 }
 body
@@ -163,7 +160,7 @@ body .ed2.ed2 :is(.text-yellow-400, .text-yellow-500, .text-amber-200\/90, .text
 body .ed2.ed2 :is(.text-red-200, .text-red-300, .text-red-400, .text-rose-300, .text-rose-400) {
   color: var(--ed-danger);
 }
-body .ed2.ed2 :is(.bg-blue-500\/5, .bg-blue-500\/10, .bg-blue-500\/15, .bg-blue-500\/20, .bg-blue-500\/25) {
+body .ed2.ed2 :is(.bg-blue-500\/5, .bg-blue-500\/10, .bg-blue-500\/20, .bg-blue-500\/25) {
   background-color: var(--ed-select);
 }
 body .ed2.ed2 :is(.bg-blue-600, .bg-blue-500, .bg-orange-500, .bg-orange-600) {
@@ -1023,13 +1020,6 @@ body .ed2.ed2--etroit .elpis-ed-modes button .ph {
 .ed2-menu--droite {
   right: 0;
   --menu-origine: right;
-}
-.ed2-menu--gauche {
-  left: 0;
-  --menu-origine: left;
-}
-.ed2-menu--haut {
-  bottom: calc(100% + 6px);
 }
 .ed2-menu--bas {
   top: calc(100% + 6px);

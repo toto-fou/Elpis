@@ -221,12 +221,6 @@ export function setupEditorSplit(e: EditorState, s: EditorServices, l: EditorLin
     return p.endsWith(".md") || p.endsWith(".mdx") || p.endsWith(".markdown");
   });
   const isCurrentFileSvg = computed(() => (activeTabPath.value || "").toLowerCase().endsWith(".svg"));
-  watch(activeTabPath, () => {
-    e.mdPreview.value = false;
-  });
-  watch(activeTabPath, () => {
-    e.svgPreview.value = false;
-  });
 
   // Image viewer: fit zoom or factor (Ctrl + wheel).
   const imageZoom = ref<"fit" | number>("fit");
@@ -285,7 +279,6 @@ export function setupEditorSplit(e: EditorState, s: EditorServices, l: EditorLin
     renderPaneSource,
     _scheduleRenderPane,
     toggleSplitRender,
-    toggleSvgPreview: toggleSplitRender,
     renderSvgSafe,
     isCurrentFileMd,
     isCurrentFileSvg,

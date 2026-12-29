@@ -15,7 +15,7 @@ import { wasDropHandled } from "../../utils/drop";
 import { draggedPaths } from "./tree";
 import { attachImporter } from "./importer";
 
-interface ImportProgress {
+export interface ImportProgress {
   active: boolean;
   phase: "prepare" | "upload";
   pct: number;
@@ -547,7 +547,6 @@ export function createSandboxImport(dep: ImportDeps) {
     onExplorerDragOver,
     onExplorerDragLeave,
     cancelSandboxUpload,
-    uploadFilesToSandbox,
     handleExplorerDrop,
     dragEnd,
   };

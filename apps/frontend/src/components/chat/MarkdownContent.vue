@@ -7,7 +7,6 @@ import { answerText } from "../../features/chat/interrupted";
 import { vHtmlBlock } from "../../features/chat/render/html-block";
 import { scheduleHighlighting } from "../../features/chat/render/highlighting";
 import {
-  COMPONENT_ATTRIBUTE,
   cancelEnrichment,
   sweepCharts,
   enrichBlock,
@@ -75,7 +74,6 @@ const html = computed(() =>
 );
 const root = useTemplateRef<HTMLElement>("root");
 const streamRoot = useTemplateRef<HTMLElement>("streamRoot");
-const owner = { [COMPONENT_ATTRIBUTE]: "" };
 // A `pre` without wrapping (special block) or a chart `!id` reference: the only HTML that needs a DOM walk.
 const TO_ENRICH = /<pre(?![^>]*data-cb-done)|![0-9a-fA-F]{12}\b/;
 
@@ -168,7 +166,6 @@ onUnmounted(() => {
   <div
     v-if="inBlocks"
     ref="streamRoot"
-    v-bind="owner"
     :aria-busy="props.msg.isStreaming ? 'true' : undefined"
     class="markdown-body bg-transparent"
     @click="emit('click-markdown', $event)"
@@ -181,7 +178,6 @@ onUnmounted(() => {
   <div
     v-else
     ref="root"
-    v-bind="owner"
     class="markdown-body bg-transparent"
     @click="emit('click-markdown', $event)"
     v-html="html"

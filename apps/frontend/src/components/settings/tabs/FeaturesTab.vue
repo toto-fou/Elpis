@@ -195,7 +195,7 @@ async function openStudio(): Promise<void> {
       </div>
     </div>
 
-    <div v-if="section?.id === 'modules'" data-feat-routines>
+    <div v-if="section?.id === 'modules'">
       <div class="text-xs font-semibold text-slate-500 px-0.5 mb-1.5">
         {{ t("settings:features.routines.title") }}
       </div>

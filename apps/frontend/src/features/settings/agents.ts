@@ -662,10 +662,10 @@ export function createAgents(
     agentFormError.value = "";
   }
 
-  async function deleteCustomAgent(row: AgentRow | number): Promise<void> {
-    const idx = typeof row === "object" ? row._idx : row;
+  async function deleteCustomAgent(row: AgentRow): Promise<void> {
+    const idx = row._idx;
     const a = (settings.value.custom_agents ?? [])[idx];
-    if (!a || (typeof row === "object" && row.template)) return;
+    if (!a || row.template) return;
     const ok = await openConfirm(
       t("settings:agents.delete_title"),
       a.name || "",
@@ -683,9 +683,6 @@ export function createAgents(
   return {
     agentForm,
     agentFormError,
-    agentTemplates,
-    agentReadOnlyPolicy,
-    agentThinkingPolicy,
     agentFormChoices,
     chooseReadOnly,
     chooseThinking,

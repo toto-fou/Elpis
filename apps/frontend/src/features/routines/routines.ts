@@ -40,6 +40,7 @@ import {
 } from "./run-log";
 import { t } from "../../platform/i18n";
 import type { TextKey } from "../../platform/i18n";
+import type { ApiResult } from "../../platform/http/result";
 import { log } from "../../platform/log";
 import { categoryLabel } from "../../utils/tool-categories";
 
@@ -105,7 +106,7 @@ export interface McpCategory {
 
 type ModelEntry = string | { id?: string; name?: string };
 
-/** Context provided by the legacy root (app.js). */
+/** Context provided by the root. */
 interface CtxRoutines {
   showToast(message: string, type?: string): void;
   openConfirm(heading: string, bodyText: string, danger?: boolean, label?: string): Promise<boolean>;
@@ -220,22 +221,16 @@ export function createRoutines(api: RoutinesApi, refs: RefsRoutines, ctx: CtxRou
   const webhookEventsInput = ref("");
   const stoppingRunIds = ref(new Set<number>());
 
-  let runsTimer: Timer | null = null;
-  let listTimer: Timer | null = null;
+  let runsTimer: Timer | undefined;
+  let listTimer: Timer | undefined;
 
   function stopPolling(): void {
     if (clockTimer) {
       clearInterval(clockTimer);
       clockTimer = null;
     }
-    if (runsTimer) {
-      clearTimeout(runsTimer);
-      runsTimer = null;
-    }
-    if (listTimer) {
-      clearTimeout(listTimer);
-      listTimer = null;
-    }
+    clearTimeout(runsTimer);
+    clearTimeout(listTimer);
   }
 
   function onForeground(): void {
@@ -452,10 +447,7 @@ export function createRoutines(api: RoutinesApi, refs: RefsRoutines, ctx: CtxRou
     schedule.value = defaultSchedule();
     routineRuns.value = [];
     expandedRunId.value = null;
-    if (runsTimer) {
-      clearTimeout(runsTimer);
-      runsTimer = null;
-    }
+    clearTimeout(runsTimer);
   }
 
   async function openRoutinesPage(): Promise<void> {
@@ -476,23 +468,20 @@ export function createRoutines(api: RoutinesApi, refs: RefsRoutines, ctx: CtxRou
     routinesLoading.value = true;
     routinesError.value = "";
     const listed = await api.list();
-    if (listed.ok) {
-      routines.value = listed.items;
-      slots.value = listed.slots;
-      routinesAllowed.value = listed.allowed;
-      publicWebhooks.value = listed.publicWebhooks;
-      builtinEngineLabel.value = listed.builtinEngine;
-      waitMaxMinutes.value = listed.waitMaxMinutes;
+    if (listed.type === "ok") {
+      routines.value = listed.value.items;
+      slots.value = listed.value.slots;
+      routinesAllowed.value = listed.value.allowed;
+      publicWebhooks.value = listed.value.public_webhooks;
+      builtinEngineLabel.value = listed.value.builtin_engine;
+      waitMaxMinutes.value = listed.value.wait_max_minutes;
     } else {
       routinesError.value = t(
-        listed.failure === "network" ? "routines:list.network_error" : "routines:list.load_failed",
+        listed.type === "network" ? "routines:list.network_error" : "routines:list.load_failed",
       );
     }
     routinesLoading.value = false;
-    if (listTimer) {
-      clearTimeout(listTimer);
-      listTimer = null;
-    }
+    clearTimeout(listTimer);
     const hasRunning = routines.value.some((r) => r.running_count > 0 || r.waiting_count > 0);
     if (hasRunning && currentView.value === "routines" && !document.hidden) {
       listTimer = setTimeout(() => void loadRoutines(), 4000);
@@ -613,36 +602,34 @@ export function createRoutines(api: RoutinesApi, refs: RefsRoutines, ctx: CtxRou
     return body;
   }
 
+  /** Toast of a failed call: network drop, else the server's detail when asked for, else the action's own text. */
+  function failed(r: ApiResult<unknown>, fallback: TextKey, withDetail = false): void {
+    const detail = withDetail && "error" in r ? r.error.detail : null;
+    const key: TextKey = r.type === "network" ? "common:errors.network" : fallback;
+    showToast(detail || t(key), "error");
+  }
+
   async function saveRoutine(opts: { paused?: boolean } = {}): Promise<void> {
     const payload = buildBody();
     if (opts.paused) payload.enabled = false;
-    if (!payload.name) {
-      routineEditTab.value = "task";
-      showToast(t("routines:toast.name_required"), "error");
-      return;
-    }
-    if (!payload.task_prompt.trim()) {
-      routineEditTab.value = "task";
-      showToast(t("routines:toast.task_required"), "error");
-      return;
-    }
+    const refuse = (tab: EditTab, message: TextKey): void => {
+      routineEditTab.value = tab;
+      showToast(t(message), "error");
+    };
+    if (!payload.name) return refuse("task", "routines:toast.name_required");
+    if (!payload.task_prompt.trim()) return refuse("task", "routines:toast.task_required");
     const cron = (payload.cron_expr || "").trim();
-    if (cron && cron.split(/\s+/).length !== 5) {
-      routineEditTab.value = "schedule";
-      showToast(t("routines:toast.schedule_invalid"), "error");
-      return;
-    }
+    if (cron && cron.split(/\s+/).length !== 5) return refuse("schedule", "routines:toast.schedule_invalid");
     routinesBusy.value = true;
     const editingId = routineEditMode.value === "edit" ? selectedRoutineId.value : null;
     const editing = editingId !== null && editingId !== 0;
     const r = await api.save(editing ? editingId : null, payload);
-    if (r.ok) {
+    if (r.type === "ok") {
       if (editing && webhookEnabled.value) await saveWebhookFilter({ silent: true });
       showToast(t(editing ? "routines:toast.saved" : "routines:toast.created"));
       resetEditor();
       await loadRoutines();
-    } else if (r.failure === "network") showToast(t("common:errors.network"), "error");
-    else showToast(r.detail || t("routines:toast.save_failed"), "error");
+    } else failed(r, "routines:toast.save_failed", true);
     routinesBusy.value = false;
   }
 
@@ -656,12 +643,11 @@ export function createRoutines(api: RoutinesApi, refs: RefsRoutines, ctx: CtxRou
     }
     routinesBusy.value = true;
     const res = await api.remove(id);
-    if (res.ok) {
+    if (res.type === "ok") {
       showToast(t("routines:toast.deleted"));
       resetEditor();
       await loadRoutines();
-    } else if (res.failure === "network") showToast(t("common:errors.network"), "error");
-    else showToast(t("routines:toast.delete_failed"), "error");
+    } else failed(res, "routines:toast.delete_failed");
     routinesBusy.value = false;
   }
 
@@ -673,9 +659,8 @@ export function createRoutines(api: RoutinesApi, refs: RefsRoutines, ctx: CtxRou
     const enable = !r.enabled;
     try {
       const res = await api.setEnabled(r.id, enable);
-      if (res.ok) r.enabled = enable;
-      else if (res.failure === "network") showToast(t("common:errors.network"), "error");
-      else showToast(t("routines:toast.action_failed"), "error");
+      if (res.type === "ok") r.enabled = enable;
+      else failed(res, "routines:toast.action_failed");
     } finally {
       togglingIds.delete(r.id);
     }
@@ -686,7 +671,7 @@ export function createRoutines(api: RoutinesApi, refs: RefsRoutines, ctx: CtxRou
     if (!id) return;
     routinesBusy.value = true;
     const res = await api.runNow(id);
-    if (res.ok) {
+    if (res.type === "ok") {
       const d = res.value;
       if ("skipped" in d && d.skipped)
         showToast(
@@ -700,8 +685,7 @@ export function createRoutines(api: RoutinesApi, refs: RefsRoutines, ctx: CtxRou
         if (selectedRoutineId.value !== null) void loadRuns(selectedRoutineId.value);
         void loadRoutines();
       }, 800);
-    } else if (res.failure === "network") showToast(t("common:errors.network"), "error");
-    else showToast(res.detail || t("routines:toast.run_failed"), "error");
+    } else failed(res, "routines:toast.run_failed", true);
     routinesBusy.value = false;
   }
 
@@ -719,13 +703,12 @@ export function createRoutines(api: RoutinesApi, refs: RefsRoutines, ctx: CtxRou
     if (!id || webhookBusy.value) return;
     webhookBusy.value = true;
     const res = await api.rotateWebhook(id);
-    if (res.ok) {
+    if (res.type === "ok") {
       webhookSecret.value = res.value.secret || null;
       webhookEnabled.value = true;
       applyToWebhook({ webhook_enabled: true, webhook_has_secret: true });
       showToast(t("routines:toast.webhook_on"));
-    } else if (res.failure === "network") showToast(t("common:errors.network"), "error");
-    else showToast(t("routines:toast.webhook_on_failed"), "error");
+    } else failed(res, "routines:toast.webhook_on_failed");
     webhookBusy.value = false;
   }
   async function disableWebhook(): Promise<void> {
@@ -733,13 +716,12 @@ export function createRoutines(api: RoutinesApi, refs: RefsRoutines, ctx: CtxRou
     if (!id || webhookBusy.value) return;
     webhookBusy.value = true;
     const res = await api.disableWebhook(id);
-    if (res.ok) {
+    if (res.type === "ok") {
       webhookEnabled.value = false;
       webhookSecret.value = null;
       applyToWebhook({ webhook_enabled: false });
       showToast(t("routines:toast.webhook_off"));
-    } else if (res.failure === "network") showToast(t("common:errors.network"), "error");
-    else showToast(t("routines:toast.webhook_off_failed"), "error");
+    } else failed(res, "routines:toast.webhook_off_failed");
     webhookBusy.value = false;
   }
   async function saveWebhookFilter(opts?: { silent?: boolean }): Promise<void> {
@@ -752,23 +734,24 @@ export function createRoutines(api: RoutinesApi, refs: RefsRoutines, ctx: CtxRou
       .map((s) => s.trim().toLowerCase())
       .filter((s) => s);
     const res = await api.setWebhookFilter(id, { ...webhookFilterForm.value });
-    if (res.ok) {
+    if (res.type === "ok") {
       applyToWebhook({ webhook_filter: { ...webhookFilterForm.value } });
       if (!silent) showToast(t("routines:toast.webhook_saved"));
-    } else if (res.failure === "network") showToast(t("common:errors.network"), "error");
-    else showToast(res.detail || t("routines:toast.webhook_save_failed"), "error");
+    } else failed(res, "routines:toast.webhook_save_failed", true);
     webhookBusy.value = false;
   }
-  async function copyWebhookText(text: string | null): Promise<void> {
+  async function copyText(text: string | null, done: TextKey): Promise<void> {
     if (!text) return;
     try {
       await navigator.clipboard.writeText(text);
-      showToast(t("routines:toast.copied"));
+      showToast(t(done));
     } catch (err) {
       log.debug("[routines] clipboard write refused", err);
       showToast(t("routines:toast.copy_failed"), "error");
     }
   }
+
+  const copyWebhookText = (text: string | null): Promise<void> => copyText(text, "routines:toast.copied");
 
   function runStopping(run: RoutineRun | null | undefined): boolean {
     return !!run && stoppingRunIds.value.has(run.id);
@@ -784,7 +767,7 @@ export function createRoutines(api: RoutinesApi, refs: RefsRoutines, ctx: CtxRou
     if (!rid || !run || !isActiveRun(run.status) || runStopping(run)) return;
     markStopping(run.id, true);
     const res = await api.stopRun(rid, run.id);
-    if (res.ok) {
+    if (res.type === "ok") {
       const d = res.value;
       if (d.stopping) showToast(t("routines:toast.stop_requested"));
       else if (d.status === "cancelled" && run.status === "waiting")
@@ -797,8 +780,7 @@ export function createRoutines(api: RoutinesApi, refs: RefsRoutines, ctx: CtxRou
       }, 800);
     } else {
       markStopping(run.id, false);
-      const key: TextKey = res.failure === "network" ? "common:errors.network" : "routines:toast.stop_failed";
-      showToast(t(key), "error");
+      failed(res, "routines:toast.stop_failed");
     }
   }
   function stopActiveRun(): void {
@@ -810,12 +792,12 @@ export function createRoutines(api: RoutinesApi, refs: RefsRoutines, ctx: CtxRou
     if (!routineId) return;
     routineRunsLoading.value = true;
     const listed = await api.runs(routineId, 50);
-    if (listed.ok) {
+    if (listed.type === "ok") {
       if (selectedRoutineId.value !== routineId) {
         routineRunsLoading.value = false;
         return;
       }
-      routineRuns.value = listed.items;
+      routineRuns.value = listed.value.items;
       if (stoppingRunIds.value.size) {
         const stillStopping = new Set<number>();
         for (const r of routineRuns.value)
@@ -824,10 +806,7 @@ export function createRoutines(api: RoutinesApi, refs: RefsRoutines, ctx: CtxRou
       }
     }
     routineRunsLoading.value = false;
-    if (runsTimer) {
-      clearTimeout(runsTimer);
-      runsTimer = null;
-    }
+    clearTimeout(runsTimer);
     const hasRunning = routineRuns.value.some((r) => isActiveRun(r.status));
     if (
       hasRunning &&
@@ -847,17 +826,8 @@ export function createRoutines(api: RoutinesApi, refs: RefsRoutines, ctx: CtxRou
   function toggleRunExpand(id: number): void {
     expandedRunId.value = expandedRunId.value === id ? null : id;
   }
-  async function copyRunDetail(run: RoutineRun): Promise<void> {
-    const text = restaurerMarqueursTour(runDetailTextOf(run));
-    if (!text) return;
-    try {
-      await navigator.clipboard.writeText(text);
-      showToast(t("routines:toast.response_copied"));
-    } catch (err) {
-      log.debug("[routines] clipboard write refused", err);
-      showToast(t("routines:toast.copy_failed"), "error");
-    }
-  }
+  const copyRunDetail = (run: RoutineRun): Promise<void> =>
+    copyText(restaurerMarqueursTour(runDetailTextOf(run)), "routines:toast.response_copied");
   async function openRunFile(path: string): Promise<void> {
     if (!path) return;
     if (!ctx.openFile) {

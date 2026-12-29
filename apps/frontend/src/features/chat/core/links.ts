@@ -44,10 +44,7 @@ export interface ChatLinks {
   vsEnsureTail(): void;
   stopThinkFlush(): void;
   stopPreContentFlush(): void;
-  flushPreContentBuf(force?: boolean): void;
-  flushThinkBuf(): void;
   stopStreamFlush(): void;
-  armStreamFlush(): void;
   receiveBody(text: string): void;
   receiveThinking(text: string): void;
   receiveNarration(text: string): void;
@@ -55,7 +52,6 @@ export interface ChatLinks {
   applyPreRender(cur: ChatMessageData, text: string): Dict;
   applyStreamRender(cur: ChatMessageData, text: string): Dict;
   freezeBody(cur: ChatMessageData, content: string): Dict;
-  flushShellPend(): void;
   armShell(): void;
   shellFoldPend(st: { shellOut?: string | null }, pend: { chunk: string }): string;
   seedLiveCtx(): void;

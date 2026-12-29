@@ -39,14 +39,12 @@ function neighborLevel(step: number): void {
                 v-if="c.path === null"
                 class="ml-1.5 text-xs font-normal text-amber-600"
                 :title="t('settings:git.inactive_title')"
-                data-sans-portee
                 >{{ t("settings:git.inactive") }}</span
               >
               <span
                 v-if="c.to_verify"
                 class="ml-1.5 text-xs font-normal text-amber-600"
                 :title="t('settings:git.to_verify_title')"
-                data-a-verifier
                 >{{ t("settings:git.to_verify") }}</span
               >
             </div>

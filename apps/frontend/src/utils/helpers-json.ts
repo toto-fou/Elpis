@@ -126,13 +126,3 @@ export function pullJsonStringField(buf: string, fieldName: string, state: Strin
   state.cursor = i;
   return { chunk: out, complete: false, found: true };
 }
-
-/** Historical factory `setupChatHelpersJson()`: the four helpers under their old names. */
-export function setupChatHelpersJson() {
-  return {
-    _makeToolStreamKey: makeToolStreamKey,
-    _reEsc: reEsc,
-    _extractJsonScalar: extractJsonScalar,
-    _pullJsonStringField: pullJsonStringField,
-  };
-}

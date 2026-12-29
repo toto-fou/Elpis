@@ -24,13 +24,11 @@ interface SandboxContainer {
   pending?: string;
   running?: boolean;
   exists?: boolean;
-  container_name?: string;
   error?: string;
   [key: string]: unknown;
 }
 interface SandboxImage {
   status?: string;
-  progress_msg?: string;
   elapsed_s?: number;
   error?: string;
   [key: string]: unknown;
@@ -50,11 +48,8 @@ export interface NetworkProfile {
   [key: string]: unknown;
 }
 interface SandboxState {
-  user_mode: string;
   effective_mode: string;
-  force_admin: boolean;
   daemon_ok: boolean;
-  daemon_info: string;
   image: string;
   limits: {
     cpu_quota_pct?: number;
@@ -108,11 +103,8 @@ const unavailable = (): SandboxStatus => ({
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
 const initialState = (): SandboxState => ({
-  user_mode: "folder",
   effective_mode: "folder",
-  force_admin: false,
   daemon_ok: true,
-  daemon_info: "",
   image: "",
   limits: {},
   idle_kill_hours: 24,
@@ -205,7 +197,7 @@ export function createSandbox(vue: VueApi, ctx: SettingsContext) {
     netMenuOpen.value = false;
     if (id !== sandboxState.value.network_profile_id) void onChangeProfile(id);
   }
-  /** Closes the menu and returns focus to the trigger (called by app.js's global Esc cascade). */
+  /** Closes the menu and returns focus to the trigger (called by the Escape cascade of app/root/keyboard.ts). */
   function closeNetMenu(): void {
     netMenuOpen.value = false;
     document.querySelector<HTMLElement>("[data-net-menu] > div > button")?.focus();
@@ -442,7 +434,7 @@ export function createSandbox(vue: VueApi, ctx: SettingsContext) {
     await loadSpaceAndSnapshots();
   }
 
-  async function changeSandboxMode(_mode?: string): Promise<void> {
+  async function changeSandboxMode(): Promise<void> {
     if (sandboxBusy.value) return;
     const mode = "docker";
     const steps: TransitionStep[] = [
@@ -464,7 +456,6 @@ export function createSandbox(vue: VueApi, ctx: SettingsContext) {
         if (r.type !== "ok") throw new Error("POST /api/sandbox/me: " + r.type);
         const choice = readChoice(r.value);
         applyBootstrap(choice);
-        sandboxState.value.user_mode = mode;
         sandboxState.value.effective_mode = "docker";
         if (choice?.bootstrap.image_status?.status === "loading") {
           advance(1);
@@ -537,7 +528,6 @@ export function createSandbox(vue: VueApi, ctx: SettingsContext) {
     onNetMenuKeydown,
     closeNetMenu,
     netProfileMode,
-    onChangeProfile,
     loadSandboxState,
     loadSandboxTab,
     loadSpaceAndSnapshots,

@@ -463,17 +463,5 @@ export function mount(target: Element | null, raw: RawOption): HTMLElement {
   return card;
 }
 
-/** The API published under `window.ElpisCharts`, read by the enrichment pass. */
-export const ElpisCharts = Object.freeze({
-  mount,
-  render,
-  sweep,
-  disposeAll,
-  rethemeAll,
-  morph,
-  png,
-  renderTable,
-  fmt,
-  isDark,
-  TOKENS,
-});
+/** What the enrichment pass reads. */
+export const ElpisCharts = Object.freeze({ mount, sweep, disposeAll, rethemeAll });

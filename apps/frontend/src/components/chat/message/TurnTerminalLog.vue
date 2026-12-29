@@ -153,7 +153,6 @@ function dot(s: ToolStep): string {
           <ToolCard
             v-if="detail === e.flat"
             :step="e.step"
-            :number="e.number"
             :compact-open="!!entry.msg._compactOpen"
             @close="toggleDetail(e.flat)"
             @compact="(o: boolean) => thread.setMsgUi(entry, { _compactOpen: o })"

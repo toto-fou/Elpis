@@ -44,7 +44,7 @@ watch(
     >
       <i class="ph ph-plus" aria-hidden="true"></i> {{ t("settings:secrets.new") }}
     </button>
-    <p class="text-xs text-slate-500" data-secrets-ailleurs>
+    <p class="text-xs text-slate-500">
       {{ t("settings:secrets.elsewhere") }}
     </p>
   </div>

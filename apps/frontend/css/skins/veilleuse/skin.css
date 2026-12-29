@@ -93,7 +93,6 @@ body.elpis-skin-veilleuse {
     --accent-ring:        #9a5800;
 
     --ok:             #1f6b45;
-    --ok-strong:      #165234;
     --ok-soft:        #2e8a5c;
     --ok-400:         #4fae80;
     --ok-text:        #1f6b45;
@@ -227,7 +226,6 @@ body.elpis-skin-veilleuse.elpis-app-dark {
     --accent-ring:        #f0a640;
 
     --ok:             #8fd3a8;
-    --ok-strong:      #b0e2c2;
     --ok-soft:        #8fd3a8;
     --ok-400:         #8fd3a8;
     --ok-text:        #8fd3a8;
@@ -472,10 +470,6 @@ body.elpis-skin-veilleuse .shell-live {
 }
 body.elpis-skin-veilleuse .shell-live-header { border-bottom: 0; background: #120e16; font-family: var(--vl-mono); }
 
-/* Thinking: quiet, never one more colour. */
-body.elpis-skin-veilleuse [data-think] [class*="text-violet"] { color: var(--text-500); }
-body.elpis-skin-veilleuse [data-think] [class*="border-violet"] { border-color: var(--border); }
-
 /* ── The lamp: a pool of light of a fixed size at the bottom of the thread; the compositor moves it without painting it again ── */
 body.elpis-skin-veilleuse {
     --vl-lamp-rx: 44rem;
@@ -597,12 +591,11 @@ body.elpis-skin-veilleuse.elpis-app-dark .bg-white\/60 { background-color: color
 body.elpis-skin-veilleuse.elpis-app-dark .bg-white\/70 { background-color: color-mix(in srgb, var(--surface) 70%, transparent); }
 body.elpis-skin-veilleuse.elpis-app-dark .bg-white\/80 { background-color: color-mix(in srgb, var(--surface) 80%, transparent); }
 body.elpis-skin-veilleuse.elpis-app-dark .bg-white\/90 { background-color: color-mix(in srgb, var(--surface) 90%, transparent); }
-body.elpis-skin-veilleuse.elpis-app-dark .bg-white\/95 { background-color: color-mix(in srgb, var(--surface) 95%, transparent); }
 body.elpis-skin-veilleuse.elpis-app-dark .bg-slate-50\/50 { background-color: color-mix(in srgb, var(--surface-2) 50%, transparent); }
 body.elpis-skin-veilleuse.elpis-app-dark .bg-slate-50\/60 { background-color: color-mix(in srgb, var(--surface-2) 60%, transparent); }
 body.elpis-skin-veilleuse.elpis-app-dark .bg-slate-50\/80 { background-color: color-mix(in srgb, var(--surface-2) 80%, transparent); }
 /* What floats (menus, windows) comes closer, so it is one step lighter. */
-body.elpis-skin-veilleuse :is(.shadow-lg, .shadow-xl, .shadow-2xl):is(.bg-white, .bg-white\/95, .bg-white\/90, .bg-white\/80) { background-color: var(--vl-raised); }
+body.elpis-skin-veilleuse :is(.shadow-lg, .shadow-xl, .shadow-2xl):is(.bg-white, .bg-white\/90, .bg-white\/80) { background-color: var(--vl-raised); }
 
 /* ── Shapes and elevation: depth comes from light ───────────────────────── */
 body.elpis-skin-veilleuse .rounded-lg { border-radius: 0.625rem; }
@@ -622,11 +615,8 @@ body.elpis-skin-veilleuse .shadow-2xl {
 }
 body.elpis-skin-veilleuse .shadow-2xl.ring-1 { --tw-ring-color: transparent; }
 body.elpis-skin-veilleuse .font-mono { font-family: var(--vl-mono); }
-body.elpis-skin-veilleuse :is(.text-violet-600, .text-violet-700, .text-purple-700) { color: var(--accent-text); }
-body.elpis-skin-veilleuse :is(.bg-violet-50, .bg-violet-100, .bg-violet-500\/15) { background-color: var(--accent-surface); }
-body.elpis-skin-veilleuse .hover\:bg-violet-100:hover { background-color: var(--accent-surface-2); }
-body.elpis-skin-veilleuse .bg-violet-600 { background-color: var(--accent); color: var(--accent-fg); }
-body.elpis-skin-veilleuse .hover\:bg-violet-700:hover { background-color: var(--accent-strong); }
+body.elpis-skin-veilleuse .text-violet-600 { color: var(--accent-text); }
+body.elpis-skin-veilleuse .bg-violet-50 { background-color: var(--accent-surface); }
 body.elpis-skin-veilleuse .adm-seg {
     gap: 0.125rem;
     padding: 0.125rem;

@@ -56,10 +56,9 @@ export interface SkillsApi {
   ): Promise<SkillWriteResult<{ name: string }>>;
   remove(leaf: string, scope: string, id: string): Promise<SkillWriteResult<unknown>>;
   promote(name: string): Promise<SkillWriteResult<unknown>>;
-  importZip(file: File, scope: Scope, overwrite: boolean): Promise<SkillWriteResult<ImportResult>>;
+  importZip(file: File, overwrite: boolean): Promise<SkillWriteResult<ImportResult>>;
   importFolder(
     entries: ReadonlyArray<{ file: File; relPath: string }>,
-    scope: Scope,
     overwrite: boolean,
   ): Promise<SkillWriteResult<ImportResult>>;
   replaceMd(slug: string, body: SkillWriteBody): Promise<SkillWriteResult<{ name: string }>>;
@@ -123,24 +122,24 @@ export function createSkillsApi(http: HttpClient): SkillsApi {
       );
       return toWrite(r);
     },
-    async importZip(file, scope, overwrite) {
+    async importZip(file, overwrite) {
       const fd = new FormData();
       fd.append("file", file);
       const r = await http.request(
-        `/api/skills/import?scope=${scope}${overwrite ? "&overwrite=1" : ""}`,
+        `/api/skills/import?scope=user${overwrite ? "&overwrite=1" : ""}`,
         { method: "POST", body: fd },
         { schema: schemaReponseImportSkills },
       );
       return toWrite(r);
     },
-    async importFolder(entries, scope, overwrite) {
+    async importFolder(entries, overwrite) {
       const fd = new FormData();
       for (const en of entries) {
         fd.append("files", en.file);
         fd.append("paths", en.relPath);
       }
       const r = await http.request(
-        `/api/skills/import-folder?scope=${scope}${overwrite ? "&overwrite=1" : ""}`,
+        `/api/skills/import-folder?scope=user${overwrite ? "&overwrite=1" : ""}`,
         { method: "POST", body: fd },
         { schema: schemaReponseImportSkills },
       );

@@ -13,7 +13,7 @@ const REVEAL_KEY = "Alt L";
 </script>
 
 <template>
-  <DropdownMenu v-model="open" :label="t('editor:files_menu.label')" side="right" width="236px">
+  <DropdownMenu v-model="open" :label="t('editor:files_menu.label')" width="236px">
     <template #trigger="{ toggle }">
       <button
         type="button"

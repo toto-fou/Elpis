@@ -40,9 +40,7 @@ routines…) and `src/entries/admin.ts` (console), preceded by
 - **Contracts at the boundaries.** All received JSON is `unknown` and validated by the
   Zod schemas of `@elpis/contracts` (`packages/contracts`, also tested against
   the real core's responses) before entering a model. Stream events
-  are a discriminated union; the reducer handles them all, internal or ignored
-  events are listed, and an unknown event is logged without
-  being applied.
+  are a discriminated union; an unknown event is logged without being applied.
 - **Injected domains.** Each feature exposes a typed domain, provided
   through `provide` under a key (`features/chat/page/domains.ts`,
   `features/editor/domain.ts`, `features/admin/domain.ts`…) and read by its

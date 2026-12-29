@@ -125,7 +125,6 @@ export interface SettingsContext {
   openPrompt(title: string, value: string, hint?: string): Promise<string | null | undefined>;
   nextTick?: () => Promise<void>;
   loadAvailableModels?(): Promise<unknown>;
-  loadMcpUserCategories?(): unknown;
   openAgentsPage?(): unknown;
   openSkillsTab?(): unknown;
   loadSandboxFiles?(): unknown;

@@ -4,6 +4,7 @@
 import { computed } from "vue";
 
 import ActionsMenu from "./ActionsMenu.vue";
+import MenuRow from "./MenuRow.vue";
 import { useEditorDomain } from "../../features/editor/domain";
 import { formatDateTime } from "../../platform/format";
 import { t } from "../../platform/i18n";
@@ -13,6 +14,17 @@ import TransitionMenu from "../common/TransitionMenu.vue";
 const ed = useEditorDomain();
 const skinned = computed(() => ed.editorUi === "skin");
 const KEYS = { terminal: "Ctrl+`", save: "Ctrl+S", saveAll: "Ctrl+Alt+S", shortcuts: "Ctrl+/" } as const;
+const diffOn = (base: string): boolean => ed.isDiffView && ed.diffBase === base;
+const splitOn = (mode: string): boolean => ed.splitView && ed.splitMode === mode;
+/** Colours shown while a snapshot is taken or restored. */
+const snapshotTone = computed(() => {
+  if (ed.snapshotBusy === "idle") return "";
+  return ed.snapshotBusy === "restore" ? "text-amber-400 bg-amber-500/10" : "text-blue-400 bg-blue-500/10";
+});
+function closeThen(action: () => unknown): void {
+  ed.showEditorMore = false;
+  void action();
+}
 </script>
 
 <template>
@@ -24,15 +36,7 @@ const KEYS = { terminal: "Ctrl+`", save: "Ctrl+S", saveAll: "Ctrl+Alt+S", shortc
         :aria-expanded="ed.showEditorMore ? 'true' : 'false'"
         :title="t('editor:actions_menu.label')"
         class="text-slate-400 hover:text-white w-7 h-7 flex items-center justify-center rounded hover:bg-white/5"
-        :class="
-          ed.showEditorMore
-            ? 'text-blue-400 bg-blue-500/10'
-            : ed.snapshotBusy !== 'idle'
-              ? ed.snapshotBusy === 'restore'
-                ? 'text-amber-400 bg-amber-500/10'
-                : 'text-blue-400 bg-blue-500/10'
-              : ''
-        "
+        :class="ed.showEditorMore ? 'text-blue-400 bg-blue-500/10' : snapshotTone"
         @click.stop="ed.showEditorMore = !ed.showEditorMore"
       >
         <i
@@ -48,244 +52,122 @@ const KEYS = { terminal: "Ctrl+`", save: "Ctrl+S", saveAll: "Ctrl+Alt+S", shortc
           :aria-label="t('editor:more_menu.label')"
           class="menu-ancre-droite absolute right-0 top-full mt-1 w-60 bg-[#1e1e1e] border border-white/10 rounded-lg shadow-xl z-50 py-1"
         >
-          <button
+          <MenuRow
             v-if="ed.editorMode === 'code' && (ed.isCurrentFileMd || ed.isCurrentFileSvg)"
-            role="menuitem"
-            class="w-full text-left px-3 py-1.5 text-xs flex items-center gap-2"
-            :class="
-              ed.splitView && ed.splitMode === 'render'
-                ? 'text-blue-400 bg-blue-500/10'
-                : 'text-slate-300 hover:bg-white/5'
-            "
-            @click="
-              ed.showEditorMore = false;
-              ed.toggleSplitRender();
-            "
-          >
-            <i class="ph ph-eye text-sm shrink-0"></i>
-            <span class="flex-1">{{
+            icon="ph-eye"
+            :label="
               ed.isCurrentFileMd
-                ? t("editor:actions_menu.preview_markdown")
-                : t("editor:actions_menu.preview_svg")
-            }}</span>
-            <i v-if="ed.splitView && ed.splitMode === 'render'" class="ph ph-check text-[10px]"></i>
-          </button>
-          <button
+                ? t('editor:actions_menu.preview_markdown')
+                : t('editor:actions_menu.preview_svg')
+            "
+            :active="splitOn('render')"
+            @click="closeThen(ed.toggleSplitRender)"
+          />
+          <MenuRow
             v-if="ed.editorMode === 'code' && ed.activeTabPath && ed.canRunActive()"
-            role="menuitem"
-            class="w-full text-left px-3 py-1.5 text-xs flex items-center gap-2 text-slate-300 hover:bg-white/5"
+            icon="ph-play text-emerald-400"
+            :label="t('editor:code_menu.run_file')"
             @click="ed.runActiveFile()"
-          >
-            <i class="ph ph-play text-sm shrink-0 text-emerald-400"></i>
-            <span class="flex-1">{{ t("editor:code_menu.run_file") }}</span>
-          </button>
-          <button
+          />
+          <MenuRow
             v-if="ed.editorMode === 'code'"
-            role="menuitem"
-            class="w-full text-left px-3 py-1.5 text-xs flex items-center gap-2"
-            :class="ed.showTerminal ? 'text-blue-400 bg-blue-500/10' : 'text-slate-300 hover:bg-white/5'"
-            @click="
-              ed.showEditorMore = false;
-              ed.toggleTerminal();
-            "
-          >
-            <i class="ph ph-terminal-window text-sm shrink-0"></i>
-            <span class="flex-1">{{ t("editor:shortcuts.view.terminal") }}</span>
-            <i v-if="ed.showTerminal" class="ph ph-check text-[10px]"></i>
-            <kbd v-else class="text-[9px] bg-white/[0.07] px-1.5 py-0.5 rounded font-mono text-slate-500">{{
-              KEYS.terminal
-            }}</kbd>
-          </button>
-          <button
+            icon="ph-terminal-window"
+            :label="t('editor:shortcuts.view.terminal')"
+            :active="ed.showTerminal"
+            :keys="KEYS.terminal"
+            @click="closeThen(ed.toggleTerminal)"
+          />
+          <MenuRow
             v-if="ed.editorMode === 'code' && !ed.activeIsViewer"
-            role="menuitem"
-            :aria-pressed="ed.isDiffView && ed.diffBase === 'saved'"
-            class="w-full text-left px-3 py-1.5 text-xs flex items-center gap-2"
-            :class="
-              ed.isDiffView && ed.diffBase === 'saved'
-                ? 'text-blue-400 bg-blue-500/10'
-                : 'text-slate-300 hover:bg-white/5'
-            "
-            @click="
-              ed.showEditorMore = false;
-              ed.toggleDiffMode('saved');
-            "
-          >
-            <i class="ph ph-arrows-left-right text-sm shrink-0"></i>
-            <span class="flex-1">{{ t("editor:more_menu.diff_saved") }}</span>
-            <i v-if="ed.isDiffView && ed.diffBase === 'saved'" class="ph ph-check text-[10px]"></i>
-          </button>
-          <button
+            icon="ph-arrows-left-right"
+            :label="t('editor:more_menu.diff_saved')"
+            :active="diffOn('saved')"
+            :aria-pressed="diffOn('saved')"
+            @click="closeThen(() => ed.toggleDiffMode('saved'))"
+          />
+          <MenuRow
             v-if="ed.editorMode === 'code' && !ed.activeIsViewer && ed.activeInRepo"
-            role="menuitem"
-            :aria-pressed="ed.isDiffView && ed.diffBase === 'head'"
-            class="w-full text-left px-3 py-1.5 text-xs flex items-center gap-2"
-            :class="
-              ed.isDiffView && ed.diffBase === 'head'
-                ? 'text-blue-400 bg-blue-500/10'
-                : 'text-slate-300 hover:bg-white/5'
-            "
-            @click="
-              ed.showEditorMore = false;
-              ed.toggleDiffMode('head');
-            "
-          >
-            <i class="ph ph-git-diff text-sm shrink-0"></i>
-            <span class="flex-1">{{ t("editor:more_menu.diff_head") }}</span>
-            <i v-if="ed.isDiffView && ed.diffBase === 'head'" class="ph ph-check text-[10px]"></i>
-          </button>
-          <button
+            icon="ph-git-diff"
+            :label="t('editor:more_menu.diff_head')"
+            :active="diffOn('head')"
+            :aria-pressed="diffOn('head')"
+            @click="closeThen(() => ed.toggleDiffMode('head'))"
+          />
+          <MenuRow
             v-if="ed.editorMode === 'code' && !ed.activeIsViewer && ed.activeTabPath"
-            role="menuitem"
-            :aria-pressed="ed.isDiffView && ed.diffBase === 'history'"
-            class="w-full text-left px-3 py-1.5 text-xs flex items-center gap-2"
-            :class="
-              ed.isDiffView && ed.diffBase === 'history'
-                ? 'text-blue-400 bg-blue-500/10'
-                : 'text-slate-300 hover:bg-white/5'
-            "
+            icon="ph-flag"
+            :label="t('editor:more_menu.diff_original')"
+            :active="diffOn('history')"
+            :aria-pressed="diffOn('history')"
             @click="ed.toggleOriginalDiff()"
-          >
-            <i class="ph ph-flag text-sm shrink-0"></i>
-            <span class="flex-1">{{ t("editor:more_menu.diff_original") }}</span>
-            <i v-if="ed.isDiffView && ed.diffBase === 'history'" class="ph ph-check text-[10px]"></i>
-          </button>
-          <button
-            role="menuitem"
-            class="w-full text-left px-3 py-1.5 text-xs flex items-center gap-2 text-slate-300 hover:bg-white/5"
+          />
+          <MenuRow
+            icon="ph-clock-counter-clockwise"
+            :label="t('editor:actions_menu.session_history')"
             @click="ed.openHistoryPanel()"
-          >
-            <i class="ph ph-clock-counter-clockwise text-sm shrink-0"></i>
-            <span class="flex-1">{{ t("editor:actions_menu.session_history") }}</span>
-          </button>
-          <button
+          />
+          <MenuRow
             v-if="ed.editorMode === 'code' && !ed.activeIsViewer"
-            role="menuitem"
+            class="disabled:opacity-40"
+            icon="ph-floppy-disk"
+            :label="t('editor:more_menu.save')"
+            :keys="KEYS.save"
             :disabled="ed.isTypingEffect"
-            class="w-full text-left px-3 py-1.5 text-xs flex items-center gap-2 text-slate-300 hover:bg-white/5 disabled:opacity-40"
-            @click="
-              ed.showEditorMore = false;
-              ed.saveEditorContent();
-            "
-          >
-            <i class="ph ph-floppy-disk text-sm shrink-0"></i>
-            <span class="flex-1">{{ t("editor:more_menu.save") }}</span>
-            <kbd class="text-[9px] bg-white/[0.07] px-1.5 py-0.5 rounded font-mono text-slate-500">{{
-              KEYS.save
-            }}</kbd>
-          </button>
-          <button
+            @click="closeThen(ed.saveEditorContent)"
+          />
+          <MenuRow
             v-if="ed.editorMode === 'code'"
-            role="menuitem"
+            class="disabled:opacity-40"
+            icon="ph-floppy-disk-back"
+            :label="t('editor:shortcuts.editing.save_all')"
+            :keys="KEYS.saveAll"
             :disabled="!ed.dirtyTabs.size"
-            class="w-full text-left px-3 py-1.5 text-xs flex items-center gap-2 text-slate-300 hover:bg-white/5 disabled:opacity-40"
             @click="ed.saveAllTabs()"
-          >
-            <i class="ph ph-floppy-disk-back text-sm shrink-0"></i>
-            <span class="flex-1">{{ t("editor:shortcuts.editing.save_all") }}</span>
-            <kbd class="text-[9px] bg-white/[0.07] px-1.5 py-0.5 rounded font-mono text-slate-500">{{
-              KEYS.saveAll
-            }}</kbd>
-          </button>
-          <button
-            role="menuitem"
-            class="w-full text-left px-3 py-1.5 text-xs flex items-center gap-2 text-slate-300 hover:bg-white/5"
-            @click="
-              ed.showEditorMore = false;
-              ed.openShortcutsModal();
-            "
-          >
-            <i class="ph ph-keyboard text-sm shrink-0"></i>
-            <span class="flex-1">{{ t("editor:shortcuts.title") }}</span>
-            <kbd class="text-[9px] bg-white/[0.07] px-1.5 py-0.5 rounded font-mono text-slate-500">{{
-              KEYS.shortcuts
-            }}</kbd>
-          </button>
-          <button
+          />
+          <MenuRow
+            icon="ph-keyboard"
+            :label="t('editor:shortcuts.title')"
+            :keys="KEYS.shortcuts"
+            @click="closeThen(ed.openShortcutsModal)"
+          />
+          <MenuRow
             v-if="ed.editorMode === 'code'"
-            role="menuitem"
-            class="w-full text-left px-3 py-1.5 text-xs flex items-center gap-2"
-            :class="
-              ed.snapshotBusy !== 'idle'
-                ? ed.snapshotBusy === 'restore'
-                  ? 'text-amber-400 bg-amber-500/10'
-                  : 'text-blue-400 bg-blue-500/10'
-                : 'text-slate-300 hover:bg-white/5'
+            :icon="ed.snapshotBusy !== 'idle' ? 'ph-spinner-gap animate-spin' : 'ph-camera'"
+            :label="
+              ed.snapshotBusy === 'create'
+                ? t('editor:snapshots.creating', { value: ed.snapshotProgress.pct || 0 })
+                : ed.snapshotBusy === 'restore'
+                  ? t('editor:snapshots.restoring', { value: ed.snapshotProgress.pct || 0 })
+                  : t('editor:snapshots.title')
             "
-            @click="
-              ed.showEditorMore = false;
-              ed.toggleSnapshotPanel();
-            "
-          >
-            <i
-              class="ph text-sm shrink-0"
-              :class="ed.snapshotBusy !== 'idle' ? 'ph-spinner-gap animate-spin' : 'ph-camera'"
-            ></i>
-            <span class="flex-1">{{
-              ed.snapshotBusy === "create"
-                ? t("editor:snapshots.creating", { value: ed.snapshotProgress.pct || 0 })
-                : ed.snapshotBusy === "restore"
-                  ? t("editor:snapshots.restoring", { value: ed.snapshotProgress.pct || 0 })
-                  : t("editor:snapshots.title")
-            }}</span>
-          </button>
-          <button
+            :tone="snapshotTone"
+            @click="closeThen(ed.toggleSnapshotPanel)"
+          />
+          <MenuRow
             v-if="ed.editorMode === 'code' && ed.activeTabPath && !ed.activeIsViewer"
-            role="menuitem"
-            class="w-full text-left px-3 py-1.5 text-xs flex items-center gap-2"
-            :class="
-              ed.splitView && ed.splitMode === 'code'
-                ? 'text-blue-400 bg-blue-500/10'
-                : 'text-slate-300 hover:bg-white/5'
-            "
-            @click="
-              ed.showEditorMore = false;
-              ed.toggleSplit();
-            "
-          >
-            <i class="ph ph-columns text-sm shrink-0"></i>
-            <span class="flex-1">{{
-              ed.splitView && ed.splitMode === "code"
-                ? t("editor:more_menu.close_split")
-                : t("editor:actions_menu.split")
-            }}</span>
-            <i v-if="ed.splitView && ed.splitMode === 'code'" class="ph ph-check text-[10px]"></i>
-          </button>
-          <button
+            icon="ph-columns"
+            :label="splitOn('code') ? t('editor:more_menu.close_split') : t('editor:actions_menu.split')"
+            :active="splitOn('code')"
+            @click="closeThen(ed.toggleSplit)"
+          />
+          <MenuRow
             v-if="ed.editorMode === 'code' && ed.settings.enable_preview && !ed.activeIsViewer"
-            role="menuitem"
-            class="w-full text-left px-3 py-1.5 text-xs flex items-center gap-2"
-            :class="
-              ed.splitView && ed.splitMode === 'preview'
-                ? 'text-blue-400 bg-blue-500/10'
-                : 'text-slate-300 hover:bg-white/5'
+            icon="ph-browsers"
+            :label="
+              splitOn('preview')
+                ? t('editor:more_menu.close_preview_beside')
+                : t('editor:more_menu.preview_beside')
             "
-            @click="
-              ed.showEditorMore = false;
-              ed.toggleSplitPreview();
-            "
-          >
-            <i class="ph ph-browsers text-sm shrink-0"></i>
-            <span class="flex-1">{{
-              ed.splitView && ed.splitMode === "preview"
-                ? t("editor:more_menu.close_preview_beside")
-                : t("editor:more_menu.preview_beside")
-            }}</span>
-            <i v-if="ed.splitView && ed.splitMode === 'preview'" class="ph ph-check text-[10px]"></i>
-          </button>
-          <button
+            :active="splitOn('preview')"
+            @click="closeThen(ed.toggleSplitPreview)"
+          />
+          <MenuRow
             v-if="ed.editorStylesheet"
-            role="menuitem"
-            class="w-full text-left px-3 py-1.5 text-xs flex items-center gap-2 text-slate-300 hover:bg-white/5"
+            icon="ph-palette"
+            :label="t('editor:more_menu.skin_editor')"
             :title="t('editor:more_menu.skin_editor_title')"
-            @click="
-              ed.showEditorMore = false;
-              ed.persistEditorUi('skin');
-            "
-          >
-            <i class="ph ph-palette text-sm shrink-0"></i>
-            <span class="flex-1">{{ t("editor:more_menu.skin_editor") }}</span>
-          </button>
+            @click="closeThen(() => ed.persistEditorUi('skin'))"
+          />
         </div>
       </TransitionMenu>
     </template>

@@ -38,7 +38,7 @@ const rg = useSettingsDomain();
       <span class="mt-2 text-[13px] font-semibold text-slate-800" :title="t('agents:tools.mcp_hint')">{{
         t("agents:tools.mcp_servers")
       }}</span>
-      <div class="grid gap-2 grid-cols-[repeat(auto-fit,minmax(180px,1fr))]" data-agent-serveurs>
+      <div class="grid gap-2 grid-cols-[repeat(auto-fit,minmax(180px,1fr))]">
         <ToolRow
           v-for="srv in rg.agentMcpChoices"
           :key="srv.id"

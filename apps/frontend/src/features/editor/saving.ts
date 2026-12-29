@@ -171,10 +171,7 @@ export function setupEditorSave(
     guardPath = path;
     let outcome: Promise<SaveOutcome>;
     try {
-      const o: SaveServiceOptions = opts?.source
-        ? { silent: silent, force, source: opts.source }
-        : { silent: silent, force };
-      outcome = s.saveService.save(path, o);
+      outcome = s.saveService.save(path, { silent, force });
     } finally {
       guardPath = null;
     }
@@ -217,8 +214,7 @@ export function setupEditorSave(
       path: path,
       content: format?.bom ? "\uFEFF" + content : content,
     };
-    if (o.source) body["source"] = o.source;
-    else if (e.restorePending.has(path)) body["source"] = "restore";
+    if (e.restorePending.has(path)) body["source"] = "restore";
     if (!force) {
       if (disk.fileShas[path]) body["expected_sha256"] = disk.fileShas[path];
       else if (typeof base === "number") body["expected_mtime"] = base;

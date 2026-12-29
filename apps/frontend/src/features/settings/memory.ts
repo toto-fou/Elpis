@@ -275,7 +275,6 @@ export function createMemory(ctx: MemoryContext | null | undefined, target: Memo
     editMemoryEntry,
     removeMemoryEntry,
     memoryDraftChars,
-    memoryLimit,
     memoryOver,
     memoryOrigin,
     openMemoryOrigin,

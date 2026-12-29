@@ -41,27 +41,6 @@
     image-rendering: pixelated;
 }
 
-.accueil-soustitre {
-    position: absolute;
-    left: 50%;
-    bottom: 12%;
-    transform: translateX(-50%);
-    margin: 0;
-    /* Georgia: the serif of the Elpis skin, no font downloaded */
-    font-family: Georgia, "Times New Roman", serif;
-    font-size: clamp(0.9rem, 1.6vw, 1.2rem);
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    color: var(--cl-muted, #615c52);
-    white-space: nowrap;
-    animation: accueil-apparait 900ms 1.6s both ease-out;
-}
-
-@keyframes accueil-apparait {
-    from { opacity: 0; transform: translate(-50%, 6px); }
-    to   { opacity: 1; transform: translate(-50%, 0); }
-}
-
 /* The drawing could not be read: said in words, an empty square would look like an endless load. */
 .accueil-erreur::after {
     content: attr(data-erreur);
@@ -70,10 +49,6 @@
     text-align: center;
     font: 13px/1.5 ui-monospace, Menlo, monospace;
     color: var(--danger-text, #b0402a);
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .accueil-soustitre { animation: none; }
 }
 
 /* The perch: the mascot that comes to sleep on the composer. The container carries the position, so the "z" follow her walk. */

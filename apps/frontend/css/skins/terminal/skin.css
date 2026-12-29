@@ -89,7 +89,6 @@ body.elpis-skin-terminal {
     --accent-ring:        var(--tm-cyan);
 
     --ok:             #1d6b45;
-    --ok-strong:      #155235;
     --ok-soft:        #2a8a5b;
     --ok-400:         #4bb07e;
     --ok-text:        #1d6b45;
@@ -221,7 +220,6 @@ body.elpis-skin-terminal.elpis-app-dark {
     --accent-ring:        var(--tm-cyan);
 
     --ok:             #7fd69b;
-    --ok-strong:      #a7e5bb;
     --ok-soft:        #7fd69b;
     --ok-400:         #7fd69b;
     --ok-text:        #7fd69b;
@@ -538,8 +536,6 @@ body.elpis-skin-terminal .hljs-deletion { color: var(--code-fg); background-colo
 
 body.elpis-skin-terminal .shell-live { border: 1px solid var(--tm-line); border-radius: 0.125rem; background: var(--term-surface); box-shadow: none; }
 body.elpis-skin-terminal .shell-live-header { border-bottom: 1px solid #23324a; background: var(--term-strip-bg); font-family: var(--tm-mono); }
-body.elpis-skin-terminal [data-think] [class*="text-violet"] { color: var(--text-500); }
-body.elpis-skin-terminal [data-think] [class*="border-violet"] { border-color: var(--border); }
 body.elpis-skin-terminal [data-pipeline] .border-l-2 { border-left-style: dashed; border-color: var(--border); }
 
 /* ── Composer: a command line stuck to the bottom of the pane, over its whole width ── */
@@ -645,13 +641,12 @@ body.elpis-skin-terminal.elpis-app-dark .bg-white\/60 { background-color: color-
 body.elpis-skin-terminal.elpis-app-dark .bg-white\/70 { background-color: color-mix(in srgb, var(--surface) 70%, transparent); }
 body.elpis-skin-terminal.elpis-app-dark .bg-white\/80 { background-color: color-mix(in srgb, var(--surface) 80%, transparent); }
 body.elpis-skin-terminal.elpis-app-dark .bg-white\/90 { background-color: color-mix(in srgb, var(--surface) 90%, transparent); }
-body.elpis-skin-terminal.elpis-app-dark .bg-white\/95 { background-color: color-mix(in srgb, var(--surface) 95%, transparent); }
 body.elpis-skin-terminal.elpis-app-dark .bg-slate-50\/50 { background-color: color-mix(in srgb, var(--surface-2) 50%, transparent); }
 body.elpis-skin-terminal.elpis-app-dark .bg-slate-50\/60 { background-color: color-mix(in srgb, var(--surface-2) 60%, transparent); }
 body.elpis-skin-terminal.elpis-app-dark .bg-slate-50\/80 { background-color: color-mix(in srgb, var(--surface-2) 80%, transparent); }
 
 /* ── Shapes and elevation: square corners, no shadow, a thin line instead ── */
-body.elpis-skin-terminal :is(.rounded, .rounded-md, .rounded-lg, .rounded-xl, .rounded-2xl, .rounded-3xl) { border-radius: 0.125rem; }
+body.elpis-skin-terminal :is(.rounded, .rounded-md, .rounded-lg, .rounded-xl, .rounded-2xl) { border-radius: 0.125rem; }
 body.elpis-skin-terminal :is(.shadow, .shadow-sm, .shadow-md, .shadow-lg, .shadow-xl, .shadow-2xl) {
     --tw-shadow: 0 0 #0000;
     --tw-shadow-colored: 0 0 #0000;
@@ -660,18 +655,15 @@ body.elpis-skin-terminal :is(.shadow, .shadow-sm, .shadow-md, .shadow-lg, .shado
 body.elpis-skin-terminal :is(.shadow-lg, .shadow-xl, .shadow-2xl):not(.elpis-compose-card, aside, main, .elpis-slide-panel) { outline: 1px solid var(--tm-line); outline-offset: -1px; }
 body.elpis-skin-terminal .shadow-2xl.ring-1 { --tw-ring-color: transparent; }
 body.elpis-skin-terminal .font-mono { font-family: var(--tm-mono); }
-body.elpis-skin-terminal :is(.text-violet-600, .text-violet-700, .text-purple-700) { color: var(--accent-text); }
-body.elpis-skin-terminal :is(.bg-violet-50, .bg-violet-100, .bg-violet-500\/15) { background-color: var(--accent-surface); }
-body.elpis-skin-terminal .hover\:bg-violet-100:hover { background-color: var(--accent-surface-2); }
-body.elpis-skin-terminal .bg-violet-600 { background-color: var(--accent); color: var(--accent-fg); }
-body.elpis-skin-terminal .hover\:bg-violet-700:hover { background-color: var(--accent-strong); }
+body.elpis-skin-terminal .text-violet-600 { color: var(--accent-text); }
+body.elpis-skin-terminal .bg-violet-50 { background-color: var(--accent-surface); }
 body.elpis-skin-terminal .adm-seg { gap: 0; padding: 0; border: 1px solid var(--tm-line); border-radius: 0.125rem; background: transparent; }
 body.elpis-skin-terminal .adm-seg__btn { border: 0; border-radius: 0; }
 body.elpis-skin-terminal .adm-seg__btn + .adm-seg__btn { border-left: 1px solid var(--tm-line); }
 body.elpis-skin-terminal .adm-seg__btn:hover:not(.is-active) { background: var(--surface-3); }
 body.elpis-skin-terminal .adm-seg__btn.is-active { background: var(--tm-cyan); color: var(--tm-on-cyan); box-shadow: none; }
 body.elpis-skin-terminal .uppercase { letter-spacing: 0; text-transform: none; }
-body.elpis-skin-terminal :is(.tracking-wide, .tracking-wider, .tracking-widest) { letter-spacing: 0; }
+body.elpis-skin-terminal .tracking-wide { letter-spacing: 0; }
 body.elpis-skin-terminal :is(.bg-slate-900\/80, .bg-slate-900\/60, .bg-slate-900\/50, .bg-slate-900\/40) { background-color: var(--tm-veil-modal); }
 body.elpis-skin-terminal input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
 body.elpis-skin-terminal textarea,

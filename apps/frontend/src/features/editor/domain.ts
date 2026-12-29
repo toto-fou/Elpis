@@ -8,16 +8,7 @@ import { log } from "../../platform/log";
 import type { EditorSurface } from "./editor";
 import type { EditorUi } from "./interface";
 import type { EditorSettings } from "./instances";
-
-interface ImportProgress {
-  active: boolean;
-  phase: string;
-  pct: number;
-  files_done: number;
-  total_files: number;
-  current_file: string;
-  skipped: number;
-}
+import type { ImportProgress } from "./sandbox-import";
 
 /** Root keys (settings, chat) read by the editor templates. */
 interface EditorRoot {

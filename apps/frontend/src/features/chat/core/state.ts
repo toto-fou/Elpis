@@ -50,7 +50,6 @@ export interface Occupancy {
 
 interface DirectLine {
   model: string;
-  sec: number;
   secLabel: string;
   tokPerSec: number | null;
   ctxLabel: string;

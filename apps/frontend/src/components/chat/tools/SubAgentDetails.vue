@@ -21,7 +21,7 @@ const resumed = computed(() =>
 </script>
 
 <template>
-  <dl class="task-bilan" data-task-bilan>
+  <dl class="task-bilan">
     <template v-if="props.summary.files_changed.length">
       <dt>{{ t("chat:tools.task_summary.files_changed", { n: props.summary.files_changed.length }) }}</dt>
       <dd>

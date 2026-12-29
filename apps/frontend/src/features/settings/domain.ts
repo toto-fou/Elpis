@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/settings/domain.ts — settings domain injected into its SFC components: surfaces of the carried families plus the keys of the historical root (app.js) that their templates read. */
+/** apps/frontend/src/features/settings/domain.ts — settings domain injected into its SFC components: surfaces of the carried families plus the root keys that their templates read. */
 import { inject, onMounted, provide } from "vue";
 import type { InjectionKey, ShallowUnwrapRef } from "vue";
 
@@ -50,7 +50,7 @@ interface ServerFeatures {
   [key: string]: unknown;
 }
 
-/** Root keys (app.js, chat, images, mascot) read by the settings templates. */
+/** Root keys (chat, images, mascot) read by the settings templates. */
 interface RootSettings {
   settings: AppSettings;
   skillEditMode: string;

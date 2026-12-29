@@ -38,10 +38,9 @@ const props = withDefaults(
     file: Blob | null;
     heading: string;
     shape?: "round" | "square";
-    side?: number;
     fileName?: string;
   }>(),
-  { shape: "round", side: OUTPUT_SIDE, fileName: "image" },
+  { shape: "round", fileName: "image" },
 );
 const emit = defineEmits<{
   confirm: [file: File];
@@ -204,7 +203,7 @@ async function confirm(): Promise<void> {
   busy.value = true;
   message.value = "";
   try {
-    emit("confirm", await exportCrop(image.value, state.value, props.side, props.fileName));
+    emit("confirm", await exportCrop(image.value, state.value, OUTPUT_SIDE, props.fileName));
   } catch (e) {
     message.value = e instanceof CropError ? e.message : t("common:crop.errors.prepare_failed");
   } finally {

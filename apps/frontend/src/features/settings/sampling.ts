@@ -485,23 +485,10 @@ export function setupSampling(vue: SamplingVueApi, refs: SamplingRefs, ctx: Samp
     if (d?.model_id !== selectedModel.value || d.supports_reasoning_effort === false) return [];
     return knownEfforts.get(`${engineOf()}|${selectedModel.value}`) ?? [];
   });
-  const showReasoningEffortMenu = ref(false);
-  const toggleReasoningEffortMenu = (): void => {
-    showReasoningEffortMenu.value = !showReasoningEffortMenu.value;
-  };
   /** `null` = Auto: the key stays absent from the payload. */
   function pickReasoningEffort(v: string | null): void {
     samplingOverride.value.reasoning_effort = v || null;
-    showReasoningEffortMenu.value = false;
   }
-
-  async function openSamplingPanel(modelId?: string | null): Promise<void> {
-    showSamplingPanel.value = true;
-    await loadEffectiveParams(modelId);
-  }
-  const closeSamplingPanel = (): void => {
-    showSamplingPanel.value = false;
-  };
 
   /** Auto: the `max_tokens` key stays absent, the engine takes the rest of the window. */
   const lengthMode = computed<LengthMode>(() =>
@@ -562,11 +549,7 @@ export function setupSampling(vue: SamplingVueApi, refs: SamplingRefs, ctx: Samp
     resetSamplingOverride,
     resetKey,
     resetModel,
-    openSamplingPanel,
-    closeSamplingPanel,
     reasoningEffortValues,
-    showReasoningEffortMenu,
-    toggleReasoningEffortMenu,
     pickReasoningEffort,
   };
 }

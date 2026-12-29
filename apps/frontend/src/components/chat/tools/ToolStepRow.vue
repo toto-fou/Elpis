@@ -10,7 +10,6 @@ import ShellConsole from "./ShellConsole.vue";
 
 const props = defineProps<{
   step: ToolStep;
-  number: number;
   active: boolean;
   shell: boolean;
   grp: SegmentGroup;
@@ -255,7 +254,6 @@ function lockReasoning(ev: MouseEvent): void {
       v-else-if="props.active"
       key="tool-card"
       :step="props.step"
-      :number="props.number"
       :compact-open="props.compactOpen"
       @close="emit('close')"
       @compact="(o) => emit('compact', o)"

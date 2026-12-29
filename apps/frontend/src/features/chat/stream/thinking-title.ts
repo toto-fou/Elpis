@@ -49,7 +49,3 @@ export function _thinkingTitle(text: string | null | undefined): string {
   if (phrases.length > 0) return _cap(phrases[phrases.length - 1]).slice(0, 55);
   return t("chat:stream.thinking.default");
 }
-
-export function setupChatThinkingTitle(): { _thinkingTitle: typeof _thinkingTitle; _cap: typeof _cap } {
-  return { _thinkingTitle, _cap };
-}

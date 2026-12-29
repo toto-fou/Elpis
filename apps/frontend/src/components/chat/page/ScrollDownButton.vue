@@ -27,7 +27,7 @@ function slide(thread: HTMLElement, from: number, done: () => void): () => void 
     active = false;
     for (const gesture of GESTURES) thread.removeEventListener(gesture, onGesture);
   };
-  // Same intents as the thread (app/root/defilement.ts); interrupted near the bottom, tracking resumes anyway.
+  // Same intents as the thread (app/root/scroll.ts); interrupted near the bottom, tracking resumes anyway.
   const onGesture = (e: Event): void => {
     const y = (e as TouchEvent).touches?.[0]?.clientY ?? 0;
     if (e.type === "touchstart") keyY = y;

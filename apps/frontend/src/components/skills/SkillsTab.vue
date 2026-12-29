@@ -94,7 +94,7 @@ function setImportBtn(el: unknown): void {
     <!-- ============ LIST VIEW (drill-down level 1) ============ v-show: the list stays mounted while the detail is open → -->
     <div v-show="!ks.skillEditMode" class="flex-1 min-h-0 flex flex-col">
       <!-- Bar: filter and actions; title and explanation are in the parts banner. -->
-      <div class="elpis-skills-barre" data-skills-barre>
+      <div class="elpis-skills-barre">
         <h3 class="sr-only">{{ section ? t(section.label) : "" }}</h3>
         <div class="elpis-skills-filtre">
           <i
@@ -177,7 +177,7 @@ function setImportBtn(el: unknown): void {
                     :aria-label="t('skills:tab.import_zip_label')"
                     @change="
                       ks.showSkillImportMenu = false;
-                      ks.importSkillZip($event, 'user');
+                      ks.importSkillZip($event);
                     "
                   />
                 </label>
@@ -201,7 +201,7 @@ function setImportBtn(el: unknown): void {
                     :aria-label="t('skills:tab.import_folder_label')"
                     @change="
                       ks.showSkillImportMenu = false;
-                      ks.importSkillFolder($event, 'user');
+                      ks.importSkillFolder($event);
                     "
                   />
                 </label>
@@ -223,7 +223,7 @@ function setImportBtn(el: unknown): void {
                     :aria-label="t('skills:tab.import_md_label')"
                     @change="
                       ks.showSkillImportMenu = false;
-                      ks.importSkillMd($event, 'user');
+                      ks.importSkillMd($event);
                     "
                   />
                 </label>

@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/chat/stream-tracker.ts — tracks one stream read: decoding, logging, guards and current render state. */
+/** apps/frontend/src/features/chat/stream-tracker.ts — tracks one stream read: decoding, logging, session, conversation and caller guards. */
 import { log } from "../../platform/log";
 import { decodeEvent } from "./events";
-import { initialState, canReplay, reduce, refusal } from "./stream-state";
-import type { RenderState, Refusal } from "./stream-state";
 import type { EvenementFlux } from "@elpis/contracts";
 
 interface TrackOptions {
@@ -12,34 +10,17 @@ interface TrackOptions {
   readonly currentGeneration: () => number;
   /** Caller's own guard (read superseded, chat left): false = nothing more is applied. */
   readonly active?: () => boolean;
-  readonly replay?: boolean;
-}
-
-interface Received {
-  /** Decoded event to pass to the view: present only if the input is valid and not refused. */
-  readonly ev: EvenementFlux | null;
-  readonly apply: boolean;
-  readonly refusal: Refusal;
-  readonly type: string | null;
-  readonly terminal: boolean;
 }
 
 export class StreamTracker {
-  #state: RenderState;
   readonly #opts: TrackOptions;
   readonly #signaled = new Set<string>();
+  /** A new chat takes the id its `run_started` or `final` carries. */
+  #chatId: string | null;
 
   constructor(opts: TrackOptions) {
     this.#opts = opts;
-    this.#state = initialState(opts.generation, opts.chatId, opts.replay === true);
-  }
-
-  get state(): RenderState {
-    return this.#state;
-  }
-
-  get canReplay(): boolean {
-    return canReplay(this.#state);
+    this.#chatId = opts.chatId;
   }
 
   #report(key: string, ...details: unknown[]): void {
@@ -48,29 +29,25 @@ export class StreamTracker {
     log.warn(...details);
   }
 
-  /** One stream value: `ev` is the decoded event the view can process (never off-contract). */
-  receive(raw: unknown): Received {
+  /** A read of a past session or superseded, or the `run_started` or `final` of another chat. */
+  #refused(ev: EvenementFlux): boolean {
+    const { active, generation, currentGeneration } = this.#opts;
+    if ((active && !active()) || currentGeneration() !== generation) return true;
+    if (ev.type !== "final" && ev.type !== "run_started") return false;
+    this.#chatId ??= ev.chat_id;
+    return ev.chat_id !== this.#chatId;
+  }
+
+  /** The event of one stream value for the view, or `null`: unknown, unreadable, outside the contract or refused. */
+  receive(raw: unknown): EvenementFlux | null {
     const decode = decodeEvent(raw);
-    const active = this.#opts.active ? this.#opts.active() : true;
-    const generation = active ? this.#opts.currentGeneration() : -1;
-    const entry = { generation, decode };
-    const r = refusal(this.#state, entry);
+    if (decode.status === "valide") return this.#refused(decode.ev) ? null : decode.ev;
     if (decode.status === "inconnu")
       this.#report("inconnu:" + decode.type, "[stream] unknown event, ignored:", decode.type);
     else if (decode.status === "invalide")
       this.#report("invalide:" + decode.reason, "[stream] unreadable event, ignored:", decode.reason);
-    else if (decode.status === "hors_contrat")
+    else
       this.#report("hors:" + decode.type, "[stream] event outside the contract:", decode.type, decode.reason);
-    const before = this.#state.terminal;
-    this.#state = reduce(this.#state, entry);
-    const type =
-      decode.status === "valide" ? decode.ev.type : decode.status === "invalide" ? null : decode.type;
-    return {
-      ev: r === null && decode.status === "valide" ? decode.ev : null,
-      apply: r === null && decode.status === "valide",
-      refusal: r,
-      type,
-      terminal: before === null && this.#state.terminal !== null,
-    };
+    return null;
   }
 }

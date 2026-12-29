@@ -23,7 +23,6 @@ interface RefMonaco {
   instance2: CodeEditor | null;
   diff: DiffEditor | null;
   initPromise: Promise<void> | null;
-  originalModel: Model | null;
 }
 
 export interface User {
@@ -169,8 +168,6 @@ export function createEditorState() {
       selectionText: "",
       lineCount: 0,
     }),
-    mdPreview: ref(false),
-    svgPreview: ref(false),
     tabCtxMenu: ref<TabMenuState>({ show: false, x: 0, y: 0, path: "" }),
     dirtyTabs: ref(new Set<string>()),
     tabStripRef: ref<TabStripCommands | null>(null),
@@ -181,7 +178,6 @@ export function createEditorState() {
       instance2: null,
       diff: null,
       initPromise: null,
-      originalModel: null,
     }),
     /** Path → known disk content (base of the "modified"). */
     originalFileContent: {} as Record<string, string | undefined>,

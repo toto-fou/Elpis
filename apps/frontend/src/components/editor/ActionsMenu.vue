@@ -21,12 +21,7 @@ const KEYS = { save: "Ctrl S", saveAll: "Ctrl Alt S", terminal: "Ctrl `", shortc
 </script>
 
 <template>
-  <DropdownMenu
-    v-model="ed.showEditorMore"
-    :label="t('editor:actions_menu.label')"
-    side="right"
-    width="272px"
-  >
+  <DropdownMenu v-model="ed.showEditorMore" :label="t('editor:actions_menu.label')" width="272px">
     <template #trigger="{ toggle }">
       <button
         type="button"

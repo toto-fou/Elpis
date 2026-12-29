@@ -129,7 +129,7 @@ async function emptyFolder(): Promise<void> {
             @click="
               settings.sandboxStatus.action === 'start'
                 ? settings.restartSandboxContainer('start')
-                : settings.changeSandboxMode('docker')
+                : settings.changeSandboxMode()
             "
           >
             <i class="ph ph-play" aria-hidden="true"></i> {{ t("settings:sandbox.start") }}

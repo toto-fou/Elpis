@@ -131,13 +131,7 @@ watch(
 
 <template>
   <!-- eslint-disable vue/multiline-html-element-content-newline -->
-  <div
-    ref="root"
-    class="elpis-secrets space-y-2"
-    tabindex="-1"
-    :data-secrets-portee="g.scope"
-    :aria-busy="g.loading ? 'true' : undefined"
-  >
+  <div ref="root" class="elpis-secrets space-y-2" tabindex="-1" :aria-busy="g.loading ? 'true' : undefined">
     <p :id="announceId" class="sr-only" role="status">{{ announcement }}</p>
     <p v-if="g.listError" role="alert" class="elpis-secrets__refus">{{ g.listError }}</p>
     <p v-else-if="g.loading && !g.loaded" class="text-sm text-slate-500 py-4 text-center">
@@ -189,7 +183,7 @@ watch(
               t("secrets:version_short", { n: s.version })
             }}</span>
             <template v-if="s.username">
-              · <span class="text-slate-700" data-identifiant>{{ s.username }}</span></template
+              · <span class="text-slate-700">{{ s.username }}</span></template
             >
             ·
             <span :title="usageInfo(s)" data-dernier>{{

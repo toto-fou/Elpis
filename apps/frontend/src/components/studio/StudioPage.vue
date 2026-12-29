@@ -110,7 +110,6 @@ const SEGMENT = "h-[26px] px-3 rounded-[7px] text-[12.5px] transition-colors";
             type="button"
             :class="[BUTTON, 'bg-slate-100 text-slate-800 hover:bg-slate-200']"
             :title="t('studio:page.import_title')"
-            data-studio-import
             @click="picker?.click()"
           >
             <i class="ph ph-upload-simple text-[15px]" aria-hidden="true"></i>{{ t("studio:page.import") }}

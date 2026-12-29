@@ -312,7 +312,6 @@ export function setupConnections(ctx: ConnectionsContext | null | undefined, htt
     cnxState,
     cnxReset,
     loadConnections,
-    loadGrants,
     cnxRevokeGrant,
     cnxNew,
     cnxCancel,

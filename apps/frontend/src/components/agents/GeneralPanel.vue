@@ -72,7 +72,6 @@ const uid = useId();
             : t('agents:general.budget_default')
         "
         class="set-input font-mono w-24 text-right"
-        data-agent-budget
       />
       <span class="text-[13px] text-slate-600">{{ t("agents:general.budget_unit") }}</span>
     </div>

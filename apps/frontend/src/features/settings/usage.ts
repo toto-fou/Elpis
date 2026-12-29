@@ -115,12 +115,6 @@ export function setupUsage(http: HttpClient) {
     void loadUsageData();
   }
 
-  const usageThinkingPct = computed(() => {
-    const tok = usageData.value?.tokens;
-    if (!tok?.output) return 0;
-    return Math.round((1000 * (tok.thinking || 0)) / tok.output) / 10;
-  });
-
   const usageFmt = (n: unknown): string => fmtTokenCount(n);
 
   const usageBars = computed<UsageBar[]>(() => {
@@ -203,7 +197,6 @@ export function setupUsage(http: HttpClient) {
     loadUsageData,
     setUsageDays,
     usageSourceLabel,
-    usageThinkingPct,
     usageFmt,
     usageWidth,
     usageBars,

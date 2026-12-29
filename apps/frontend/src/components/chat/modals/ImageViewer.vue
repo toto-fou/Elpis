@@ -17,7 +17,7 @@ function markLost(url: string | undefined): void {
 <template>
   <!-- Viewer of generated images (features/images): ← → between the images
            of the same result, description, model, seed, actions. Escape: cascade
-           of app.js; focus kept within the window (imageViewerKeydown). -->
+           of app/root/keyboard.ts; focus kept within the window (imageViewerKeydown). -->
   <Transition name="modal">
     <div
       v-if="m.imageViewer && m.imageViewerCurrent"

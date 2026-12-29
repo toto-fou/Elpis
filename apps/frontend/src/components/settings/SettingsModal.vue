@@ -107,7 +107,7 @@ watchEffect(() => {
             >
               <SkillsTab />
 
-              <div v-if="lock" class="max-w-xl" data-lock>
+              <div v-if="lock" class="max-w-xl">
                 <h3 class="sr-only">{{ section ? t(section.label) : "" }}</h3>
                 <div role="status" class="flex flex-wrap items-center gap-3 bg-slate-50 rounded-lg p-3.5">
                   <i class="ph ph-lock-simple text-base text-slate-500" aria-hidden="true"></i>

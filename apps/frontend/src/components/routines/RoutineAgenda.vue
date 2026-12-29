@@ -49,11 +49,11 @@ function open(p: AgendaPill): void {
 </script>
 
 <template>
-  <section class="elpis-routine-agenda" :aria-label="t('routines:agenda.title')" data-routine-agenda>
+  <section class="elpis-routine-agenda" :aria-label="t('routines:agenda.title')">
     <div class="flex items-center gap-3 mb-3">
       <h2 class="text-base font-semibold text-slate-900">{{ t("routines:agenda.title") }}</h2>
       <span class="text-sm text-slate-500">{{ range }}</span>
-      <span class="ml-auto inline-flex items-center gap-2 text-xs text-slate-600" data-agenda-slots>
+      <span class="ml-auto inline-flex items-center gap-2 text-xs text-slate-600">
         <span class="inline-flex gap-0.5" aria-hidden="true">
           <span
             v-for="n in rt.slots"
@@ -115,7 +115,6 @@ function open(p: AgendaPill): void {
             ci === week.today && 'bg-blue-50/40',
             cell.over !== null && 'ring-2 ring-inset ring-amber-600',
           ]"
-          :data-agenda-over="cell.over ?? undefined"
         >
           <span
             v-if="cell.over !== null"
@@ -137,7 +136,6 @@ function open(p: AgendaPill): void {
                 p.state === 'waiting',
               'bg-slate-50 text-slate-500 hover:bg-slate-100': p.state === 'off',
             }"
-            :data-agenda-pill="p.state"
             @click="open(p)"
           >
             <span

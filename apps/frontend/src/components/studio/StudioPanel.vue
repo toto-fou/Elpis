@@ -199,7 +199,7 @@ const ICON =
             </dd>
           </template>
         </dl>
-        <div v-if="original.versions > 0" data-studio-versions>
+        <div v-if="original.versions > 0">
           <p class="mb-1.5 text-[12.5px] font-semibold text-slate-500">{{ t("studio:panel.versions") }}</p>
           <p v-if="d.studioVersionsError" role="alert" class="text-[12.5px] text-red-600">
             {{ d.studioVersionsError }}

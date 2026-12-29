@@ -682,11 +682,6 @@
       "count": 8
     }
   },
-  "packages/common/src/legacy/json-lecture.ts": {
-    "elpis/no-silent-failure": {
-      "count": 2
-    }
-  },
   "packages/common/src/legacy/python.ts": {
     "elpis/no-silent-failure": {
       "count": 1

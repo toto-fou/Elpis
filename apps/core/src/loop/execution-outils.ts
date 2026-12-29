@@ -6,9 +6,11 @@ import {
   estDict,
   estErreurAnnulation,
   parseJsonLongInts,
+  Places,
   warnThrottled,
   safeSlice,
   stringifyExactInts,
+  within,
 } from "@elpis/common";
 import type { SousAgent } from "@elpis/security";
 import type { Dict } from "@elpis/common";
@@ -164,37 +166,6 @@ async function relayerJournal(
   });
 }
 
-/** Sémaphore d'exécution (`asyncio.Semaphore`) : l'ordre d'arrivée est respecté. */
-class Semaphore {
-  private libres: number;
-  private readonly attente: (() => void)[] = [];
-
-  constructor(n: number) {
-    this.libres = n;
-  }
-
-  async prendre(): Promise<void> {
-    if (this.libres > 0) {
-      this.libres--;
-      return;
-    }
-    await new Promise<void>((ok) => this.attente.push(ok));
-  }
-
-  rendre(): void {
-    const suivant = this.attente.shift();
-    if (suivant) suivant();
-    else this.libres++;
-  }
-}
-
-function attendreMs(ms: number): Promise<void> {
-  return new Promise((ok) => {
-    const t = setTimeout(ok, ms);
-    t.unref();
-  });
-}
-
 /** Résultat d'un appel du lot qui n'a jamais démarré (place du sémaphore, appel suivant d'un lot en série) quand le tour s'arrête : rien n'a été fait. */
 export const NON_DEMARRE = JSON.stringify({
   error: "not_started",
@@ -234,9 +205,9 @@ export async function executeToolBatch(
 ): Promise<Map<number, string>> {
   const resultats = o.resultsOut ?? new Map<number, string>();
   const parallelisme = Math.max(1, LLAMA_TOOL_PARALLELISM);
-  const sem = new Semaphore(parallelisme);
+  const sem = new Places(parallelisme);
   const limite = (nom: string): number => Math.max(1, Math.trunc(o.bornes?.get(nom) ?? 1));
-  const semPropres = new Map([...(o.bornes?.keys() ?? [])].map((nom) => [nom, new Semaphore(limite(nom))]));
+  const semPropres = new Map([...(o.bornes?.keys() ?? [])].map((nom) => [nom, new Places(limite(nom))]));
   const annulationReelle = (signalLot?: AbortSignal): boolean =>
     Boolean((o.isCancelled && o.isCancelled()) || o.signal?.aborted || signalLot?.aborted);
   let instantaneDuLot = false;
@@ -288,10 +259,9 @@ export async function executeToolBatch(
       const r = bestEffort("[loop] promised tool result", () => fournir());
       if (typeof r === "string" && r) resultats.set(idx, r);
     };
-    const borne = semPropres.get(nom) ?? sem;
-    await borne.prendre();
+    const rendre = await (semPropres.get(nom) ?? sem).take();
     if (annulationReelle(signalLot)) {
-      borne.rendre();
+      rendre();
       if (!instantaneDuLot) await instantane();
       throw new CancelledError("User canceled");
     }
@@ -300,7 +270,7 @@ export async function executeToolBatch(
         await o.avantOutil();
       } catch (e) {
         arretAvantOutil ??= e;
-        borne.rendre();
+        rendre();
         if (!instantaneDuLot) await instantane();
         throw e;
       }
@@ -340,7 +310,7 @@ export async function executeToolBatch(
       duree = Math.trunc(performance.now() - t0);
       p.duration_ms = duree;
     } finally {
-      borne.rendre();
+      rendre();
     }
 
     try {
@@ -372,7 +342,7 @@ export async function executeToolBatch(
         });
       };
       const tele = Promise.resolve().then(() => bestEffort("[loop] tool call telemetry", ecrire));
-      await Promise.race([tele, attendreMs(TELEMETRY_WAIT_S * 1000)]);
+      await within(tele, { ms: TELEMETRY_WAIT_S * 1000, late: () => undefined });
 
       const charge = nom === "todowrite" && statut === "ok" ? todoList(r) : null;
       if (charge !== null) {

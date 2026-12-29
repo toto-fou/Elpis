@@ -9,7 +9,7 @@ import {
   schemaCorpsInfill,
   schemaCorpsMajConnecteurLlm,
 } from "@elpis/contracts";
-import { estDict, hasKeys, HttpError, textOf, warnThrottled } from "@elpis/common";
+import { estDict, hasKeys, HttpError, textOf, warnThrottled, within } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { Base } from "@elpis/db";
 
@@ -338,19 +338,11 @@ async function listerModeles(dep: DependancesLlm, req: FastifyRequest, rep: Fast
   if (!(await exigerMoteurOuvert(dep.base, uid, BUILTIN_KEY))) return CATALOGUE_REFUSE;
   ensureModelPoller();
   if (Object.keys(modelCache).length > 0) return modelCache;
-  let delai: NodeJS.Timeout | undefined;
   try {
-    await Promise.race([
-      refreshModelCache(),
-      new Promise((_ok, ko) => {
-        delai = setTimeout(() => ko(new Error("timed out")), reglagesLlm.catalogueInitialMs);
-      }),
-    ]);
+    await within(refreshModelCache(), { ms: reglagesLlm.catalogueInitialMs });
   } catch (e) {
     dep.journal.debug(`[models] refresh timed out on the first call: ${String(e)}`);
     if (Object.keys(modelCache).length === 0) return CATALOGUE_INJOIGNABLE;
-  } finally {
-    clearTimeout(delai);
   }
   return modelCache;
 }

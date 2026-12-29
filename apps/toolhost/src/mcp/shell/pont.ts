@@ -8,7 +8,7 @@ import { bacDeLOutil, erreurAgent, estErreurAgent } from "@elpis/sandbox";
 import type { PortProfilRappel } from "@elpis/sandbox";
 import type { AgentBac, DonneesEnvoi, ExecResult, ExecOptions } from "@elpis/sandbox";
 import { decoderRemplace, ACCOUNT_PATH, NPM_PREFIX } from "@elpis/sandbox";
-import { fixedText, journalDe, safeSlice, UTF8, warnThrottled } from "@elpis/common";
+import { fixedText, journalDe, safeSlice, UTF8, warnThrottled, within } from "@elpis/common";
 import type { Dict, Journal } from "@elpis/common";
 import {
   err,
@@ -239,14 +239,7 @@ export class FluxShell {
       bytes_total: this.envoyes,
       live_truncated: this.tronque,
     });
-    let minuterie: NodeJS.Timeout | undefined;
-    await Promise.race([
-      Promise.all(this.envois),
-      new Promise<void>((fin) => {
-        minuterie = setTimeout(fin, reglagesPont.fluxFermetureMs);
-      }),
-    ]);
-    clearTimeout(minuterie);
+    await within(Promise.all(this.envois), { ms: reglagesPont.fluxFermetureMs, late: () => undefined });
     this.envois.length = 0;
   }
 }

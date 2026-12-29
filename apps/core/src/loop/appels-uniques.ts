@@ -1,7 +1,14 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/loop/appels-uniques.ts — appels LLM uniques sans outils (E23) : résumé du compresseur, titre d'un chat neuf, enrichissement d'un prompt d'image. */
 import { config } from "@elpis/config";
-import { CancelledError, estErreurAnnulation, safeSlice, trimChars, trimEndChars } from "@elpis/common";
+import {
+  CancelledError,
+  estErreurAnnulation,
+  safeSlice,
+  signalBorne,
+  trimChars,
+  trimEndChars,
+} from "@elpis/common";
 import { neutraliserMarqueursTour } from "@elpis/security";
 import type { Dict } from "@elpis/common";
 
@@ -184,18 +191,10 @@ export async function generateChatTitle(
   try {
     const question = safeSlice((firstUserText || "").trim(), 0, 600);
     if (!question) return null;
-    const arret = new AbortController();
-    const relais = (): void => arret.abort(o.signal?.reason);
-    o.signal?.addEventListener("abort", relais, { once: true });
-    let echu = false;
-    const minuterie = setTimeout(() => {
-      echu = true;
-      arret.abort(new CancelledError("chat_title timeout"));
-    }, TITLE_TIMEOUT_S * 1000);
-    minuterie.unref();
+    const late = new CancelledError("chat_title timeout");
+    const { signal, liberer } = signalBorne(o.signal, TITLE_TIMEOUT_S * 1000, late);
     let r: [string, string, Dict];
     try {
-      if (o.signal?.aborted) relais();
       r = await llamaChatStreamTokens(titleMessages(question), {
         userId: "title",
         modelOverride: selectedModel,
@@ -204,16 +203,15 @@ export async function generateChatTitle(
         samplingOverride: { temperature: 0.2, max_tokens: TITLE_MAX_TOKENS },
         chatId: o.chatId ?? null,
         slotAvoidOwn: true,
-        signal: arret.signal,
+        signal,
         usageScope: "title",
       });
     } catch (e) {
-      if (!echu || o.signal?.aborted) throw e;
+      if (signal.reason !== late || o.signal?.aborted) throw e;
       log.info("[chat_title] failure (TimeoutError) — truncated fallback");
       return null;
     } finally {
-      clearTimeout(minuterie);
-      o.signal?.removeEventListener("abort", relais);
+      liberer();
     }
     const title =
       r[2]["error"] === true

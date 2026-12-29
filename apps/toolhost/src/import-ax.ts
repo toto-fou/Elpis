@@ -38,7 +38,7 @@ async function effacer(base: Base, lignes: readonly LigneAx[], verrou: PrendreVe
   if (!lignes.length) return true;
   const v = await verrou();
   try {
-    const r = await axLock.avec(() =>
+    const r = await axLock.run(() =>
       deleteWithoutTrace(base, "ax_credentials", async (x) => {
         let n = 0;
         for (const l of lignes)

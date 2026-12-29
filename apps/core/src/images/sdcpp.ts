@@ -2,7 +2,7 @@
 /** apps/core/src/images/sdcpp.ts — native `/sdcpp/v1` API of sd-server, images and videos: submission, polling of the job (queue, real progress), cancellation. */
 import { randomInt } from "node:crypto";
 
-import { trimEndChars, fixedText } from "@elpis/common";
+import { dormirMs, trimEndChars, fixedText } from "@elpis/common";
 
 import { t } from "../language";
 import { journal } from "../journal";
@@ -69,28 +69,6 @@ type SdcppTimeouts = { capacites: number; sondage: number; annulation: number };
 const TIMEOUTS: SdcppTimeouts = { capacites: 10.0, sondage: 30.0, annulation: 5.0 };
 
 const cancelled = (): ImageError => new ImageError("Generation canceled.", { code: "cancelled" });
-
-/** Wait that a Stop interrupts. */
-function pause(s: number, signal: AbortSignal | undefined): Promise<void> {
-  return new Promise((ok, ko) => {
-    if (signal?.aborted) {
-      ko(cancelled());
-      return;
-    }
-    const onStop = (): void => {
-      clearTimeout(timer);
-      ko(cancelled());
-    };
-    const timer = setTimeout(
-      () => {
-        signal?.removeEventListener("abort", onStop);
-        ok();
-      },
-      Math.max(0, s * 1000),
-    );
-    signal?.addEventListener("abort", onStop, { once: true });
-  });
-}
 
 export class SdcppProvider implements ImageProvider {
   readonly url: string;
@@ -255,7 +233,9 @@ export class SdcppProvider implements ImageProvider {
             delete info.preview_key;
             await onProgress(status || "queued", position, info);
           }
-          await pause(wait, signal);
+          await dormirMs(wait * 1000, signal).catch(() => {
+            throw cancelled();
+          });
           wait = Math.min(this.polling.max, wait * 1.5);
         }
       } catch (e) {

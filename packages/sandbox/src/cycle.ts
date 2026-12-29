@@ -3,39 +3,20 @@
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 
-import { journalDe } from "@elpis/common";
+import { inTurn, journalDe } from "@elpis/common";
+import type { Places } from "@elpis/common";
 import { config } from "@elpis/config";
 import { VerrouFichier, VerrouOccupe } from "@elpis/locks";
 
 /** `_LIFECYCLE_VERROU_DELAI_S` et `_LIFECYCLE_PEREMPTION_S` (ms), réglables par les tests. */
 export const reglagesCycle = { delaiMs: 120_000, peremptionMs: 120_000 };
 
-const filesParCompte = new Map<number, Promise<unknown>>();
+const filesParCompte = new Map<number, Places>();
 
 /** System error from Node (`errno` and `syscall`), not a programming `ERR_*` error. */
 function estErreurSysteme(e: unknown): boolean {
   const err = e as { errno?: unknown; syscall?: unknown } | null;
   return typeof err?.errno === "number" && typeof err.syscall === "string";
-}
-
-/** Attente de `p` interrompue par `signal` (sa raison est levée). */
-function attendre(p: Promise<unknown>, signal: AbortSignal | undefined): Promise<unknown> {
-  if (!signal) return p;
-  signal.throwIfAborted();
-  return new Promise((ok, ko) => {
-    const annuler = (): void => ko(signal.reason as Error);
-    signal.addEventListener("abort", annuler, { once: true });
-    p.then(
-      (v) => {
-        signal.removeEventListener("abort", annuler);
-        ok(v);
-      },
-      (e: unknown) => {
-        signal.removeEventListener("abort", annuler);
-        ko(e as Error);
-      },
-    );
-  });
 }
 
 /** `_lifecycle_verrou` : elpis.verrou.v1.1 avec battement ; délai dépassé ou erreur système : on continue sans (`null`). */
@@ -68,28 +49,18 @@ export async function verrouDeCycle(uid: number, signal?: AbortSignal): Promise<
 }
 
 /** `_lifecycle_lock(uid)` : file du process par compte, puis verrou de fichier partagé ; `signal` interrompt les deux attentes. */
-export async function sousVerrouDeCycle<T>(
-  uid: number,
-  f: () => Promise<T>,
-  signal?: AbortSignal,
-): Promise<T> {
-  const avant = filesParCompte.get(uid) ?? Promise.resolve();
-  let liberer = (): void => undefined;
-  const tour = new Promise<void>((ok) => {
-    liberer = ok;
-  });
-  const suivant = avant.then(() => tour);
-  filesParCompte.set(uid, suivant);
-  try {
-    await attendre(avant, signal);
-    const verrou = await verrouDeCycle(uid, signal);
-    try {
-      return await f();
-    } finally {
-      await verrou?.rendre();
-    }
-  } finally {
-    liberer();
-    if (filesParCompte.get(uid) === suivant) filesParCompte.delete(uid);
-  }
+export function sousVerrouDeCycle<T>(uid: number, f: () => Promise<T>, signal?: AbortSignal): Promise<T> {
+  return inTurn(
+    filesParCompte,
+    uid,
+    async () => {
+      const verrou = await verrouDeCycle(uid, signal);
+      try {
+        return await f();
+      } finally {
+        await verrou?.rendre();
+      }
+    },
+    { signal },
+  );
 }

@@ -2,7 +2,7 @@
 /** packages/security/src/mots-de-passe.ts — PBKDF2 des mots de passe, empreintes de jetons, compare_digest. */
 import { createHash, pbkdf2, randomBytes, timingSafeEqual } from "node:crypto";
 
-import { encodeUtf8Strict, isAscii, warnThrottled } from "@elpis/common";
+import { encodeUtf8Strict, isAscii, Places, warnThrottled } from "@elpis/common";
 import { envInt } from "@elpis/config";
 
 /** Itérations des nouveaux hachages : ne pas les baisser pour gagner du temps. */
@@ -74,34 +74,12 @@ export function maxWorkers(env: Readonly<Record<string, string | undefined>> = p
   return Math.max(1, Math.min(n, 16, taillePoolLibuv(env) - 1));
 }
 
-class FileOperations {
-  private actives = 0;
-  private readonly enAttente: (() => void)[] = [];
-  private readonly maximum: number;
-
-  constructor(maximum: number) {
-    this.maximum = maximum;
-  }
-
-  async executer<T>(operation: () => T | Promise<T>): Promise<T> {
-    if (this.actives < this.maximum) this.actives++;
-    else await new Promise<void>((reprendre) => this.enAttente.push(reprendre));
-    try {
-      return await operation();
-    } finally {
-      const suivante = this.enAttente.shift();
-      if (suivante !== undefined) suivante();
-      else this.actives--;
-    }
-  }
-}
-
-let file: FileOperations | null = null;
+let file: Places | null = null;
 
 /** `run_password_op` : exécute `operation` quand une place se libère (taille lue au premier appel). */
 export function runPasswordOp<T>(operation: () => T | Promise<T>): Promise<T> {
-  file ??= new FileOperations(maxWorkers());
-  return file.executer(operation);
+  file ??= new Places(maxWorkers());
+  return file.run(operation);
 }
 
 /** Oublie la file (tests, arrêt) : la suivante relira `APP_PWHASH_THREADS`. */

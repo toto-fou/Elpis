@@ -16,8 +16,9 @@ import {
   modePartage,
   isAbsent,
   readTextLf,
+  DelaiDepasse,
+  Places,
 } from "@elpis/common";
-import { DelaiDepasse, Verrou } from "@elpis/mcp";
 import { VerrouFichier, VerrouOccupe } from "@elpis/locks";
 
 import { CTX } from "../context/config-contexte";
@@ -216,15 +217,15 @@ export function resolveTarget(
   return { ...rien(), closest_index: score >= 0.6 ? meilleur : null };
 }
 
-const verrousInternes = new Map<string, Verrou>();
+const verrousInternes = new Map<string, Places>();
 
 /** Verrou du chemin dans ce processus ; au-delà de 256 chemins, les verrous libres sont évincés. */
-function verrouInterne(cle: string): Verrou {
+function verrouInterne(cle: string): Places {
   let v = verrousInternes.get(cle);
   if (v !== undefined) return v;
   if (verrousInternes.size >= 256)
-    for (const [k, x] of verrousInternes) if (!x.locked && x.enAttente === 0) verrousInternes.delete(k);
-  v = new Verrou();
+    for (const [k, x] of verrousInternes) if (x.idle) verrousInternes.delete(k);
+  v = new Places();
   verrousInternes.set(cle, v);
   return v;
 }
@@ -234,8 +235,9 @@ export async function storeTransaction<T>(chemin: string, delaiS: number, f: () 
   const nom = path.basename(chemin);
   const delaiMs = Math.max(0, delaiS) * 1000;
   const interne = verrouInterne(path.isAbsolute(chemin) ? realpathLenient(chemin) : chemin);
+  let rendre: () => void;
   try {
-    await interne.acquerir({ delaiMs });
+    rendre = await interne.take({ ms: delaiMs });
   } catch (e) {
     if (e instanceof DelaiDepasse)
       throw new StoreBusyError(`internal lock of ${nom} not acquired after ${fixedText(delaiS, 1)}s`);
@@ -256,7 +258,7 @@ export async function storeTransaction<T>(chemin: string, delaiS: number, f: () 
       await verrou.rendre();
     }
   } finally {
-    interne.liberer();
+    rendre();
   }
 }
 

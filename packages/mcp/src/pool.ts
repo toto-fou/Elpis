@@ -2,19 +2,19 @@
 /** packages/mcp/src/pool.ts — pool unique du process : connexions MCP persistantes, cache des outils, concurrence par entrée et par compte, reconnexion sans rejeu d'un outil qui a peut-être agi. */
 import { createHash, createHmac, randomBytes } from "node:crypto";
 
-import { canonicalJson, estAnnulationDemandee, fixedText, estDict, errorMessage } from "@elpis/common";
+import {
+  canonicalJson,
+  estAnnulationDemandee,
+  fixedText,
+  estDict,
+  errorMessage,
+  inTurn,
+  Places,
+} from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { envFloat } from "@elpis/config";
 
-import {
-  course,
-  DelaiDepasse,
-  dormir,
-  raisonAnnulation,
-  Semaphore,
-  signalBorne,
-  VerrouAsyncio,
-} from "./concurrence";
+import { course, DelaiDepasse, dormir, raisonAnnulation, signalBorne } from "./concurrence";
 import { BUILTIN_SENTINEL } from "./manifest";
 import type { McpConfig } from "./manifest";
 import { deConfiance, journalDe } from "./ports";
@@ -166,17 +166,17 @@ interface Entree {
   tools: OutilMcp[];
   toolsFetchedAt: number;
   lastUsedAt: number;
-  lock: VerrouAsyncio;
+  lock: Places;
   maxConcurrency: number;
-  callSem: Semaphore | null;
-  userSems: Map<string, Semaphore>;
+  callSem: Places | null;
+  userSems: Map<string, Places>;
   inflight: number;
   healthy: boolean;
   persistent: boolean;
 }
 
 function occupee(e: Entree): boolean {
-  return e.lock.locked || e.inflight > 0;
+  return !e.lock.idle || e.inflight > 0;
 }
 
 function maintenant(): number {
@@ -277,18 +277,13 @@ export interface OptionsAppel {
   signal?: AbortSignal | undefined;
 }
 
-/** Garde de concurrence prise autour d'un appel ; `liberer` la rend. */
-interface Garde {
-  liberer: () => void;
-}
-
 const log = (): ReturnType<typeof journalDe> => journalDe("MCP_POOL");
 
 /** Pool de connexions MCP persistantes, unique pour le process ; les cycles de vie se sérialisent par clé, jamais entre serveurs. */
 export class PoolMcp {
   readonly IDLE_TIMEOUT_SEC: number;
   private readonly pool = new Map<string, Entree>();
-  private readonly verrousCles = new Map<string, VerrouAsyncio>();
+  private readonly verrousCles = new Map<string, Places>();
   private readonly fermetures = new Set<Promise<void>>();
   private arretNettoyage: AbortController | null = null;
   private ferme = false;
@@ -311,15 +306,6 @@ export class PoolMcp {
 
   get taille(): number {
     return this.pool.size;
-  }
-
-  private verrouCle(key: string): VerrouAsyncio {
-    let v = this.verrousCles.get(key);
-    if (v === undefined) {
-      v = new VerrouAsyncio();
-      this.verrousCles.set(key, v);
-    }
-    return v;
   }
 
   private outilsPerimes(e: Entree): boolean {
@@ -351,7 +337,7 @@ export class PoolMcp {
     this.demarrerNettoyage();
     const entree = this.pool.get(key);
     if (entree !== undefined) {
-      await entree.lock.acquerir({ signal });
+      const rendre = await entree.lock.take({ signal });
       try {
         if (entree.healthy && this.pool.get(key) === entree) {
           entree.lastUsedAt = maintenant();
@@ -373,10 +359,12 @@ export class PoolMcp {
           }
         }
       } finally {
-        entree.lock.liberer();
+        rendre();
       }
     }
-    return this.verrouCle(key).avec(
+    return inTurn(
+      this.verrousCles,
+      key,
       async () => {
         const e = this.pool.get(key);
         if (e !== undefined && e.healthy) {
@@ -433,7 +421,7 @@ export class PoolMcp {
         }
       }
     } finally {
-      garde.liberer();
+      garde();
     }
 
     let evincee = erreurAppel instanceof EntreeEvincee;
@@ -484,7 +472,7 @@ export class PoolMcp {
       } else if (this.pool.get(key) === nouvelle && estErreurTransport(e)) nouvelle.healthy = false;
       throw e;
     } finally {
-      garde2.liberer();
+      garde2();
     }
   }
 
@@ -534,14 +522,14 @@ export class PoolMcp {
   }
 
   /** Part de concurrence d'un compte sur une entrée partagée : la moitié des places, registre borné à 256 comptes. */
-  private partUtilisateur(entree: Entree, utilisateur: string | null): Semaphore | null {
+  private partUtilisateur(entree: Entree, utilisateur: string | null): Places | null {
     if (!utilisateur || entree.maxConcurrency <= 1) return null;
     const parCompte = Math.max(1, Math.floor(entree.maxConcurrency / 2));
     let sem = entree.userSems.get(utilisateur);
     if (sem === undefined) {
-      sem = new Semaphore(parCompte);
+      sem = new Places(parCompte);
       if (entree.userSems.size >= 256) {
-        const libres = [...entree.userSems].filter(([, s]) => s.value >= parCompte).slice(0, 128);
+        const libres = [...entree.userSems].filter(([, s]) => s.idle).slice(0, 128);
         for (const [k] of libres) entree.userSems.delete(k);
       }
       entree.userSems.set(utilisateur, sem);
@@ -555,32 +543,28 @@ export class PoolMcp {
     utilisateur: string | null,
     queueTimeoutS: number | null | undefined,
     signal: AbortSignal | undefined,
-  ): Promise<Garde> {
+  ): Promise<() => void> {
     const borne = signalBorne(
       signal,
       queueTimeoutS === null || queueTimeoutS === undefined ? null : queueTimeoutS * 1000,
     );
     try {
       if (entree.maxConcurrency <= 1 || entree.callSem === null) {
-        await entree.lock.acquerir({ signal: borne.signal });
-        return { liberer: () => entree.lock.liberer() };
+        return await entree.lock.take({ signal: borne.signal });
       }
-      const part = this.partUtilisateur(entree, utilisateur);
-      const sem = entree.callSem;
-      if (part !== null) await part.acquerir({ signal: borne.signal });
+      const rendrePart = await this.partUtilisateur(entree, utilisateur)?.take({ signal: borne.signal });
+      let rendrePlace: () => void;
       try {
-        await sem.acquerir({ signal: borne.signal });
+        rendrePlace = await entree.callSem.take({ signal: borne.signal });
       } catch (e) {
-        part?.liberer();
+        rendrePart?.();
         throw e;
       }
       entree.inflight++;
-      return {
-        liberer: () => {
-          entree.inflight--;
-          sem.liberer();
-          part?.liberer();
-        },
+      return () => {
+        entree.inflight--;
+        rendrePlace();
+        rendrePart?.();
       };
     } catch (e) {
       if (borne.signal.aborted && borne.signal.reason === borne.delai && !signal?.aborted)
@@ -593,37 +577,26 @@ export class PoolMcp {
     }
   }
 
-  /** Exclusivité de cycle de vie : verrou + tous les permis ; `null` si le délai expire (rien n'est alors tenu). */
-  private async exclusivite(entree: Entree, delaiS: number): Promise<number | null> {
+  /** Exclusivité de cycle de vie : verrou + tous les permis, et ce qui les rend ; `null` si le délai expire (rien n'est alors tenu). */
+  private async exclusivite(entree: Entree, delaiS: number): Promise<(() => void) | null> {
     const t0 = maintenant();
+    const pris: (() => void)[] = [];
+    const rendre = (): void => {
+      for (const place of pris.reverse()) place();
+    };
     try {
-      await entree.lock.acquerir({ delaiMs: delaiS * 1000 });
-    } catch (e) {
-      if (e instanceof DelaiDepasse) return null;
-      throw e;
-    }
-    if (entree.maxConcurrency <= 1 || entree.callSem === null) return 0;
-    let pris = 0;
-    try {
-      for (let i = 0; i < entree.maxConcurrency; i++) {
+      pris.push(await entree.lock.take({ ms: delaiS * 1000 }));
+      for (let i = 0; entree.callSem !== null && i < entree.maxConcurrency; i++) {
         const reste = delaiS - (maintenant() - t0);
         if (reste <= 0) throw new DelaiDepasse();
-        await entree.callSem.acquerir({ delaiMs: reste * 1000 });
-        pris++;
+        pris.push(await entree.callSem.take({ ms: reste * 1000 }));
       }
     } catch (e) {
-      for (let i = 0; i < pris; i++) entree.callSem.liberer();
-      entree.lock.liberer();
+      rendre();
       if (e instanceof DelaiDepasse) return null;
       throw e;
     }
-    return pris;
-  }
-
-  private rendreExclusivite(entree: Entree, pris: number | null): void {
-    if (pris === null) return;
-    if (entree.callSem !== null) for (let i = 0; i < pris; i++) entree.callSem.liberer();
-    if (entree.lock.locked) entree.lock.liberer();
+    return rendre;
   }
 
   private async connecterNeuf(
@@ -672,9 +645,9 @@ export class PoolMcp {
       tools: outils,
       toolsFetchedAt: t,
       lastUsedAt: t,
-      lock: new VerrouAsyncio(),
+      lock: new Places(),
       maxConcurrency: conc,
-      callSem: conc > 1 ? new Semaphore(conc) : null,
+      callSem: conc > 1 ? new Places(conc) : null,
       userSems: new Map(),
       inflight: 0,
       healthy: true,
@@ -693,7 +666,9 @@ export class PoolMcp {
     signal: AbortSignal | undefined,
     tombee: Entree,
   ): Promise<[ClientMcp, OutilMcp[]]> {
-    return this.verrouCle(key).avec(
+    return inTurn(
+      this.verrousCles,
+      key,
       async () => {
         const actuelle = this.pool.get(key);
         if (actuelle !== undefined && actuelle !== tombee && actuelle.healthy) {
@@ -713,7 +688,7 @@ export class PoolMcp {
   /** Ferme et retire l'entrée d'une config. */
   async invalidate(cfg: McpConfig): Promise<void> {
     const key = makeKey(cfg);
-    await this.verrouCle(key).avec(() => this.fermerEntreeSansVerrou(key, undefined));
+    await inTurn(this.verrousCles, key, () => this.fermerEntreeSansVerrou(key, undefined));
   }
 
   /** Ferme tout ; le pool refuse ensuite toute connexion (arrêt du process). */
@@ -721,7 +696,8 @@ export class PoolMcp {
     this.ferme = true;
     this.arreterNettoyage();
     const cles = [...this.pool.keys()];
-    for (const key of cles) await this.verrouCle(key).avec(() => this.fermerEntreeSansVerrou(key, undefined));
+    for (const key of cles)
+      await inTurn(this.verrousCles, key, () => this.fermerEntreeSansVerrou(key, undefined));
     log().info(`Pool closed (${cles.length} connection(s) released).`);
   }
 
@@ -731,7 +707,8 @@ export class PoolMcp {
     this.arreterNettoyage();
     const cles = [...this.pool].filter(([, e]) => !garder || !e.persistent).map(([k]) => k);
     const gardees = this.pool.size - cles.length;
-    for (const key of cles) await this.verrouCle(key).avec(() => this.fermerEntreeSansVerrou(key, undefined));
+    for (const key of cles)
+      await inTurn(this.verrousCles, key, () => this.fermerEntreeSansVerrou(key, undefined));
     this.ferme = false;
     log().info(`Pool reset (${cles.length} connection(s) released, ${gardees} persistent one(s) kept).`);
   }
@@ -769,7 +746,7 @@ export class PoolMcp {
     } catch (e) {
       log().debug(`Closing error ${entree.libelle}: ${errorMessage(e)}`);
     } finally {
-      this.rendreExclusivite(entree, pris);
+      pris();
     }
   }
 
@@ -815,9 +792,9 @@ export class PoolMcp {
         log().debug(`Clean-up of ${entree.libelle} skipped: connection in use`);
         continue;
       }
-      let pris: number | null = null;
+      let pris: (() => void) | null = null;
       try {
-        pris = await this.verrouCle(key).avec(async () => {
+        pris = await inTurn(this.verrousCles, key, async () => {
           if (this.pool.get(key) !== entree) return null;
           if (maintenant() - entree.lastUsedAt <= this.IDLE_TIMEOUT_SEC) return null;
           const exclusif = await this.exclusivite(entree, EXCLUSIVITE_NETTOYAGE_S);
@@ -832,10 +809,8 @@ export class PoolMcp {
           log().debug(`Closing error ${entree.libelle}: ${errorMessage(e)}`);
         }
       } finally {
-        this.rendreExclusivite(entree, pris);
+        pris?.();
       }
-      const v = this.verrousCles.get(key);
-      if (v !== undefined && !v.locked && v.enAttente === 0) this.verrousCles.delete(key);
     }
   }
 }

@@ -3,7 +3,7 @@
 import { lstat, realpath, stat } from "node:fs/promises";
 import path from "node:path";
 
-import { trimEndChars, trimWhiteSpace } from "@elpis/common";
+import { trimEndChars, trimWhiteSpace, within } from "@elpis/common";
 
 import { warnUnlessAbsent } from "./absence";
 import { config } from "@elpis/config";
@@ -214,15 +214,6 @@ export function allowedRunArgs(args: readonly string[]): { allowed: string[]; re
   return { allowed: gardes, refused: refused };
 }
 
-/** Promise bounded to `ms`: the system call may keep running, the check no longer waits. */
-function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const deadline = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error("timed out")), ms);
-  });
-  return Promise.race([p, deadline]).finally(() => clearTimeout(timer));
-}
-
 /** Folders of Elpis's data (installation, data folder, config, sandboxes, memory, skills, skins, database), links resolved. */
 async function elpisDataFolders(): Promise<string[]> {
   const { PROJECT_ROOT, DATA_DIR, SANDBOX_DIR, MEMORY_DIR, SKILLS_DIR, USER_SKILLS_DIR, SKINS_DIR } = config;
@@ -231,7 +222,7 @@ async function elpisDataFolders(): Promise<string[]> {
   return Promise.all(
     folders.map(async (d) => {
       try {
-        return await withTimeout(realpath(d), sourceSettings.timeoutMs);
+        return await within(realpath(d), { ms: sourceSettings.timeoutMs });
       } catch (e) {
         warnUnlessAbsent("[sandbox] protected folder not resolved, normalized path kept", e);
         return path.posix.normalize(d);
@@ -245,10 +236,10 @@ async function verifiedSource(
   source: string,
   dataFolders: readonly string[],
 ): Promise<{ chemin: string } | { reason: string }> {
-  const d = sourceSettings.timeoutMs;
+  const d = { ms: sourceSettings.timeoutMs };
   let real: string;
   try {
-    real = await withTimeout(realpath(source), d);
+    real = await within(realpath(source), d);
   } catch (e) {
     warnUnlessAbsent("[sandbox] mount source refused, not resolved", e);
     return { reason: "source missing, unreadable or not answering" };
@@ -257,9 +248,9 @@ async function verifiedSource(
   if (shape !== null) return { reason: shape };
   if (dataFolders.some((r) => isUnder(real, r) || isUnder(r, real))) return { reason: "Elpis data" };
   try {
-    if (!(await withTimeout(stat(real), d)).isDirectory()) return { reason: "source: a folder expected" };
+    if (!(await within(stat(real), d)).isDirectory()) return { reason: "source: a folder expected" };
     for (let parent = path.posix.dirname(real); ; parent = path.posix.dirname(parent)) {
-      const s = await withTimeout(lstat(parent), d);
+      const s = await within(lstat(parent), d);
       if (!s.isDirectory() || s.uid !== 0 || (s.mode & 0o022) !== 0)
         return { reason: "a parent folder of the source can be changed by an account other than root" };
       if (parent === "/") break;

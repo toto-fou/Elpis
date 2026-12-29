@@ -22,12 +22,15 @@ export { asObject, estDict, finiteNumber, hasKeys, textOf } from "./dict";
 export type { Dict } from "./dict";
 export {
   CancelledError,
+  DelaiDepasse,
   delaiMinuterie,
   dormirMs,
   estAnnulationDemandee,
   estErreurAnnulation,
   pauseSeconds,
   raisonAnnulation,
+  signalBorne,
+  within,
 } from "./annulation";
 export { estCleEntiere } from "./ordre";
 export { brancherJournal, journalDe, journalStderr } from "./journal";
@@ -118,3 +121,4 @@ export { base64Strict } from "./base64-strict";
 export { encodeUtf8Strict, isDecodeError, UTF8, Utf8EncodeError, utf8Lossy } from "./utf8-strict";
 export { fileNote, folderKey, NOTE_FOLDERS, noteParts } from "./note-head";
 export { inParallel } from "./parallel";
+export { inTurn, Places } from "./places";

@@ -3,8 +3,8 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import path from "node:path";
 
+import { Places } from "@elpis/common";
 import { journal } from "@elpis/http";
-import { Verrou } from "@elpis/mcp";
 import { VerrouFichier, VerrouOccupe } from "@elpis/locks";
 
 /** Plafond d'attente du verrou de fichier sous contention avant fail-open. */
@@ -16,7 +16,7 @@ function verrouFichierActif(): boolean {
 
 /** Deux niveaux : verrou du processus (réentrant par contexte asynchrone), verrou de fichier à la profondeur 0. */
 export class VerrouEcritureSkills {
-  private readonly interne = new Verrou();
+  private readonly interne = new Places();
   private readonly contexte = new AsyncLocalStorage<object>();
   private detenteur: object | null = null;
   private fichier: VerrouFichier | null = null;
@@ -30,7 +30,7 @@ export class VerrouEcritureSkills {
   async avec<T>(f: () => Promise<T>): Promise<T> {
     const jeton = this.contexte.getStore();
     if (jeton !== undefined && jeton === this.detenteur) return f();
-    await this.interne.acquerir();
+    const rendre = await this.interne.take();
     const nouveau = {};
     this.detenteur = nouveau;
     try {
@@ -41,7 +41,7 @@ export class VerrouEcritureSkills {
       try {
         await this.rendreFichier();
       } finally {
-        this.interne.liberer();
+        rendre();
       }
     }
   }

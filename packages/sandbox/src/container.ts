@@ -32,6 +32,7 @@ import {
   warnThrottled,
   safeSlice,
   integerFromText,
+  within,
 } from "@elpis/common";
 import { config, configFile, safeSandboxName } from "@elpis/config";
 import type { ExecutorsSection } from "@elpis/config";
@@ -1448,33 +1449,24 @@ export class UserSandbox implements BacPourAgent {
       }),
     ]);
     let timedOut = false;
-    let timer: NodeJS.Timeout | undefined;
-    let onAbort: (() => void) | undefined;
-    const outcome = await new Promise<"fini" | "delai" | "annule" | { error: unknown }>((done) => {
-      tasks.then(
-        () => done("fini"),
-        (e: unknown) => done({ error: e }),
-      );
-      const safetyMs = (timeout + 10) * 1000;
-      if (safetyMs <= 2_147_483_647) timer = setTimeout(() => done("delai"), safetyMs);
-      onAbort = () => done("annule");
-      signal?.addEventListener("abort", onAbort, { once: true });
-    });
-    clearTimeout(timer);
-    if (onAbort) signal?.removeEventListener("abort", onAbort);
+    const safetyMs = (timeout + 10) * 1000;
+    const outcome = await within(
+      tasks.then(() => "fini" as const),
+      { ms: safetyMs <= 2_147_483_647 ? safetyMs : null, late: () => "delai" as const, signal },
+    ).catch((error: unknown) => ({ error }));
     if (outcome !== "fini") {
       proc.kill();
       proc.stdout.destroy();
       proc.stderr.destroy();
-      await Promise.race([
+      await within(
         proc.done.catch((e: unknown) => debugClass("[sandbox] exec process ended after the kill", e)),
-        sleep(sandboxSettings.killedWaitMs),
-      ]);
-      if (outcome === "annule") {
-        if (execId !== null) await this.killExec(execId, execUser);
-        throw signal?.reason as Error;
+        { ms: sandboxSettings.killedWaitMs, late: () => undefined },
+      );
+      if (outcome !== "delai") {
+        if (execId !== null && signal?.aborted && outcome.error === signal.reason)
+          await this.killExec(execId, execUser);
+        throw outcome.error;
       }
-      if (outcome !== "delai") throw outcome.error;
       timedOut = true;
     } else if (exitStatus === 124) timedOut = true;
     const out = outCapture.value();
@@ -1531,16 +1523,6 @@ function traceActivity(e: unknown): void {
 }
 
 function sleep(ms: number, signal?: AbortSignal): Promise<void> {
-  return new Promise((ok, fail) => {
-    if (signal?.aborted) return fail(signal.reason as Error);
-    const t = setTimeout(() => {
-      signal?.removeEventListener("abort", abort);
-      ok();
-    }, ms);
-    const abort = (): void => {
-      clearTimeout(t);
-      fail(signal?.reason as Error);
-    };
-    signal?.addEventListener("abort", abort, { once: true });
-  });
+  const never = new Promise<void>(() => undefined);
+  return within(never, { ms, late: () => undefined, signal });
 }

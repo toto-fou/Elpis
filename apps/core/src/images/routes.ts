@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/images/routes.ts — the account's image routes: status offered to the account, gallery of originals, versions, upload, creation and AI edit (NDJSON), video, keep, file (thumbnail), deletion; another account's image answers 404. */
-import { HttpError } from "@elpis/common";
+import { HttpError, within } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import {
   imageEditBodySchema,
@@ -110,18 +110,16 @@ async function statusFor(base: Base, uid: number, known: boolean): Promise<Dict>
 
 /** The capabilities of a sd-server within `STATUS_PROBE_S`; `null` when it is silent, slow or unreadable. */
 async function probedCapabilities(cfg: ConfigImage): Promise<Dict | null> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), STATUS_PROBE_S * 1000);
-  const deadline = new Promise<never>((_, reject) =>
-    controller.signal.addEventListener("abort", () => reject(controller.signal.reason), { once: true }),
-  );
+  const abandon = new AbortController();
   try {
-    return await Promise.race([capabilities(cfg, controller.signal), deadline]);
+    return await within(capabilities(cfg, abandon.signal), {
+      ms: STATUS_PROBE_S * 1000,
+      late: () => null,
+      abandon,
+    });
   } catch (e) {
-    if (e instanceof ImageError || controller.signal.aborted) return null;
+    if (e instanceof ImageError) return null;
     throw e;
-  } finally {
-    clearTimeout(timer);
   }
 }
 

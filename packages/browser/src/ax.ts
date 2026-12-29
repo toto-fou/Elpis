@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: MIT
 /** packages/browser/src/ax.ts — mémoire AX des sites vue par les routes : URL normalisées, arbre DOM, rendu ASCII, statistiques (identifiants fournis par l'appelant, depuis le coffre) et purges, anciens identifiants `ax_credentials` compris (port de shared_infra/memory/ax/). */
-import { errorMessage, journalDe, readEach, safeSlice, urlsplit, warnThrottled } from "@elpis/common";
+import { errorMessage, journalDe, Places, readEach, safeSlice, urlsplit, warnThrottled } from "@elpis/common";
 import { configFile, envInt } from "@elpis/config";
 import { castFloat, greatest } from "@elpis/db";
 import type { Executeur } from "@elpis/db";
-import { Verrou } from "@elpis/mcp";
 import { neutraliserJetonsRole, neutraliserMarqueursTour } from "@elpis/security";
 import type { z } from "zod";
 
@@ -15,7 +14,7 @@ import { warnNameOnly } from "./trace";
 export const log = (): ReturnType<typeof journalDe> => journalDe("ax");
 
 /** `_DB_LOCK` : les écritures AX de ce processus passent une à une. */
-export const axLock = new Verrou();
+export const axLock = new Places();
 
 const ID_DANS_CHEMIN: readonly (readonly [RegExp, string])[] = [
   [/\/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}(?=\/|$)/gu, "/*"],
@@ -621,7 +620,7 @@ export async function deleteSite(
 ): Promise<{ deleted: Removals } | { error: string }> {
   if (!site) return { deleted: { nodes: 0, selectors: 0, transitions: 0, credentials: 0 } };
   try {
-    const d = await axLock.avec(async () => {
+    const d = await axLock.run(async () => {
       const sel = await x.get(
         "SELECT COUNT(*) AS n FROM ax_selectors s JOIN ax_nodes n ON s.node_id = n.id WHERE n.site = ?",
         [site],
@@ -671,7 +670,7 @@ export async function markSiteStale(
 ): Promise<{ marked: number } | { error: string }> {
   if (!site) return { marked: 0 };
   try {
-    const n = await axLock.avec(
+    const n = await axLock.run(
       async () =>
         (
           await x.run(
@@ -694,7 +693,7 @@ export async function deleteCredentials(x: Executeur, urlOuSite: string): Promis
   const site = urlOuSite.startsWith("http") ? normalizeUrl(urlOuSite)[0] : urlOuSite;
   if (!site) return false;
   try {
-    return (await axLock.avec(() => retirerIdentifiantsDuSite(x, site))) > 0;
+    return (await axLock.run(() => retirerIdentifiantsDuSite(x, site))) > 0;
   } catch (e) {
     warnNameOnly("[browser] site credentials not removed", e);
     return false;
@@ -704,14 +703,14 @@ export async function deleteCredentials(x: Executeur, urlOuSite: string): Promis
 /** Identifiants de sites d'un compte supprimé, tous sites confondus ; nombre de lignes retirées. */
 export async function deleteOwnerCredentials(x: Executeur, proprietaire: string): Promise<number> {
   if (!proprietaire) return 0;
-  return (await axLock.avec(() => x.run("DELETE FROM ax_credentials WHERE owner = ?", [proprietaire])))
+  return (await axLock.run(() => x.run("DELETE FROM ax_credentials WHERE owner = ?", [proprietaire])))
     .changes;
 }
 
 /** `wipe_all` : toutes les tables AX vidées (administration). */
 export async function wipeAll(x: Executeur): Promise<{ deleted: Removals } | { error: string }> {
   try {
-    const d = await axLock.avec(async () => {
+    const d = await axLock.run(async () => {
       const selectors = (await x.run("DELETE FROM ax_selectors")).changes;
       const transitions = (await x.run("DELETE FROM ax_transitions")).changes;
       const nodes = (await x.run("DELETE FROM ax_nodes")).changes;

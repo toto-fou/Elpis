@@ -230,7 +230,7 @@ describe("routes on fakes: what reaches the handler, what a wrong type gives", (
     ]);
     expect(await seenFor("POST", "/api/terminal/sessions", { name: " build " })).toEqual([
       200,
-      [["insert", 7, null, "build"]],
+      [["insert", 7, "build"]],
     ]);
     expect(await seenFor("PATCH", "/api/terminal/sessions/abc", { name: " n " })).toEqual([
       200,

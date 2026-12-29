@@ -62,9 +62,9 @@ function fakeTerminal(seen: Seen): { terminaux: Terminaux; sessions: SessionsTer
   };
   const sessions = {
     lister: async () => [],
-    inserer: async (uid: number, tid: number | null, name: string) => {
-      seen.push(["insert", uid, tid, name]);
-      return { id: "s1", uid, tid, name, created_at: 1, last_connected_at: 1 };
+    inserer: async (uid: number, name: string) => {
+      seen.push(["insert", uid, name]);
+      return { id: "s1", uid, tid: null, name, created_at: 1, last_connected_at: 1 };
     },
     renommer: async (sid: string, uid: number, name: string) => {
       seen.push(["rename", sid, uid, name]);

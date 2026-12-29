@@ -4,20 +4,14 @@ import type { Journal } from "./journal";
 
 type Action = () => unknown;
 
-interface Demarrage<M extends string> {
+interface Demarrage {
   nom: string;
   executer: Action;
-  modes: readonly M[] | undefined;
   arrierePlan: boolean;
 }
 
-/** `modes` exists only when the lifecycle is typed with modes, so a mode-less host cannot pass one that is silently ignored. */
-type StartOptions<M extends string> = { arrierePlan?: boolean } & ([M] extends [never]
-  ? object
-  : { modes?: readonly M[] });
-
-export class CycleDeVie<M extends string = never> {
-  private readonly demarrages: Demarrage<M>[] = [];
+export class CycleDeVie {
+  private readonly demarrages: Demarrage[] = [];
   private readonly arrets: { nom: string; executer: Action }[] = [];
   protected readonly enCours = new Set<Promise<unknown>>();
   private readonly controleurArret = new AbortController();
@@ -38,13 +32,8 @@ export class CycleDeVie<M extends string = never> {
     return this.controleurArret.signal.aborted;
   }
 
-  auDemarrage(nom: string, executer: Action, options: StartOptions<M> = {}): void {
-    this.demarrages.push({
-      nom,
-      executer,
-      modes: (options as { modes?: readonly M[] }).modes,
-      arrierePlan: options.arrierePlan ?? false,
-    });
+  auDemarrage(nom: string, executer: Action, options: { arrierePlan?: boolean } = {}): void {
+    this.demarrages.push({ nom, executer, arrierePlan: options.arrierePlan ?? false });
   }
 
   alArret(nom: string, executer: Action): void {
@@ -60,9 +49,8 @@ export class CycleDeVie<M extends string = never> {
   }
 
   /** A failure is logged without blocking startup; a background task does not delay listening. */
-  async demarrer(mode?: M): Promise<void> {
+  async demarrer(): Promise<void> {
     for (const d of this.demarrages) {
-      if (d.modes && (mode === undefined || !d.modes.includes(mode))) continue;
       if (d.arrierePlan) {
         this.suivre(d.nom, Promise.resolve().then(d.executer));
         continue;

@@ -3,7 +3,7 @@
 import { randomBytes } from "node:crypto";
 
 import { getUsernameById } from "@elpis/auth";
-import { estDict, HttpError, safeSlice } from "@elpis/common";
+import { HttpError } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import {
   schemaCorpsIdsChats,
@@ -11,14 +11,12 @@ import {
   schemaCorpsNouveauChat,
   schemaCorpsOutilsChat,
   schemaCorpsRenommage,
-  schemaCorpsSauvegardeMessages,
 } from "@elpis/contracts";
 import type { Base } from "@elpis/db";
 import { intParam, parseBody, parseParams, textParam } from "@elpis/http";
 import type { FastifyRequest } from "fastify";
 
 import {
-  isChatSaveRefusal,
   archiveChat,
   archiveChatsBeyondCap,
   deleteAllChats,
@@ -31,28 +29,17 @@ import {
   searchChats,
   setChatPlanMode,
   setChatTools,
-  storedTitle,
   unarchiveChat,
   upsertChat,
 } from "./stockage";
-import type { StoredChat } from "./stockage";
 import type { ChatSummaryRow } from "./rows-schema";
 import { countSharedPrompts } from "./prompts";
 import { setChatProject } from "../projects/store";
-import {
-  buildStateSystemMessage,
-  extractCompressionState,
-  stripSummaryMessages,
-} from "../context/etat-compression";
-import { embedChartConfigs } from "../charts/incrustation";
-import { contentParts, partText, roleOf, textContent } from "../llm/history-message";
-import { journal } from "../journal";
+import { routesOf } from "../routes";
 import type { Famille } from "../routes";
 import { requestAccountId } from "../accounts/routes";
+import { JOBS } from "../core-module";
 import type { CoreModule } from "../core-module";
-import { isGenerationActive } from "../turn/etat";
-
-const log = journal("chats");
 
 /** `_no_cache` (routes/_helpers.py). */
 const SANS_CACHE_STRICT = {
@@ -64,37 +51,8 @@ const SANS_CACHE_STRICT = {
 interface DependancesChats {
   readonly base: Base;
   readonly logMetric?: (nom: string, valeur: number, etiquettes: Record<string, unknown>) => void;
-  /** `is_generation_active` : un run tient ce chat et le persiste lui-même (B1-20b) ; absent = faux. */
-  readonly generationEnCours?: (uid: number, chatId: string) => boolean;
   /** "Do not wake me" set on the conversation (background tasks); `null`: not set, the field is not rendered. */
   readonly reveilCoupe?: (uid: number, chatId: string) => Promise<boolean | null>;
-}
-
-/** `_content_len`: length of the text of the messages (system and notices aside), a part without text counting 1. */
-function longueurContenu(messages: readonly unknown[]): number {
-  let total = 0;
-  for (const m of messages) {
-    if (!estDict(m) || roleOf(m) === "system" || m["role"] === "notice") continue;
-    const text = textContent(m);
-    if (text !== null) total += text.length;
-    for (const part of contentParts(m) ?? []) if (estDict(part)) total += partText(part)?.length ?? 1;
-  }
-  return total;
-}
-
-/** Le message system d'état de compression n'est jamais renvoyé par le client : repris de la version stockée. */
-function avecEtatCompression(existant: StoredChat, messages: readonly unknown[]): readonly unknown[] {
-  try {
-    const etat = extractCompressionState(Array.isArray(existant.messages) ? existant.messages : []);
-    if (etat === null || !etat.summary_xml.trim()) return messages;
-    return [
-      buildStateSystemMessage(etat.summary_xml, etat.round || 1, etat.covered_turns, null, etat.ledger_block),
-      ...stripSummaryMessages(messages),
-    ];
-  } catch (e) {
-    log.warn({ err: e }, "[save-messages] carrying the compaction state forward failed");
-    return messages;
-  }
 }
 
 /** A list row as the interface reads it. */
@@ -112,239 +70,111 @@ function chatIdOf(req: FastifyRequest): string {
   return parseParams(req, { path: { chat_id: textParam() } }).path.chat_id;
 }
 
+const mainSession = routesOf(["main"], "session");
+
 export function creerFamilleChats(dep: DependancesChats): Famille {
   const base = dep.base;
   return {
     nom: "chats",
     routes: [
-      {
-        methode: "GET",
-        chemin: "/api/saved/chats",
-        processus: ["main"],
-        acces: "session",
-        traiter: async (req, rep) => {
-          const uid = requestAccountId(req);
-          const { archived } = parseParams(req, { query: { archived: intParam().default(0) } }).query;
-          rep.header("cache-control", "no-cache");
-          return { items: (await listChats(base, uid, archived)).map(spelledSummary) };
-        },
-      },
-      {
-        methode: "GET",
-        chemin: "/api/saved/chats/search",
-        processus: ["main"],
-        acces: "session",
-        traiter: async (req) => {
-          const uid = requestAccountId(req);
-          const { q, archived, deep } = parseParams(req, {
-            query: { q: textParam(), archived: intParam().default(0), deep: intParam().default(0) },
-          }).query;
-          if (!q) return { items: [] };
-          return { items: (await searchChats(base, uid, q, archived, deep !== 0)).map(spelledSummary) };
-        },
-      },
-      {
-        methode: "POST",
-        chemin: "/api/saved/chats/new",
-        processus: ["main"],
-        acces: "session",
-        traiter: async (req) => {
-          const uid = requestAccountId(req);
-          const body = parseBody(req, schemaCorpsNouveauChat.optional()) ?? {};
-          const chatId = randomBytes(12).toString("hex");
-          await upsertChat(base, uid, chatId, "", [], maintenant());
-          if (body.plan_mode === true) await setChatPlanMode(base, uid, chatId, true);
-          const noProject =
-            !!body.project_id && (await setChatProject(base, uid, chatId, body.project_id)) === null;
-          await archiveChatsBeyondCap(base, uid);
-          const nom = (await getUsernameById(base, uid)) || `user_${uid}`;
-          dep.logMetric?.("new_chat", 1, { user: nom });
-          return { id: chatId, ...(noProject ? { project_id: null } : {}) };
-        },
-      },
-      {
-        methode: "GET",
-        chemin: "/api/saved/chats/:chat_id",
-        processus: ["main"],
-        acces: "session",
-        traiter: async (req, rep) => {
-          const uid = requestAccountId(req);
-          const c = await getChat(base, uid, chatIdOf(req));
-          if (!c) throw new HttpError(404, "chat not found");
-          const answer: Dict = { ...c };
-          delete answer["memory_snapshot"];
-          delete answer["head_date"];
-          const coupe = dep.reveilCoupe ? await dep.reveilCoupe(uid, c.id) : null;
-          if (coupe !== null) answer["wake_disabled"] = coupe;
-          rep.headers(SANS_CACHE_STRICT);
-          return answer;
-        },
-      },
-      {
-        methode: "PATCH",
-        chemin: "/api/saved/chats/:chat_id",
-        processus: ["main"],
-        acces: "session",
-        traiter: async (req) => {
-          const uid = requestAccountId(req);
-          const chatId = chatIdOf(req);
-          const { title } = parseBody(req, schemaCorpsRenommage);
-          if (!(await renameChat(base, uid, chatId, title)))
-            throw new HttpError(404, "chat not found or invalid title");
-          return { ok: true };
-        },
-      },
-      {
-        methode: "PUT",
-        chemin: "/api/saved/chats/:chat_id/tools",
-        processus: ["main"],
-        acces: "session",
-        traiter: async (req) => {
-          const uid = requestAccountId(req);
-          const chatId = chatIdOf(req);
-          const { tools } = parseBody(req, schemaCorpsOutilsChat);
-          if (!(await setChatTools(base, uid, chatId, tools))) throw new HttpError(404, "chat not found");
-          return { ok: true };
-        },
-      },
-      {
-        methode: "PUT",
-        chemin: "/api/saved/chats/:chat_id/plan-mode",
-        processus: ["main"],
-        acces: "session",
-        traiter: async (req) => {
-          const uid = requestAccountId(req);
-          const chatId = chatIdOf(req);
-          const { plan_mode } = parseBody(req, schemaCorpsModePlan);
-          if (!(await setChatPlanMode(base, uid, chatId, plan_mode)))
-            throw new HttpError(404, "chat not found");
-          return { ok: true, plan_mode };
-        },
-      },
-      {
-        methode: "PUT",
-        chemin: "/api/saved/chats/:chat_id/save-messages",
-        processus: ["main"],
-        acces: "session",
-        traiter: async (req) => {
-          const uid = requestAccountId(req);
-          const chatId = chatIdOf(req);
-          const body = parseBody(req, schemaCorpsSauvegardeMessages);
-          if (dep.generationEnCours?.(uid, chatId)) {
-            log.info(
-              `[save-messages] chat=${safeSlice(chatId, 0, 12)} held by a running run: partial save ignored ` +
-                "(the run persists it itself).",
-            );
-            return { ok: true, skipped: "generation_running" };
-          }
-          const existant = await getChat(base, uid, chatId);
-          if (!existant) {
-            log.info(
-              `[save-messages] chat=${safeSlice(chatId, 0, 12)} missing: partial save ignored (chat deleted in ` +
-                "the meantime).",
-            );
-            return { ok: true, skipped: "absent" };
-          }
-          const titre = storedTitle(body.title ?? "") || existant.title;
-          const stored = Array.isArray(existant.messages) ? existant.messages : [];
-          if (longueurContenu(body.messages) < longueurContenu(stored)) {
-            log.info(
-              `[save-messages] stale payload ignored for chat=${safeSlice(chatId, 0, 12)} (incoming content ` +
-                "shorter than the stored one): guard against overwriting the final save.",
-            );
-            return { ok: true, skipped: "stale" };
-          }
-          const messages = await embedChartConfigs(
-            base,
-            uid,
-            chatId,
-            avecEtatCompression(existant, body.messages),
-            existant,
-          );
-          try {
-            await upsertChat(base, uid, chatId, titre, messages, maintenant());
-          } catch (e) {
-            if (isChatSaveRefusal(e)) throw new HttpError(409, "chat_id already exists for another user");
-            throw e;
-          }
-          return { ok: true };
-        },
-      },
-      {
-        methode: "DELETE",
-        chemin: "/api/saved/chats/:chat_id",
-        processus: ["main"],
-        acces: "session",
-        traiter: async (req) => {
-          const uid = requestAccountId(req);
-          if (!(await deleteChat(base, uid, chatIdOf(req)))) throw new HttpError(404, "chat not found");
-          return { ok: true };
-        },
-      },
-      {
-        methode: "POST",
-        chemin: "/api/saved/chats/clear-all",
-        processus: ["main"],
-        acces: "session",
-        traiter: async (req) => ({ ok: true, deleted: await deleteAllChats(base, requestAccountId(req), 0) }),
-      },
-      {
-        methode: "POST",
-        chemin: "/api/saved/chats/delete-batch",
-        processus: ["main"],
-        acces: "session",
-        traiter: async (req) => {
-          const uid = requestAccountId(req);
-          const { ids } = parseBody(req, schemaCorpsIdsChats);
-          return { ok: true, deleted: await deleteChatsByIds(base, uid, ids) };
-        },
-      },
-      {
-        methode: "POST",
-        chemin: "/api/saved/chats/archive-batch",
-        processus: ["main"],
-        acces: "session",
-        traiter: async (req) => {
-          const uid = requestAccountId(req);
-          const { ids } = parseBody(req, schemaCorpsIdsChats);
-          let n = 0;
-          for (const cid of ids) if (await archiveChat(base, uid, cid)) n++;
-          return { ok: true, archived: n };
-        },
-      },
-      {
-        methode: "POST",
-        chemin: "/api/saved/chats/:chat_id/archive",
-        processus: ["main"],
-        acces: "session",
-        traiter: async (req) => {
-          const uid = requestAccountId(req);
-          if (!(await archiveChat(base, uid, chatIdOf(req)))) throw new HttpError(404, "chat not found");
-          return { ok: true };
-        },
-      },
-      {
-        methode: "POST",
-        chemin: "/api/saved/chats/:chat_id/unarchive",
-        processus: ["main"],
-        acces: "session",
-        traiter: async (req) => {
-          const uid = requestAccountId(req);
-          if (!(await unarchiveChat(base, uid, chatIdOf(req)))) throw new HttpError(404, "chat not found");
-          await archiveChatsBeyondCap(base, uid);
-          return { ok: true };
-        },
-      },
-      {
-        methode: "GET",
-        chemin: "/api/inbox/count",
-        processus: ["main"],
-        acces: "session",
-        traiter: async (req) => {
-          const n = await countSharedPrompts(base, requestAccountId(req));
-          return { count: n, prompts: n };
-        },
-      },
+      mainSession("GET", "/api/saved/chats", async (req, rep) => {
+        const uid = requestAccountId(req);
+        const { archived } = parseParams(req, { query: { archived: intParam().default(0) } }).query;
+        rep.header("cache-control", "no-cache");
+        return { items: (await listChats(base, uid, archived)).map(spelledSummary) };
+      }),
+      mainSession("GET", "/api/saved/chats/search", async (req) => {
+        const uid = requestAccountId(req);
+        const { q, archived, deep } = parseParams(req, {
+          query: { q: textParam(), archived: intParam().default(0), deep: intParam().default(0) },
+        }).query;
+        if (!q) return { items: [] };
+        return { items: (await searchChats(base, uid, q, archived, deep !== 0)).map(spelledSummary) };
+      }),
+      mainSession("POST", "/api/saved/chats/new", async (req) => {
+        const uid = requestAccountId(req);
+        const body = parseBody(req, schemaCorpsNouveauChat.optional()) ?? {};
+        const chatId = randomBytes(12).toString("hex");
+        await upsertChat(base, uid, chatId, "", [], maintenant());
+        if (body.plan_mode === true) await setChatPlanMode(base, uid, chatId, true);
+        const noProject =
+          !!body.project_id && (await setChatProject(base, uid, chatId, body.project_id)) === null;
+        await archiveChatsBeyondCap(base, uid);
+        const nom = (await getUsernameById(base, uid)) || `user_${uid}`;
+        dep.logMetric?.("new_chat", 1, { user: nom });
+        return { id: chatId, ...(noProject ? { project_id: null } : {}) };
+      }),
+      mainSession("GET", "/api/saved/chats/:chat_id", async (req, rep) => {
+        const uid = requestAccountId(req);
+        const c = await getChat(base, uid, chatIdOf(req));
+        if (!c) throw new HttpError(404, "chat not found");
+        const answer: Dict = { ...c };
+        delete answer["memory_snapshot"];
+        delete answer["head_date"];
+        const coupe = dep.reveilCoupe ? await dep.reveilCoupe(uid, c.id) : null;
+        if (coupe !== null) answer["wake_disabled"] = coupe;
+        rep.headers(SANS_CACHE_STRICT);
+        return answer;
+      }),
+      mainSession("PATCH", "/api/saved/chats/:chat_id", async (req) => {
+        const uid = requestAccountId(req);
+        const chatId = chatIdOf(req);
+        const { title } = parseBody(req, schemaCorpsRenommage);
+        if (!(await renameChat(base, uid, chatId, title)))
+          throw new HttpError(404, "chat not found or invalid title");
+        return { ok: true };
+      }),
+      mainSession("PUT", "/api/saved/chats/:chat_id/tools", async (req) => {
+        const uid = requestAccountId(req);
+        const chatId = chatIdOf(req);
+        const { tools } = parseBody(req, schemaCorpsOutilsChat);
+        if (!(await setChatTools(base, uid, chatId, tools))) throw new HttpError(404, "chat not found");
+        return { ok: true };
+      }),
+      mainSession("PUT", "/api/saved/chats/:chat_id/plan-mode", async (req) => {
+        const uid = requestAccountId(req);
+        const chatId = chatIdOf(req);
+        const { plan_mode } = parseBody(req, schemaCorpsModePlan);
+        if (!(await setChatPlanMode(base, uid, chatId, plan_mode)))
+          throw new HttpError(404, "chat not found");
+        return { ok: true, plan_mode };
+      }),
+      mainSession("DELETE", "/api/saved/chats/:chat_id", async (req) => {
+        const uid = requestAccountId(req);
+        if (!(await deleteChat(base, uid, chatIdOf(req)))) throw new HttpError(404, "chat not found");
+        return { ok: true };
+      }),
+      mainSession("POST", "/api/saved/chats/clear-all", async (req) => ({
+        ok: true,
+        deleted: await deleteAllChats(base, requestAccountId(req), 0),
+      })),
+      mainSession("POST", "/api/saved/chats/delete-batch", async (req) => {
+        const uid = requestAccountId(req);
+        const { ids } = parseBody(req, schemaCorpsIdsChats);
+        return { ok: true, deleted: await deleteChatsByIds(base, uid, ids) };
+      }),
+      mainSession("POST", "/api/saved/chats/archive-batch", async (req) => {
+        const uid = requestAccountId(req);
+        const { ids } = parseBody(req, schemaCorpsIdsChats);
+        let n = 0;
+        for (const cid of ids) if (await archiveChat(base, uid, cid)) n++;
+        return { ok: true, archived: n };
+      }),
+      mainSession("POST", "/api/saved/chats/:chat_id/archive", async (req) => {
+        const uid = requestAccountId(req);
+        if (!(await archiveChat(base, uid, chatIdOf(req)))) throw new HttpError(404, "chat not found");
+        return { ok: true };
+      }),
+      mainSession("POST", "/api/saved/chats/:chat_id/unarchive", async (req) => {
+        const uid = requestAccountId(req);
+        if (!(await unarchiveChat(base, uid, chatIdOf(req)))) throw new HttpError(404, "chat not found");
+        await archiveChatsBeyondCap(base, uid);
+        return { ok: true };
+      }),
+      mainSession("GET", "/api/inbox/count", async (req) => {
+        const n = await countSharedPrompts(base, requestAccountId(req));
+        return { count: n, prompts: n };
+      }),
     ],
   };
 }
@@ -352,13 +182,10 @@ export function creerFamilleChats(dep: DependancesChats): Famille {
 export const module: CoreModule = {
   name: "chats",
   routes: (ctx) => {
-    const jobs = ctx.jobs;
+    const jobs = ctx.require(JOBS);
     return creerFamilleChats({
       base: ctx.base,
-      generationEnCours: (uid, chatId) => isGenerationActive(uid, chatId),
-      ...(jobs
-        ? { reveilCoupe: (uid: number, chatId: string) => jobs.reveilPoseSurLeChat(uid, chatId) }
-        : {}),
+      reveilCoupe: (uid, chatId) => jobs.reveilPoseSurLeChat(uid, chatId),
     });
   },
 };

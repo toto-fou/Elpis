@@ -11,8 +11,8 @@ import { delegatedGrantSchema } from "./token-claims-schema";
 import type { DelegatedGrant, TokenClaims } from "./token-claims-schema";
 
 export const SCOPE_LOCAL_TOOLS = "local-tools";
-export const TOOLS_TOKEN_PREFIX = "ept_";
-export const TOOLS_CLIENT_PREFIX = "tools:";
+const TOOLS_TOKEN_PREFIX = "ept_";
+const TOOLS_CLIENT_PREFIX = "tools:";
 const TTL_JETON_S = 15.0;
 const TTL_JETON_NEGATIF_S = 5.0;
 

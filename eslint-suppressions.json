@@ -77,7 +77,7 @@
   },
   "apps/core/src/chat/routes-chats.ts": {
     "elpis/layer-order": {
-      "count": 2
+      "count": 1
     }
   },
   "apps/core/src/chat/routes-compression.ts": {
@@ -120,12 +120,7 @@
   },
   "apps/core/src/core-module.ts": {
     "elpis/layer-order": {
-      "count": 5
-    }
-  },
-  "apps/core/src/events/routes.ts": {
-    "elpis/layer-order": {
-      "count": 1
+      "count": 3
     }
   },
   "apps/core/src/git/connectors.ts": {
@@ -211,7 +206,7 @@
       "count": 2
     },
     "elpis/layer-order": {
-      "count": 3
+      "count": 2
     }
   },
   "apps/core/src/loop/branchements.ts": {
@@ -234,9 +229,14 @@
       "count": 1
     }
   },
-  "apps/core/src/modules.ts": {
+  "apps/core/src/modules-admin.ts": {
     "elpis/feature-door": {
-      "count": 5
+      "count": 3
+    }
+  },
+  "apps/core/src/modules-main.ts": {
+    "elpis/feature-door": {
+      "count": 6
     }
   },
   "apps/core/src/notifications/stockage.ts": {
@@ -271,7 +271,7 @@
   },
   "apps/core/src/observability/routes.ts": {
     "elpis/layer-order": {
-      "count": 5
+      "count": 4
     }
   },
   "apps/core/src/ops/backup.ts": {
@@ -432,7 +432,7 @@
   },
   "apps/core/src/tools/mcp/routes.ts": {
     "elpis/feature-door": {
-      "count": 3
+      "count": 2
     },
     "elpis/layer-order": {
       "count": 2
@@ -702,7 +702,7 @@
   },
   "packages/bureau/src/requetes.ts": {
     "elpis/no-silent-failure": {
-      "count": 3
+      "count": 2
     }
   },
   "packages/bureau/src/session.ts": {

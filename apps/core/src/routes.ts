@@ -1,19 +1,16 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/routes.ts — routes du core : process main ou admin, accès du core, console jamais montée dans main (montage par @elpis/http). */
-import { monterFamilles as monterFamillesHttp } from "@elpis/http";
 import type {
   DefinitionRoute as DefinitionRouteHttp,
   Famille as FamilleHttp,
   Gardes as GardesHttp,
-  RouteMontee,
+  Traitement,
   VerificationRoute,
 } from "@elpis/http";
-import type { FastifyInstance } from "fastify";
 
 import type { ModeApp } from "./mode";
 
-export { estRouteWs } from "@elpis/http";
-export type { Garde, RouteMontee, Traitement, TraitementWs } from "@elpis/http";
+export type { RouteMontee, Traitement, TraitementWs } from "@elpis/http";
 
 /** `loopback` : boucle locale ; `service` : jeton du toolhost ; `interne` : main ↔ admin, boucle locale et jeton interne. */
 export type Acces = "public" | "session" | "staff" | "admin" | "loopback" | "service" | "interne";
@@ -35,6 +32,14 @@ export type DefinitionRoute = DefinitionRouteHttp<ModeApp, Acces>;
 export type Famille = FamilleHttp<ModeApp, Acces>;
 export type Gardes = GardesHttp<Acces>;
 
+/** Builder of a family's routes, its process and access spelled at its creation: `routesOf(["admin"], "admin")`. */
+export function routesOf(
+  processus: readonly ModeApp[],
+  acces: Acces,
+): (methode: DefinitionRoute["methode"], chemin: string, traiter: Traitement) => DefinitionRoute {
+  return (methode, chemin, traiter) => ({ methode, chemin, processus, acces, traiter });
+}
+
 /** Route de la console : jamais dans main, sauf le canal interne de process à process. */
 function estRouteAdministration(chemin: string): boolean {
   const admin = chemin === "/api/admin" || chemin.startsWith("/api/admin/");
@@ -48,14 +53,4 @@ export function verificationDuMode(mode: ModeApp): VerificationRoute<ModeApp, Ac
       throw new Error(`route ${route.chemin} (${famille.nom}): an admin route is never mounted in main`);
     }
   };
-}
-
-/** Monte les routes du mode ; la garde passe avant la lecture du corps, une route sans garde installée refuse de se monter. */
-export function monterFamilles(
-  app: FastifyInstance,
-  mode: ModeApp,
-  familles: readonly Famille[],
-  gardes: Gardes,
-): RouteMontee[] {
-  return monterFamillesHttp(app, mode, familles, gardes, verificationDuMode(mode));
 }

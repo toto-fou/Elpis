@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/charts/moteur/compile-echarts.ts — `Spec` → option Apache ECharts (JSON pur, aucune fonction) ; répartition par type (port de _chart/compile_echarts.py). */
+/** apps/core/src/charts/moteur/compile-echarts.ts — `Spec` → Apache ECharts option (pure JSON, no function), dispatched by type. */
 import { cBarLine, cStream } from "./compile/cartesien";
 import type { Opt } from "./compile/commun";
 import { cTree, cTreemap } from "./compile/hierarchie";

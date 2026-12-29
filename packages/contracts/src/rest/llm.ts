@@ -168,17 +168,6 @@ export const schemaCatalogueModeles = schemaEtatModeles.extend({
   can_manage: z.boolean().optional(),
   allowed: z.boolean().optional(),
 });
-export const schemaReponseSanteLlm = z.object({
-  server_reachable: z.boolean(),
-  status: z.string(),
-  models_loaded: z.array(z.looseObject({ id: z.string() })),
-  kv_cache: z.object({ used: entier, total: entier, pct: z.number() }),
-  metrics: dictionnaire,
-  /** Fenêtre (`/props` de llama.cpp ou `max_model_len`) et créneaux, quand le moteur les annonce. */
-  props: z.looseObject({ n_ctx: entier.optional(), total_slots: entier.optional() }).optional(),
-  moteur: schemaMoteurDeclare.optional(),
-  charge: schemaChargeMoteur.optional(),
-});
 
 export const schemaCorpsChargementModele = z.object({
   model_path: z.string(),

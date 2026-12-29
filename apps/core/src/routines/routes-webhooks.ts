@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/routines/routes-webhooks.ts — public delivery of a routine webhook (scheduling/routes_webhooks.py): HMAC signature of the raw body or token, undifferentiated replies, filters, dedup, per-IP rate. */
+/** apps/core/src/routines/routes-webhooks.ts — public delivery of a routine webhook: HMAC signature of the raw body or token, undifferentiated replies, filters, dedup, per-IP rate. */
 import { createHmac } from "node:crypto";
 import { Readable } from "node:stream";
 
@@ -18,6 +18,7 @@ import {
   recordWebhookDelivery,
 } from "./store";
 import { routinesPolicy } from "./policy";
+import { SCHEDULER } from "./routes";
 import type { Scheduler } from "./scheduler";
 import { readWebhookFilter } from "./rows-schema";
 import type { Routine } from "./rows-schema";
@@ -247,5 +248,5 @@ export function createWebhooksFamily(dep: WebhooksDeps): Famille {
 
 export const module: CoreModule = {
   name: "webhooks",
-  routes: (ctx) => createWebhooksFamily({ base: ctx.base, scheduler: ctx.scheduler }),
+  routes: (ctx) => createWebhooksFamily({ base: ctx.base, scheduler: ctx.require(SCHEDULER) }),
 };

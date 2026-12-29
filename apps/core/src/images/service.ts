@@ -27,7 +27,6 @@ const log = journal("image");
 
 export const PROMPT_MAX = 4000;
 export const NEGATIVE_MAX = 2000;
-export { SOURCE_MAX_BYTES } from "@elpis/images";
 
 const CAPS_TTL = 60.0;
 const CAPS_FAIL_TTL = 10.0;

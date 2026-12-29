@@ -1095,7 +1095,7 @@ export function reload(): Manifest {
   return load(true);
 }
 
-/** Cache purge without reread (tests, invalidation). */
+/** Cache purge without reread (tests). */
 export function forgetManifest(): void {
   cache = null;
   cachedKey = "";

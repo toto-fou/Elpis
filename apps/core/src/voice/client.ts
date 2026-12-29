@@ -3,6 +3,7 @@
 import {
   parseStoredJson,
   bestEffort,
+  decodeReplacing,
   warnThrottled,
   safeSlice,
   trimEndChars,
@@ -13,7 +14,6 @@ import { autoritesTls } from "@elpis/http";
 import { Agent, request } from "undici";
 
 import { t } from "../language";
-import { decoderRemplacement } from "../bureau";
 import {
   AGENT_UTILISATEUR,
   contexteTls,
@@ -106,7 +106,7 @@ function charsetHttpx(type: string | null): string | null {
 
 /** Response text: declared charset, otherwise UTF-8, invalid bytes replaced. */
 function texteHttpx(r: ReponseHttp): string {
-  return decoderRemplacement(r.content, charsetHttpx(r.headers.get("content-type")) ?? "utf-8");
+  return decodeReplacing(r.content, charsetHttpx(r.headers.get("content-type")) ?? "utf-8");
 }
 
 /** A body that is not JSON: malformed text, or bytes that are not UTF-8. */

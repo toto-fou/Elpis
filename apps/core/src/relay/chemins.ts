@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/relay/chemins.ts — préfixes relayés, URL amont depuis le chemin brut, en-têtes retenus et codes de fermeture (port de relay.py). */
+/** apps/core/src/relay/chemins.ts — relayed prefixes, upstream URL from the raw path, kept headers and close codes. */
 import { percentDecode } from "@elpis/common";
 
 export const RELAY_PREFIXES = [

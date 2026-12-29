@@ -150,8 +150,8 @@ export function auditerRattachement(
     readonly par: string;
     readonly methode: "proof" | "waiver";
     readonly subject: string;
-    readonly identifiantRecu?: string;
-    readonly jetons?: { readonly tokens: number; readonly grants: number };
+    readonly identifiantRecu: string;
+    readonly jetons: { readonly tokens: number; readonly grants: number };
   },
   ip: string | null,
 ): void {
@@ -166,10 +166,9 @@ export function auditerRattachement(
       by: e.par,
       method: e.methode,
       subject: e.subject,
-      ...(e.identifiantRecu === undefined
-        ? {}
-        : { identifier_hash: identifierFingerprint(e.identifiantRecu) }),
-      ...(e.jetons === undefined ? {} : { revoked_tokens: e.jetons.tokens, revoked_oauth: e.jetons.grants }),
+      identifier_hash: identifierFingerprint(e.identifiantRecu),
+      revoked_tokens: e.jetons.tokens,
+      revoked_oauth: e.jetons.grants,
     },
   });
 }

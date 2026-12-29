@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/skills/routes.ts — bibliothèque de skills (mémoire procédurale) : lecture, création, édition, suppression, promotion, import .zip ou dossier, export (shared_infra/chat/routes_skills.py). */
+/** apps/core/src/skills/routes.ts — skill library (procedural memory): reading, creation, editing, deletion, promotion, .zip or folder import, export. */
 import { statSync } from "node:fs";
 import { open, readFile } from "node:fs/promises";
 import path from "node:path";
@@ -50,6 +50,7 @@ import {
 import type { SkillSpec } from "./bibliotheque";
 import { estErreurOs, estSous, nomDe, stemDe } from "./chemins";
 import { splitFrontmatter, strFrontmatter, veriteFrontmatter } from "./frontmatter";
+import { routesOf } from "../routes";
 import type { Famille } from "../routes";
 import { requestAccountId } from "../accounts/routes";
 import {
@@ -64,13 +65,10 @@ import {
   textParam,
 } from "@elpis/http";
 import type { CoreModule } from "../core-module";
-import { getUsernameById } from "@elpis/auth";
-import { config, safeSandboxName } from "@elpis/config";
-import { installerComptesSkills } from "./ports";
 
 export interface DependancesSkills {
   readonly base: Base;
-  /** `_sync_user_mirror`, appelé hors du verrou d'écriture après chaque mutation du magasin perso. */
+  /** Called outside the write lock after each change of the personal store. */
   readonly synchroniserMiroir?: (uid: number) => Promise<void>;
 }
 
@@ -90,15 +88,15 @@ const UTF8_REMPLACEMENT = new TextDecoder("utf-8", { ignoreBOM: true });
 const importForm = z.object({ file: receivedFile });
 const folderForm = z.object({ files: z.array(receivedFile), paths: z.array(z.string()) });
 
-/** `_require_admin` : 403 « Admin required » hors admin. */
+/** 403 « Admin required » for a non-admin. */
 async function exigerAdmin(base: Base, uid: number): Promise<void> {
   const moi = await ligneUtilisateur(base, uid);
   if (!moi || Number(moi.is_admin) !== 1) throw new HttpError(403, "Admin required");
 }
 
-/** `_validate_scope`: user, learned or global (letter case and blanks ignored; absent or empty: `defaut`), else a 400. */
-function scopeValide(scope: string | null | undefined, defaut = "user"): string {
-  const s = (scope || defaut).trim().toLowerCase();
+/** user, learned or global (letter case and blanks ignored; absent or empty: user), else a 400. */
+function scopeValide(scope: string | null | undefined): string {
+  const s = (scope || "user").trim().toLowerCase();
   if (s !== "user" && s !== "learned" && s !== "global")
     throw new HttpError(400, "scope must be user, learned or global");
   return s;
@@ -116,14 +114,14 @@ function nomDuChemin(req: FastifyRequest): string {
   return parseParams(req, { path: { name: textParam() } }).path.name;
 }
 
-/** `_require_user_skills_dir` : magasin perso protégé du compte, 500 s'il est introuvable. */
+/** Protected personal store of the account, 500 when it cannot be found. */
 async function dossierPerso(uid: number): Promise<string> {
   const d = await userSkillsDir(uid);
   if (d === null) throw new HttpError(500, "user skills store not found");
   return d;
 }
 
-/** `_find_spec` : id qualifié, puis nom exact ou slug ; vue fusionnée, ou inventaire réel d'un seul scope. */
+/** Qualified id, then exact name or slug; merged view, or real inventory of a single scope. */
 async function trouverSpec(name: string, uid: number, scope: string | null): Promise<SkillSpec | null> {
   const slug = slugifyName(name);
   const dossier = await userSkillsDir(uid);
@@ -135,7 +133,7 @@ async function trouverSpec(name: string, uid: number, scope: string | null): Pro
   );
 }
 
-/** `_skill_exists` : un skill de ce slug existe déjà dans le scope (dossiers et sous-skills compris). */
+/** A skill of this slug already exists in the scope (folders and sub-skills included). */
 async function skillExiste(scope: string, uid: number, slug: string): Promise<boolean> {
   if (scope === "user") {
     const d = await userSkillsDir(uid);
@@ -148,7 +146,7 @@ async function skillExiste(scope: string, uid: number, slug: string): Promise<bo
 const texteDe = (v: string | null | undefined): string => (v ?? "").trim();
 const texteFm = (v: unknown): string => strFrontmatter(veriteFrontmatter(v) ? v : "").trim();
 
-/** `_parse_payload` : import d'un markdown complet (`raw_md`) ou champs, `name` et `body` exigés. */
+/** Import of a whole markdown (`raw_md`) or fields, `name` and `body` required. */
 function lireCharge(data: SkillBody): Charge {
   const rawMd = data.raw_md;
   if (typeof rawMd === "string" && rawMd.trim())
@@ -167,7 +165,7 @@ function lireCharge(data: SkillBody): Charge {
   };
 }
 
-/** `_resolve_fields` : champs concrets ; un markdown sans nom (frontmatter ni fichier) ou sans corps lève SkillSaveError. */
+/** Concrete fields; a markdown without a name (frontmatter or file) or without a body throws SkillSaveError. */
 function champs(c: Charge): Champs {
   if (!c.brut) return c;
   const [meta, brut] = splitFrontmatter(c.rawMd || "");
@@ -199,7 +197,7 @@ function slugDe(c: Charge): string {
   }
 }
 
-/** `_write_skill` : écriture dans le scope ciblé, renommage (`prevName`) fait par l'écrivain sous son verrou. */
+/** Write into the targeted scope, rename (`prevName`) done by the writer under its lock. */
 async function ecrireSkill(
   scope: string,
   uid: number,
@@ -235,7 +233,7 @@ async function enHttp<T>(statut: number, f: () => Promise<T>): Promise<T> {
   }
 }
 
-/** `_skill_scope_dest` : import vers le magasin perso, ou la bibliothèque curée (admin) ; jamais vers `learned`. */
+/** Import into the personal store, or into the curated library (admin); never into `learned`. */
 async function scopeEtDestination(base: Base, uid: number, brut: string): Promise<[string, string]> {
   const scope = scopeValide(brut);
   if (scope === "learned")
@@ -267,14 +265,14 @@ function zipDuDossier(fichiers: readonly (readonly [string, Buffer])[]): Buffer 
   );
 }
 
-/** `_read_text_capped` : au plus `plafond` octets, décodés en UTF-8 avec remplacement. */
-async function lirePlafonne(p: string, plafond = PLAFOND_LECTURE): Promise<string> {
+/** At most `PLAFOND_LECTURE` bytes of the file, decoded as UTF-8 with replacement. */
+async function lirePlafonne(p: string): Promise<string> {
   const fh = await open(p, "r");
   try {
-    const tampon = Buffer.alloc(plafond);
+    const tampon = Buffer.alloc(PLAFOND_LECTURE);
     let lus = 0;
-    while (lus < plafond) {
-      const { bytesRead } = await fh.read(tampon, lus, plafond - lus, null);
+    while (lus < PLAFOND_LECTURE) {
+      const { bytesRead } = await fh.read(tampon, lus, PLAFOND_LECTURE - lus, null);
       if (bytesRead === 0) break;
       lus += bytesRead;
     }
@@ -300,6 +298,8 @@ function remonte(rel: string): boolean {
 function dejaPresents(rep: FastifyReply, e: SkillExistsError, scope: string): FastifyReply {
   return rep.code(409).send({ detail: e.message, name: e.names[0] ?? "", names: e.names, scope });
 }
+
+const mainSession = routesOf(["main"], "session");
 
 export function creerFamilleSkills(dep: DependancesSkills): Famille {
   const base = dep.base;
@@ -329,268 +329,190 @@ export function creerFamilleSkills(dep: DependancesSkills): Famille {
   return {
     nom: "skills",
     routes: [
-      {
-        methode: "GET",
-        chemin: "/api/skills",
-        processus: ["main"],
-        acces: "session",
-        traiter: async (req) => {
-          const uid = requestAccountId(req);
-          const brut = parametre(req, "scope");
-          const scope = brut ? scopeValide(brut) : null;
-          const dossier = await userSkillsDir(uid);
-          const specs = scope ? await discoverSkillsBySource(scope, dossier) : await discoverSkills(dossier);
-          return { skills: specs.map(resumeSkill), count: specs.length };
-        },
-      },
-      {
-        methode: "GET",
-        chemin: "/api/skills/file",
-        processus: ["main"],
-        acces: "session",
-        traiter: async (req) => {
-          const uid = requestAccountId(req);
-          const q = parseParams(req, {
-            query: { id: textParam(), path: textParam().default("SKILL.md"), scope: textParam().optional() },
-          }).query;
-          const spec = await trouverSpec(q.id, uid, q.scope ? scopeValide(q.scope) : null);
-          if (spec === null) throw new HttpError(404, `skill not found: ${q.id}`);
-          const rel = (q.path || "SKILL.md").replaceAll("\\", "/").replace(/^\/+/u, "");
-          if (remonte(rel)) throw new HttpError(400, "invalid path");
-          if (!spec.skillDir) {
-            if (spec.path && (rel === "SKILL.md" || rel === nomDe(spec.path)))
-              return { id: spec.id, path: rel, content: await lirePlafonne(spec.path) };
-            throw new HttpError(404, "file not found");
-          }
-          let cible: string;
-          let fichier: boolean;
+      mainSession("GET", "/api/skills", async (req) => {
+        const uid = requestAccountId(req);
+        const brut = parametre(req, "scope");
+        const scope = brut ? scopeValide(brut) : null;
+        const dossier = await userSkillsDir(uid);
+        const specs = scope ? await discoverSkillsBySource(scope, dossier) : await discoverSkills(dossier);
+        return { skills: specs.map(resumeSkill), count: specs.length };
+      }),
+      mainSession("GET", "/api/skills/file", async (req) => {
+        const uid = requestAccountId(req);
+        const q = parseParams(req, {
+          query: { id: textParam(), path: textParam().default("SKILL.md"), scope: textParam().optional() },
+        }).query;
+        const spec = await trouverSpec(q.id, uid, q.scope ? scopeValide(q.scope) : null);
+        if (spec === null) throw new HttpError(404, `skill not found: ${q.id}`);
+        const rel = (q.path || "SKILL.md").replaceAll("\\", "/").replace(/^\/+/u, "");
+        if (remonte(rel)) throw new HttpError(400, "invalid path");
+        if (!spec.skillDir) {
+          if (spec.path && (rel === "SKILL.md" || rel === nomDe(spec.path)))
+            return { id: spec.id, path: rel, content: await lirePlafonne(spec.path) };
+          throw new HttpError(404, "file not found");
+        }
+        let cible: string;
+        let fichier: boolean;
+        try {
+          const folder = realpathLenient(spec.skillDir);
+          cible = realpathLenient(path.posix.join(folder, rel));
+          if (cible !== folder && !estSous(cible, spec.skillDir))
+            throw new HttpError(400, "path outside the skill");
+          fichier = statSync(cible, { throwIfNoEntry: false })?.isFile() === true;
+        } catch (e) {
+          if (estErreurOs(e)) throw new HttpError(400, "invalid path");
+          throw e;
+        }
+        if (!fichier) throw new HttpError(404, `file not found: ${rel}`);
+        let content: string;
+        try {
+          content = await lirePlafonne(cible);
+        } catch (e) {
+          if (estErreurOs(e)) throw new HttpError(503, `read failed: ${messageOs(e)}`);
+          throw e;
+        }
+        return { id: spec.id, path: rel, content };
+      }),
+      mainSession("GET", "/api/skills/:name", async (req) => {
+        const uid = requestAccountId(req);
+        const brut = parametre(req, "scope");
+        const scope = brut ? scopeValide(brut) : null;
+        const ident = (parametre(req, "id") || nomDuChemin(req)).trim();
+        const spec = await trouverSpec(ident, uid, scope);
+        if (spec === null) throw new HttpError(404, `Skill not found: ${ident}`);
+        return { ...resumeSkill(spec), body: spec.body };
+      }),
+      mainSession("POST", "/api/skills", async (req) => {
+        const uid = requestAccountId(req);
+        const data = parseBody(req, schemaCorpsSkill);
+        const scope = scopeValide(data.scope);
+        if (scope !== "user") await exigerAdmin(base, uid);
+        const charge = lireCharge(data);
+        const slug = slugDe(charge);
+        const [dest, name] = await enHttp(400, () =>
+          withWriteLock(async () => {
+            invalidateSkillsScanCache();
+            if (slug && (await skillExiste(scope, uid, slug)))
+              throw new HttpError(409, `a skill '${slug}' already exists (${scope}) — use PUT to update it`);
+            return ecrireSkill(scope, uid, charge, null);
+          }),
+        );
+        if (scope === "user") await synchroniser(uid);
+        return { ok: true, name, path: dest, source: scope };
+      }),
+      mainSession("PUT", "/api/skills/:name", async (req) => {
+        const uid = requestAccountId(req);
+        const corps = parseBody(req, schemaCorpsSkill);
+        const ident = trimChars((parametre(req, "id") || nomDuChemin(req)).trim(), "/");
+        const feuille = ident.slice(ident.lastIndexOf("/") + 1);
+        const data = corps.name === undefined ? { ...corps, name: feuille } : corps;
+        const scope = scopeValide(data.scope);
+        if (scope !== "user") await exigerAdmin(base, uid);
+        const charge = lireCharge(data);
+        const nouveau = slugDe(charge);
+        const [dest, name] = await enHttp(400, () =>
+          withWriteLock(async () => {
+            invalidateSkillsScanCache();
+            if (nouveau && nouveau !== slugifyName(feuille) && (await skillExiste(scope, uid, nouveau)))
+              throw new HttpError(409, `a skill '${nouveau}' already exists (${scope}) — choose a free name`);
+            return ecrireSkill(scope, uid, charge, ident);
+          }),
+        );
+        if (scope === "user") await synchroniser(uid);
+        return { ok: true, name, path: dest, source: scope };
+      }),
+      mainSession("DELETE", "/api/skills/:name", async (req) => {
+        const uid = requestAccountId(req);
+        const scope = scopeValide(parametre(req, "scope"));
+        const ident = (parametre(req, "id") || nomDuChemin(req)).trim();
+        let supprime: boolean;
+        if (scope === "user") supprime = await deleteUserSkill(await dossierPerso(uid), ident);
+        else {
+          await exigerAdmin(base, uid);
+          supprime =
+            scope === "learned"
+              ? await deleteLearnedSkill(ident)
+              : await enHttp(409, () => deleteGlobalSkill(ident));
+        }
+        if (!supprime) throw new HttpError(404, `skill not found: ${ident}`);
+        if (scope === "user") await synchroniser(uid);
+        return { ok: true, name: ident, scope, deleted: true };
+      }),
+      routesOf(["main"], "admin")("POST", "/api/skills/promote", async (req) => {
+        const name = texteDe(parseBody(req, schemaCorpsPromotionSkill).name);
+        if (!name) throw new HttpError(400, "field 'name' required");
+        const dest = await enHttp(409, () => promoteLearnedSkill(name));
+        return { ok: true, name: stemDe(dest), path: dest, source: "global" };
+      }),
+      mainSession("POST", "/api/skills/import", async (req, rep) => {
+        const uid = requestAccountId(req);
+        const formulaire = await lireFormulaire(req);
+        const options = optionsImport(req);
+        const fichier = parseInput("body", importForm, { file: formulaire.get("file") }).file;
+        const [scope, dest] = await scopeEtDestination(base, uid, options.scope);
+        let archive: Buffer;
+        try {
+          archive = await readFile(fichier.chemin);
+        } catch {
+          throw new HttpError(400, "reading the uploaded file failed — retry the upload");
+        }
+        return installer(rep, uid, scope, dest, archive, options.overwrite);
+      }),
+      mainSession("POST", "/api/skills/import-folder", async (req, rep) => {
+        const uid = requestAccountId(req);
+        const formulaire = await lireFormulaire(req);
+        const options = optionsImport(req);
+        const { files, paths } = parseInput("body", folderForm, {
+          files: formList(formulaire, "files"),
+          paths: formList(formulaire, "paths"),
+        });
+        const [scope, dest] = await scopeEtDestination(base, uid, options.scope);
+        if (files.length !== paths.length)
+          throw new HttpError(400, "invalid upload (files/paths mismatched)");
+        if (files.length > SKILL_ZIP_MAX_FILES)
+          throw new HttpError(400, `too many files (${files.length} > ${SKILL_ZIP_MAX_FILES})`);
+        const contenus: [string, Buffer][] = [];
+        let total = 0;
+        for (const [i, f] of files.entries()) {
+          const brut = paths[i] ?? "";
+          const arc = brut.replaceAll("\\", "/");
+          const parts = arc.split("/").filter((p) => p !== "" && p !== ".");
+          if (parts.length === 0) continue;
+          if (arc.startsWith("/") || parts.includes(".."))
+            throw new HttpError(400, `dangerous path refused: ${brut}`);
+          if (parts.some((p) => p.startsWith("."))) continue;
+          let blob: Buffer;
           try {
-            const folder = realpathLenient(spec.skillDir);
-            cible = realpathLenient(path.posix.join(folder, rel));
-            if (cible !== folder && !estSous(cible, spec.skillDir))
-              throw new HttpError(400, "path outside the skill");
-            fichier = statSync(cible, { throwIfNoEntry: false })?.isFile() === true;
-          } catch (e) {
-            if (estErreurOs(e)) throw new HttpError(400, "invalid path");
-            throw e;
-          }
-          if (!fichier) throw new HttpError(404, `file not found: ${rel}`);
-          let content: string;
-          try {
-            content = await lirePlafonne(cible);
-          } catch (e) {
-            if (estErreurOs(e)) throw new HttpError(503, `read failed: ${messageOs(e)}`);
-            throw e;
-          }
-          return { id: spec.id, path: rel, content };
-        },
-      },
-      {
-        methode: "GET",
-        chemin: "/api/skills/:name",
-        processus: ["main"],
-        acces: "session",
-        traiter: async (req) => {
-          const uid = requestAccountId(req);
-          const brut = parametre(req, "scope");
-          const scope = brut ? scopeValide(brut) : null;
-          const ident = (parametre(req, "id") || nomDuChemin(req)).trim();
-          const spec = await trouverSpec(ident, uid, scope);
-          if (spec === null) throw new HttpError(404, `Skill not found: ${ident}`);
-          return { ...resumeSkill(spec), body: spec.body };
-        },
-      },
-      {
-        methode: "POST",
-        chemin: "/api/skills",
-        processus: ["main"],
-        acces: "session",
-        traiter: async (req) => {
-          const uid = requestAccountId(req);
-          const data = parseBody(req, schemaCorpsSkill);
-          const scope = scopeValide(data.scope);
-          if (scope !== "user") await exigerAdmin(base, uid);
-          const charge = lireCharge(data);
-          const slug = slugDe(charge);
-          const [dest, name] = await enHttp(400, () =>
-            withWriteLock(async () => {
-              invalidateSkillsScanCache();
-              if (slug && (await skillExiste(scope, uid, slug)))
-                throw new HttpError(
-                  409,
-                  `a skill '${slug}' already exists (${scope}) — use PUT to update it`,
-                );
-              return ecrireSkill(scope, uid, charge, null);
-            }),
-          );
-          if (scope === "user") await synchroniser(uid);
-          return { ok: true, name, path: dest, source: scope };
-        },
-      },
-      {
-        methode: "PUT",
-        chemin: "/api/skills/:name",
-        processus: ["main"],
-        acces: "session",
-        traiter: async (req) => {
-          const uid = requestAccountId(req);
-          const corps = parseBody(req, schemaCorpsSkill);
-          const ident = trimChars((parametre(req, "id") || nomDuChemin(req)).trim(), "/");
-          const feuille = ident.slice(ident.lastIndexOf("/") + 1);
-          const data = corps.name === undefined ? { ...corps, name: feuille } : corps;
-          const scope = scopeValide(data.scope);
-          if (scope !== "user") await exigerAdmin(base, uid);
-          const charge = lireCharge(data);
-          const nouveau = slugDe(charge);
-          const [dest, name] = await enHttp(400, () =>
-            withWriteLock(async () => {
-              invalidateSkillsScanCache();
-              if (nouveau && nouveau !== slugifyName(feuille) && (await skillExiste(scope, uid, nouveau)))
-                throw new HttpError(
-                  409,
-                  `a skill '${nouveau}' already exists (${scope}) — choose a free name`,
-                );
-              return ecrireSkill(scope, uid, charge, ident);
-            }),
-          );
-          if (scope === "user") await synchroniser(uid);
-          return { ok: true, name, path: dest, source: scope };
-        },
-      },
-      {
-        methode: "DELETE",
-        chemin: "/api/skills/:name",
-        processus: ["main"],
-        acces: "session",
-        traiter: async (req) => {
-          const uid = requestAccountId(req);
-          const scope = scopeValide(parametre(req, "scope"));
-          const ident = (parametre(req, "id") || nomDuChemin(req)).trim();
-          let supprime: boolean;
-          if (scope === "user") supprime = await deleteUserSkill(await dossierPerso(uid), ident);
-          else {
-            await exigerAdmin(base, uid);
-            supprime =
-              scope === "learned"
-                ? await deleteLearnedSkill(ident)
-                : await enHttp(409, () => deleteGlobalSkill(ident));
-          }
-          if (!supprime) throw new HttpError(404, `skill not found: ${ident}`);
-          if (scope === "user") await synchroniser(uid);
-          return { ok: true, name: ident, scope, deleted: true };
-        },
-      },
-      {
-        methode: "POST",
-        chemin: "/api/skills/promote",
-        processus: ["main"],
-        acces: "admin",
-        traiter: async (req) => {
-          const name = texteDe(parseBody(req, schemaCorpsPromotionSkill).name);
-          if (!name) throw new HttpError(400, "field 'name' required");
-          const dest = await enHttp(409, () => promoteLearnedSkill(name));
-          return { ok: true, name: stemDe(dest), path: dest, source: "global" };
-        },
-      },
-      {
-        methode: "POST",
-        chemin: "/api/skills/import",
-        processus: ["main"],
-        acces: "session",
-        traiter: async (req, rep) => {
-          const uid = requestAccountId(req);
-          const formulaire = await lireFormulaire(req);
-          const options = optionsImport(req);
-          const fichier = parseInput("body", importForm, { file: formulaire.get("file") }).file;
-          const [scope, dest] = await scopeEtDestination(base, uid, options.scope);
-          let archive: Buffer;
-          try {
-            archive = await readFile(fichier.chemin);
+            blob = await readFile(f.chemin);
           } catch {
-            throw new HttpError(400, "reading the uploaded file failed — retry the upload");
+            throw new HttpError(400, `read failed: ${arc}`);
           }
-          return installer(rep, uid, scope, dest, archive, options.overwrite);
-        },
-      },
-      {
-        methode: "POST",
-        chemin: "/api/skills/import-folder",
-        processus: ["main"],
-        acces: "session",
-        traiter: async (req, rep) => {
-          const uid = requestAccountId(req);
-          const formulaire = await lireFormulaire(req);
-          const options = optionsImport(req);
-          const { files, paths } = parseInput("body", folderForm, {
-            files: formList(formulaire, "files"),
-            paths: formList(formulaire, "paths"),
-          });
-          const [scope, dest] = await scopeEtDestination(base, uid, options.scope);
-          if (files.length !== paths.length)
-            throw new HttpError(400, "invalid upload (files/paths mismatched)");
-          if (files.length > SKILL_ZIP_MAX_FILES)
-            throw new HttpError(400, `too many files (${files.length} > ${SKILL_ZIP_MAX_FILES})`);
-          const contenus: [string, Buffer][] = [];
-          let total = 0;
-          for (const [i, f] of files.entries()) {
-            const brut = paths[i] ?? "";
-            const arc = brut.replaceAll("\\", "/");
-            const parts = arc.split("/").filter((p) => p !== "" && p !== ".");
-            if (parts.length === 0) continue;
-            if (arc.startsWith("/") || parts.includes(".."))
-              throw new HttpError(400, `dangerous path refused: ${brut}`);
-            if (parts.some((p) => p.startsWith("."))) continue;
-            let blob: Buffer;
-            try {
-              blob = await readFile(f.chemin);
-            } catch {
-              throw new HttpError(400, `read failed: ${arc}`);
-            }
-            total += blob.length;
-            if (total > SKILL_ZIP_MAX_UNCOMPRESSED)
-              throw new HttpError(
-                400,
-                `folder too large (> ${Math.floor(SKILL_ZIP_MAX_UNCOMPRESSED / 1048576)} MiB)`,
-              );
-            contenus.push([parts.join("/"), blob]);
-          }
-          if (contenus.length === 0) throw new HttpError(400, "no usable file in the folder");
-          return installer(rep, uid, scope, dest, zipDuDossier(contenus), options.overwrite);
-        },
-      },
-      {
-        methode: "GET",
-        chemin: "/api/skills/:name/export",
-        processus: ["main"],
-        acces: "session",
-        traiter: async (req, rep) => {
-          const uid = requestAccountId(req);
-          const brut = parametre(req, "scope");
-          const ident = (parametre(req, "id") || nomDuChemin(req)).trim();
-          const spec = await trouverSpec(ident, uid, brut ? scopeValide(brut) : null);
-          if (spec === null) throw new HttpError(404, `skill '${ident}' not found`);
-          const archive = await enHttp(400, () => exportSkillZip(spec));
-          const disposition = contentDisposition(`${spec.name}.zip`, "attachment", { asciiFallback: true });
-          return rep.header("content-disposition", disposition).type("application/zip").send(archive);
-        },
-      },
+          total += blob.length;
+          if (total > SKILL_ZIP_MAX_UNCOMPRESSED)
+            throw new HttpError(
+              400,
+              `folder too large (> ${Math.floor(SKILL_ZIP_MAX_UNCOMPRESSED / 1048576)} MiB)`,
+            );
+          contenus.push([parts.join("/"), blob]);
+        }
+        if (contenus.length === 0) throw new HttpError(400, "no usable file in the folder");
+        return installer(rep, uid, scope, dest, zipDuDossier(contenus), options.overwrite);
+      }),
+      mainSession("GET", "/api/skills/:name/export", async (req, rep) => {
+        const uid = requestAccountId(req);
+        const brut = parametre(req, "scope");
+        const ident = (parametre(req, "id") || nomDuChemin(req)).trim();
+        const spec = await trouverSpec(ident, uid, brut ? scopeValide(brut) : null);
+        if (spec === null) throw new HttpError(404, `skill '${ident}' not found`);
+        const archive = await enHttp(400, () => exportSkillZip(spec));
+        const disposition = contentDisposition(`${spec.name}.zip`, "attachment", { asciiFallback: true });
+        return rep.header("content-disposition", disposition).type("application/zip").send(archive);
+      }),
     ],
   };
 }
 
-/** Ports des skills : nom du compte et racine de sa sandbox (`<SANDBOX_DIR>/<nom sûr>`, jamais créée ici : l'hôte d'outils la crée). */
-export function installerPortsSkills(base: Base): void {
-  installerComptesSkills({
-    nomUtilisateur: (uid) => getUsernameById(base, uid),
-    racineSandbox: async (uid) => {
-      const nom = (await getUsernameById(base, uid)) || `user_${uid}`;
-      return realpathLenient(path.posix.join(config.SANDBOX_DIR, safeSandboxName(nom)));
-    },
-  });
-}
-
 export const module: CoreModule = {
   name: "skills",
-  wire: { auth: (ctx) => installerPortsSkills(ctx.base) },
   routes: (ctx) => creerFamilleSkills({ base: ctx.base }),
 };

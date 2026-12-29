@@ -48,7 +48,7 @@ export function brancherJobs(
     ...(o.acces ? { acces: o.acces } : {}),
   });
   installerServiceJobs(service);
-  cycle.auDemarrage("background jobs waker", () => service.demarrer(), { modes: ["main"] });
+  cycle.auDemarrage("background jobs waker", () => service.demarrer());
   cycle.alArret("background jobs waker", () => {
     service.arreter();
     installerServiceJobs(null);

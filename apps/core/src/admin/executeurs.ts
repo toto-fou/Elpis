@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/admin/executeurs.ts — réglages des bacs à sable vus et validés par la console, conteneurs des comptes relevés par l'hôte d'outils (shared_infra/routes/admin/executors.py, executors/_user_sandbox.py, _image_loader.py). */
+/** apps/core/src/admin/executeurs.ts — sandbox settings seen and validated by the console, containers of the accounts listed by the tool host. */
 import type { StoredSettings } from "@elpis/auth";
 import {
   bestEffort,

@@ -89,8 +89,8 @@ const EDIT_REFUSAL = "Only administrators can change an MCP server.";
 /** Former keys of the assistant's appearance (Phosphor icon, uploaded image): no longer written or read. */
 const ASSISTANT_AVATAR_KEYS = ["assistant_icon", "assistant_avatar"] as const;
 
-/** Document defaults, in the order the interface receives them; the skin is the instance default of the moment. */
-function defaults(mascot: string): [string, unknown][] {
+/** Document defaults, in the order the interface receives them; the skin is the instance default of the moment, the reader puts the administrator's mascot in place of `null`. */
+function defaults(): [string, unknown][] {
   const d = parseStoredSettings({}).settings;
   return [
     ["mcp_servers", d.mcp_servers],
@@ -102,7 +102,7 @@ function defaults(mascot: string): [string, unknown][] {
     ["dark_mode", false],
     ["dark_mode_auto", false],
     ["skin", defaultSkin()],
-    ["welcome_mascot", mascot],
+    ["welcome_mascot", null],
     ["welcome_mascot_anime", true],
     ["auto_open_editor_on_write", true],
     ["editor_font_size", 14],
@@ -175,10 +175,8 @@ export async function readAccountSettings(
   const { document: saved, settings } = await readUserSettingsDocument(base, uid, (m) => journal.error(m));
   // Deliberate: the assistant avatar is the application logo; older choices are ignored.
   for (const k of ASSISTANT_AVATAR_KEYS) delete saved[k];
-  const list = defaults("olivia");
+  for (const [k, v] of defaults()) if (!Object.hasOwn(saved, k)) saved[k] = v;
   const [on, active, adminDefault] = mascotSetting();
-  for (const [k, v] of list)
-    if (!Object.hasOwn(saved, k)) saved[k] = k === "welcome_mascot" ? adminDefault : v;
   // Deliberate: the assistant name is set in the console; an older account choice is ignored.
   saved["assistant_name"] = assistantName();
   const mascot = saved["welcome_mascot"];

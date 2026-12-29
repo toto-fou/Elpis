@@ -4,11 +4,11 @@ import { DUREE_MAX_SESSION_S, purgerRevocations } from "@elpis/auth";
 import type { DependancesAuth } from "@elpis/auth";
 import { dormirMs, estErreurAnnulation } from "@elpis/common";
 
+import type { CoreModule } from "../core-module";
 import type { CycleDeVie } from "../cycle";
 import { purgerFluxPerimes } from "../identity/oidc/flux";
 import type { Journal } from "../journal";
 import { purgerRattachementsPerimes } from "../identity/rattachement";
-import type { ModeApp } from "../mode";
 
 const INTERVALLE_PURGE_REVOCATIONS_MS = 3_600_000;
 export const MARGE_PURGE_REVOCATIONS_S = 3_600;
@@ -36,13 +36,11 @@ export async function purgerUnePasse(dep: DependancesAuth, journal: Journal): Pr
 
 /** Purge au démarrage de main puis toutes les heures, arrêtée par le signal d'arrêt du process. */
 export function brancherPurgeRevocations(
-  mode: ModeApp,
   cycle: CycleDeVie,
   dep: DependancesAuth,
   journal: Journal,
   options: OptionsPurgeRevocations = {},
 ): void {
-  if (mode !== "main") return;
   const dormir = options.dormir ?? dormirMs;
   const intervalle = options.intervalleMs ?? INTERVALLE_PURGE_REVOCATIONS_MS;
   cycle.auDemarrage(
@@ -59,6 +57,14 @@ export function brancherPurgeRevocations(
         }
       }
     },
-    { modes: ["main"], arrierePlan: true },
+    { arrierePlan: true },
   );
 }
+
+export const module: CoreModule = {
+  name: "session-purge",
+  wire: {
+    scheduler: (ctx) =>
+      brancherPurgeRevocations(ctx.cycle, ctx.auth, ctx.journal.child({ domaine: "sessions" })),
+  },
+};

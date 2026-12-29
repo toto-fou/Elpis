@@ -65,7 +65,7 @@ account is another path: `apps/core/src/settings/document.ts` and `packages/cont
    admin page that owns it.
 5. **Public configuration.** Only if the browser needs the value before sign-in: add it to
    `configPublique` (`apps/core/src/web/routes.ts`, `/api/public-config`). Anything else stays
-   server side; `/api/config` of an account carries only `welcome`, `app_info` and `login_page`.
+   server side.
 6. **`config.example.json`.** Add the key with its default when an installation should see it
    (`deploy/configure.py` starts from that file).
 7. **Docs.** Describe it in the table above (section, meaning, default, bounds), and in the

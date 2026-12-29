@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/memory/outil.ts — corps des outils `memory` et `session_search` (requête, bornes, erreurs guidées, portée du compte) en fonctions à brancher sur le socle MCP, port de llm_core/tools/memory_tools.py. */
+/** apps/core/src/memory/outil.ts — bodies of the `memory` and `session_search` tools (query, bounds, guided errors, scope of the account), functions plugged into the MCP base. */
 import { createHash } from "node:crypto";
 import { appendFile, mkdir } from "node:fs/promises";
 import path from "node:path";
@@ -51,7 +51,7 @@ export type ArgsSessionSearch = z.output<typeof sessionSearchArgumentsSchema>;
 export interface DependancesMemoire {
   /** `root_base` : dossier des bacs à sable, le magasin vit sous `<racine>/<compte>/memory`. */
   racine: string;
-  /** `_memory_limits` : (memory, user), relues sur disque à chaque appel ; absent : celles de la config. */
+  /** (memory, user) limits, read again from disk on each call; absent: those of the config. */
   limites?: () => [number, number];
   /** Fabrique du magasin (tests : magasin en panne) ; absent : `storeFor`. */
   magasin?: (kind: string, username: string, scope: string, limites: [number, number]) => MarkdownStore;
@@ -81,18 +81,18 @@ const gardeSurs = (s: string): string =>
     .filter((c) => isFolderNameAlnum(c) || c === "-" || c === "_")
     .join("");
 
-/** `_safe_username` de memory_tools : lettres et chiffres Unicode, `-` et `_` gardés, « guest » si rien ne reste. */
+/** Folder name of the account: Unicode letters and digits, `-` and `_` kept, « guest » when nothing is left. */
 export function safeUsernameOutil(username: string | null | undefined): string {
   return gardeSurs(username ?? "") || "guest";
 }
 
-/** `_toolkit._safe_chat_id` : `[A-Za-z0-9_-]` gardés, « default » si rien ne reste. */
+/** `[A-Za-z0-9_-]` kept, « default » when nothing is left. */
 function safeChatIdToolkit(chatId: string | null | undefined): string {
   if (!chatId) return "default";
   return String(chatId).replace(/[^A-Za-z0-9_-]/gu, "") || "default";
 }
 
-/** `_safe_chat_id` de memory_tools : identifiant sûr inchangé, sinon sa partie sûre suivie de 8 caractères du SHA-1 de l'original. */
+/** A safe identifier unchanged, else its safe part followed by 8 characters of the SHA-1 of the original. */
 export function safeChatIdOutil(chatId: string | null | undefined): string {
   if (!chatId) return "default";
   const brut = String(chatId);
@@ -102,12 +102,12 @@ export function safeChatIdOutil(chatId: string | null | undefined): string {
   return `${sortie}_${createHash("sha1").update(utf8Lossy(brut)).digest("hex").slice(0, 8)}`;
 }
 
-/** `_identity` : (compte, chat) de l'appel, nettoyés comme `get_username`/`get_chat_id` du toolkit puis comme memory_tools. */
+/** (account, chat) of the call, made safe. */
 export function identiteMemoire(id: IdentiteAppel): [string, string] {
   return [safeUsernameOutil(safeUsername(id.username)), safeChatIdOutil(safeChatIdToolkit(id.chatId))];
 }
 
-/** `_memory_limits` : limites relues sur disque (config illisible : celles du process). */
+/** Limits read again from disk (unreadable config: those of the process). */
 export function limitesMemoire(): [number, number] {
   bestEffort("[memory] config reload", reloadMemoryConfigFromDisk);
   return limitesCourantes();
@@ -133,7 +133,7 @@ export function errEnvelope(
   };
 }
 
-/** `_fmt_entry` : `[id] (Nc) première ligne tronquée`. */
+/** `[id] (Nc) first line, cut`. */
 export function fmtEntry(eid: string, text: string, maxChars = ENTRY_EXCERPT_CHARS): string {
   const full = text.trim();
   let first = full.split(/\r\n|[\r\n]/u)[0] ?? "";
@@ -151,7 +151,7 @@ function fmtIndex(res: StoreOpResult, i: number | null): string | null {
   return fmtEntry(res.entry_ids[i] ?? "", res.entries[i] ?? "");
 }
 
-/** `_fix_for` : geste correctif selon le code d'échec du magasin. */
+/** What to do next, by failure code of the store. */
 function fixFor(res: StoreOpResult, ofProject: boolean): string | null {
   const code = res.error_code;
   if (!code) return null;
@@ -179,7 +179,7 @@ function fixFor(res: StoreOpResult, ofProject: boolean): string | null {
   return null;
 }
 
-/** `_saved_result` : retour court d'une écriture réussie (id de l'entrée écrite, remplissage, consigne de fin). */
+/** Short result of a successful write (id of the written entry, fill, closing instruction). */
 function savedResult(
   act: string,
   store: string,

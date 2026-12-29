@@ -67,7 +67,6 @@ export interface OutboundOptions {
   readonly magasin?: readonly string[];
   readonly delaiConnexionMs?: number;
   readonly delaiTotalMs?: number;
-  readonly tailleMax?: number;
   /** Deadline of the work in progress: no resolution or connection starts once raised. */
   readonly signal?: AbortSignal;
 }
@@ -341,7 +340,6 @@ const NO_BODY = new Set([101, 204, 205, 304]);
 /** https client: `https:` only, no redirect followed, no environment proxy, HTTP/1.1, body read in full under 1 MiB, total timeout of 10 s. */
 export function httpsClient(o: OutboundOptions = {}): ClientHttps {
   const total = clamp(o.delaiTotalMs, TOTAL_TIMEOUT_MS);
-  const max = clamp(o.tailleMax, MAX_SIZE);
   const agent = agentEpingle(
     o.juger ?? outboundHostJudge(o.resolve),
     { ...tlsOptions(o), allowH2: false },
@@ -368,7 +366,7 @@ export function httpsClient(o: OutboundOptions = {}): ClientHttps {
         await bestEffort("[sso] response body cancel", async () => rep.body?.cancel());
         throw new OutboundError("redirection");
       }
-      const bytes = await readBounded(rep, max);
+      const bytes = await readBounded(rep, MAX_SIZE);
       return new Response(NO_BODY.has(rep.status) ? null : bytes, {
         status: rep.status,
         statusText: rep.statusText,

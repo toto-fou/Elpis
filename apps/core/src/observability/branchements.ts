@@ -10,6 +10,7 @@ import {
   installerRegistreUsage,
 } from "../loop/ports";
 import type { PorteeExecution, UsageTour } from "../loop/ports";
+import type { CoreModule } from "../core-module";
 import { currentRun, runScope } from "../executions/registre";
 import { installRoutineScope } from "../routines/ports";
 import type { RoutineOutcome, RoutineScope } from "../routines/ports";
@@ -98,3 +99,9 @@ export function brancherObservabilite(x: Executeur): void {
   installerExecutionUsage(executionPourUsage);
   installRoutineScope(dansPorteeRoutine);
 }
+
+/** After the chat engine in the chat, whose run scope it replaces. */
+export const module: CoreModule = {
+  name: "observability-ports",
+  wire: { jobs: (ctx) => brancherObservabilite(ctx.base) },
+};

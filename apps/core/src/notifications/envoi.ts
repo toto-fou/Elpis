@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/notifications/envoi.ts — émission d'une notification : persistance puis événement live enrichi, sans jamais faire échouer l'appelant (shared_infra/notifications/push.py). */
+/** apps/core/src/notifications/envoi.ts — sending of a notification: stored, then an enriched live event, never a failure for the caller. */
 import { safeSlice } from "@elpis/common";
 import type { Base } from "@elpis/db";
 

@@ -56,18 +56,10 @@ import {
 import { avecVerrou, cheminVerrou } from "@elpis/locks";
 import { LecteurZip } from "./zip-disque";
 
-export interface RestoreFolders {
-  readonly dbPath: string;
-  readonly userDbDir: string;
-  readonly sandboxDir: string;
-  readonly memoryDir: string;
-  readonly globalSkillsDir: string;
-  readonly skinsDir: string;
-  readonly skillsDir: string;
-}
+export type RestoreFolders = Readonly<ReturnType<typeof instanceFolders>>;
 
 /** Folders of the instance, read again at each call. */
-export function instanceFolders(): RestoreFolders {
+export function instanceFolders() {
   return {
     dbPath: config.DB_PATH,
     userDbDir: inUserDb(),

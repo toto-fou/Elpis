@@ -11,6 +11,7 @@ import type { FastifyRequest } from "fastify";
 import { requestAccountId } from "../accounts/routes";
 import type { CoreModule } from "../core-module";
 import { eraseProjectMemory } from "../memory/routes";
+import { routesOf } from "../routes";
 import type { Famille } from "../routes";
 import {
   createProject,
@@ -46,76 +47,48 @@ async function named<T>(write: Promise<T>): Promise<T> {
   }
 }
 
+const mainSession = routesOf(["main"], "session");
+
 export function projectRoutes(base: Base): Famille {
   return {
     nom: "projects",
     routes: [
-      {
-        methode: "GET",
-        chemin: "/api/projects",
-        processus: ["main"],
-        acces: "session",
-        traiter: async (req, rep) => {
-          rep.header("cache-control", "no-cache");
-          return { items: (await listProjects(base, requestAccountId(req))).map(sentProject) };
-        },
-      },
-      {
-        methode: "POST",
-        chemin: "/api/projects",
-        processus: ["main"],
-        acces: "session",
-        traiter: async (req) => {
-          const uid = requestAccountId(req);
-          const project = await named(createProject(base, uid, parseBody(req, projectCreateSchema).name));
-          await eraseProjectMemory(base, uid, project.key);
-          return sentProject(project);
-        },
-      },
-      {
-        methode: "PATCH",
-        chemin: "/api/projects/:project_id",
-        processus: ["main"],
-        acces: "session",
-        traiter: async (req) => {
-          const uid = requestAccountId(req);
-          const id = projectIdOf(req);
-          const edit = parseBody(req, projectUpdateSchema);
-          if (edit.folder) edit.folder = sandboxFolder(edit.folder);
-          const written = await named(updateProject(base, uid, id, edit));
-          const project = await getProject(base, uid, id);
-          if (!project) throw new HttpError(404, "project not found");
-          if (!written) throw new HttpError(409, "project_changed");
-          return sentProject(project);
-        },
-      },
-      {
-        methode: "DELETE",
-        chemin: "/api/projects/:project_id",
-        processus: ["main"],
-        acces: "session",
-        traiter: async (req) => {
-          const { chats } = parseParams(req, { query: { chats: textParam().default("keep") } }).query;
-          const uid = requestAccountId(req);
-          const done = await deleteProject(base, uid, projectIdOf(req), chats === "delete");
-          if (!done) throw new HttpError(404, "project not found");
-          await eraseProjectMemory(base, uid, done.key);
-          return { archived: done.archived };
-        },
-      },
-      {
-        methode: "PUT",
-        chemin: "/api/saved/chats/:chat_id/project",
-        processus: ["main"],
-        acces: "session",
-        traiter: async (req) => {
-          const { chat_id } = parseParams(req, { path: { chat_id: textParam() } }).path;
-          const { project_id } = parseBody(req, chatProjectSchema);
-          const archived = await setChatProject(base, requestAccountId(req), chat_id, project_id);
-          if (archived === null) throw new HttpError(404, "chat or project not found");
-          return { archived };
-        },
-      },
+      mainSession("GET", "/api/projects", async (req, rep) => {
+        rep.header("cache-control", "no-cache");
+        return { items: (await listProjects(base, requestAccountId(req))).map(sentProject) };
+      }),
+      mainSession("POST", "/api/projects", async (req) => {
+        const uid = requestAccountId(req);
+        const project = await named(createProject(base, uid, parseBody(req, projectCreateSchema).name));
+        await eraseProjectMemory(base, uid, project.key);
+        return sentProject(project);
+      }),
+      mainSession("PATCH", "/api/projects/:project_id", async (req) => {
+        const uid = requestAccountId(req);
+        const id = projectIdOf(req);
+        const edit = parseBody(req, projectUpdateSchema);
+        if (edit.folder) edit.folder = sandboxFolder(edit.folder);
+        const written = await named(updateProject(base, uid, id, edit));
+        const project = await getProject(base, uid, id);
+        if (!project) throw new HttpError(404, "project not found");
+        if (!written) throw new HttpError(409, "project_changed");
+        return sentProject(project);
+      }),
+      mainSession("DELETE", "/api/projects/:project_id", async (req) => {
+        const { chats } = parseParams(req, { query: { chats: textParam().default("keep") } }).query;
+        const uid = requestAccountId(req);
+        const done = await deleteProject(base, uid, projectIdOf(req), chats === "delete");
+        if (!done) throw new HttpError(404, "project not found");
+        await eraseProjectMemory(base, uid, done.key);
+        return { archived: done.archived };
+      }),
+      mainSession("PUT", "/api/saved/chats/:chat_id/project", async (req) => {
+        const { chat_id } = parseParams(req, { path: { chat_id: textParam() } }).path;
+        const { project_id } = parseBody(req, chatProjectSchema);
+        const archived = await setChatProject(base, requestAccountId(req), chat_id, project_id);
+        if (archived === null) throw new HttpError(404, "chat or project not found");
+        return { archived };
+      }),
     ],
   };
 }

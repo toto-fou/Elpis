@@ -95,15 +95,6 @@ export function readEngineFps(caps: Readonly<Rec> | null): number | null {
   );
 }
 
-/** The bounds a sd-server announces; 0 is no bound (absent or unreadable). */
-type EngineLimits = {
-  min_width: number;
-  max_width: number;
-  min_height: number;
-  max_height: number;
-  max_batch_count: number;
-};
-
 const limitsSchema = z.object({
   min_width: lenient(wholeLimit, "[images] limits min_width"),
   max_width: lenient(wholeLimit, "[images] limits max_width"),
@@ -112,8 +103,8 @@ const limitsSchema = z.object({
   max_batch_count: lenient(wholeLimit, "[images] limits max_batch_count"),
 });
 
-/** The limits of the capabilities a call carries (`caps.limits`); anything but an object of numbers is no limit. */
-export function readEngineLimits(caps: Readonly<Rec> | null): EngineLimits {
+/** The limits of the capabilities a call carries (`caps.limits`), 0 when absent or unreadable; anything but an object of numbers is no limit. */
+export function readEngineLimits(caps: Readonly<Rec> | null) {
   const l = readOne(limitsSchema, caps?.["limits"] ?? {}, "[images] capabilities limits");
   return {
     min_width: l?.min_width ?? 0,

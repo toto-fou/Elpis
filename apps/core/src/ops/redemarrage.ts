@@ -51,6 +51,11 @@ export async function lireGenerationsMain(appel: {
   }
 }
 
+/** Running generations as this process knows them: its own in the chat, those of the chat in the console. */
+export function knownGenerations(versMain: AppelInterne | undefined): SourceGenerations {
+  return versMain === undefined ? activeGenerations : () => lireGenerationsMain(versMain);
+}
+
 /** Plafond du drain : le process attend au plus `DELAI_ARRET_MS` que ses générations finissent avant de s'arrêter. */
 export function gracefulDrainSeconds(): number {
   return DELAI_ARRET_MS / 1000;

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/charts/incrustation.ts — configs de graphiques recopiées dans la conversation sauvée (embed_chart_configs, shared_infra/charts/routes.py). */
+/** apps/core/src/charts/incrustation.ts — chart configs copied into the saved conversation. */
 import { closeSync, constants, existsSync, fstatSync, lstatSync, openSync, readFileSync } from "node:fs";
 import type { Stats } from "node:fs";
 import { tmpdir } from "node:os";
@@ -89,7 +89,7 @@ function uidAttendu(): number {
   return process.geteuid?.() ?? -1;
 }
 
-/** Vrai dossier de l'uid du process, non modifiable par le groupe ni les autres (shared_infra/charts/cache.py). */
+/** A real folder of the process's uid, not writable by its group nor by others. */
 function dossierValide(st: Stats): boolean {
   return st.isDirectory() && st.uid === uidAttendu() && (st.mode & 0o022) === 0;
 }
@@ -237,7 +237,6 @@ export async function embedChartConfigs(
   uid: number,
   chatId: string,
   messages: unknown,
-  precedent?: Dict | null,
 ): Promise<unknown> {
   if (!Array.isArray(messages) || messages.length === 0) return messages;
   const parMessage = messages.map((m) => (estDict(m) ? refsGraphiques(m["content"]) : new Set<string>()));
@@ -245,7 +244,7 @@ export async function embedChartConfigs(
   if (tous.size === 0) return messages;
   let resolues: Map<string, unknown>;
   try {
-    const chat = precedent === undefined ? await getChat(base, uid, chatId) : precedent;
+    const chat = await getChat(base, uid, chatId);
     resolues = chat ? configsIncrustees(chat["messages"]) : new Map();
   } catch {
     resolues = new Map();

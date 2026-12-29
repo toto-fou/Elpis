@@ -8,7 +8,7 @@ import type { Base } from "@elpis/db";
 import { intParam, parseBody, parseParams, textParam } from "@elpis/http";
 import type { FastifyRequest } from "fastify";
 
-import { auditer } from "./aides";
+import { auditerRequete as auditer } from "../audit-log/auditer";
 import { reportRevocationFailure, revokeAccountAccess } from "../accounts/access-revocation";
 import { validerMotDePasse } from "../accounts/aides";
 import { fournisseurParId } from "../identity/fournisseurs";
@@ -17,7 +17,8 @@ import { attenduValide, detacher, preparerRattachement } from "../identity/ratta
 import type { LigneRattachementPrepare, RaisonRefusPrepare } from "../identity/rattachement";
 import type { Fournisseur } from "../identity/reglages";
 import type { Journal } from "../journal";
-import type { DefinitionRoute, Famille, Traitement } from "../routes";
+import { routesOf } from "../routes";
+import type { Famille, Traitement } from "../routes";
 import { requestAccountId } from "../accounts/routes";
 import type { CoreModule } from "../core-module";
 
@@ -44,9 +45,7 @@ const REFUS_PREPARE: Readonly<Record<RaisonRefusPrepare, [number, string]>> = {
   last_local_admin: [409, "At least one active administrator with a local password must remain."],
 };
 
-function route(methode: "GET" | "POST" | "DELETE", chemin: string, traiter: Traitement): DefinitionRoute {
-  return { methode, chemin, processus: ["admin"], acces: "admin", traiter };
-}
+const route = routesOf(["admin"], "admin");
 
 export function creerFamilleAdminRattachement(dep: DependancesAdminRattachement): Famille {
   const { base, auth } = dep;

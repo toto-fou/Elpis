@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/observability/metriques-evenements.ts — table `metric_events` : écriture best-effort d'un événement, compte rattaché par son nom, purge de rétention (shared_infra/db/_connection.py). */
+/** apps/core/src/observability/metriques-evenements.ts — `metric_events` table: best-effort write of an event, account found by its name, retention purge. */
 import { bestEffort } from "@elpis/common";
 import type { Executeur } from "@elpis/db";
 

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/charts/moteur/compile/cartesien.ts — barres, courbes, aires et flux temporel (port de _chart/compile_echarts.py, c_bar_line et c_stream). */
+/** apps/core/src/charts/moteur/compile/cartesien.ts — bars, lines, areas and stream graph. */
 import { fixedText } from "@elpis/common";
 
 import { t } from "../../../language";

@@ -8,7 +8,7 @@ import type { Base } from "@elpis/db";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
 import { t } from "../language";
-import { auditer } from "./aides";
+import { auditerRequete as auditer } from "../audit-log/auditer";
 import { fournisseurParId, secretFournisseur, connexionSecurisee } from "../identity/fournisseurs";
 import { compterAdminsLocaux } from "../identity/etat";
 import { lancerTest } from "../identity/essai";
@@ -23,11 +23,11 @@ import { lireReglagesAuth } from "../identity/reglages";
 import type { Fournisseur } from "../identity/reglages";
 import type { OutboundOptions } from "../identity/outbound";
 import type { Journal } from "../journal";
-import type { DefinitionRoute, Famille } from "../routes";
+import { routesOf } from "../routes";
+import type { Famille } from "../routes";
 import type { CoreModule } from "../core-module";
 import { SORTANT_OIDC, oidcConfigurations } from "../identity/oidc/configuration";
 import { accountsDeps } from "../accounts/routes";
-import { maintenirDecouvertesChaudes } from "../identity/oidc/rechauffement";
 
 interface DependancesAdminIdentiteOidc {
   readonly base: Base;
@@ -44,13 +44,7 @@ interface DependancesAdminIdentiteOidc {
 const SANS_CACHE = { "cache-control": "no-store" };
 const ESSAIS_MAX = 2;
 
-function route(
-  methode: "GET" | "POST",
-  chemin: string,
-  traiter: DefinitionRoute["traiter"],
-): DefinitionRoute {
-  return { methode, chemin, processus: ["admin"], acces: "admin", traiter };
-}
+const route = routesOf(["admin"], "admin");
 
 function creerFamilleAdminIdentiteOidc(dep: DependancesAdminIdentiteOidc): Famille {
   const { base } = dep;
@@ -154,23 +148,6 @@ function creerFamilleAdminIdentiteOidc(dep: DependancesAdminIdentiteOidc): Famil
 
 export const module: CoreModule = {
   name: "admin-sso",
-  wire: {
-    scheduler: (ctx) =>
-      ctx.cycle.auDemarrage(
-        "SSO provider discovery",
-        () =>
-          maintenirDecouvertesChaudes(
-            {
-              base: ctx.base,
-              configurations: oidcConfigurations(ctx),
-              cookieSecure: () => ctx.auth.attributsCookie().https_only === true,
-              journal: ctx.journal.child({ domaine: "identite" }),
-            },
-            ctx.cycle.signalArret,
-          ),
-        { arrierePlan: true },
-      ),
-  },
   routes: (ctx) =>
     creerFamilleAdminIdentiteOidc({
       base: ctx.base,

@@ -141,7 +141,7 @@ export function brancherEvenements(options: OptionsMain | OptionsAdmin): Eveneme
     const canal = new CanalInterne({ capacite: options.capaciteCanal });
     systemEvents.surDiffusion((_message, donnees) => canal.publier(donnees));
     const empreinte = new EmpreinteDemarrage(options.redemarrage, canal.generation);
-    cycle.auDemarrage("startup fingerprint", () => empreinte.enregistrer(), { modes: ["main"] });
+    cycle.auDemarrage("startup fingerprint", () => empreinte.enregistrer());
     const ciblesMain = cibles(options.fermerTerminaux, options.arreterExecutions);
     return {
       mode: "main",
@@ -201,7 +201,6 @@ export function brancherEvenements(options: OptionsMain | OptionsAdmin): Eveneme
     surPerte: () => void systemEvents.disconnectUser(null, RECYCLAGE),
   });
   cycle.auDemarrage("internal channel main → admin", () => abonnement.executer(cycle.signalArret), {
-    modes: ["admin"],
     arrierePlan: true,
   });
   const ciblesAdmin = cibles();

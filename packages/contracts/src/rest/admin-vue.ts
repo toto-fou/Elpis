@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/src/rest/admin-vue.ts — console : vue d'ensemble, état du redémarrage, journaux récents, terminaux. */
+/** packages/contracts/src/rest/admin-vue.ts — console: overview, state of the restart, recent logs. */
 import { z } from "zod";
 
 import { entier, horodatage } from "./commun";
@@ -73,13 +73,4 @@ export const schemaReponseJournauxRecents = z.object({
   available_services: z.array(z.string()),
   available_levels: z.array(z.string()),
   available_categories: z.array(z.string()),
-});
-
-/** Le process admin n'héberge aucun terminal : `sessions` est toujours vide. */
-export const schemaReponseTerminauxConsole = z.object({
-  worker_pid: entier,
-  count: entier,
-  idle_timeout_sec: entier,
-  max_sessions_per_user: entier,
-  sessions: z.array(z.unknown()),
 });

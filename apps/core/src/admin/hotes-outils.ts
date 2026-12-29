@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/admin/hotes-outils.ts — hôtes d'outils vus par la console : santé sondée (jeton jamais rendu), affectations, migration du `/work` d'un compte entre hôtes (shared_infra/routes/admin/toolhosts.py, sandbox/placement.py). */
+/** apps/core/src/admin/hotes-outils.ts — tool hosts seen by the console: probed health (token never returned), placements, migration of an account's `/work` between hosts. */
 import { randomBytes } from "node:crypto";
 
 import { bestEffort, estDict, warnThrottled, safeSlice, trimEndChars } from "@elpis/common";

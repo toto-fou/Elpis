@@ -9,10 +9,11 @@ import { compterActifs, listerJobs } from "./magasin";
 import { reglagesJobs } from "./reglages";
 import type { ServiceJobs } from "./service";
 import { sandboxHostFor } from "../relay/hotes";
+import { routesOf } from "../routes";
 import type { Famille } from "../routes";
-import { signedAccount } from "../relay/http-routes";
+import { signedAccount } from "../relay/identite";
+import { JOBS } from "../core-module";
 import type { CoreModule } from "../core-module";
-import { jobsOf } from "../core-module";
 
 interface DependancesInterneJobs {
   readonly auth: DependancesAuth & DependancesJetons;
@@ -43,96 +44,67 @@ const eventsSchema = z.object({
   last_seq: z.int().min(0).default(0),
 });
 
+const mainService = routesOf(["main"], "service");
+
 export function creerFamilleInterneJobs(dep: DependancesInterneJobs): Famille {
   const base = dep.auth.base;
   const s = dep.service;
   return {
     nom: "interne-jobs",
     routes: [
-      {
-        methode: "POST",
-        chemin: "/api/internal/jobs",
-        processus: ["main"],
-        acces: "service",
-        traiter: async (req) => {
-          const { uid } = await signedAccount(dep, req);
-          const c = parseBody(req, registrationSchema);
-          const hote =
-            (await bestEffort("[jobs] resolve sandbox host", () => sandboxHostFor(uid, false)))?.id ?? "";
-          return s.enregistrer(uid, c, hote);
-        },
-      },
-      {
-        methode: "POST",
-        chemin: "/api/internal/jobs/state",
-        processus: ["main"],
-        acces: "service",
-        traiter: async (req) => {
-          const { uid } = await signedAccount(dep, req);
-          const c = parseBody(req, launchSchema);
-          return s.poserEtat(uid, c.job_id, c.state, c.pid, c.error);
-        },
-      },
-      {
-        methode: "POST",
-        chemin: "/api/internal/jobs/delivered",
-        processus: ["main"],
-        acces: "service",
-        traiter: async (req) => {
-          const { uid } = await signedAccount(dep, req);
-          const c = parseBody(req, deliverySchema);
-          return s.marquerLivre(uid, c.job_id);
-        },
-      },
-      {
-        methode: "POST",
-        chemin: "/api/internal/jobs/events",
-        processus: ["main"],
-        acces: "service",
-        traiter: async (req) => {
-          const { uid } = await signedAccount(dep, req);
-          const c = parseBody(req, eventsSchema);
-          return s.recevoir(uid, c.events, c.last_seq);
-        },
-      },
-      {
-        methode: "GET",
-        chemin: "/api/internal/jobs",
-        processus: ["main"],
-        acces: "service",
-        traiter: async (req) => {
-          const { uid } = await signedAccount(dep, req);
-          const q = parseParams(req, { query: { chat_id: textParam({ max: 200 }).default("") } }).query;
-          const chatId = q.chat_id || null;
-          const r = reglagesJobs();
-          const jobs = await listerJobs(base, uid, chatId);
-          return {
-            jobs: jobs.map((j) => ({
-              job_id: j.id,
-              chat_id: j.chatId,
-              label: j.label,
-              command: j.command,
-              state: j.state,
-              wake_on: j.wakeOn,
-              wake: j.wake,
-              pid: j.pid,
-              exit_code: j.exitCode,
-              signal: j.signal,
-              created_at: j.createdAt,
-              started_at: j.startedAt,
-              ended_at: j.endedAt,
-            })),
-            active_jobs: await compterActifs(base, uid, chatId, true),
-            max_jobs: chatId === null ? r.max_per_user : r.max_per_chat,
-          };
-        },
-      },
+      mainService("POST", "/api/internal/jobs", async (req) => {
+        const { uid } = await signedAccount(dep, req);
+        const c = parseBody(req, registrationSchema);
+        const hote =
+          (await bestEffort("[jobs] resolve sandbox host", () => sandboxHostFor(uid, false)))?.id ?? "";
+        return s.enregistrer(uid, c, hote);
+      }),
+      mainService("POST", "/api/internal/jobs/state", async (req) => {
+        const { uid } = await signedAccount(dep, req);
+        const c = parseBody(req, launchSchema);
+        return s.poserEtat(uid, c.job_id, c.state, c.pid, c.error);
+      }),
+      mainService("POST", "/api/internal/jobs/delivered", async (req) => {
+        const { uid } = await signedAccount(dep, req);
+        const c = parseBody(req, deliverySchema);
+        return s.marquerLivre(uid, c.job_id);
+      }),
+      mainService("POST", "/api/internal/jobs/events", async (req) => {
+        const { uid } = await signedAccount(dep, req);
+        const c = parseBody(req, eventsSchema);
+        return s.recevoir(uid, c.events, c.last_seq);
+      }),
+      mainService("GET", "/api/internal/jobs", async (req) => {
+        const { uid } = await signedAccount(dep, req);
+        const q = parseParams(req, { query: { chat_id: textParam({ max: 200 }).default("") } }).query;
+        const chatId = q.chat_id || null;
+        const r = reglagesJobs();
+        const jobs = await listerJobs(base, uid, chatId);
+        return {
+          jobs: jobs.map((j) => ({
+            job_id: j.id,
+            chat_id: j.chatId,
+            label: j.label,
+            command: j.command,
+            state: j.state,
+            wake_on: j.wakeOn,
+            wake: j.wake,
+            pid: j.pid,
+            exit_code: j.exitCode,
+            signal: j.signal,
+            created_at: j.createdAt,
+            started_at: j.startedAt,
+            ended_at: j.endedAt,
+          })),
+          active_jobs: await compterActifs(base, uid, chatId, true),
+          max_jobs: chatId === null ? r.max_per_user : r.max_per_chat,
+        };
+      }),
     ],
   };
 }
 
 export const module: CoreModule = {
   name: "internal-jobs",
-  modes: ["main"],
-  routes: (ctx) => creerFamilleInterneJobs({ auth: ctx.auth, service: jobsOf(ctx) }),
+  routes: (ctx) => creerFamilleInterneJobs({ auth: ctx.auth, service: ctx.require(JOBS) }),
 };

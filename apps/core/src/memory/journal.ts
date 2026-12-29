@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/memory/journal.ts — journal JSONL borné des écritures mémoire (avant/après, annulation, origine des notes), port de llm_core/memory/_journal.py. */
+/** apps/core/src/memory/journal.ts — bounded JSONL log of the memory writes (before/after, undo, origin of the notes). */
 import { randomBytes } from "node:crypto";
 import { appendFile, mkdir, rename, stat, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";

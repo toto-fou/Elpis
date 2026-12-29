@@ -14,16 +14,7 @@ import {
 } from "@elpis/common/couleurs";
 import type { Rgba } from "@elpis/common/couleurs";
 
-import {
-  blocJetons,
-  checkTokenValue,
-  ID_RE,
-  MAX_DESC_SKIN,
-  MAX_LABEL_SKIN,
-  SkinError,
-  TOKEN_RE,
-  validateManifest,
-} from "./skins";
+import { blocJetons, checkTokenValue, MAX_DESC_SKIN, SkinError, TOKEN_RE, validateManifest } from "./skins";
 
 const CLASSE_PERSO = "elpis-skin-perso";
 export const MAX_PERSO_OCTETS = 16 * 1024;
@@ -223,15 +214,6 @@ const TEXTES_ETAT: readonly (readonly [string, string, string])[] = [
   ["--danger-strong", "#b91c1c", "#fecaca"],
 ];
 const OK_PLEIN = "#047857";
-
-/** Jetons d'état et de teinte d'accent dérivés par le serveur, hors liste blanche : émis dans la feuille et mesurés. */
-export const JETONS_DERIVES_ETAT: readonly string[] = [
-  ...TEXTES_ETAT.map(([c]) => c),
-  "--ok",
-  "--ok-fg",
-  "--accent-500",
-  "--accent-400",
-];
 
 /** Jeu effectif d'un mode : valeurs posées, puis dérivations pour tout ce qui manque. */
 export function deriver(explicite: Jetons): Jetons {
@@ -458,8 +440,6 @@ export function evaluerSkinPerso(brut: unknown): EvaluationPerso {
       tokens: { light: clair, dark: darkBase ? {} : sombre },
     }) as Record<string, unknown>;
     for (const k of ["version", "author", "license"]) delete norm[k];
-    if (typeof norm["id"] === "string" && !ID_RE.test(norm["id"])) throw new SkinError("Invalid id.");
-    if (String(norm["label"]).length > MAX_LABEL_SKIN) throw new SkinError("Name too long.");
     manifeste = norm;
   } catch (e) {
     if (!(e instanceof SkinError)) throw e;
@@ -486,9 +466,4 @@ export function evaluerSkinPerso(brut: unknown): EvaluationPerso {
   if (manifeste !== null && darkBase) manifeste["tokens"] = { light: clair, dark: {} };
   const ok = erreurs.length === 0;
   return { rapport: { ok, erreurs, avertissements, contrastes, css }, manifeste: ok ? manifeste : null };
-}
-
-/** Rapport de vérification d'un habillage personnel (voir `evaluerSkinPerso` pour le manifeste normalisé). */
-export function verifierSkinPerso(manifeste: unknown): RapportPerso {
-  return evaluerSkinPerso(manifeste).rapport;
 }

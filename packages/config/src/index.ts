@@ -24,7 +24,6 @@ export {
   BUDGET_DEFAUTS,
   errorLabelOf,
   parseContextConfig,
-  readTextNode,
   textNodeAt,
   toolEntryOf,
   toolsSwitchedOff,

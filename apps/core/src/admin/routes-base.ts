@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/admin/routes-base.ts — page admin « Base de données » : état, test, enregistrement, simulation, bascule et retour à SQLite (routes/admin/database.py). */
+/** apps/core/src/admin/routes-base.ts — admin page « Base de données »: state, test, save, simulation, switch and return to SQLite. */
 import { existsSync } from "node:fs";
 
 import { HttpError } from "@elpis/common";
@@ -9,13 +9,16 @@ import type { CorpsCibleBase } from "@elpis/contracts";
 import { dbInfo } from "@elpis/db";
 import type { Base } from "@elpis/db";
 
+import type { CoreModule } from "../core-module";
 import type { Journal } from "../journal";
 import { cibleActive, jobStatus, pendingPassword, startJob, writeDatabaseConfig } from "../ops/bascule";
 import type { DependancesBascule } from "../ops/bascule";
+import { knownGenerations, redemarrerMainPuisSoi } from "../ops/redemarrage";
 import type { SourceGenerations } from "../ops/redemarrage";
 import { checkTarget, describe, ErreurTransfert, transferer } from "../ops/transfert";
 import type { Cible, CibleServeur } from "../ops/transfert";
-import type { DefinitionRoute, Famille, Traitement } from "../routes";
+import { routesOf } from "../routes";
+import type { Famille } from "../routes";
 import { requestAccountId } from "../accounts/routes";
 import { parseBody } from "@elpis/http";
 import type { FastifyRequest } from "fastify";
@@ -100,13 +103,7 @@ export function creerFamilleAdminBase(dep: DependancesAdminBase): Famille {
     ...(dep.generations === undefined ? {} : { generations: dep.generations }),
     ...(dep.pauseGenerationsMs === undefined ? {} : { pauseGenerationsMs: dep.pauseGenerationsMs }),
   };
-  const route = (methode: "GET" | "POST", chemin: string, traiter: Traitement): DefinitionRoute => ({
-    methode,
-    chemin,
-    processus: ["admin"],
-    acces: "admin",
-    traiter,
-  });
+  const route = routesOf(["admin"], "admin");
   return {
     nom: "admin-base",
     routes: [
@@ -176,3 +173,25 @@ export function creerFamilleAdminBase(dep: DependancesAdminBase): Famille {
     ],
   };
 }
+
+export const module: CoreModule = {
+  name: "admin-database",
+  routes: (ctx) => {
+    const journal = ctx.journal.child({ domaine: "admin" });
+    const { versMain } = ctx.events;
+    const generations = knownGenerations(versMain);
+    const restart = {
+      cycle: ctx.cycle,
+      journal,
+      diffuserPartout: (m: Dict) => ctx.events.diffuserPartout(m),
+      generations,
+      ...(versMain ? { jetonMain: versMain.jeton } : {}),
+    };
+    return creerFamilleAdminBase({
+      base: ctx.base,
+      journal,
+      generations,
+      recharger: () => redemarrerMainPuisSoi(restart, "database"),
+    });
+  },
+};

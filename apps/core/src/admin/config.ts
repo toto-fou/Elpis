@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/admin/config.ts — propriété des sections de config.json et écritures champ par champ de la console (admin/config.py). */
+/** apps/core/src/admin/config.ts — ownership of the config.json sections and field-by-field writes of the console. */
 import { isDeepStrictEqual } from "node:util";
 
 import { estDict } from "@elpis/common";

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/observability/access-log.ts — shared log of the process (shared_infra/observability/access_logging.py): startup line, copy of the process logs, one line per HTTP request, explicit events (read back by admin/journaux.ts). */
+/** apps/core/src/observability/access-log.ts — shared log of the process: startup line, copy of the process logs, one line per HTTP request (read back by admin/journaux.ts). */
 import type { ServerResponse } from "node:http";
 
 import { ipDuClient } from "@elpis/auth";
@@ -128,23 +128,6 @@ function currentWriter(): LogWriter {
     current = { service, path, write: sharedLogWriter(path, service) };
   }
   return current.write;
-}
-
-/** `log_event`: explicit application event; `live: false` keeps it out of the staff console. */
-export function logEvent(
-  category: string,
-  level: string,
-  message: string,
-  options: { live?: boolean; extras?: Readonly<Record<string, unknown>> } = {},
-): void {
-  currentWriter()({
-    level: level.toUpperCase(),
-    category,
-    message,
-    logger: "app",
-    extras: options.extras ?? null,
-    live: options.live ?? true,
-  });
 }
 
 interface AccessLogOptions {

@@ -281,17 +281,13 @@ info "Python wheels ($(basename "$req"), $("$PY" -V))…"
 "$PY" -m pip download --dest "$OUT/wheels" pip setuptools wheel >/dev/null
 
 # ── 2. Node.js and the core bundle ─────────────────────────────────────────────
-# The bundle starts with the shipped Node on a temporary SQLite database before entering the package.
-verify_core() {
-    local node="$1" core="$2" inst port pid rc=0 healthy=0
-    [ -f "$core/pixels.mjs" ] && [ -f "$core/webp/dec/webp_dec.wasm" ] && [ -f "$core/webp/enc/webp_enc.wasm" ] \
-        || die "Core bundle: image thread or WebP codecs missing (pixels.mjs, webp/)."
-    ELPIS_RACINE="$ROOT" "$node" "$core/exploitation.mjs" empreinte || die "Core bundle: source fingerprint failed."
-    "$node" "$core/exploitation.mjs" natif || die "Core bundle: native module check failed."
+# One start of the core bundle with the shipped Node, on a temporary SQLite database: each mode (main, admin) loads its own chunks.
+start_core() {
+    local node="$1" core="$2" mode="$3" inst port pid rc=0 healthy=0
     inst="$(mktemp -d)"
     echo '{}' > "$inst/config.json"
     port="$("$node" -e 'const s = require("net").createServer().listen(0, "127.0.0.1", () => { console.log(s.address().port); s.close(); })')"
-    env -i PATH="$PATH" HOME="$inst" APP_MODE=main ELPIS_RACINE="$ROOT" APP_CONFIG_PATH="$inst/config.json" \
+    env -i PATH="$PATH" HOME="$inst" APP_MODE="$mode" ELPIS_RACINE="$ROOT" APP_CONFIG_PATH="$inst/config.json" \
         APP_DB_PATH="$inst/app.db" APP_SANDBOX_DIR="$inst/sandboxes" ELPIS_AUDIT_DIR="$inst/audit" \
         ELPIS_AUDIT_KEY_PATH="$inst/audit.key" \
         BIND="127.0.0.1:$port" "$node" "$core/main.mjs" > "$inst/core.log" 2>&1 &
@@ -306,10 +302,18 @@ verify_core() {
     if [ "$healthy" -ne 1 ] || [ "$rc" -ne 0 ]; then
         cat "$inst/core.log" >&2
         rm -rf "$inst"
-        die "Core bundle: startup or shutdown failed (/api/health, SIGTERM)."
+        die "Core bundle: startup or shutdown failed in $mode mode (/api/health, SIGTERM)."
     fi
     rm -rf "$inst"
-    ok "Core bundle verified with Node $NODE_VERSION (native module, /api/health, clean shutdown)."
+}
+verify_core() {
+    local node="$1" core="$2" mode
+    [ -f "$core/pixels.mjs" ] && [ -f "$core/webp/dec/webp_dec.wasm" ] && [ -f "$core/webp/enc/webp_enc.wasm" ] \
+        || die "Core bundle: image thread or WebP codecs missing (pixels.mjs, webp/)."
+    ELPIS_RACINE="$ROOT" "$node" "$core/exploitation.mjs" empreinte || die "Core bundle: source fingerprint failed."
+    "$node" "$core/exploitation.mjs" natif || die "Core bundle: native module check failed."
+    for mode in main admin; do start_core "$node" "$core" "$mode"; done
+    ok "Core bundle verified with Node $NODE_VERSION (native module, /api/health of the chat and of the console, clean shutdown)."
 }
 # Same check for the tool host: native modules (node-pty compiled for this architecture), /health, clean shutdown.
 verify_toolhost() {

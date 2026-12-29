@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/observability/series.ts — séries temporelles : calendrier explicite des seaux (frise datée, seaux vides à 0), agrégats SQL et rendu Chart.js (shared_infra/observability/metrics/series.py). */
+/** apps/core/src/observability/series.ts — time series: explicit calendar of the buckets (dated strip, empty buckets at 0), SQL aggregates and Chart.js rendering. */
 import { fixedText } from "@elpis/common";
 import { config } from "@elpis/config";
 import { castInt, localStrftime, utcStrftime } from "@elpis/db";
@@ -143,8 +143,6 @@ export async function aggregateSeries(
     tsCol: string;
     valueExpr: string;
     plan: PlanSeaux;
-    whereSql?: string;
-    params?: readonly Valeur[];
     groupCol?: string | null;
   },
 ): Promise<Agregat> {
@@ -158,12 +156,12 @@ export async function aggregateSeries(
   const sql =
     `SELECT ${cle} AS bkey${selGrp}, ${o.valueExpr} AS val ` +
     `FROM ${o.table} ` +
-    `WHERE (${o.whereSql ?? "1=1"}) AND ${o.tsCol} >= ? AND ${o.tsCol} < ? ` +
+    `WHERE ${o.tsCol} >= ? AND ${o.tsCol} < ? ` +
     `GROUP BY bkey${grpBy}`;
   const sortie: Agregat = new Map();
   let lignes: Record<string, unknown>[];
   try {
-    lignes = await x.all(sql, [...parametresCle, ...(o.params ?? []), lo, hi]);
+    lignes = await x.all(sql, [...parametresCle, lo, hi]);
   } catch (e) {
     log.debug({ err: e }, `[metrics] aggregate_series failed (${o.table})`);
     return sortie;

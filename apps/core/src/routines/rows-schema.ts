@@ -169,33 +169,7 @@ const routineColumns = z.object({
 });
 
 /** A routine as the store serves it (and the API answers): JSON decoded, flags as booleans, the secret never present. */
-export interface Routine {
-  id: number;
-  owner_user_id: number;
-  name: string;
-  cron_expr: string;
-  model: string | null;
-  system_prompt: string;
-  task_prompt: string;
-  mcp_snapshot: unknown[];
-  skills: string[];
-  thinking_mode: boolean;
-  enabled: boolean;
-  created_at: number;
-  updated_at: number;
-  last_fire_minute: string | null;
-  runs_keep: number;
-  notify_on: string;
-  notify_keep: number;
-  webhook_enabled: boolean;
-  /** `null` when the stored filter cannot be read: it lets no delivery through. */
-  webhook_filter: Dict | null;
-  trigger_after_id: number | null;
-  trigger_after_on: "ok" | "error" | "always";
-  agents_enabled: false;
-  connector_id: number | null;
-  webhook_has_secret: boolean;
-}
+export type Routine = ReturnType<typeof readRoutine>;
 
 const runColumns = z.object({
   id: wholeNumber,
@@ -269,7 +243,7 @@ function readFilterColumn(raw: unknown): Dict | null {
 }
 
 /** One `editor_routines` row; an unreadable wholeNumber or connector throws. The legacy plaintext secret and mode columns are not read. */
-export function readRoutine(row: Ligne): Routine {
+export function readRoutine(row: Ligne) {
   const c = parseColumns(routineColumns, "editor_routines", row);
   return {
     id: c.id,
@@ -290,10 +264,11 @@ export function readRoutine(row: Ligne): Routine {
     notify_on: c.notify_on,
     notify_keep: c.notify_keep,
     webhook_enabled: c.webhook_enabled,
+    /** `null` when the stored filter cannot be read: it lets no delivery through. */
     webhook_filter: readFilterColumn(row["webhook_filter"]),
     trigger_after_id: c.trigger_after_id,
     trigger_after_on: c.trigger_after_on,
-    agents_enabled: false,
+    agents_enabled: false as const,
     connector_id: c.connector_id,
     webhook_has_secret: c.webhook_secret_enc !== null && c.webhook_secret_enc !== "",
   };

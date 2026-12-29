@@ -6,7 +6,7 @@ import type { FastifyRequest } from "fastify";
 
 import type { Journal } from "../journal";
 import { guardRevalidation } from "./revalidation-guard";
-import { LIVE_BODY_MAX } from "../notifications/envoi";
+import { routesOf } from "../routes";
 import type { DefinitionRoute, Famille } from "../routes";
 import { servirCanal } from "./canal";
 import type { CanalInterne } from "./canal";
@@ -14,7 +14,7 @@ import type { EmpreinteDemarrage } from "./redemarrage";
 import { applyAccountSuspension, applySessionRevocation } from "./revocation";
 import type { CiblesRevocation } from "./revocation";
 import { servirFluxSse } from "./sse";
-import type { Message, SystemEvents, VerifierSession } from "./systeme";
+import type { SystemEvents, VerifierSession } from "./systeme";
 import { estDict, HttpError } from "@elpis/common";
 import { parseParams, readJsonBody, textParam } from "@elpis/http";
 import { z } from "zod";
@@ -61,38 +61,13 @@ export const TYPES_CONTROLE: ReadonlySet<string> = new Set([
   "model_cache_refresh",
 ]);
 
-/** Ce que l'admin peut publier dans main : le contrôle, la bannière de redémarrage et ses notifications, rien d'autre. */
-export const TYPES_ADMIN: ReadonlySet<string> = new Set([...TYPES_CONTROLE, "restart", "notification"]);
+/** What the console may publish in main: the control events and the restart banner, nothing else. */
+export const TYPES_ADMIN: ReadonlySet<string> = new Set([...TYPES_CONTROLE, "restart"]);
 
-const NOTIFICATION_INVALIDE = "Invalid event: malformed notification.";
 const TYPE_REQUIRED = "Invalid event: the type field is required.";
 const INVALID_ACCOUNT_ID = "Invalid event: the uid field must be an integer.";
 /** The account of a revocation or a suspension: a whole number, or null (or absent) for every account. */
 const accountEventSchema = z.object({ uid: z.int().nullable().optional() });
-const CHAMPS_NOTIFICATION: Readonly<Record<string, (v: unknown) => boolean>> = {
-  user_id: (v) => Number.isSafeInteger(v) && (v as number) > 0,
-  id: (v) => v === null || Number.isSafeInteger(v),
-  kind: (v) => typeof v === "string",
-  title: (v) => typeof v === "string" && Array.from(v).length <= 300,
-  body: (v) => typeof v === "string" && Array.from(v).length <= LIVE_BODY_MAX,
-  ref_type: (v) => typeof v === "string",
-  ref_id: (v) => v === null || typeof v === "string" || Number.isSafeInteger(v),
-  unread: (v) => Number.isSafeInteger(v) && (v as number) >= 0,
-};
-
-/** Notification de `pousserNotification` recopiée champ à champ (destinataire compris), `null` si sa forme diffère. */
-function notificationDeLAdmin(corps: Message): Message | null {
-  const data = corps["data"];
-  if (Object.keys(corps).some((k) => k !== "type" && k !== "data")) return null;
-  if (data === null || typeof data !== "object" || Array.isArray(data)) return null;
-  const champs = data as Record<string, unknown>;
-  if (!Object.hasOwn(champs, "user_id")) return null;
-  for (const [nom, valeur] of Object.entries(champs)) {
-    const valide = Object.hasOwn(CHAMPS_NOTIFICATION, nom) ? CHAMPS_NOTIFICATION[nom] : undefined;
-    if (valide === undefined || !valide(valeur)) return null;
-  }
-  return { type: "notification", data: { ...champs } };
-}
 
 interface ContexteMain {
   readonly canal: CanalInterne;
@@ -127,58 +102,38 @@ function signalerOuverture(ctx: ContexteRoutes, chemin: string): void {
   }
 }
 
+const mainInternal = routesOf(["main"], "interne");
+
 function routesMain(ctx: ContexteRoutes, main: ContexteMain): DefinitionRoute[] {
   return [
-    {
-      methode: "GET",
-      chemin: "/api/internal/events",
-      processus: ["main"],
-      acces: "interne",
-      traiter: (requete, reponse) => {
-        signalerOuverture(ctx, "/api/internal/events");
-        return servirCanal(reponse, main.canal, entete(requete, "last-event-id"), {
-          arret: ctx.arret,
-          graceMs: ctx.graceArretMs,
-          pingMs: main.pingCanalMs,
-          journal: ctx.journal,
-        });
-      },
-    },
-    {
-      methode: "POST",
-      chemin: "/api/internal/events",
-      processus: ["main"],
-      acces: "interne",
-      traiter: async (requete) => {
-        const corps = readJsonBody(requete);
-        const message: unknown = corps.present ? corps.value : undefined;
-        if (!estDict(message) || typeof message["type"] !== "string" || message["type"] === "")
-          throw new HttpError(400, TYPE_REQUIRED);
-        const type = message["type"];
-        if (!TYPES_ADMIN.has(type)) throw new HttpError(400, `Event type refused on this channel: ${type}`);
-        if (
-          (type === "session_revoked" || type === "account_suspended") &&
-          !accountEventSchema.safeParse(message).success
-        )
-          throw new HttpError(400, INVALID_ACCOUNT_ID);
-        if (type === "session_revoked") await applySessionRevocation(message, main.cibles);
-        else if (type === "account_suspended") await applyAccountSuspension(message, main.cibles);
-        else if (type === "model_cache_refresh") main.rafraichirModeles?.();
-        else if (type === "notification") {
-          const notification = notificationDeLAdmin(message);
-          if (notification === null) throw new HttpError(400, NOTIFICATION_INVALIDE);
-          ctx.systemEvents.broadcast(notification, { relais: false });
-        } else ctx.systemEvents.broadcast(message, { relais: false });
-        return { ok: true };
-      },
-    },
-    {
-      methode: "GET",
-      chemin: "/api/internal/status",
-      processus: ["main"],
-      acces: "interne",
-      traiter: () => main.empreinte.statut(),
-    },
+    mainInternal("GET", "/api/internal/events", (requete, reponse) => {
+      signalerOuverture(ctx, "/api/internal/events");
+      return servirCanal(reponse, main.canal, entete(requete, "last-event-id"), {
+        arret: ctx.arret,
+        graceMs: ctx.graceArretMs,
+        pingMs: main.pingCanalMs,
+        journal: ctx.journal,
+      });
+    }),
+    mainInternal("POST", "/api/internal/events", async (requete) => {
+      const corps = readJsonBody(requete);
+      const message: unknown = corps.present ? corps.value : undefined;
+      if (!estDict(message) || typeof message["type"] !== "string" || message["type"] === "")
+        throw new HttpError(400, TYPE_REQUIRED);
+      const type = message["type"];
+      if (!TYPES_ADMIN.has(type)) throw new HttpError(400, `Event type refused on this channel: ${type}`);
+      if (
+        (type === "session_revoked" || type === "account_suspended") &&
+        !accountEventSchema.safeParse(message).success
+      )
+        throw new HttpError(400, INVALID_ACCOUNT_ID);
+      if (type === "session_revoked") await applySessionRevocation(message, main.cibles);
+      else if (type === "account_suspended") await applyAccountSuspension(message, main.cibles);
+      else if (type === "model_cache_refresh") main.rafraichirModeles?.();
+      else ctx.systemEvents.broadcast(message, { relais: false });
+      return { ok: true };
+    }),
+    mainInternal("GET", "/api/internal/status", () => main.empreinte.statut()),
   ];
 }
 

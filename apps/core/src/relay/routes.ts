@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/relay/routes.ts — relais MCP sous l'origine de l'app (mcp/bridge.py) : client authentifié, délégation signée, flux non tamponné. */
+/** apps/core/src/relay/routes.ts — MCP relay under the origin of the app: authenticated client, signed delegation, unbuffered stream. */
 import { resoudreJeton, verifyAccessToken } from "@elpis/auth";
 import type { DependancesJetons, DependancesOAuth } from "@elpis/auth";
 import { estDict, HttpError, trimEndChars, trimStartChars } from "@elpis/common";
@@ -29,13 +29,6 @@ import type { CoreModule } from "../core-module";
 import { serviceEnProcessus } from "../tools/mcp/en-processus";
 
 const MCP_PROXY_PREFIX = "/api/mcp-bridge";
-/** Protocol versions supported by the MCP SDK (mcp 1.27.1), in its order. */
-const SUPPORTED_PROTOCOL_VERSIONS: readonly string[] = [
-  "2024-11-05",
-  "2025-03-26",
-  "2025-06-18",
-  "2025-11-25",
-];
 
 const HOP_BY_HOP = new Set([
   "connection",
@@ -267,11 +260,11 @@ export function creerPontMcp(dep: DependancesPontMcp): PontMcp {
   > {
     const { enProcessus, base } = joignable(requete, family);
     const pv = premiereValeur(requete, "mcp-protocol-version");
-    if (pv !== undefined && !estInitialize(requete) && !SUPPORTED_PROTOCOL_VERSIONS.includes(pv))
+    if (pv !== undefined && !estInitialize(requete) && !VERSIONS_PROTOCOLE.includes(pv))
       throw new HttpError(
         400,
         `MCP protocol version not supported: ${Array.from(pv).slice(0, 40).join("")} (known: ` +
-          `${SUPPORTED_PROTOCOL_VERSIONS.join(", ")}).`,
+          `${VERSIONS_PROTOCOLE.join(", ")}).`,
       );
     const fam = familleNette(family);
     const { jeton, client } = await authentifier(requete, fam);

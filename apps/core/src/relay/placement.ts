@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/relay/placement.ts — placement `by_user` des comptes sur les hôtes d'outils (lecture et affectation automatique de placement.py). */
+/** apps/core/src/relay/placement.ts — `by_user` placement of the accounts on the tool hosts (reading and automatic assignment). */
 import type { HostDescriptor } from "@elpis/mcp";
 
 import { base } from "../base";

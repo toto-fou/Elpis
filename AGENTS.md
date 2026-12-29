@@ -202,9 +202,9 @@ enforce it, with a suppression baseline that only shrinks.
 **Organization**
 
 - TS core: HTTP routes by family (`routes*.ts` / `http-routes*.ts` in the feature
-  folder, list in `apps/core/src/modules.ts`), mounted according to `APP_MODE`; a topic's logic
-  lives in its folder in `apps/core/src/` or in a `packages/` package
-  shared with the tool host.
+  folder, lists in `apps/core/src/modules-main.ts` and `modules-admin.ts`, one
+  per `APP_MODE`); a topic's logic lives in its folder in `apps/core/src/` or in
+  a `packages/` package shared with the tool host.
 - Admin routes: `routes-*.ts` families in `apps/core/src/admin/`
   (admin process only); role checked by `exigerRole`
   (`packages/auth/src/garde.ts`). `is_admin` is 0, 1 (admin) or 2

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/routines/cron.ts — `validate_cron` (scheduling/routes_cron.py): a 5-field expression validated as an exact mirror of `cronMatches`, 400 otherwise. */
+/** apps/core/src/routines/cron.ts — a 5-field cron expression validated as an exact mirror of `cronMatches`, 400 otherwise. */
 import { HttpError } from "@elpis/common";
 import { cronFields } from "@elpis/common/cron";
 

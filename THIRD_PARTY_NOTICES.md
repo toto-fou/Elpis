@@ -129,11 +129,11 @@ package manager helpers).
 ### `apps/core/dist/` (TypeScript core bundle)
 
 `npm run build` (and `make_release.sh`) bundles the core and the npm packages it
-uses into `dist/main.mjs`, `dist/exploitation.mjs` and the image worker
-`dist/pixels.mjs` (esbuild). The bundle is not versioned in this repository; it
-is redistributed in the offline package. better-sqlite3 is shipped beside it in
-`dist/node_modules/`, with its prebuilt binary for the target (it embeds
-SQLite, public domain). The WebAssembly codecs of libwebp 1.6.0 (BSD-3-Clause,
+uses into `dist/main.mjs`, `dist/exploitation.mjs`, the image worker
+`dist/pixels.mjs` and the chunks they share (esbuild). The bundle is not
+versioned in this repository; it is redistributed in the offline package.
+better-sqlite3 is shipped beside it in `dist/node_modules/`, with its prebuilt
+binary for the target (it embeds SQLite, public domain). The WebAssembly codecs of libwebp 1.6.0 (BSD-3-Clause,
 with its patent grant), built from the signed source release by
 `deploy/codecs/webp/build.sh` (pinned Emscripten, checksums in
 `deploy/codecs/webp/SHA256SUMS`), are shipped in

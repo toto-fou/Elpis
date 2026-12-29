@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/notifications/stockage.ts — centre de notifications par compte, chaque accès filtré par propriétaire (shared_infra/notifications/store.py). */
+/** apps/core/src/notifications/stockage.ts — notification centre per account, every access filtered by owner. */
 import { readEach, readOne, safeSlice } from "@elpis/common";
 import type { Base, Executeur, Ligne } from "@elpis/db";
 

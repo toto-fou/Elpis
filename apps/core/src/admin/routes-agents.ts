@@ -19,7 +19,8 @@ import {
 import type { ReglagesAgents } from "../tools/builtin/task/reglages";
 import type { Journal } from "../journal";
 import { auditerRequete } from "../audit-log/auditer";
-import type { DefinitionRoute, Famille, Traitement } from "../routes";
+import { routesOf } from "../routes";
+import type { Famille } from "../routes";
 import { parseBody } from "@elpis/http";
 import type { CoreModule } from "../core-module";
 
@@ -27,9 +28,7 @@ interface DependancesAdminAgents {
   readonly journal: Journal;
 }
 
-function route(methode: DefinitionRoute["methode"], chemin: string, traiter: Traitement): DefinitionRoute {
-  return { methode, chemin, processus: ["admin"], acces: "admin", traiter };
-}
+const route = routesOf(["admin"], "admin");
 
 function vue(r: ReglagesAgents): Dict {
   return {

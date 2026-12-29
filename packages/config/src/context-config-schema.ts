@@ -148,11 +148,6 @@ export function textNodeAt(file: ContextConfigFile, path: TextPath): TextNode | 
   return TEXT_NODES[path](file);
 }
 
-/** A text node read alone, as the file would give it (its fallbacks are not kept). */
-export function readTextNode(raw: unknown): TextNode | undefined {
-  return parseContextConfig({ system_prompt: raw }).file.system_prompt;
-}
-
 /** The entry of tool `name`, or undefined (a tool the file does not name is on). */
 export function toolEntryOf(file: ContextConfigFile, name: string): ToolEntry | undefined {
   return Object.hasOwn(file.tools, name) ? file.tools[name] : undefined;

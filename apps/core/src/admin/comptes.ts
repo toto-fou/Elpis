@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/admin/comptes.ts — machines desktop d'un compte et accès aux serveurs d'inférence vus de la console (admin/users.py, groups.py). */
+/** apps/core/src/admin/comptes.ts — desktop machines of an account and its access to the inference servers, as the console sees them. */
 import { getUserGroups, ligneUtilisateur } from "@elpis/auth";
 import { estDict, HttpError, trimWhiteSpace, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";

@@ -27,7 +27,6 @@ interface ResultatPurge {
   eligibles: number;
   supprimes: number;
   octets: number;
-  plus_ancien_garde: string | null;
   erreur: string | null;
 }
 
@@ -79,7 +78,6 @@ export async function purgerJournalSecurite(o: OptionsPurge = {}): Promise<Resul
     eligibles: 0,
     supprimes: 0,
     octets: 0,
-    plus_ancien_garde: null,
     erreur: null,
   };
   const echouer = (erreur: string): ResultatPurge => {
@@ -119,7 +117,6 @@ export async function purgerJournalSecurite(o: OptionsPurge = {}): Promise<Resul
     const recents = new Set(noms.slice(-r.retention_days));
     const eligibles = noms.filter((n) => jourDe(n) < limite && !recents.has(n));
     res.eligibles = eligibles.length;
-    res.plus_ancien_garde = noms.find((n) => !eligibles.includes(n)) ?? null;
     if (!eligibles.length) return res;
     const lot = eligibles.slice(0, SUPPRESSIONS_MAX);
     const resume = {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/admin/routes-sauvegarde.ts — console › Système › Données : sauvegarde construite en tâche suivie puis téléchargée, restauration, envoi distant et sa configuration (routes/admin/lifecycle.py). */
+/** apps/core/src/admin/routes-sauvegarde.ts — console › System › Data: backup built as a tracked task then downloaded, restore, remote copy and its settings. */
 import { randomUUID } from "node:crypto";
 import { rmSync, statSync } from "node:fs";
 import { basename, dirname } from "node:path";
@@ -24,9 +24,11 @@ import { send } from "@fastify/send";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 
+import type { CoreModule } from "../core-module";
 import type { Journal } from "../journal";
 import { auditerRequete } from "../audit-log/auditer";
-import type { DefinitionRoute, Famille, Traitement } from "../routes";
+import { routesOf } from "../routes";
+import type { Famille } from "../routes";
 import { instanceFolders, restoreFromZip } from "../ops/restore";
 import type { RestoreFolders } from "../ops/restore";
 import { errorText } from "../ops/erreurs-os";
@@ -103,9 +105,7 @@ interface DependancesSauvegarde {
   readonly dossiers?: () => RestoreFolders;
 }
 
-function route(methode: "GET" | "POST", chemin: string, traiter: Traitement): DefinitionRoute {
-  return { methode, chemin, processus: ["admin"], acces: "admin", traiter };
-}
+const route = routesOf(["admin"], "admin");
 
 /** The restore form: an uploaded archive and an optional scope text. */
 const RESTORE_FORM = z.object({
@@ -354,3 +354,9 @@ export function creerFamilleSauvegarde(dep: DependancesSauvegarde): Famille {
     ],
   };
 }
+
+export const module: CoreModule = {
+  name: "admin-backup",
+  routes: (ctx) =>
+    creerFamilleSauvegarde({ base: ctx.base, journal: ctx.journal.child({ domaine: "admin" }) }),
+};

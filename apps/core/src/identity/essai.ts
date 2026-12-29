@@ -340,12 +340,3 @@ export function lancerTest(
   const termine = travail.then(() => clearTimeout(minuteur));
   return { resultat, termine };
 }
-
-/** Teste les réglages d'un fournisseur et rend le résultat (voir `lancerTest`). */
-export async function testerFournisseur(
-  reglages: unknown,
-  contexte: ContexteEssai,
-  options: OptionsEssai = {},
-): Promise<ResultatEssai> {
-  return lancerTest(reglages, contexte, options).resultat;
-}

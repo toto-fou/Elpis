@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/images/acces.ts — qui peut générer (instance, groupes autorisés, cases du compte) et préférences ramenées aux limites du moteur (shared_infra/image/access.py). */
+/** apps/core/src/images/acces.ts — who may generate (instance, allowed groups, switches of the account) and preferences brought within the engine's limits. */
 import { getUserGroups, ligneUtilisateur, readUserSettings } from "@elpis/auth";
 import type { StoredSettings } from "@elpis/auth";
 import { integerFromText } from "@elpis/common";

@@ -48,7 +48,7 @@ export function signalerRefus(
   bestEffort("[auth] refusal report", () => dep.signalerRefus?.(requete, motif, details));
 }
 
-export const CHEMINS_SI_MOT_DE_PASSE_A_CHANGER = new Set([
+const CHEMINS_SI_MOT_DE_PASSE_A_CHANGER = new Set([
   "/api/users/change-password",
   "/api/me-lite",
   "/api/logout-lite",

@@ -11,7 +11,7 @@ import { intParam, parseBody, parseParams, textParam } from "@elpis/http";
 import { currentAuditKey, auditWriteState, AUDIT_DAY, verifierJournalAudit } from "@elpis/security";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
-import { lireConfigPourEcrire } from "./aides";
+import { readConfigToRewrite } from "../ops/config-file";
 import { sectionDict } from "./securite";
 import { auditerLecture, auditerRequete } from "../audit-log/auditer";
 import { securityLogState, forgetSecurityLogState } from "../audit-log/state";
@@ -32,17 +32,17 @@ import {
   vueReglages,
 } from "../audit-log/reglages";
 import type { ReglagesJournal, ReglagesJournalLus } from "../audit-log/reglages";
+import type { CoreModule } from "../core-module";
 import type { Journal } from "../journal";
-import type { DefinitionRoute, Famille, Traitement } from "../routes";
+import { routesOf } from "../routes";
+import type { Famille } from "../routes";
 import { exigerLectureConsole } from "./garde-console";
 
 interface DependancesAdminAudit {
   readonly journal: Journal;
 }
 
-function route(methode: "GET" | "PUT" | "POST", chemin: string, traiter: Traitement): DefinitionRoute {
-  return { methode, chemin, processus: ["admin"], acces: "admin", traiter };
-}
+const route = routesOf(["admin"], "admin");
 
 const PERIODE_MAX_JOURS = 1100;
 const EXPORT_MAX_JOURS = 366;
@@ -127,8 +127,8 @@ function filtresActifs(f: FiltresJournal): Record<string, string> {
   return actifs;
 }
 
-/** Lecture du journal sous le plafond de deux recherches à la fois (page Audit et `audit-recent`) : 429 au-delà. */
-export async function rechercheSousPlafond<T>(lire: () => Promise<T>): Promise<T> {
+/** Reading of the journal under the cap of two searches at a time: 429 beyond. */
+async function rechercheSousPlafond<T>(lire: () => Promise<T>): Promise<T> {
   if (recherches >= RECHERCHES_MAX)
     throw new HttpError(429, "Two searches are already running, try again in a moment.", {
       "Retry-After": "1",
@@ -360,7 +360,7 @@ export function creerFamilleAdminAudit(dep: DependancesAdminAudit): Famille {
     const dossier = auditWriteState().dossier;
     const [avant, apres, brut] = await sousVerrouConfigJson(
       (): [ReglagesJournal, ReglagesJournal, unknown] => {
-        const cfg = lireConfigPourEcrire();
+        const cfg = readConfigToRewrite();
         const securite = sectionDict(cfg, "security");
         const section = securite["audit"];
         const lus = reglagesAvecTemoin(section, dossier);
@@ -428,3 +428,8 @@ export function creerFamilleAdminAudit(dep: DependancesAdminAudit): Famille {
     ],
   };
 }
+
+export const module: CoreModule = {
+  name: "admin-audit",
+  routes: (ctx) => creerFamilleAdminAudit({ journal: ctx.journal.child({ domaine: "admin" }) }),
+};

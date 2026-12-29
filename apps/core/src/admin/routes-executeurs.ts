@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/admin/routes-executeurs.ts — `/api/admin` des exécuteurs et des hôtes d'outils : réglages des bacs à sable, santé Docker, conteneurs des comptes, GC ; affectations et migration entre hôtes (shared_infra/routes/admin/executors.py, toolhosts.py). */
+/** apps/core/src/admin/routes-executeurs.ts — `/api/admin` of the executors and tool hosts: sandbox settings, Docker health, containers of the accounts, GC; placements and migration between hosts. */
 import { getUsernameById, readUserSettings, storedSettingsFromText } from "@elpis/auth";
 import {
   allowedRunArgs,
@@ -38,7 +38,8 @@ import type { Journal } from "../journal";
 import { auditerRequete as auditer } from "../audit-log/auditer";
 import { resolveNetworkProfileId } from "../relay/identite";
 import { assign, countsByHost } from "../relay/placement";
-import type { DefinitionRoute, Famille, Traitement } from "../routes";
+import { routesOf } from "../routes";
+import type { Famille } from "../routes";
 import { syncUserMirror } from "../skills/bibliotheque";
 import type { CoreModule } from "../core-module";
 
@@ -51,14 +52,12 @@ interface DependancesAdminExecuteurs {
   readonly machine?: () => Promise<HoteMachine>;
 }
 
-function route(methode: DefinitionRoute["methode"], chemin: string, traiter: Traitement): DefinitionRoute {
-  return { methode, chemin, processus: ["admin"], acces: "admin", traiter };
-}
+const route = routesOf(["admin"], "admin");
 
 const idCompte = (req: FastifyRequest): number =>
   parseParams(req, { path: { user_id: intParam() } }).path.user_id;
 
-// ── Exécuteurs (executors.py) ────────────────────────────────────────────────
+// ── Executors ────────────────────────────────────────────────────────────────
 
 /** Montages d'`extra_run_args` vérifiés sur le disque avant l'écriture (400 sinon) ; le reste du filtre est celui de `configAssainie`. */
 async function exigerMontages(bruts: unknown): Promise<void> {
@@ -195,7 +194,7 @@ async function nettoyer(req: FastifyRequest): Promise<Dict> {
   return { ok: true, stopped: arretes };
 }
 
-// ── Hôtes d'outils (toolhosts.py) ────────────────────────────────────────────
+// ── Tool hosts ───────────────────────────────────────────────────────────────
 
 async function hotes(dep: DependancesAdminExecuteurs): Promise<Dict> {
   const { hotes: declares, placement } = hotesDeclares();

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/routines/store.ts — scheduled routines and the log of their runs (scheduling/routines_store.py): owner-scoped CRUD, atomic admission, terminal transitions, retention, webhook dedup, webhook secret encrypted by the vault. */
+/** apps/core/src/routines/store.ts — scheduled routines and the log of their runs: owner-scoped CRUD, atomic admission, terminal transitions, retention, webhook dedup, webhook secret encrypted by the vault. */
 import { estDict, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { RoutineRunReason } from "@elpis/contracts";
@@ -55,6 +55,9 @@ export const MCP_SECRET_KEYS: readonly string[] = [
   "secret_error",
 ];
 const SECRETS = new Set(MCP_SECRET_KEYS);
+
+/** Seconds without a heartbeat after which the process of a run is lost. */
+export const ORPHAN_STALE_AFTER_S = 300.0;
 
 /** `time.time()`. */
 function now(): number {
@@ -461,8 +464,8 @@ interface Admission {
   trigger: string;
   cap: number;
   workerBootId: string;
-  /** Heartbeat age past which a run is dead; with it, a routine has a single live running or waiting run, and no run passes the account's live waiting runs. */
-  freshAfterS?: number | null;
+  /** Heartbeat age past which a run is dead: a routine has a single live running or waiting run, and no run passes the account's live waiting runs. */
+  freshAfterS: number;
   /** A run past the cap is inserted `waiting` instead of refused. */
   queueWhenFull: boolean;
 }
@@ -480,27 +483,22 @@ export async function admitOrQueueRun(
   const rid = routineId;
   const uid = ownerUserId;
   return base.ecriture(async (tx) => {
-    const freshness = a.freshAfterS ?? null;
-    let queued = false;
-    if (freshness !== null) {
-      const active = await tx.get(
-        "SELECT COUNT(*) AS n FROM editor_routine_runs " +
-          "WHERE routine_id=? AND status IN ('running','waiting') AND heartbeat_at >= ?",
-        [rid, now() - freshness],
-      );
-      if (readCount(active) > 0) return { refused: "overlap" };
-      const ahead = await tx.get(
-        "SELECT COUNT(*) AS n FROM editor_routine_runs " +
-          "WHERE owner_user_id=? AND status='waiting' AND heartbeat_at >= ?",
-        [uid, now() - freshness],
-      );
-      queued = readCount(ahead) > 0;
-    }
+    const active = await tx.get(
+      "SELECT COUNT(*) AS n FROM editor_routine_runs " +
+        "WHERE routine_id=? AND status IN ('running','waiting') AND heartbeat_at >= ?",
+      [rid, now() - a.freshAfterS],
+    );
+    if (readCount(active) > 0) return { refused: "overlap" };
+    const ahead = await tx.get(
+      "SELECT COUNT(*) AS n FROM editor_routine_runs " +
+        "WHERE owner_user_id=? AND status='waiting' AND heartbeat_at >= ?",
+      [uid, now() - a.freshAfterS],
+    );
     const running = await tx.get(
       "SELECT COUNT(*) AS n FROM editor_routine_runs WHERE owner_user_id=? AND status='running'",
       [uid],
     );
-    const waiting = queued || !(readCount(running) < a.cap);
+    const waiting = readCount(ahead) > 0 || !(readCount(running) < a.cap);
     if (waiting && !a.queueWhenFull) return { refused: "full" };
     const t = now();
     const id = await tx.insertId(
@@ -684,6 +682,21 @@ export async function markRunCancelled(base: Base, runId: number, durationMs = 0
   );
 }
 
+/** A run stopped by its owner, from any process: a waiting run ends `cancelled` (promoted meanwhile, it is treated as running), a running run too when its heartbeat is stale; its status, `null` when only the process running it can stop it. */
+export async function cancelRun(base: Base, uid: number, run: RoutineRun): Promise<string | null> {
+  let current = run;
+  if (current.status === "waiting") {
+    if (await endWaitingRun(base, run.id, { status: "cancelled", reason: "" })) return "cancelled";
+    current = (await getRun(base, run.id, uid)) ?? current;
+  }
+  if (current.status !== "running") return current.status;
+  const hb = current.heartbeat_at;
+  if (hb !== null && now() - hb <= ORPHAN_STALE_AFTER_S) return null;
+  const start = current.started_at || now();
+  const duration = Math.trunc(Math.max(0, (hb ?? start) - start) * 1000);
+  return (await markRunCancelled(base, run.id, duration)) ? "cancelled" : current.status;
+}
+
 /** One given run, owner-scoped. */
 export async function getRun(x: Executeur, runId: number, ownerUserId: number): Promise<RoutineRun | null> {
   const r = await x.get("SELECT * FROM editor_routine_runs WHERE id=? AND owner_user_id=?", [
@@ -702,7 +715,7 @@ export async function heartbeatRun(base: Base, runId: number): Promise<boolean> 
 }
 
 /** `running` runs with a stale heartbeat moved to `orphaned` (duration = last sign of life − start), stale `waiting` runs to `skipped`; number reconciled. */
-export async function reconcileOrphans(base: Base, staleAfterS = 300.0): Promise<number> {
+export async function reconcileOrphans(base: Base, staleAfterS = ORPHAN_STALE_AFTER_S): Promise<number> {
   const t = now();
   const duration = castInt("ROUND((COALESCE(heartbeat_at, started_at) - started_at) * 1000)", base.dialecte);
   const running = await base.run(

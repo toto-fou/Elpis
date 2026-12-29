@@ -24,7 +24,8 @@ import type { Base } from "@elpis/db";
 import { intParam, parseBody, parseParams } from "@elpis/http";
 import type { FastifyRequest } from "fastify";
 
-import { auditer, lireConfigPourEcrire } from "./aides";
+import { auditerRequete as auditer } from "../audit-log/auditer";
+import { readConfigToRewrite } from "../ops/config-file";
 import {
   caddyEcoute,
   hoteDEcoute,
@@ -38,7 +39,8 @@ import type { PortCycleVie } from "./securite";
 import { reportRevocationFailure, revokeAccountAccess } from "../accounts/access-revocation";
 import { reglagesAuthDepuis } from "../identity/reglages";
 import type { Journal } from "../journal";
-import type { DefinitionRoute, Famille, Traitement } from "../routes";
+import { routesOf } from "../routes";
+import type { Famille } from "../routes";
 import { requestAccountId } from "../accounts/routes";
 import type { CoreModule } from "../core-module";
 import { portCycleVie } from "../ops/redemarrage";
@@ -66,9 +68,7 @@ function accountMode(): string | null {
   return (SERVICE_ACCOUNT_MODES as readonly string[]).includes(mode) ? mode : null;
 }
 
-function route(methode: "GET" | "POST", chemin: string, traiter: Traitement): DefinitionRoute {
-  return { methode, chemin, processus: ["admin"], acces: "admin", traiter };
-}
+const route = routesOf(["admin"], "admin");
 
 function isLocalClient(request: FastifyRequest): boolean {
   try {
@@ -134,7 +134,7 @@ export function createAdminSecurityFamily(deps: AdminSecurityDependencies): Fami
     const operator = requestAccountId(req);
     const t = now();
     await sousVerrouConfigJson(() => {
-      const cfg = lireConfigPourEcrire();
+      const cfg = readConfigToRewrite();
       const sess = sectionDict(sectionDict(cfg, "security"), "session");
       sess["global_min_ts"] = t;
       writeConfigJson(cfg);
@@ -219,7 +219,7 @@ export function createAdminSecurityFamily(deps: AdminSecurityDependencies): Fami
         );
     }
     const host = await sousVerrouConfigJson(() => {
-      const cfg = lireConfigPourEcrire();
+      const cfg = readConfigToRewrite();
       const auth = reglagesAuthDepuis(cfg["auth"]);
       if (!active && [...auth.providers, ...auth.invalides].some((p) => p.enabled))
         throw new HttpError(
@@ -253,7 +253,7 @@ export function createAdminSecurityFamily(deps: AdminSecurityDependencies): Fami
     const { listen } = parseBody(req, schemaListenBody);
     let previous = "";
     const host = await sousVerrouConfigJson(() => {
-      const cfg = lireConfigPourEcrire();
+      const cfg = readConfigToRewrite();
       const sec = sectionDict(cfg, "security");
       previous = modeEcoute(cfg);
       if (configFileOf(cfg).security.https.enabled !== false)

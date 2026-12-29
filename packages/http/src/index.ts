@@ -12,7 +12,7 @@ export * from "./gestion-erreurs";
 export { parseBody, readJsonBody } from "./json-body";
 export * from "./cycle";
 export { installerCrochetJournal, Journal, journal, journalRacine } from "./journal";
-export type { CrochetJournal, Niveau, Sortie as SortieJournal } from "./journal";
+export type { CrochetJournal, Niveau } from "./journal";
 export * from "./multipart";
 export { formList, receivedFile } from "./received-file";
 export * from "./reponse-fichier";

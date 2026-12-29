@@ -1,19 +1,11 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/admin/routes-integrations.ts — `/api/admin` des intégrations (test du moteur vocal), des prompts système et du manifeste MCP (shared_infra/routes/admin/integrations.py, system_prompts.py, shared_infra/mcp/panel.py). */
+/** apps/core/src/admin/routes-integrations.ts — `/api/admin` of the integrations (voice engine test), of the system prompts and of the MCP manifest. */
 import { bestEffort, encodeUtf8Strict, HttpError, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { schemaCorpsEssaiVoix, schemaCorpsModelesVoix, schemaCorpsPromptSysteme } from "@elpis/contracts";
 import { httpsEnabled } from "@elpis/config";
 import { intParam, parseBody, parseParams, textParam } from "@elpis/http";
-import {
-  exportServers,
-  invaliderMcp,
-  load,
-  manifestPath,
-  reload,
-  ROLE_TOOLHOST,
-  schemaPath,
-} from "@elpis/mcp";
+import { exportServers, load, manifestPath, reload, ROLE_TOOLHOST, schemaPath } from "@elpis/mcp";
 import type { FastifyRequest } from "fastify";
 
 import {
@@ -35,18 +27,19 @@ import { getToolCategoriesDict } from "../tools/categories";
 import { isServiceReachable } from "../tools/mcp/clients";
 import { assembleSystemMessages, listKnownCategories, preview } from "../prompts/system";
 import { hostFromSpec } from "../relay/hotes";
-import type { DefinitionRoute, Famille, Traitement } from "../routes";
+import { routesOf } from "../routes";
+import type { Famille } from "../routes";
+import { CLIENT_VOIX } from "../voice/client";
+import { installerClientVoix } from "../voice/ports";
 import type { CoreModule } from "../core-module";
 
 interface DependancesAdminIntegrations {
   readonly journal: Journal;
 }
 
-function route(methode: DefinitionRoute["methode"], chemin: string, traiter: Traitement): DefinitionRoute {
-  return { methode, chemin, processus: ["admin"], acces: "admin", traiter };
-}
+const route = routesOf(["admin"], "admin");
 
-// ── Prompts système (system_prompts.py) ─────────────────────────────────────
+// ── System prompts ──────────────────────────────────────────────────────────
 
 /** `(nb_tokens, exact)` : `/tokenize` du moteur s'il répond, sinon l'estimation de l'application. */
 async function compterJetons(texte: string): Promise<[number, boolean]> {
@@ -113,7 +106,7 @@ async function ecrireCategorie(req: FastifyRequest): Promise<Dict> {
   return { ok: true, category, size_chars: contenu.length, path: target };
 }
 
-// ── Manifeste MCP (mcp/panel.py) ────────────────────────────────────────────
+// ── MCP manifest ────────────────────────────────────────────────────────────
 
 /** `GET /api/admin/mcp/manifest` : vue publique (jetons masqués), joignabilité TCP des URL réseau, familles vivantes. */
 async function vueManifeste(): Promise<Dict> {
@@ -174,9 +167,8 @@ async function exporterManifeste(req: FastifyRequest): Promise<Dict> {
   return { ok: true, transport: q.transport, base_url: base, with_token: Boolean(jeton), ...doc, omis };
 }
 
-/** `POST …/reload` : pool de ce process recyclé (cache du manifeste purgé, échec journalisé) puis relecture forcée de `mcp.json`, gardée en cache. */
+/** `POST …/reload`: `mcp.json` read again, then kept in the cache. */
 async function rechargerManifeste(): Promise<Dict> {
-  await invaliderMcp({ type: "manifeste" });
   const m = reload();
   return {
     ok: true,
@@ -216,5 +208,6 @@ export function creerFamilleAdminIntegrations(dep: DependancesAdminIntegrations)
 
 export const module: CoreModule = {
   name: "admin-integrations",
+  wire: { jobs: () => installerClientVoix(CLIENT_VOIX) },
   routes: (ctx) => creerFamilleAdminIntegrations({ journal: ctx.journal.child({ domaine: "admin" }) }),
 };

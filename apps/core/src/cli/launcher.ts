@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/cli/launcher.ts — settings read by `./elpis` (listening, HTTPS, local PostgreSQL, SSH backup, database unit, write folders outside the repo, config.json paths): config.json and environment, without loading the app configuration. */
+/** apps/core/src/cli/launcher.ts — settings read by `./elpis` (listening, HTTPS, local PostgreSQL, SSH backup, database unit, config.json paths): config.json and environment, without loading the app configuration. */
 import { readFileSync } from "node:fs";
 
 import { bestEffort, estDict, isErrno, parseJsonNonFinite, statIfPresent } from "@elpis/common";
@@ -19,7 +19,6 @@ export const QUESTIONS = [
   "postgres-local",
   "sauvegarde-ssh",
   "unite-base",
-  "ecritures",
   "chemins",
 ] as const;
 export type Question = (typeof QUESTIONS)[number];
@@ -127,27 +126,6 @@ function configText(conf: unknown, ...keys: string[]): string {
   return typeof v === "string" ? v.trim() : "";
 }
 
-/** `ecritures`: one "services<TAB>folder" line per absolute folder written outside the repo (Office preview cache and file history, tool host only; mounted destination of the remote backup). */
-export function writeFolders(s: LauncherSources): string {
-  const conf: unknown =
-    readQuietly("[launcher] read config.json", () =>
-      (s.exists ?? entryExists)(configPath(s.env)) ? load(s.env) : {},
-    ) ?? {};
-  const mounted = configText(conf, "backup", "remote", "connector") === "mounted";
-  const lines: [string, string][] = [
-    [
-      "toolhost",
-      (s.env["APP_OFFICE_CACHE_DIR"] ?? "").trim() || configText(conf, "office_preview", "cache_dir"),
-    ],
-    ["toolhost", (s.env["APP_FILE_HISTORY_DIR"] ?? "").trim()],
-    ["main admin", mounted ? configText(conf, "backup", "remote", "dest_path") : ""],
-  ];
-  return lines
-    .filter(([, d]) => d.startsWith("/"))
-    .map(([services, d]) => `${services}\t${d}`)
-    .join("\n");
-}
-
 /** Path settings of config.json that `./elpis` compares with those fixed by units with one account per service. */
 const CONFIG_PATHS: readonly (readonly string[])[] = [
   ["app", "sandbox_dir"],
@@ -174,7 +152,7 @@ export function configPaths(s: LauncherSources): string {
     .join("\n");
 }
 
-/** Answer written by `exploitation.mjs lanceur QUESTION`: address, "oui"/"non", unit, folders or nothing. */
+/** Answer written by `exploitation.mjs lanceur QUESTION`: address, "oui"/"non", unit, paths or nothing. */
 export function answerQuestion(question: Question, s: LauncherSources): string {
   switch (question) {
     case "ecoute":
@@ -185,8 +163,6 @@ export function answerQuestion(question: Question, s: LauncherSources): string {
       return isPostgresLocal(s) ? "oui" : "non";
     case "sauvegarde-ssh":
       return backupOverSsh(s) ? "oui" : "non";
-    case "ecritures":
-      return writeFolders(s);
     case "chemins":
       return configPaths(s);
     default:

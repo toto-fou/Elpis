@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/admin/voix.ts — tests du moteur vocal par la console : formulaire fusionné à la config enregistrée, écarts non enregistrés, avertissements, sondes et listes par le client vocal (shared_infra/routes/admin/integrations.py). */
+/** apps/core/src/admin/voix.ts — voice engine tests from the console: form merged into the saved config, unsaved differences, warnings, probes and lists through the voice client. */
 import { estDict, trimEndChars } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { parseConfigFile } from "@elpis/config";

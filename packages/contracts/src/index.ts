@@ -45,7 +45,6 @@ export * from "./rest/llm";
 export * from "./rest/mcp";
 export * from "./rest/memoire";
 export * from "./rest/notifications";
-export * from "./rest/outils";
 export * from "./rest/webhooks";
 export * from "./rest/prompts";
 export * from "./rest/reglages";

@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/memory/gestionnaire.ts — orchestrateur des fournisseurs de mémoire (bloc système, crochets, index des sessions), port de llm_core/memory/_manager.py. */
-import { bestEffort } from "@elpis/common";
+/** apps/core/src/memory/gestionnaire.ts — orchestrator of the memory providers (system block, turns, session index). */
 import { config } from "@elpis/config";
 
 import { journal } from "../journal";
@@ -19,7 +18,7 @@ export interface OptionsGestionnaire {
   sessionId?: string;
 }
 
-/** Enregistre les fournisseurs (un seul externe), agrège leurs blocs et route les écritures ; aucun crochet ne lève. */
+/** Holds the providers, joins their blocks and indexes the turns; a failing provider is logged, never thrown. */
 export class MemoryManager {
   readonly username: string | null;
   readonly scopeKey: string;
@@ -37,30 +36,20 @@ export class MemoryManager {
   }
 
   register(provider: MemoryProvider): this {
-    if (provider.isExternal && this.fournisseurs.some((p) => p.isExternal))
-      throw new Error("Only one external memory provider is allowed at a time");
     this.fournisseurs.push(provider);
     return this;
-  }
-
-  get providers(): MemoryProvider[] {
-    return [...this.fournisseurs];
   }
 
   async initialize(sessionId = ""): Promise<this> {
     if (sessionId) this.sessionId = sessionId;
     for (const p of this.fournisseurs) {
       try {
-        if (await p.isAvailable()) await p.initialize(this.sessionId);
+        await p.initialize(this.sessionId);
       } catch (e) {
         log().warn(`initialize(${p.name}) failed: ${texte(e)}`);
       }
     }
     return this;
-  }
-
-  async shutdown(): Promise<void> {
-    for (const p of this.fournisseurs) await bestEffort(`[memory] shutdown(${p.name})`, () => p.shutdown());
   }
 
   /** Blocs non vides des fournisseurs, séparés d'une ligne vide. */
@@ -121,16 +110,6 @@ export class MemoryManager {
         log().warn(`sync_turn(${p.name}) failed: ${texte(e)}`);
       }
     }
-  }
-
-  async onMemoryWrite(action: string, target: string, content: string): Promise<void> {
-    for (const p of this.fournisseurs)
-      await bestEffort(`[memory] onMemoryWrite(${p.name})`, () => p.onMemoryWrite(action, target, content));
-  }
-
-  async onSessionEnd(messages: readonly Record<string, unknown>[]): Promise<void> {
-    for (const p of this.fournisseurs)
-      await bestEffort(`[memory] onSessionEnd(${p.name})`, () => p.onSessionEnd(messages));
   }
 }
 

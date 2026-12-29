@@ -36,7 +36,7 @@ const champsExecution = {
 };
 
 export const schemaLigneExecution = z.object(champsExecution);
-/** Row of the `runs` table; `children` (child runs, recursive) on `/api/runs/:id` and in the children. */
+/** Row of the `runs` table; `children` (child runs, recursive) in the children of a timeline. */
 export type Execution = z.infer<typeof schemaLigneExecution> & { children?: Execution[] | undefined };
 export const schemaExecution: z.ZodType<Execution> = schemaLigneExecution.extend({
   children: z.lazy(() => z.array(schemaExecution)).optional(),
@@ -125,14 +125,3 @@ export const schemaReponseAnnulationTache = z.object({ status: z.literal("cancel
 export const schemaCorpsFinRaisonnement = z.object({ chat_id: z.string().optional() });
 /** `reason` vide si `ok` ; sinon `no_chat`, `disabled`, `no_active_completion`, `unsupported` ou `engine_refused`. */
 export const schemaReponseFinRaisonnement = z.object({ ok: z.boolean(), reason: z.string() });
-
-/** The obsolete route echoes `messages` as sent (an absent key echoes `[]`). */
-export const schemaCorpsCompressionObsolete = z.object({ messages: z.unknown().optional() });
-/** Obsolete route: the messages come back as they are, the compression is done during the stream. */
-export const schemaReponseCompressionObsolete = z.object({
-  ok: z.literal(true),
-  compressed: z.literal(false),
-  messages: z.unknown(),
-  deprecated: z.literal(true),
-  reason: z.string(),
-});

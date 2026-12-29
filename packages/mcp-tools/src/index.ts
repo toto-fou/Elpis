@@ -3,7 +3,6 @@
 export * from "./boite";
 export * from "./contenu-elide";
 export * from "./contexte";
-export { estEnveloppeErreur } from "./modeles";
 export type * from "./modeles";
 export * from "./arguments";
 export * from "./limites";
@@ -16,13 +15,11 @@ export {
   erreurConfigJetons,
   jetonDelegue,
   SCOPE_LOCAL_TOOLS,
-  TOOLS_CLIENT_PREFIX,
-  TOOLS_TOKEN_PREFIX,
   VerificateurJetons,
 } from "./jetons";
-export type { IdentiteJeton, PortIntrospection, ResolveurJetonPersonnel } from "./jetons";
-export { HTTP_MOUNT_PATH, MESSAGES_PATH, ServiceMcpHttp } from "./http";
-export type { OptionsRequete, OptionsServiceHttp, TransformationEntetes } from "./http";
+export type { IdentiteJeton } from "./jetons";
+export { HTTP_MOUNT_PATH, ServiceMcpHttp } from "./http";
+export type { OptionsRequete } from "./http";
 export * from "./memoire";
 export * from "./goldens";
 export { jsonText } from "./json-text";
@@ -43,4 +40,4 @@ export {
   parseToolArguments,
   text,
 } from "./tool-arguments-schema";
-export type { ArgumentIssue, ToolArgumentsSchema } from "./tool-arguments-schema";
+export type { ToolArgumentsSchema } from "./tool-arguments-schema";

@@ -138,7 +138,7 @@ bundles scripts, the body references them through the execution tool
 
 1. Create `user_db/global_skills/[<domain>/]<my-skill>/SKILL.md` (or use the Skills UI: creation,
    `.zip` import of a package, editing — the CRUD is folder-aware).
-2. No restart: `discover_skills` re-reads the disk on every request (hot reload).
+2. No restart: `discoverSkills` re-reads the disk on every request (hot reload).
 
 Editing via the UI/API updates the `SKILL.md` **in place** (frontmatter not
 managed by the form is preserved, the folder is never moved — a domain change
@@ -148,8 +148,9 @@ sub-skills and its bundle.
 ## Personal skills (`skill_save`) and the admin airlock (`learned/`)
 
 - **Agent → personal.** The agent saves a new procedure with the
-  `skill_save(…, domain="ansible")` tool. The skill lands in **its sandbox**
-  (`<user_sandbox>/skills/[<domain>/]<slug>/SKILL.md`, source `user`):
+  `skill_save(…, domain="ansible")` tool. The skill lands in **the account's
+  protected store** (`user_db/user_skills/<account>/[<domain>/]<slug>/SKILL.md`,
+  source `user`; its sandbox only receives a copy under `skills/`):
   routable for ITS next sessions only, never injected for another
   user (isolation — audit CRIT-1).
 - **Admin → learned → global.** An admin can drop a draft in the

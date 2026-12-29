@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/ops/transfert.ts — transfert des données d'une base Elpis vers une base vierge, entre SQLite et PostgreSQL (shared_infra/db/transfer.py). */
+/** apps/core/src/ops/transfert.ts — transfer of the data of an Elpis database to an empty one, between SQLite and PostgreSQL. */
 import { createHash } from "node:crypto";
 import { existsSync, rmSync } from "node:fs";
 

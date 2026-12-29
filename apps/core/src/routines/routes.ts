@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/routines/routes.ts — API of the scheduled routines: CRUD, enable, run now, run log and stop, webhook trigger (shared_infra/scheduling/routes_routines.py). */
+/** apps/core/src/routines/routes.ts — API of the scheduled routines: CRUD, enable, run now, run log and stop, webhook trigger. */
 import { randomBytes } from "node:crypto";
 
+import { lireFraicheurs } from "@elpis/auth";
 import { bestEffort, HttpError, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { webhookFilterBodySchema, routineUpdateBodySchema, routineBodySchema } from "@elpis/contracts";
@@ -34,13 +35,17 @@ import {
   updateRoutine,
 } from "./store";
 import { NOT_ALLOWED, routinesAllowed, routinesPolicy } from "./policy";
-import type { Scheduler } from "./scheduler";
+import { installLeader, ProcessLeader } from "./leader";
+import { installScheduler } from "./ports";
+import { Scheduler } from "./scheduler";
 import type { Routine } from "./rows-schema";
-import type { DefinitionRoute, Famille, Traitement } from "../routes";
+import { routesOf } from "../routes";
+import type { Famille } from "../routes";
 import { builtinEngine } from "../llm/moteurs";
 import { refusDeCle } from "../secrets/erreurs";
 import { requestAccountId } from "../accounts/routes";
-import type { CoreModule } from "../core-module";
+import { memoKey } from "../core-module";
+import type { CoreContext, CoreModule } from "../core-module";
 
 interface RoutinesDeps {
   readonly base: Base;
@@ -54,9 +59,7 @@ const WEBHOOK_EVENTS_MAX = 16;
 const NOT_FOUND = "Routine not found";
 const WEBHOOKS_OFF = "Public webhooks are turned off on this server: ask your administrator.";
 
-function route(method: DefinitionRoute["methode"], path: string, handle: Traitement): DefinitionRoute {
-  return { methode: method, chemin: path, processus: ["main"], acces: "session", traiter: handle };
-}
+const route = routesOf(["main"], "session");
 
 const routineIdOf = (req: FastifyRequest): number =>
   parseParams(req, { path: { routine_id: intParam() } }).path.routine_id;
@@ -258,8 +261,29 @@ export function createRoutinesFamily(dep: RoutinesDeps): Famille {
   };
 }
 
+/** The scheduler of the chat process, also reached by the webhooks. */
+export const SCHEDULER = memoKey<Scheduler>("scheduler");
+
+/** One leader across processes (lock released as soon as the stop is announced); the runs are drained at stop. */
+function wireScheduler(ctx: CoreContext): void {
+  const { base, cycle } = ctx;
+  const leader = new ProcessLeader({ stopSignal: cycle.signalArret });
+  const scheduler = new Scheduler({
+    base,
+    leader,
+    freshness: async () => lireFraicheurs(ctx.auth),
+    localReserved: ctx.isLocalLoginAdminsOnly,
+  });
+  installLeader(leader);
+  installScheduler(scheduler);
+  ctx.provide(SCHEDULER, scheduler);
+  cycle.auDemarrage("routine scheduler", () => scheduler.start(cycle.signalArret), { arrierePlan: true });
+  cycle.alArret("routine scheduler", () => scheduler.stop());
+}
+
 export const module: CoreModule = {
   name: "routines",
-  routes: (ctx) => createRoutinesFamily({ base: ctx.base, scheduler: ctx.scheduler }),
-  stopAccount: (ctx, uid) => ctx.scheduler.stopAccount(uid),
+  wire: { scheduler: wireScheduler },
+  routes: (ctx) => createRoutinesFamily({ base: ctx.base, scheduler: ctx.require(SCHEDULER) }),
+  stopAccount: (ctx, uid) => ctx.require(SCHEDULER).stopAccount(uid),
 };

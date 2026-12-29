@@ -1,13 +1,7 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/composition.ts — base of a core process: authentication, guards, lifecycle, event bus, relay, jobs and scheduler; the modules of `modules.ts` wire their ports and routes onto it. */
-import {
-  creerGardes,
-  dependancesParDefaut,
-  installerAuth,
-  lireFraicheurs,
-  mandatairesDuJournal,
-} from "@elpis/auth";
-import type { DependancesAuth, DependancesJetons, Fraicheurs } from "@elpis/auth";
+/** apps/core/src/composition.ts — base of a core process: authentication, guards, lifecycle and event bus; the modules of the process (`modules-main.ts`, `modules-admin.ts`) wire their ports and routes onto it. */
+import { creerGardes, dependancesParDefaut, installerAuth, mandatairesDuJournal } from "@elpis/auth";
+import type { DependancesAuth, DependancesJetons } from "@elpis/auth";
 import type { Base } from "@elpis/db";
 import { auditKeyRequired, configureAudit, defaultAuditDir, defaultAuditKeyPath } from "@elpis/security";
 
@@ -18,10 +12,9 @@ import {
   moduleRoutes,
   stopAccountEverywhere,
   validateModules,
-  WIRE_STAGES,
   wireModules,
 } from "./core-module";
-import type { CoreContext, MemoKey, OptionsComposition, WireStage } from "./core-module";
+import type { BusHooks, CoreContext, CoreModule, MemoKey, OptionsComposition } from "./core-module";
 import { SORTANT_OIDC } from "./identity/oidc/configuration";
 import { CycleDeVie } from "./cycle";
 import { jetonServiceDuManifeste } from "./identity/service-token";
@@ -30,20 +23,12 @@ import { lireReglagesAuth } from "./identity/reglages";
 import { sessionAdmise } from "./identity/session";
 import { brancherEvenements, sharedLogPath, sharedLogWriter, SOURCE_REDEMARRAGE } from "./events";
 import type { Evenements } from "./events";
-import type { BusHooks } from "./core-module";
-import { brancherJobs } from "./jobs/branchements";
-import type { ServiceJobs } from "./jobs/service";
 import type { Journal } from "./journal";
 import { installerRefusGeneriques, signalerRefusAuth } from "./audit-log/auditer";
 import type { ModeApp } from "./mode";
 import { processWriter, accessLog } from "./observability/access-log";
 import { installerMaintenance } from "./ops/bascule";
-import { creerRelais } from "./relay";
-import type { Relais } from "./relay";
 import type { Famille, Gardes } from "./routes";
-import { installLeader, ProcessLeader } from "./routines/leader";
-import { installScheduler, Scheduler } from "./routines/scheduler";
-import { CORE_MODULES } from "./modules";
 
 export type { OptionsComposition } from "./core-module";
 
@@ -84,7 +69,6 @@ function wireBus(
   cycle: CycleDeVie,
   auth: DependancesAuth,
   journal: Journal,
-  relay: Relais | undefined,
   hooks: BusHooks,
   stopExecutions: (uid: number) => number,
 ): Evenements {
@@ -109,36 +93,10 @@ function wireBus(
     mode,
     ...(hooks.onStreamOpen === undefined ? {} : { surOuvertureFlux: hooks.onStreamOpen }),
     redemarrage: SOURCE_REDEMARRAGE,
-    fermerTerminaux: (uid, sid) => relay?.fermerTerminauxDuCompte(uid, sid) ?? 0,
+    ...(hooks.closeTerminals === undefined ? {} : { fermerTerminaux: hooks.closeTerminals }),
     arreterExecutions: stopExecutions,
     ...(hooks.onModelsRefresh === undefined ? {} : { rafraichirModeles: hooks.onModelsRefresh }),
   });
-}
-
-/** Routine scheduler: in main only, one leader across processes (lock released as soon as the stop is announced), started with the lifecycle, runs drained at stop. */
-function wireScheduler(
-  mode: ModeApp,
-  base: Base,
-  cycle: CycleDeVie,
-  freshness?: () => Promise<Fraicheurs>,
-  localReserved?: () => boolean,
-): Scheduler {
-  const leader = new ProcessLeader({ stopSignal: cycle.signalArret });
-  const scheduler = new Scheduler({
-    base,
-    leader,
-    ...(freshness === undefined ? {} : { freshness }),
-    ...(localReserved === undefined ? {} : { localReserved }),
-  });
-  if (mode !== "main") return scheduler;
-  installLeader(leader);
-  installScheduler(scheduler);
-  cycle.auDemarrage("routine scheduler", () => scheduler.start(cycle.signalArret), {
-    modes: ["main"],
-    arrierePlan: true,
-  });
-  cycle.alArret("routine scheduler", () => scheduler.stop());
-  return scheduler;
 }
 
 type EagerContext = Pick<
@@ -146,32 +104,16 @@ type EagerContext = Pick<
   "mode" | "base" | "journal" | "auth" | "cycle" | "isLocalLoginAdminsOnly" | "activeProviders"
 >;
 
-/** The context of one composition and the slots the base fills as its boot advances. */
-function createContext(eager: EagerContext): {
-  ctx: CoreContext;
-  built: { scheduler?: Scheduler; relay?: Relais; events?: Evenements; jobs?: ServiceJobs | null };
-  reach: (stage: WireStage) => void;
-} {
-  let reached = -1;
-  const reach = (stage: WireStage): void => {
-    reached = WIRE_STAGES.indexOf(stage);
-  };
-  const built: { scheduler?: Scheduler; relay?: Relais; events?: Evenements; jobs?: ServiceJobs | null } = {};
+/** The context of one composition; `setEvents` publishes the bus once it is built. */
+function createContext(eager: EagerContext): { ctx: CoreContext; setEvents: (events: Evenements) => void } {
+  let bus: Evenements | undefined;
   const memoised = new Map<symbol, unknown>();
   const provided = new Map<symbol, unknown>();
   const ctx: CoreContext = {
     ...eager,
-    get scheduler() {
-      return built.scheduler ?? notReached("scheduler", "scheduler");
-    },
-    get relay() {
-      return reached >= WIRE_STAGES.indexOf("relay") ? built.relay : notReached("relay", "relay");
-    },
     get events() {
-      return built.events ?? notReached("events", "bus");
-    },
-    get jobs() {
-      return built.jobs === undefined ? notReached("jobs", "jobs") : built.jobs;
+      if (bus === undefined) throw new Error(`context field 'events' is read before the 'bus' stage`);
+      return bus;
     },
     memo<T>(key: MemoKey<T>, make: () => T): T {
       if (memoised.has(key.id)) return memoised.get(key.id) as T;
@@ -192,12 +134,12 @@ function createContext(eager: EagerContext): {
       return provided.get(key.id) as T | undefined;
     },
   };
-  return { ctx, built, reach };
+  return { ctx, setEvents: (events) => void (bus = events) };
 }
 
-/** A late context field read before its stage is a wiring defect. */
-function notReached(field: string, stage: WireStage): never {
-  throw new Error(`context field '${field}' is read before the '${stage}' stage`);
+/** The features of one process, which loads them alone: the chat never loads the console's code, nor the console the conversation engine. */
+async function processModules(mode: ModeApp): Promise<readonly CoreModule[]> {
+  return (mode === "admin" ? await import("./modules-admin") : await import("./modules-main")).MODULES;
 }
 
 /** What `creerApp` mounts for this mode: the base, then the ports, extensions and route families of the modules. */
@@ -222,9 +164,9 @@ export async function composeCore(
     ...dep,
   };
   const cycle = options.cycle ?? new CycleDeVie(journal.child({ domaine: "cycle" }));
-  const modules = options.modules ?? CORE_MODULES;
+  const modules = options.modules ?? (await processModules(mode));
   validateModules(modules);
-  const { ctx, built, reach } = createContext({
+  const { ctx, setEvents } = createContext({
     mode,
     base,
     journal,
@@ -234,41 +176,14 @@ export async function composeCore(
     activeProviders,
   });
   if (options.oidcOutbound !== undefined) ctx.provide(SORTANT_OIDC, options.oidcOutbound);
-  reach("auth");
   wireModules(modules, ctx, "auth");
-  built.scheduler = wireScheduler(mode, base, cycle, async () => lireFraicheurs(auth), isLocalLoginReserved);
-  reach("scheduler");
   wireModules(modules, ctx, "scheduler");
-  const relay =
-    mode === "main"
-      ? creerRelais({
-          journal: journal.child({ domaine: "sandbox-relay" }),
-          arret: cycle.signalArret,
-          auth,
-        })
-      : undefined;
-  if (relay !== undefined) {
-    built.relay = relay;
-    cycle.alArret("relay to the tool host", () => relay.fermer());
-  }
-  reach("relay");
   wireModules(modules, ctx, "relay");
-  const bus = wireBus(mode, cycle, auth, journal, relay, moduleBusHooks(modules, ctx), (uid) =>
+  const bus = wireBus(mode, cycle, auth, journal, moduleBusHooks(modules, ctx), (uid) =>
     stopAccountEverywhere(modules, ctx, uid),
   );
-  built.events = bus;
-  reach("bus");
+  setEvents(bus);
   wireModules(modules, ctx, "bus");
-  built.jobs =
-    mode === "main"
-      ? brancherJobs(base, cycle, (m) => bus.diffuserPartout(m), {
-          acces: {
-            fraicheursFournisseurs: async () => lireFraicheurs(auth),
-            localReserveAuxAdmins: isLocalLoginReserved,
-          },
-        })
-      : null;
-  reach("jobs");
   wireModules(modules, ctx, "jobs");
   return {
     extensions: [

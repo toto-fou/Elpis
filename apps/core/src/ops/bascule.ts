@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/ops/bascule.ts — bascule de la base d'un moteur à l'autre (page admin « Base de données ») : drapeau de maintenance, tâche de fond, config.json (shared_infra/ops/db_switch.py). */
+/** apps/core/src/ops/bascule.ts — switch of the database from one engine to the other (admin page « Base de données »): maintenance flag, background task, config.json. */
 import { existsSync, readFileSync, renameSync, rmSync } from "node:fs";
 
 import {
@@ -27,11 +27,11 @@ import type { MaintenanceFlag } from "@elpis/db";
 import type { DatabaseStep } from "@elpis/contracts";
 import type { FastifyInstance } from "fastify";
 
-import { lireConfigPourEcrire } from "../admin/aides";
+import { readConfigToRewrite } from "./config-file";
 import type { Journal } from "../journal";
 import { activeGenerations } from "./redemarrage";
 import type { SourceGenerations } from "./redemarrage";
-import { describe, ErreurTransfert, supprimerSqlite, transferer } from "./transfert";
+import { describe, supprimerSqlite, transferer } from "./transfert";
 import type { Cible } from "./transfert";
 
 type Dict = Record<string, unknown>;
@@ -208,7 +208,7 @@ function section(cfg: Dict): Dict {
 /** Section `database` de config.json ; rend la génération publiée. Sans bascule, la cible est rangée à part (`pending`). */
 export async function writeDatabaseConfig(cible: Dict, bascule: boolean): Promise<number> {
   return sousVerrouConfigJson(() => {
-    const cfg = lireConfigPourEcrire();
+    const cfg = readConfigToRewrite();
     const db = section(cfg);
     const vide = (v: unknown): boolean => v === undefined || v === null || v === "";
     if (!bascule) {
@@ -383,7 +383,7 @@ async function executer(kind: string, cible: Cible & Dict, dep: DependancesBascu
     dep.journal.warn(`[db-switch] database switched to ${decrit} (generation ${nouvelle})`);
     await dep.recharger();
   } catch (e) {
-    const message = e instanceof ErreurTransfert || e instanceof Error ? e.message : String(e);
+    const message = e instanceof Error ? e.message : String(e);
     dep.journal.error(`[db-switch] switch given up: ${message}`);
     for (const nettoyer of [
       () => rmSync(cheminDrapeau(), { force: true }),

@@ -71,7 +71,6 @@ import { inLanguage, t } from "../../language";
 import { LLAMA_TOOL_PARALLELISM } from "../../llm/constantes";
 import { ingestTools } from "../categories";
 import { err } from "../erreur-outil";
-import { installerManifesteMcp } from "../ports";
 import { serveurEnProcessus, transportEnProcessus } from "./en-processus";
 import { toolTraits } from "../traits";
 import { agentEpingle, CODE_REFUS, fetchPar, MESSAGE_REFUS } from "@elpis/http";
@@ -1182,11 +1181,6 @@ export const poolMcp = new PoolMcp({
   parallelisme: () => LLAMA_TOOL_PARALLELISM,
   ttlOutilsS: () => config.TOOLS_CACHE_TTL_SEC,
 });
-
-/** Wires the `mcp.json` manifest into the category registry (core startup). */
-export function wireMcpTools(): void {
-  installerManifesteMcp({ defaultOnCategories: () => chargerManifeste().defaultOnCategories() });
-}
 
 let unsubscribePool: (() => void) | null = null;
 

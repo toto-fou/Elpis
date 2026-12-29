@@ -34,9 +34,7 @@ const lastSendSchema = z.object({
   incomplete: flag,
 });
 
-export type LastSend = z.output<typeof lastSendSchema>;
-
 /** The last send held by `raw`; anything that is not an object holds none. Never throws. */
-export function readLastSend(raw: unknown): LastSend {
+export function readLastSend(raw: unknown) {
   return lastSendSchema.parse(estDict(raw) ? raw : {});
 }

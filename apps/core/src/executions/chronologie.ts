@@ -57,7 +57,7 @@ export function runAccessible(run: Dict | null, userId: number, isAdmin = false)
 }
 
 /** `_enfants` : exécutions filles, récursives jusqu'à `PROFONDEUR_MAX`. */
-export async function enfants(x: Executeur, runId: string, profondeur = 0): Promise<Dict[]> {
+async function enfants(x: Executeur, runId: string, profondeur = 0): Promise<Dict[]> {
   if (profondeur >= PROFONDEUR_MAX) return [];
   const ids = await x.all<{ id: string }>(
     "SELECT id FROM runs WHERE parent_id = ? ORDER BY started_at LIMIT ?",

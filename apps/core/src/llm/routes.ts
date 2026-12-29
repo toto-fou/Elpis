@@ -31,7 +31,6 @@ import {
   CURRENT_LOADED_MODELS,
   ensureModelPoller,
   modelCache,
-  peutVoirModeles,
   rafraichirModeles,
   refreshModelCache,
   refreshModelsEverywhere,
@@ -57,6 +56,7 @@ import { waitForSlotsIdle, loadLlmModel, unloadLlmModel } from "./cycle-modeles"
 import { invalidateCache as oublierFenetres } from "./fenetre-contexte";
 import { parseModelList } from "./engine-replies-schema";
 import { decorate, fetchModels, testConnector } from "./providers/decouverte";
+import { refusStockage } from "./cle-coffre";
 import { engineCaps } from "./providers/llama-capacites";
 import { invalidateStatuses, modelStatuses, watchLoad } from "./providers/llama-modeles";
 import { llmInfill } from "./infill";
@@ -69,13 +69,13 @@ import { diffusion, ErreurPortAbsent } from "./ports";
 import { profilDe, vuePubliqueProfil } from "./profils";
 import { contexteAnnonce, getLlmHealth, setLoadedModelCache } from "./sante";
 import { infosServeur } from "./sonde-moteur";
+import { routesOf } from "../routes";
 import type { Famille } from "../routes";
-import { auditer, refusStockage } from "../admin/routes-llm";
+import { auditerRequete } from "../audit-log/auditer";
 import { requestAccountId } from "../accounts/routes";
 import { acteurDe } from "../secrets/routes";
 import { boolParam, intParam, ouvrirFlux, parseBody, parseParams, textParam } from "@elpis/http";
 import type { CoreModule } from "../core-module";
-import { brancherDiffusionLlm, brancherLlm } from "./branchement";
 
 interface DependancesLlm {
   readonly base: Base;
@@ -186,7 +186,7 @@ async function creerConnecteur(dep: DependancesLlm, req: FastifyRequest): Promis
   } catch (e) {
     throw refusStockage("Cannot store the connector", e);
   }
-  auditer(req, "llm.connector.create", {
+  auditerRequete(req, "llm.connector.create", {
     connector_id: cid,
     provider_type: champs["provider_type"],
     scope: "user",
@@ -214,7 +214,7 @@ async function modifierConnecteur(dep: DependancesLlm, req: FastifyRequest): Pro
     throw refusStockage("Update failed", e);
   }
   if (!ok) throw new HttpError(404, "Connector not found or nothing to change");
-  auditer(req, "llm.connector.update", { connector_id: cid });
+  auditerRequete(req, "llm.connector.update", { connector_id: cid });
   oublierFenetres();
   return { ok: true };
 }
@@ -224,7 +224,7 @@ async function supprimerConnecteur(dep: DependancesLlm, req: FastifyRequest): Pr
   const { cid } = parseParams(req, { path: CONNECTOR_PATH }).path;
   if (!(await deleteUserConnector(dep.base, uid, cid, acteurDe(req))))
     throw new HttpError(404, "Connector not found");
-  auditer(req, "llm.connector.delete", { connector_id: cid });
+  auditerRequete(req, "llm.connector.delete", { connector_id: cid });
   oublierFenetres();
   return { ok: true };
 }
@@ -239,11 +239,12 @@ async function testerConnecteur(dep: DependancesLlm, req: FastifyRequest): Promi
   const ligne = await getUserSecret(dep.base, uid, cid);
   if (!ligne) throw new HttpError(404, "Connector not found");
   const res = await testConnector(ligne, { sonde: query.sonde });
-  auditer(
+  const ok = res["ok"] === true;
+  auditerRequete(
     req,
     "llm.connector.test",
-    { connector_id: cid, ok: res["ok"] === true, status: res["status"] ?? null },
-    res["ok"] === true,
+    { connector_id: cid, ok, status: res["status"] ?? null },
+    ok ? {} : { issue: "failure" },
   );
   return res;
 }
@@ -769,17 +770,7 @@ async function infill(dep: DependancesLlm, req: FastifyRequest): Promise<unknown
 }
 
 export function creerFamilleLlm(dep: DependancesLlm): Famille {
-  const route = (
-    methode: "GET" | "POST" | "PUT" | "DELETE",
-    chemin: string,
-    traiter: (req: FastifyRequest, rep: FastifyReply) => unknown,
-  ) => ({
-    methode,
-    chemin,
-    processus: ["main"] as const,
-    acces: "session" as const,
-    traiter,
-  });
+  const route = routesOf(["main"], "session");
   return {
     nom: "llm",
     routes: [
@@ -791,12 +782,6 @@ export function creerFamilleLlm(dep: DependancesLlm): Famille {
       route("GET", "/api/llm/connectors/:cid/models", (req) => modelesDuConnecteur(dep, req)),
       route("GET", "/api/llm/models", (req, rep) => listerModeles(dep, req, rep)),
       route("GET", "/api/llm/models/*", (req, rep) => routeModele(dep, req, rep)),
-      route("GET", "/api/llm/health", async (req, rep) => {
-        requestAccountId(req);
-        const sante = await getLlmHealth();
-        void rep.headers(SANS_CACHE);
-        return sante;
-      }),
       route("POST", "/api/llm/models/load", (req) => chargerModele(dep, req)),
       route("GET", "/api/llm/models/load-progress", (req, rep) => progressionChargement(dep, req, rep)),
       route("POST", "/api/llm/models/unload", (req) => dechargerModele(dep, req)),
@@ -807,17 +792,7 @@ export function creerFamilleLlm(dep: DependancesLlm): Famille {
 
 export const module: CoreModule = {
   name: "llm",
-  busHooks: () => ({
-    canSeeModels: peutVoirModeles,
-    onStreamOpen: surOuvertureFlux,
-    onModelsRefresh: rafraichirModeles,
-  }),
-  wire: {
-    jobs: (ctx) => {
-      brancherLlm(ctx.base);
-      brancherDiffusionLlm({ systemEvents: ctx.events.systemEvents, versMain: ctx.events.versMain });
-    },
-  },
+  busHooks: () => ({ onStreamOpen: surOuvertureFlux, onModelsRefresh: rafraichirModeles }),
   routes: (ctx) =>
     creerFamilleLlm({
       base: ctx.base,
@@ -826,7 +801,7 @@ export const module: CoreModule = {
     }),
 };
 
-/** Stops the model probe with the process: after the desktop agents are registered to stop, before the bus. */
+/** Stops the model probe with the process, before the bus. */
 export const probe: CoreModule = {
   name: "llm-probe",
   wire: {

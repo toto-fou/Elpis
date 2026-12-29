@@ -32,6 +32,7 @@ beforeEach(async () => {
         b.veilles.push({ uid, ids: [...ids], since, t: b.horloge.t });
         return true;
       },
+      eraseAttachments: async () => {},
     },
     publier: (m) => void b.publications.push(m),
     horloge: b.horloge,

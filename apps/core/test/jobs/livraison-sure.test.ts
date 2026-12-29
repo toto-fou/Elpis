@@ -31,7 +31,7 @@ async function redemarrer(): Promise<ServiceJobs> {
   b.service.arreter();
   const neuf = new ServiceJobs({
     base: b.t.base,
-    hote: { tuer: async () => [], veiller: async () => true },
+    hote: { tuer: async () => [], veiller: async () => true, eraseAttachments: async () => {} },
     publier: (m) => void b.publications.push(m),
     horloge: b.horloge,
   });

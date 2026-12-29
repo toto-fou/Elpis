@@ -8,6 +8,7 @@ import { createAnnouncer, createModal, createToasts } from "../../src/app/root/c
 import { createContextMenu } from "../../src/app/root/context-menu";
 import { CHROME_KEY } from "../../src/app/root/domain";
 import ChromeApp from "../../src/components/root/AppChrome.vue";
+import { restartAt } from "../../src/features/auth/system-sse";
 import { closeOpenLayer } from "../../src/utils/layers";
 import { appelsDe, demonter, etat, monter } from "../chat/page/montage";
 
@@ -333,5 +334,49 @@ describe("menu contextuel", () => {
       row.dispatchEvent(new MouseEvent("contextmenu", { clientX: 120, clientY }));
       expect(m.contextMenu.value).toMatchObject(place);
     }
+  });
+});
+
+describe("restart window", () => {
+  it("announced ahead: counted down and closed at will, back for the restart itself, gone once the server is back", async () => {
+    const host = monter(ChromeApp, [
+      [
+        CHROME_KEY as InjectionKey<object>,
+        etat({
+          systemAlert: "",
+          announcerText: "",
+          announcerAssertive: false,
+          toasts: [],
+          modalState: { isOpen: false },
+          contextMenu: { isOpen: false, x: 0, y: 0, type: "", item: null },
+        }),
+      ],
+    ]);
+    const shown = async (): Promise<(string | undefined)[]> => {
+      await nextTick();
+      vi.advanceTimersByTime(100);
+      return [...host.querySelectorAll("[role=alert] > div > *")]
+        .map((x) => x.textContent?.trim())
+        .filter(Boolean);
+    };
+    expect(await shown()).toEqual([]);
+    restartAt.value = Date.now() / 1000 + 120;
+    expect(await shown()).toEqual([
+      "Redémarrage dans 2 min 00 s",
+      "Les conversations en cours seront interrompues. Ce qui est déjà écrit est conservé.",
+      "Fermer",
+    ]);
+    vi.advanceTimersByTime(75_000);
+    expect((await shown())[0]).toBe("Redémarrage dans 45 s");
+    host.querySelector<HTMLButtonElement>("[role=alert] button")?.click();
+    expect(await shown()).toEqual([]);
+    restartAt.value = Date.now() / 1000 - 1;
+    expect(await shown()).toEqual([
+      "Redémarrage en cours",
+      "Le serveur redémarre…",
+      "Reconnexion automatique...",
+    ]);
+    restartAt.value = 0;
+    expect(await shown()).toEqual([]);
   });
 });

@@ -9,10 +9,18 @@ import type { Dict } from "@elpis/common";
 import type { Base } from "@elpis/db";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { deleteChat, archiveChatsBeyondCap, getChat, upsertChat } from "../../src/chat/stockage";
+import {
+  archiveChat,
+  archiveChatsBeyondCap,
+  deleteChat,
+  deleteChatsByIds,
+  getChat,
+  upsertChat,
+} from "../../src/chat/stockage";
 import { installerServiceJobs } from "../../src/jobs/branchements";
 import { enAttente, listerJobs } from "../../src/jobs/magasin";
 import { ServiceJobs } from "../../src/jobs/service";
+import { closeAdmission, viderAdmissionPourTests } from "../../src/turn/admission";
 import { runTurn } from "../../src/turn/execution";
 import { expandHistoryForLlm, normalizeClientMessages } from "../../src/turn/historique";
 import { runDir } from "../../src/turn/journal-run";
@@ -70,7 +78,7 @@ async function serviceRetenu(
   b.service.arreter();
   const service = new ServiceJobs({
     base,
-    hote: { tuer: async () => [], veiller: async () => true },
+    hote: { tuer: async () => [], veiller: async () => true, eraseAttachments: async () => {} },
     publier: (m) => void b.publications.push(m),
     horloge: b.horloge,
     reglages: () => b.reglages,
@@ -704,6 +712,17 @@ describe("réveil d'une conversation", () => {
     await b.horloge.avancer(0.1, b.service);
     expect(b.tours).toHaveLength(1);
   });
+
+  it("503: the server is about to restart → the event waits, and wakes the chat after it", async () => {
+    closeAdmission();
+    const id = await lancerJob(b, 1, "c1");
+    await b.service.recevoir(1, [ev(id)], 0);
+    await b.horloge.avancer(40, b.service);
+    expect(b.tours).toHaveLength(0);
+    viderAdmissionPourTests();
+    await b.horloge.avancer(40, b.service);
+    expect(b.tours).toHaveLength(1);
+  });
 });
 
 describe("arrêts, suppression, plafond, redémarrage", () => {
@@ -766,6 +785,13 @@ describe("arrêts, suppression, plafond, redémarrage", () => {
     expect(b.tours).toHaveLength(0);
   });
 
+  it("deleted chats: the host erases their attached files; an archived one keeps them", async () => {
+    await creerChat(b, 1, "c2");
+    expect(await archiveChat(b.t.base, 1, "c1")).toBe(true);
+    expect(await deleteChatsByIds(b.t.base, 1, ["c2"])).toBe(1);
+    expect(b.erased).toEqual([{ uid: 1, chats: ["c2"] }]);
+  });
+
   it("the cap leaves a chat with a running job active", async () => {
     const id = await lancerJob(b, 1, "c1");
     for (let i = 0; i < 205; i++) await upsertChat(b.t.base, 1, `n${i}`, "x", [], 2000 + i);
@@ -823,7 +849,7 @@ describe("arrêts, suppression, plafond, redémarrage", () => {
     b.service.arreter();
     const neuf = new ServiceJobs({
       base: b.t.base,
-      hote: { tuer: async () => [], veiller: async () => true },
+      hote: { tuer: async () => [], veiller: async () => true, eraseAttachments: async () => {} },
       publier: (m) => void b.publications.push(m),
       horloge: b.horloge,
     });
@@ -846,7 +872,7 @@ describe("arrêts, suppression, plafond, redémarrage", () => {
     b.service.arreter();
     const neuf = new ServiceJobs({
       base: b.t.base,
-      hote: { tuer: async () => [], veiller: async () => true },
+      hote: { tuer: async () => [], veiller: async () => true, eraseAttachments: async () => {} },
       publier: (m) => void b.publications.push(m),
       horloge: b.horloge,
     });
@@ -885,6 +911,7 @@ describe("reprise poussée par le core (veille confiée à l'hôte du compte)", 
           b.veilles.push({ uid, ids: [...ids], since, t: b.horloge.t });
           return true;
         },
+        eraseAttachments: async () => {},
       },
       publier: () => undefined,
       horloge: b.horloge,

@@ -4,7 +4,7 @@ import { ref } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SessionManager } from "../../src/features/auth/session";
-import { setupChatSystemSSE } from "../../src/features/auth/system-sse";
+import { restartAt, setupChatSystemSSE } from "../../src/features/auth/system-sse";
 import type { EventSourceLike } from "../../src/features/auth/system-sse";
 import { COMPTE_A, COMPTE_B } from "../aides";
 
@@ -252,6 +252,33 @@ describe("session et reconnexion", () => {
     await vi.advanceTimersByTimeAsync(6000);
     expect(t.sonde).toHaveBeenCalledTimes(1);
     expect(t.recharger).toHaveBeenCalledTimes(1);
+  });
+
+  it("restart_notice: counted down, happening once the stream drops, over once it is back; no reload before", async () => {
+    const t = monter();
+    t.sse.connectSystemEvents();
+    t.derniere().ouvrir();
+    t.derniere().envoyer({ type: "restart", reason: "https_on", started_at: 1 });
+    const at = Date.now() / 1000 + 120;
+    t.derniere().envoyer({ type: "restart_notice", at });
+    expect(restartAt.value).toBe(at);
+    await vi.advanceTimersByTimeAsync(6000);
+    expect(t.recharger).not.toHaveBeenCalled();
+    t.derniere().envoyer({ type: "worker_recycling" });
+    expect(restartAt.value).toBeLessThan(Date.now() / 1000);
+    expect(restartAt.value).toBeGreaterThan(0);
+    vi.advanceTimersByTime(750);
+    t.derniere().ouvrir();
+    expect(restartAt.value).toBe(0);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(t.recharger).toHaveBeenCalledTimes(1);
+    // A drop nobody announced, or a session that ends, shows no window.
+    t.derniere().tomber();
+    expect(restartAt.value).toBe(0);
+    vi.advanceTimersByTime(1000);
+    t.derniere().envoyer({ type: "restart_notice", at });
+    t.sse.disconnectSystemEvents();
+    expect(restartAt.value).toBe(0);
   });
 
   it("app_restarting force_logout : expiration traitée", () => {

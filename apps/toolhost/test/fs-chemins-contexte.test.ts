@@ -35,11 +35,11 @@ afterEach(async () => {
   nettoyer();
 });
 
-/** Chemins `path="…"` de la ligne du bloc PATHS qui commence par `marque` (✓ ou ✗). */
+/** Chemins `path="…"` de la ligne du bloc PATHS qui porte `marque` (✓ ou ✗). */
 function cites(marque: string): string[] {
   const ligne = readFileSync(SOURCE, "utf-8")
     .split("\n")
-    .find((l) => l.startsWith(`  ${marque} path=`));
+    .find((l) => l.includes(`  ${marque} path=`));
   return [...(ligne ?? "").matchAll(/path="([^"]*)"/gu)].map((m) => m[1] ?? "");
 }
 

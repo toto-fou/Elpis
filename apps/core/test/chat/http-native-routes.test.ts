@@ -203,7 +203,6 @@ describe("chat write routes on the native HTTP layer", () => {
     const outcomes: Record<string, unknown> = {};
     for (const v of ["abc", "1.0", "%2B1", "9007199254740993"])
       outcomes[v] = (await send("GET", `/api/saved/chats?archived=${v}`)).json;
-    outcomes["deep=yes"] = (await send("GET", "/api/saved/chats/search?q=abc&deep=yes")).json;
     const item = (type: string, key: string, msg: string) => ({
       detail: [{ type, loc: ["query", key], msg, input: null }],
     });
@@ -212,7 +211,6 @@ describe("chat write routes on the native HTTP layer", () => {
       "1.0": item("invalid_type", "archived", "invalid type (integer expected)"),
       "%2B1": item("invalid_type", "archived", "invalid type (integer expected)"),
       "9007199254740993": item("too_big", "archived", "out of bounds"),
-      "deep=yes": item("invalid_type", "deep", "invalid type (integer expected)"),
     });
   });
 });

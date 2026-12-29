@@ -528,7 +528,7 @@ describe.skipIf(!PYTHON)("git_action(merge) and git_action(pull, branch) refuse 
           { ok: false, error: "protected_branch", branch: "main", merge_branch: br },
         ]);
         expect(String(r["fix"])).toContain("git_submit");
-        expect(String(r["fix"])).toContain(`\`git merge ${br}\` with execute_shell`);
+        expect(String(r["fix"])).toContain(`\`git merge ${br}\` in a shell`);
       }
       for (const extra of [{}, { strategy: "merge" }, { strategy: "rebase" }, { dry_run: true }]) {
         const r = await callTool(c, "git_action", { repo: "proj", action: "pull", branch: br, ...extra });

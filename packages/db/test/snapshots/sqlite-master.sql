@@ -329,6 +329,16 @@ CREATE TABLE "ax_transitions" (
   FOREIGN KEY ("action_node_id") REFERENCES "ax_nodes"("id") ON DELETE CASCADE
 )
 
+table chat_texts ON chat_texts
+CREATE TABLE "chat_texts" (
+  "chat_id" TEXT PRIMARY KEY,
+  "chat_updated_at" REAL NOT NULL,
+  "chat_title" TEXT NOT NULL,
+  "folded" TEXT NOT NULL,
+  "written" TEXT NOT NULL,
+  FOREIGN KEY ("chat_id") REFERENCES "chats"("id") ON DELETE CASCADE
+)
+
 table chats ON chats
 CREATE TABLE "chats" (
   "id" TEXT PRIMARY KEY,

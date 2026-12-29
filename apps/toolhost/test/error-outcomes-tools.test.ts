@@ -618,7 +618,7 @@ describe.skipIf(!PYTHON)("git tools: guard refusals", () => {
         ok: false,
         error: "not_utf8",
         message:
-          "not_utf8: this file is not UTF-8 text — rewriting it would corrupt it; use execute_shell (iconv, sed) instead",
+          "not_utf8: this file is not UTF-8 text — rewriting it would corrupt it; use a shell (iconv, sed) instead",
       });
       for (const dry_run of [true, false])
         expect(await refuse({ path: "a.txt", find: "x", replace: "\ud800", dry_run })).toEqual({

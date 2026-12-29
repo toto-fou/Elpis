@@ -208,22 +208,24 @@ describe("composer", () => {
     expect(m.rows()[199]?.getAttribute("aria-selected")).toBe("true");
   });
 
-  it("stops during a stream, and cannot send without a text or an attachment", async () => {
+  it("Stop takes the place of Send during a stream; nothing to send without a text or an attachment", async () => {
     const comp = state<Record<string, unknown>>({
       isStreaming: true,
-      inputMessage: "",
+      inputMessage: "Bonjour",
       attachedFiles: [],
+      isStoring: false,
       noEngineAllowed: false,
     });
     const host = mount(SendButtons, [[COMPOSER_DOMAIN_KEY as InjectionKey<object>, comp]]);
-    expect(host.querySelector('button[title="Arrêter la génération"]')).not.toBeNull();
+    const buttons = (): [string, boolean][] =>
+      [...host.querySelectorAll("button")].map((b) => [b.title, b.disabled]);
+    expect(buttons()).toEqual([["Arrêter la génération", false]]);
     comp.isStreaming = false;
     await nextTick();
-    const send = host.querySelector('button[aria-label="Envoyer le message"]') as HTMLButtonElement;
-    expect(send.disabled).toBe(true);
-    comp.inputMessage = "Bonjour";
+    expect(buttons()).toEqual([["Envoyer le message", false]]);
+    comp.inputMessage = "";
     await nextTick();
-    expect(send.disabled).toBe(false);
+    expect(buttons()).toEqual([["Envoyer le message", true]]);
   });
 
   it("sends once for a double click: the second one does not answer the question of the first", () => {
@@ -232,6 +234,7 @@ describe("composer", () => {
       inputMessage: "/jobs stop all",
       isStreaming: false,
       noEngineAllowed: false,
+      isStoring: false,
       attachedFiles: [],
       sendMessage,
     });

@@ -97,6 +97,33 @@ describe("code copy", () => {
   });
 });
 
+describe("path opened from the chat", () => {
+  const file = (path: string) => ({ name: path, path, type: "file" }) as never;
+
+  it("a file written since the list was read opens; one that is not there is said so", async () => {
+    const e = createEditorState();
+    e.sandboxFiles.value = [file("a.txt")];
+    const toasts: string[] = [];
+    const opened: string[] = [];
+    const reads = vi.fn(async () => {
+      e.sandboxFiles.value = [file("a.txt"), file("new.pdf")];
+    });
+    const tools = setupEditorTools(
+      e,
+      { fs: { loadSandboxFiles: reads, openFileAtLine: async (p: string) => opened.push(p) } } as never,
+      { canon: (p: string) => p, pushNav: () => undefined } as never,
+      { showToast: (m: string) => toasts.push(m) } as never,
+      ref({ enable_editor: true }) as never,
+      ref(null),
+    );
+    await tools.openPathFromChat("a.txt");
+    expect(reads).not.toHaveBeenCalled();
+    await tools.openPathFromChat("new.pdf");
+    await tools.openPathFromChat("gone.txt");
+    expect([opened, toasts.length]).toEqual([["a.txt", "new.pdf"], 1]);
+  });
+});
+
 describe("git status, tree and log", () => {
   function mountSession(response: { current: () => Response | null }, alive: { current: boolean }) {
     const toasts: Array<[string, string | undefined]> = [];

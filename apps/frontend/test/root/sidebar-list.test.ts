@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/test/root/sidebar-list.test.ts — conversations of the sidebar: newest first whatever put them back in the list, project ones among the hundred most recent only, all those a search matches. */
+/** apps/frontend/test/root/sidebar-list.test.ts — conversations of the sidebar: newest first whatever put them back in the list, project ones among the hundred most recent only, no archived one; during a search, those whose title matches, then those found in their text. */
 import { createApp } from "vue";
 import type { App } from "vue";
 import { afterEach, expect, it, vi } from "vitest";
 
 import { createRoot } from "../../src/app/root/root";
+import type { SavedChat } from "../../src/features/chat/history/history";
+import { listedChats } from "../../src/features/chat/history/search";
 
 let app: App | null = null;
 afterEach(() => {
@@ -46,4 +48,27 @@ it("the sidebar lists the newest conversations first, without the older ones of 
   // A chat without a title is found under the name the list gives it.
   Object.assign(root, { chats: [...chats, { ...chat("untitled", 1), title: "" }], chatSearch: "nouveau" });
   expect(root.chatHistory.map((c) => c.id)).toEqual(["untitled"]);
+});
+
+it("a search finds a title without its accents, word by word; then the chats found in their text, archived or not", () => {
+  const chat = (id: string, title: string, updated_at: number, archived = false): SavedChat =>
+    ({ id, title, updated_at, archived, project_id: null }) as SavedChat;
+  const chats = [
+    chat("kept", "Été à la mer", 1),
+    chat("text", "Voyage", 2),
+    chat("away", "Mer du Nord en été", 3, true),
+    chat("other", "Contrat", 4),
+  ];
+  const excerpt: [string, string, string] = ["la ", "mer", " en ete"];
+  const listed = (input: string, found: string[] = []): unknown[] =>
+    listedChats(chats, input, new Map(found.map((id) => [id, id === "text" ? excerpt : undefined]))).map(
+      (c) => [c.id, c.excerpt],
+    );
+  expect(listed("").map((c) => (c as unknown[])[0])).toEqual(["other", "text", "kept"]);
+  expect(listed("MER ete")).toEqual([["kept", undefined]]);
+  expect(listed("mer ete", ["away", "text", "kept"])).toEqual([
+    ["kept", undefined],
+    ["away", undefined],
+    ["text", excerpt],
+  ]);
 });

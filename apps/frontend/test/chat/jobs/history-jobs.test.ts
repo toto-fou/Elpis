@@ -88,7 +88,7 @@ function monter(compter?: (ids: readonly string[]) => Promise<number>) {
 
 describe("suppression d'une conversation à tâches de fond", () => {
   // La confirmation s'ouvre sans attendre ; le nombre de tâches arrive ensuite sur sa ligne réservée, sous le message.
-  const SUITE = "Vous pourrez l’annuler quelques secondes.";
+  const SUITE = "Ses fichiers joints seront effacés. Vous pourrez l’annuler quelques secondes.";
 
   it("la confirmation annonce « N tâches de fond seront arrêtées »", async () => {
     const vus: (readonly string[])[] = [];
@@ -130,7 +130,7 @@ describe("suppression d'une conversation à tâches de fond", () => {
     expect(vus).toEqual([["c1", "c2"]]);
     expect(b.confirmations[0]?.slice(0, 2)).toEqual([
       "Supprimer 2 conversation(s) ?",
-      "Cette action est irréversible.",
+      "Leurs fichiers joints seront effacés. Cette action est irréversible.",
     ]);
     expect(await b.confirmations[0]?.[2]).toBe("3 tâches de fond seront arrêtées.");
   });

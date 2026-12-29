@@ -7,16 +7,8 @@ import { join } from "node:path";
 import { brancherJournal } from "@elpis/common";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { CycleDeVie } from "../../src/cycle";
-import type { Journal } from "../../src/journal";
-import {
-  activeGenerations,
-  annulerRechargement,
-  lireGenerationsMain,
-  planifierRechargement,
-} from "../../src/ops/redemarrage";
+import { activeGenerations, lireGenerationsMain } from "../../src/ops/redemarrage";
 import { verrousChat } from "../../src/turn/etat";
-import { journalMuet } from "../aides";
 
 const logs: { level: string; text: string }[] = [];
 let racine = "";
@@ -33,23 +25,8 @@ beforeEach(() => {
 });
 afterEach(() => {
   brancherJournal(null);
-  annulerRechargement();
   vi.restoreAllMocks();
   rmSync(racine, { recursive: true, force: true });
-});
-
-describe("reload drain", () => {
-  it("a rejecting local count waits for the ceiling, then still reloads", async () => {
-    const cycle = new CycleDeVie(journalMuet);
-    let lancements = 0;
-    cycle.brancherRedemarrage(() => lancements++);
-    planifierRechargement(cycle, journalMuet, 5, activeGenerations, {
-      locales: () => Promise.reject(new Error("count down")),
-      drainMs: 40,
-      pauseMs: 10,
-    });
-    await vi.waitFor(() => expect(lancements).toBe(1), { timeout: 5_000 });
-  });
 });
 
 describe("generations count", () => {
@@ -66,15 +43,5 @@ describe("generations count", () => {
     expect(
       logs.some((l) => l.level === "warn" && l.text.includes("[reload] main generations unreadable")),
     ).toBe(true);
-  });
-
-  it("a rejecting generations source is logged by the reload planner, not left unhandled", async () => {
-    const warn = vi.fn();
-    const journal = { debug: vi.fn(), info: vi.fn(), warn, error: vi.fn() } as unknown as Journal;
-    planifierRechargement(new CycleDeVie(journalMuet), journal, 60_000, () =>
-      Promise.reject(new Error("source down")),
-    );
-    await vi.waitFor(() => expect(warn).toHaveBeenCalled());
-    expect(String(warn.mock.calls[0]?.[1] ?? warn.mock.calls[0]?.[0])).toContain("unreadable");
   });
 });

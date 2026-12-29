@@ -100,6 +100,11 @@ const secret = (d: { name: string } & Record<string, unknown>): Promise<Secret> 
     { userId: 1, username: "alice" },
   );
 
+/** The local tools as the page sends them, with only these families on. */
+const localTools = (...families: string[]): Dict[] => [
+  { type: "stdio", name: "Local tools", command: "DEFAULT_LOCAL_PYTHON", filter_categories: families },
+];
+
 /** Un tour comme le front le joue : l'historique enregistré, puis la question, et les champs du corps. */
 async function tour(chat: string, question: string, extra: Dict = {}): Promise<Dict[]> {
   const enregistre = ((await getChat(t.base, 1, chat))?.["messages"] as Dict[] | undefined) ?? [];
@@ -110,6 +115,7 @@ async function tour(chat: string, question: string, extra: Dict = {}): Promise<D
     payload: JSON.stringify({
       chat_id: chat,
       messages: [...enregistre, { role: "user", content: question }],
+      active_mcp_servers: localTools("fs", "browser"),
       ...extra,
     }),
   });
@@ -147,6 +153,22 @@ describe("secrets attachés par le corps du tour", () => {
     expect(evenements().map((e) => [e["action"], (e["details"] as Dict)["chat_id"]])).toEqual([
       ["vault.secret.attached", "neuf-1"],
     ]);
+  });
+
+  it("browser off: attached but not told to the model, whose tools could not use them; told once it is on", async () => {
+    const web = await secret({ name: "intranet" });
+    for (const [question, families] of [
+      ["Un.", ["fs"]],
+      ["Deux.", []],
+    ] as const) {
+      const off = await tour("c-off", question, {
+        secrets: [web.id],
+        active_mcp_servers: localTools(...families),
+      });
+      expect(JSON.stringify(off)).not.toMatch(/<secrets|pw_/u);
+    }
+    expect((await getChat(t.base, 1, "c-off"))?.["secrets"]).toEqual([web.id]);
+    expect(texteDe(derniereQuestion(await tour("c-off", "Trois.")))).toContain("- intranet  web-login");
   });
 
   it("annoncé quand ce que voit le modèle change, rejoué tel quel dans l'historique ; retrait de tous annoncé une fois", async () => {

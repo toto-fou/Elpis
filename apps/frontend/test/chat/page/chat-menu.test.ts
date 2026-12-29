@@ -43,11 +43,13 @@ describe("exécution d'une action", () => {
     });
     await runChatAction("renommer", { id: "c2", title: "Revue" }, d);
     await runChatAction("archiver", { id: "c2", title: "Revue" }, d);
+    await runChatAction("restaurer", { id: "c2", title: "Revue" }, d);
     await runChatAction("rechercher", { id: "c1", title: "Migration" }, d);
     await runChatAction("exporter:pdf", { id: "c2", title: "Revue" }, d);
     expect(appels).toEqual([
       ["renameChat", "c2", "Revue"],
       ["archiveChat", "c2"],
+      ["restoreChat", "c2"],
       ["loadChat", "c1"],
       ["loadChat", "c2"],
       ["exportChatAs", "pdf"],
@@ -134,6 +136,19 @@ describe("clic droit et rangée", () => {
     expect(appelsDe("handleContextAction")).toEqual([["archive"], ["fermer"]]);
     expect(appelsDe("loadChat")).toEqual([["c2"]]);
     expect(appelsDe("exportChatAs")).toEqual([["json"]]);
+  });
+
+  it("conversation archivée : Restaurer à la place d'Archiver", async () => {
+    const hote = monter(PageMenu, [
+      [cle(MENU_KEY), contextMenu({ id: "c2", title: "Revue" })],
+      [cle(HEADER_DOMAIN_KEY), entete({ isArchived: (id: string) => id === "c2" })],
+    ]);
+    const menu = hote.querySelector("#custom-context-menu") ?? document.getElementById("custom-context-menu");
+    const items = [...(menu as HTMLElement).querySelectorAll('[role="menuitem"]')] as HTMLElement[];
+    expect(items.map(texte)).toEqual(ENTREES.map((e) => (e === "Archiver" ? "Restaurer" : e)));
+    items[3]?.click();
+    await nextTick();
+    expect(appelsDe("restoreChat")).toEqual([["c2"]]);
   });
 
   it("F2 sur une rangée du volet renomme cette conversation", () => {

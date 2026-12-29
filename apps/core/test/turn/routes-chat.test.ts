@@ -20,6 +20,7 @@ import { getChat, upsertChat } from "../../src/chat/stockage";
 import { corpsDuTour, creerFamilleChat, ouvrirTour } from "../../src/chat/routes";
 import {
   acquireGenPresence,
+  closeAdmission,
   manualCompressionBegin,
   manualCompressionEnd,
   pendingGenLocks,
@@ -282,6 +283,15 @@ describe("verrou de présence", () => {
     await expect(p).rejects.toBeInstanceOf(HttpError);
     expect(attente).toBeGreaterThanOrEqual(12);
     vi.restoreAllMocks();
+  });
+
+  it("process stopping since the turn was admitted: 503 instead of a turn cut, no lock taken, during a handover too", async () => {
+    verrousChat.acquire("gen", 1, "c1");
+    markChatCancelled(1, "c1");
+    const handover = acquireGenPresence(1, "c1", [], async () => closeAdmission());
+    await expect(handover).rejects.toMatchObject({ statusCode: 503, detail: "server_restarting" });
+    await expect(acquireGenPresence(1, "c2")).rejects.toMatchObject({ statusCode: 503 });
+    expect(verrousChat.isHeld("gen", 1, "c2")).toBe(false);
   });
 
   it("verrou réservé jamais réclamé : relâché par le filet (30 s) ou le balayage (120 s)", async () => {

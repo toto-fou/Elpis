@@ -180,7 +180,7 @@ describe("sous-agents en fond, côté jobs", () => {
     const jobId = String((r as Dict)["jobId"]);
     const apres = new ServiceJobs({
       base: b.t.base,
-      hote: { tuer: async () => [], veiller: async () => true },
+      hote: { tuer: async () => [], veiller: async () => true, eraseAttachments: async () => {} },
       publier: () => undefined,
       horloge: b.horloge,
     });
@@ -215,6 +215,7 @@ describe("sous-agents en fond, côté jobs", () => {
           return [];
         },
         veiller: async () => true,
+        eraseAttachments: async () => {},
       },
       publier: () => undefined,
       horloge: b.horloge,

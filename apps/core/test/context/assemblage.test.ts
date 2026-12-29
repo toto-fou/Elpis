@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/context/assemblage.test.ts — assemblage du message système de tête, rejoué sur les vecteurs enregistrés (doublures identiques). */
 import { readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 
 import { overrideConfig } from "@elpis/config";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -21,6 +23,7 @@ import {
   installerPromptsCapacites,
   portPromptsCapacites,
 } from "../../src/context/ports";
+import { ingestTools, resetRegistry } from "../../src/tools/categories";
 
 interface Vecteurs {
   prefixes: [string, [string, string][]][];
@@ -170,6 +173,62 @@ describe("assemblage du contexte opérationnel", () => {
       expect(rendu).toContain(`${ts}\n  • execute_shell`);
       expect(rendu).not.toMatch(/profile '|\(mode: |NONE this session|OPEN via/u);
     }
+  });
+
+  it("a family that is off is not named, whatever the others", async () => {
+    prefixe("");
+    const names: Record<string, RegExp> = {
+      fs: /fs_tools|read_file|write_file|edit_file|list_files|manage_files/u,
+      git: /\bgit|GIT/iu,
+      shell: /SHELL|shell tool|execute_shell|shell_job|Network|sudo/u,
+    };
+    const all = Object.keys(names);
+    for (const families of [
+      ["fs"],
+      ["git"],
+      ["shell"],
+      ["fs", "git"],
+      ["fs", "shell"],
+      ["git", "shell"],
+      all,
+    ]) {
+      const text = await buildRuntimeSandboxContext("alice", { shellJob: true, families: new Set(families) });
+      expect(
+        all.filter((f) => names[f]?.test(text)),
+        text,
+      ).toEqual(families);
+      expect(text).toContain('  ✓ path="src/main.py"');
+      expect(text).toMatch(/^<runtime_context>\n[^]+[^\n]\n<\/runtime_context>$/u);
+      expect(text).not.toMatch(/\n\n\n/u);
+    }
+    expect(await buildRuntimeSandboxContext("alice", { families: new Set(all) })).toBe(
+      await buildRuntimeSandboxContext("alice"),
+    );
+  });
+
+  it("the turn names the families of its tools only", async () => {
+    prefixe("");
+    installerPromptsCapacites({
+      capabilityWantsRuntimeContext: () => true,
+      buildCapabilityBlock: () => null,
+    });
+    resetRegistry({ cachePath: path.join(tmpdir(), `elpis-families-${process.pid}.json`) });
+    const tool = (name: string, category: string): unknown => ({ name, _meta: { category } });
+    ingestTools([tool("read_file", "fs"), tool("git_query", "git"), tool("execute_shell", "shell")]);
+    const head = async (allowedToolNames: string[]): Promise<string> =>
+      String(
+        (
+          (
+            await assembleOperationalContext([{ role: "user", content: "q" }], {
+              allowedToolNames,
+              username: "alice",
+            })
+          )[0][0] as Dict
+        )["content"],
+      );
+    expect(await head(["read_file"])).not.toMatch(/git|execute_shell/iu);
+    expect(await head(["read_file", "git_query"])).toContain("GIT — a repo is");
+    resetRegistry();
   });
 
   it("puce des commandes longues (propre au TS) seulement si shell_job est offert au tour", async () => {

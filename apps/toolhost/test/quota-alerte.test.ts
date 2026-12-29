@@ -45,8 +45,7 @@ describe("alerte de remplissage (harnais N-08)", () => {
     writeFileSync(path.join(racine, "gros.bin"), Buffer.alloc(Math.floor(0.95 * MIO)));
     const alerte = await alerteRemplissage(quota(1), 9101, racine, 90);
     expect(alerte).toMatch(/^Disk space low: your sandbox uses 9\d% of its 1 MB quota[;.]/u);
-    expect(alerte).toContain("/work/.tool-output/");
-    expect(alerte).toContain("manage_files");
+    expect(alerte).toContain("delete old logs in /work/.tool-output/");
     expect(String(await alerteRemplissage(quota(2), 9102, racine, 90))).not.toMatch(/quota/u);
   });
 

@@ -64,13 +64,13 @@ interface Creation {
   finir(id: string | null): void;
 }
 
-/** Contexte dont la création du chat reste en attente jusqu'à `finir` ; `null` la refuse. */
+/** Contexte dont la création du chat reste en attente jusqu'à `finir` ; `null` : le serveur la refuse. */
 function ctxCreation(toasts: string[] = []): { c: ChatContext; creation: Creation } {
   let fin: (r: Response) => void = () => undefined;
   const creation: Creation = {
     appels: 0,
     finir: (id) =>
-      fin(id ? new Response(JSON.stringify({ id }), { status: 200 }) : new Response("{}", { status: 500 })),
+      fin(id ? new Response(JSON.stringify({ id }), { status: 200 }) : new Response("{}", { status: 422 })),
   };
   const c = {
     showToast: (m: string, t?: string) => void toasts.push((t || "") + ":" + m),
@@ -190,7 +190,7 @@ describe("bulle d'attente au moment de l'envoi", () => {
     scope.stop();
   });
 
-  it("conversation non enregistrée : l'avertissement reste, l'envoi part en conversation provisoire, une seule bulle", async () => {
+  it("création refusée : l'envoi part sans conversation, que le serveur crée et nomme, une seule bulle", async () => {
     const corps: Ev[] = [];
     fluxCourt(corps);
     const toasts: string[] = [];
@@ -203,7 +203,7 @@ describe("bulle d'attente au moment de l'envoi", () => {
     expect(roles(r)).toEqual(["user", "assistant"]);
     creation.finir(null);
     await jusqua(() => fini);
-    expect(toasts.some((t) => t.startsWith("warning:Conversation non enregistrée"))).toBe(true);
+    expect([toasts.filter((x) => x.startsWith("warning")), r.currentChatId.value]).toEqual([[], "n1"]);
     expect(corps).toHaveLength(1);
     expect(corps[0]).toMatchObject({ chat_id: "" });
     expect(roles(r)).toEqual(["user", "assistant"]);
@@ -301,29 +301,6 @@ describe("erreur précoce", () => {
       errorMessage: "verrou en échec",
       _statusLine: "",
     });
-    expect(r.isStreaming.value).toBe(false);
-    expect(corps).toEqual([]);
-    scope.stop();
-  });
-
-  it("exception après la création du chat : même fermeture, aucune requête de flux", async () => {
-    const corps: Ev[] = [];
-    fluxCourt(corps);
-    const { c, creation } = ctxCreation();
-    c.showToast = () => {
-      throw new Error("toast en échec");
-    };
-    const r = refs([], "");
-    const { api, scope } = monter(r, c);
-    r.inputMessage.value = "Salut";
-    const echec = api.sendMessage().then(
-      () => null,
-      (err: unknown) => err,
-    );
-    creation.finir(null);
-    await vi.advanceTimersByTimeAsync(50);
-    expect(await echec).toBeInstanceOf(Error);
-    expect(r.messages.value[1]).toMatchObject({ isStreaming: false, isError: true });
     expect(r.isStreaming.value).toBe(false);
     expect(corps).toEqual([]);
     scope.stop();

@@ -414,6 +414,27 @@ describe("conversations", () => {
     expect([b["showSidebar"], called().at(-1)]).toEqual([true, "openChatSearch"]);
   });
 
+  it("found in its text: the words around under the title, and the chat opens on them; an archived one says so", async () => {
+    const excerpt = ["le ", "préavis", " de trois mois"];
+    const { q, all, set } = open({
+      chatHistory: [
+        { id: "c2", title: "Revue PR" },
+        { id: "c3", title: "Bail", archived: true, project_id: 7, excerpt },
+      ],
+    });
+    expect(texts(all("[data-chat-open] > i + span"))).toEqual(["Revue PR", "Bail"]);
+    expect(texts(all(".elpis-rail-excerpt"))).toEqual(["le préavis de trois mois"]);
+    expect(text(q("mark"))).toBe("préavis");
+    expect(all('[data-chat-id="c3"] i').map((i) => [i.className, i.getAttribute("aria-label")])).toEqual([
+      ["ph ph-archive", "Archivée"],
+    ]);
+    all("[data-chat-open]").forEach((row) => row.click());
+    expect([callsTo("loadChat"), callsTo("openFound")]).toEqual([[["c2"]], [["c3", "préavis"]]]);
+    await set({ chatSelectMode: true });
+    all("[data-chat-open]")[1]!.click();
+    expect(callsTo("toggleChatSelect")).toEqual([["c3"]]);
+  });
+
   it("none yet: a note in their place, and nothing to select", () => {
     const { q } = open({ chatHistory: [] });
     expect(q(".elpis-rail-note")).not.toBeNull();

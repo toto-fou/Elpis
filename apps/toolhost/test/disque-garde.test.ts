@@ -114,9 +114,7 @@ describe.skipIf(!PYTHON)("garde de remplissage des outils fichiers (harnais N-08
       ok: false,
       error: "disk_full_risk",
       message: PLEIN,
-      fix: expect.stringMatching(
-        /\/work\/\.tool-output\/.*manage_files\(action="delete"\) or rm/u,
-      ) as unknown,
+      fix: expect.stringMatching(/^Free space first: delete old logs in \/work\/\.tool-output\//u) as unknown,
     });
     expect(existsSync(travail("new.txt"))).toBe(false);
     const cp = await appeler(c, "manage_files", { action: "copy", path: "a.txt", dest: "b.txt" });
@@ -286,7 +284,7 @@ describe("garde de remplissage de execute_shell et shell_job (harnais N-08)", ()
     const c = await clientShell();
     const start = await appeler(c, "shell_job", { action: "start", command: "sleep 100" });
     expect(start).toMatchObject({ ok: false, error: "disk_full_risk", message: PLEIN });
-    expect(String(start["fix"])).toContain('manage_files(action="delete")');
+    expect(String(start["fix"])).toContain("delete old logs in /work/.tool-output/");
     expect([vus, jobs]).toEqual([["refus"], []]);
     vus.length = 0;
     await appeler(c, "shell_job", { action: "list" });

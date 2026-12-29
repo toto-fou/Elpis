@@ -69,7 +69,9 @@ describe("contrats REST : conversations (core réel)", () => {
       items: [{ id: a }, { id: b }],
     });
     await core.appeler("GET", "/api/saved/chats/search?q=plan", { cookie });
-    await core.appeler("GET", "/api/saved/chats/search?q=bonjour&deep=1", { cookie });
+    expect(await core.appeler("GET", "/api/saved/chats/search?q=bonjour", { cookie })).toMatchObject({
+      items: [{ id: a, excerpt: ["", "Bonjour", " é Salut"] }],
+    });
     await core.appeler("GET", "/api/saved/chats/search?q=", { cookie });
     await core.appeler("POST", `/api/saved/chats/${a}/archive`, { cookie });
     await core.appeler("GET", "/api/saved/chats?archived=1", { cookie });

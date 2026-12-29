@@ -8,6 +8,7 @@ import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { creerFamilleChats } from "../../src/chat/routes-chats";
+import { searchChats } from "../../src/chat/search";
 import {
   archiveChat,
   deleteChat,
@@ -18,7 +19,6 @@ import {
   getChatTodos,
   listChats,
   renameChat,
-  searchChats,
   setChatPlanMode,
   setChatTodos,
   setChatTools,
@@ -161,7 +161,6 @@ describe.each(ENGINES)("chat store rows and meta (%s)", (engine) => {
     }
     out.push((await get(2, "/api/saved/chats")).join(" "));
     out.push((await get(2, "/api/saved/chats?archived=1")).join(" "));
-    out.push((await get(2, "/api/saved/chats/search?q=T")).join(" "));
     expect(out).toMatchInlineSnapshot(`
       [
         "200 {"id":"x0","title":"T","updated_at":1700000100.5,"archived":false,"project_id":null,"messages":[],"tools":null,"plan_mode":false,"todos":[],"ctx_pruned_keys":[],"ctx_usage":null,"llm_user_suffixes":{}}",
@@ -172,7 +171,6 @@ describe.each(ENGINES)("chat store rows and meta (%s)", (engine) => {
         "500 Internal Server Error",
         "200 {"items":[{"id":"x0","title":"T","updated_at":1700000100.5,"archived":false,"project_id":null},{"id":"x3","title":"T","updated_at":1700000100,"archived":false,"project_id":null}]}",
         "200 {"items":[{"id":"x4","title":"T","updated_at":1700000100.5,"archived":true,"project_id":null},{"id":"x1","title":"T","updated_at":1700000100,"archived":true,"project_id":null}]}",
-        "200 {"items":[{"id":"x0","title":"T","updated_at":1700000100.5,"archived":false,"project_id":null},{"id":"x3","title":"T","updated_at":1700000100,"archived":false,"project_id":null}]}",
       ]
     `);
   });

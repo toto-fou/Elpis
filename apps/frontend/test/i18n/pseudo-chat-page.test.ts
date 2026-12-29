@@ -20,6 +20,7 @@ import {
   BAR_DOMAIN_KEY,
   CHAT_DOMAIN_KEY,
   COMPOSER_DOMAIN_KEY,
+  HEADER_DOMAIN_KEY,
   PAGE_DOMAIN_KEY,
 } from "../../src/features/chat/page/domains";
 import { MODALS_DOMAIN_KEY } from "../../src/features/chat/modals/domain";
@@ -88,9 +89,12 @@ describe("pseudo-language, chat page and composer", () => {
   });
 
   it("chat menu", async () => {
-    const menu = monter(ChatMenu, []);
-    await nextTick();
-    expect(unmarked(menu, ["F2", "JSON", "PDF", "Markdown"])).toEqual([]);
+    for (const archived of [false, true]) {
+      const menu = monter(ChatMenu, [[cle(HEADER_DOMAIN_KEY), etat({ isArchived: () => archived })]]);
+      await nextTick();
+      expect(unmarked(menu, ["F2", "JSON", "PDF", "Markdown"])).toEqual([]);
+      demonter();
+    }
   });
 
   it("sidebar, its account menu and its More menu", async () => {

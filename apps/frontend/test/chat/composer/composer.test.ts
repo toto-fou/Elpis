@@ -48,18 +48,17 @@ const CATALOGUE: Record<string, object> = {
 type Answer = (url: string) => Response | null | Promise<Response | null>;
 
 /** Composer on a real text area, over a server that gives `answer`. */
-function mountComposer(answer: Answer, session: SessionManager = sessionDeTest()) {
+function mountComposer(answer: Answer, session: SessionManager = sessionDeTest(), hasTools = true) {
   const ta = document.createElement("textarea");
   document.body.appendChild(ta);
   const inputMessage = ref("");
   const attachedFiles = ref<Attachment[]>([]);
-  const isStreaming = ref(false);
   const toasts: string[] = [];
   const urls: string[] = [];
   const sendMessage = vi.fn();
   const c = createComposer(
     { ref, nextTick, reactive },
-    { inputRef: ref<HTMLTextAreaElement | null>(ta), inputMessage, attachedFiles, isStreaming },
+    { inputRef: ref<HTMLTextAreaElement | null>(ta), inputMessage, attachedFiles },
     {
       http: clientSurFetch(async (url: string) => {
         urls.push(url);
@@ -67,6 +66,8 @@ function mountComposer(answer: Answer, session: SessionManager = sessionDeTest()
       }, session),
       showToast: (m: string) => void toasts.push(m),
       sendMessage,
+      letOpen: () => hasTools,
+      openRefusal: (name: string) => "no tool: " + name,
       slash: () => mountSlash().context,
     },
   );
@@ -84,7 +85,6 @@ function mountComposer(answer: Answer, session: SessionManager = sessionDeTest()
     c,
     inputMessage,
     attachedFiles,
-    isStreaming,
     toasts,
     sendMessage,
     type,
@@ -154,7 +154,7 @@ describe("createComposer", () => {
     expect(m.reads("/api/sandbox/tree")).toBe(2);
   });
 
-  it("moves with the arrows and closes with Escape in the list; Enter sends, except during a stream", async () => {
+  it("moves with the arrows and closes with Escape in the list; Enter sends", async () => {
     const m = mountComposer(server());
     await m.type("@");
     m.press("ArrowDown");
@@ -166,9 +166,6 @@ describe("createComposer", () => {
     m.press("Enter", { isComposing: true });
     m.press("Enter", { keyCode: 229 });
     expect(m.sendMessage).not.toHaveBeenCalled();
-    m.press("Enter");
-    expect(m.sendMessage).toHaveBeenCalledOnce();
-    m.isStreaming.value = true;
     m.press("Enter");
     expect(m.sendMessage).toHaveBeenCalledOnce();
   });
@@ -207,6 +204,24 @@ describe("createComposer", () => {
     await nextTick();
     expect(m.inputMessage.value).toBe("/plan read ");
     expect([m.c.showMentionDropdown.value, m.c.showSlash.value]).toEqual([false, true]);
+  });
+
+  it("attaches a document or a long file by its place in the sandbox, the long one without reading it", async () => {
+    const answer: Answer = (url) =>
+      new Response(url.includes("photo") ? new Uint8Array([137, 80, 0, 1]) : "text");
+    const m = mountComposer(answer);
+    await m.c.selectMention({ path: "img/photo.png", name: "photo.png" });
+    await m.c.selectMention({ path: "big.log", name: "big.log", size: 300_000 });
+    expect(m.attachedFiles.value).toEqual([
+      { name: "img/photo.png", path: "img/photo.png", size: 4, isMention: true },
+      { name: "big.log", path: "big.log", size: 300_000, isMention: true },
+    ]);
+    expect(m.reads("/api/sandbox/download")).toBe(1);
+    const without = mountComposer(answer, sessionDeTest(), false);
+    await without.c.selectMention({ path: "img/photo.png", name: "photo.png" });
+    await without.c.selectMention({ path: "big.log", name: "big.log", size: 300_000 });
+    expect(without.toasts).toEqual(["no tool: photo.png"]);
+    expect(without.attachedFiles.value).toEqual([{ name: "big.log", content: "text", isMention: true }]);
   });
 
   it("attaches ten files at most", async () => {
@@ -315,12 +330,14 @@ describe("components of the composer", () => {
 
   it("AttachmentChips and InputArea: removal, text and element published", () => {
     const removed: number[] = [];
+    const opened: number[] = [];
     const text = shallowRef("abc");
     let element: HTMLTextAreaElement | null = null;
     const typed: string[] = [];
     const host = mount(() => [
       h(AttachmentChips, {
         files: [{ name: "src/a.py", content: "x\ny", isMention: true }, { name: "notes.txt" }],
+        onOpen: (i: number) => opened.push(i),
         onRemove: (i: number) => removed.push(i),
       }),
       h(InputArea, {
@@ -332,8 +349,10 @@ describe("components of the composer", () => {
       }),
     ]);
     expect(host.textContent).toContain("2L");
-    host.querySelectorAll<HTMLButtonElement>("button")[1]?.click();
-    expect(removed).toEqual([1]);
+    // A mention opens in the editor; the text of the message has nothing to open.
+    for (const chip of host.querySelectorAll<HTMLElement>(".file-chip")) chip.click();
+    host.querySelector<HTMLButtonElement>('button[aria-label*="notes.txt"]')?.click();
+    expect([opened, removed]).toEqual([[0], [1]]);
     const ta = host.querySelector("textarea") as HTMLTextAreaElement;
     expect(element).toBe(ta);
     expect(ta.placeholder).toBe("Votre message");

@@ -72,6 +72,8 @@ export interface Banc {
   horloge: HorlogeSimulee;
   publications: Dict[];
   appelsHote: AppelHote[];
+  /** Chats whose attached files the host was asked to erase. */
+  erased: { uid: number; chats: string[] }[];
   /** Veilles confiées à l'hôte : compte, jobs, dernier seq acquitté, heure simulée. */
   veilles: { uid: number; ids: string[]; since: number; t: number }[];
   /** Messages vus par la boucle simulée, un tableau par tour. */
@@ -108,6 +110,7 @@ export async function creerBanc(): Promise<Banc> {
     horloge,
     publications: [] as Dict[],
     appelsHote: [] as AppelHote[],
+    erased: [] as Banc["erased"],
     veilles: [] as Banc["veilles"],
     tours: [] as Dict[][],
     outilsTours: [] as Banc["outilsTours"],
@@ -127,6 +130,9 @@ export async function creerBanc(): Promise<Banc> {
       if (banc.hoteEnPanne) throw new Error("hôte injoignable");
       banc.veilles.push({ uid, ids: [...ids], since, t: horloge.t });
       return true;
+    },
+    async eraseAttachments(uid, chats) {
+      banc.erased.push({ uid, chats: [...chats] });
     },
   };
   banc.service = new ServiceJobs({

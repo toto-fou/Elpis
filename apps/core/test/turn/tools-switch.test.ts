@@ -16,6 +16,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { installerBaseExecutions } from "../../src/executions/registre";
 import { ouvrirTour } from "../../src/chat/routes";
+import { finalizeTurnMeta, getChat, setChatTools, upsertChat } from "../../src/chat/stockage";
 import { brancherLlm } from "../../src/llm/branchement";
 import { reglerExecutionPourTests } from "../../src/turn/execution";
 import { reglerJournalPourTests } from "../../src/turn/journal-run";
@@ -125,4 +126,16 @@ describe("enable_mcp switch", () => {
     expect(p.activeMcpServers).toHaveLength(1);
     expect(p.activeMcpServers[0]).toMatchObject(NATIF);
   });
+});
+
+it("tools chosen during a turn stay: its end writes its own only over those it started from", async () => {
+  await upsertChat(t.base, 1, "kept", "Kept", [], 1);
+  const tools = async (): Promise<unknown> => (await getChat(t.base, 1, "kept"))?.tools;
+  await finalizeTurnMeta(t.base, 1, "kept", { tools: ["fs"], toolsBefore: null });
+  expect(await tools()).toEqual(["fs"]);
+  await finalizeTurnMeta(t.base, 1, "kept", { tools: ["web"], toolsBefore: ["fs"] });
+  expect(await tools()).toEqual(["web"]);
+  await setChatTools(t.base, 1, "kept", ["web", "office"]);
+  await finalizeTurnMeta(t.base, 1, "kept", { tools: ["web"], toolsBefore: ["web"] });
+  expect(await tools()).toEqual(["web", "office"]);
 });

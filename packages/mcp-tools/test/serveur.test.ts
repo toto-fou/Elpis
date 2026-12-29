@@ -476,7 +476,7 @@ describe("identité et limites", () => {
       content: [
         {
           type: "text",
-          text: "Too many tool calls running for this account (1 at once); wait for the running ones (e.g. a long execute_shell) to finish, then retry.",
+          text: "Too many tool calls running for this account (1 at once); wait for the running ones (e.g. a long command) to finish, then retry.",
         },
       ],
       isError: true,

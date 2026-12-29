@@ -163,6 +163,32 @@ describe("clic et export", () => {
     expect(ouverts).toEqual([["d/f.md", 3]]);
   });
 
+  it("a link to a file of the sandbox opens it whatever its name; one that cannot be decoded, as written", () => {
+    const names = [
+      "Relevé juin (2).pdf",
+      "100 %.csv",
+      "a%20b.txt",
+      "notes#1.md",
+      "what?.txt",
+      "Makefile",
+      "d/x",
+    ];
+    const el = corps("<p></p>");
+    const opened: string[] = [];
+    const actions = { openInEditor: (p: string) => opened.push(p), parsePath };
+    const links = [...names.map((name) => "/work/" + encodeURI(name)), "/work/100%"];
+    for (const href of links) {
+      const a = document.createElement("a");
+      a.setAttribute("href", href);
+      el.append(a);
+      const ev = new MouseEvent("click", { bubbles: true, cancelable: true });
+      Object.defineProperty(ev, "target", { value: a });
+      markdownClick(ev, actions);
+      expect(ev.defaultPrevented).toBe(true);
+    }
+    expect(opened).toEqual([...names, "100%"]);
+  });
+
   it("chemin /work affiché sans le préfixe : le clic ouvre celui écrit (journal, env, extension inconnue, fichier caché)", () => {
     const ecrits = [
       "/work/server.log",

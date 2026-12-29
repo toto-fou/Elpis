@@ -101,7 +101,7 @@ describe("tool host entry with several families", () => {
     const [client, tools] = await pool().getOrConnect(SENTINEL, resolveMcpClient);
     expect(client).toBeInstanceOf(McpPerFamilyClient);
     expect(tools).toEqual(MERGED);
-    expect(tools).toHaveLength(91);
+    expect(tools).toHaveLength(92);
     const paths = new Set(host.paths.map((c) => c.split("?")[0]));
     expect([...paths].sort()).toEqual(FAMILY_NAMES.map((f) => `/mcp/${f}`).sort());
 
@@ -206,7 +206,7 @@ describe("tool host entry with several families", () => {
     host.down.clear();
     await new Promise((done) => setTimeout(done, 80));
     expect((await p.getOrConnect(SENTINEL, resolveMcpClient))[1]).toEqual(MERGED);
-    expect(loads).toEqual([81, 91]);
+    expect(loads).toEqual([82, 92]);
     expect((client as McpPerFamilyClient).incomplet()).toBe(false);
     expect(
       JSON.parse(await runMcpTool(owners, "desktop_session", {}, { timeoutS: 5, pool: p })),

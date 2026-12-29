@@ -124,19 +124,22 @@ describe.each([
 });
 
 describe("Archives: bulk delete and clears", () => {
-  it("each deletion leaves the thread it removed", async () => {
-    const { ctx } = contexte(async () => json({ ok: true, deleted: 1, items: [] }));
-    const left: unknown[] = [];
-    const a = createArchives(Vue as unknown as VueApi, {
-      ...ctx,
-      leaveDeletedChats: (ids) => left.push(ids),
-    });
-    await a.deleteArchive("c1");
-    a.archiveSelected.value = ["c2", "c3"];
-    await a.deleteSelectedArchives();
-    await a.clearAllChats();
-    expect(left).toEqual([["c1"], ["c2", "c3"], undefined]);
+  it("tells the chats which ones are gone, only once the server deleted them", async () => {
+    for (const [reponse, gone] of [
+      [async () => json({ ok: true, deleted: 1, items: [] }), [[["c1"]], [["c2", "c3"]], []]],
+      [ERREUR_500, []],
+    ] as const) {
+      const { ctx } = contexte(reponse);
+      const leaveDeletedChats = vi.fn((ids?: readonly string[]) => void ids);
+      const a = createArchives(Vue as unknown as VueApi, { ...ctx, leaveDeletedChats });
+      await a.deleteArchive("c1");
+      a.archiveSelected.value = ["c2", "c3"];
+      await a.deleteSelectedArchives();
+      await a.clearAllChats();
+      expect(leaveDeletedChats.mock.calls).toEqual(gone);
+    }
   });
+
   it("a refused bulk delete or clear says so instead of staying silent", async () => {
     const { ctx, toasts } = contexte(ERREUR_500);
     const a = createArchives(Vue as unknown as VueApi, ctx);

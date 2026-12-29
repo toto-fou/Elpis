@@ -4734,7 +4734,7 @@
     "stderr": "",
     "saved_bytes": 9,
     "saved_to": "/work/.tool-output/shell-<T>.log",
-    "hint": "Output truncated — the FULL output was saved to /work/.tool-output/shell-<T>.log. Use read_file with grep/tail on it; do not re-run the command just to see more."
+    "hint": "Output truncated — the FULL output was saved to /work/.tool-output/shell-<T>.log. Read the part you need there (grep, tail); do not run the command again just to see more."
    },
    "appels": [
     {
@@ -5828,7 +5828,7 @@
     "pid": 12345,
     "cmd": "python3 -m http.server 8899 --bind \"127.0.0.1\"",
     "log": "/work/.bg/bg-<T>.log",
-    "hint": "Detached process (pid 12345). Its output goes to /work/.bg/bg-<T>.log: read it with read_file or `tail -n 50 /work/.bg/bg-<T>.log`; stop it with `kill 12345`. Nothing wakes you when it ends: to be woken (exit, log line, port), use shell_job(action=\"start\") or execute_shell(on_timeout=\"detach_and_wake\") (no background=true)."
+    "hint": "Detached process (pid 12345). Its output goes to /work/.bg/bg-<T>.log: read it with `tail -n 50 /work/.bg/bg-<T>.log`; stop it with `kill 12345`. Nothing wakes you when it ends: to be woken (exit, log line, port), use shell_job(action=\"start\") or execute_shell(on_timeout=\"detach_and_wake\") (no background=true)."
    },
    "appels": [
     {
@@ -5885,7 +5885,7 @@
     "pid": 42,
     "cmd": "x",
     "log": "/work/.bg/bg-<T>.log",
-    "hint": "Detached process (pid 42). Its output goes to /work/.bg/bg-<T>.log: read it with read_file or `tail -n 50 /work/.bg/bg-<T>.log`; stop it with `kill 42`. Nothing wakes you when it ends: to be woken (exit, log line, port), use shell_job(action=\"start\") or execute_shell(on_timeout=\"detach_and_wake\") (no background=true)."
+    "hint": "Detached process (pid 42). Its output goes to /work/.bg/bg-<T>.log: read it with `tail -n 50 /work/.bg/bg-<T>.log`; stop it with `kill 42`. Nothing wakes you when it ends: to be woken (exit, log line, port), use shell_job(action=\"start\") or execute_shell(on_timeout=\"detach_and_wake\") (no background=true)."
    },
    "appels": [
     {
@@ -6114,7 +6114,7 @@
     "pid": 7,
     "cmd": "x",
     "log": "/work/.bg/bg-<T>.log",
-    "hint": "Detached process (pid 7). Its output goes to /work/.bg/bg-<T>.log: read it with read_file or `tail -n 50 /work/.bg/bg-<T>.log`; stop it with `kill 7`. Nothing wakes you when it ends: to be woken (exit, log line, port), use shell_job(action=\"start\") or execute_shell(on_timeout=\"detach_and_wake\") (no background=true)."
+    "hint": "Detached process (pid 7). Its output goes to /work/.bg/bg-<T>.log: read it with `tail -n 50 /work/.bg/bg-<T>.log`; stop it with `kill 7`. Nothing wakes you when it ends: to be woken (exit, log line, port), use shell_job(action=\"start\") or execute_shell(on_timeout=\"detach_and_wake\") (no background=true)."
    },
    "appels": [
     {

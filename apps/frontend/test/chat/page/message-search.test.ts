@@ -28,15 +28,30 @@ describe("résultats", () => {
 });
 
 describe("barre de recherche", () => {
-  it("suivant, précédent, Entrée et Maj+Entrée sautent au message ; le compteur dit la position ; × ferme", async () => {
+  it("ouverte sur des mots trouvés : à leur premier endroit", async () => {
     const conv = etat({
-      messageSearchActive: true,
       messageSearch: "postgres",
       messageSearchQ: "postgres",
       messageSearchCount: 2,
       messages: MESSAGES,
     });
     const hote = monter(MessageSearch, [[CHAT_DOMAIN_KEY as InjectionKey<object>, conv]]);
+    await nextTick();
+    expect(hote.querySelector("[data-recherche-compteur]")?.textContent?.trim()).toBe("1 / 2");
+    expect(appelsDe("scrollToMessage")).toEqual([[0, { place: ".elpis-search-hl" }]]);
+  });
+
+  it("suivant, précédent, Entrée et Maj+Entrée sautent au message ; le compteur dit la position ; × ferme", async () => {
+    const conv = etat({
+      messageSearchActive: true,
+      messageSearch: "",
+      messageSearchQ: "",
+      messageSearchCount: 2,
+      messages: MESSAGES,
+    });
+    const hote = monter(MessageSearch, [[CHAT_DOMAIN_KEY as InjectionKey<object>, conv]]);
+    conv.messageSearchQ = "postgres";
+    await nextTick();
     const compteur = () => hote.querySelector("[data-recherche-compteur]")?.textContent?.trim();
     expect(compteur()).toBe("2 résultat(s)");
     (hote.querySelector("[data-recherche-suivant]") as HTMLElement).click();
@@ -50,7 +65,7 @@ describe("barre de recherche", () => {
     (hote.querySelector("[data-recherche-precedent]") as HTMLElement).click();
     await nextTick();
     expect(compteur()).toBe("2 / 2");
-    expect(appelsDe("scrollToMessage")).toEqual([[0], [2], [0], [2]]);
+    expect(appelsDe("scrollToMessage").map(([rank]) => rank)).toEqual([0, 2, 0, 2]);
     (hote.querySelector("[data-recherche-fermer]") as HTMLElement).click();
     expect([conv.messageSearchActive, conv.messageSearch]).toEqual([false, ""]);
   });

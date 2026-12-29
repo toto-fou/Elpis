@@ -31,7 +31,7 @@ import { closeAdminClient } from "../../src/llm/llama-http";
 import { invalidateAllModelCaches } from "../../src/llm/modeles";
 import { EngineRef } from "../../src/llm/moteurs";
 import { etatFile } from "../../src/llm/scheduler/process";
-import { diffusion, installerDiffusion } from "../../src/llm/ports";
+import { broadcast, installerDiffusion } from "../../src/llm/ports";
 import { journalMuet } from "../aides";
 import { appAuthentifiee, environnementAuth, JETON_INTERNE, SOURCE_TEST } from "../events/aides";
 import { fauxLlama, portFerme } from "./faux-serveur";
@@ -157,8 +157,8 @@ describe("diffusion du moteur (refresh_models_everywhere)", () => {
       expect(vus).toEqual([]);
       expect(modelCache).toMatchObject({ models: ["golden-model", "m"] });
       expect(evt.canal?.lire(0).entrees).toHaveLength(1);
-      diffusion().diffuser({ type: "log", message: "[LLM] journal de l'admin", level: "INFO" });
-      diffusion().diffuser({ type: "model_changed", data: {} });
+      broadcast({ type: "log", message: "[LLM] journal de l'admin", level: "INFO" });
+      broadcast({ type: "model_changed", data: {} });
       expect(busAdmin.getRecentLogs().map((e) => e.message)).toEqual(["[LLM] journal de l'admin"]);
       expect(vus.map((m) => m["type"])).toEqual(["model_changed"]);
 
@@ -170,6 +170,7 @@ describe("diffusion du moteur (refresh_models_everywhere)", () => {
       expect(rafraichis).toBe(1);
     } finally {
       installerDiffusion(null);
+      expect(() => broadcast({ type: "log" }), "nothing to tell before the bus is connected").not.toThrow();
       installerRelaisModeles(null);
       await app.close();
       await finir();

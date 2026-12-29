@@ -62,11 +62,13 @@ describe("file tree for mentions", () => {
     const toasts: string[] = [];
     const c = createComposer(
       { ref: Vue.ref, nextTick: Vue.nextTick, reactive: Vue.reactive },
-      { inputRef, inputMessage, attachedFiles: Vue.ref([]), isStreaming: Vue.ref(false) },
+      { inputRef, inputMessage, attachedFiles: Vue.ref([]) },
       {
         http: clientSurFetch(() => null, sessionDeTest(connected)),
         showToast: (m: string) => void toasts.push(m),
         sendMessage: () => undefined,
+        letOpen: () => true,
+        openRefusal: () => "",
         slash: () => mountSlash().context,
       },
     );

@@ -417,7 +417,7 @@ describe("saved chat writes: body forms", () => {
 });
 
 describe("saved chat lists: query forms", () => {
-  it("archived, q and deep", async () => {
+  it("archived and q", async () => {
     await t.base.run("DELETE FROM chats WHERE user_id=1");
     const rows: Record<string, Request> = {};
     for (const v of ["0", "1", " 1", "+1", "1.0", "1_0", "abc", "", "9007199254740993"])
@@ -426,8 +426,7 @@ describe("saved chat lists: query forms", () => {
     rows["searchNoQ"] = ["GET", "/api/saved/chats/search"];
     rows["searchEmptyQ"] = ["GET", "/api/saved/chats/search?q="];
     rows["searchTitle"] = ["GET", "/api/saved/chats/search?q=titr"];
-    rows["searchDeepWord"] = ["GET", "/api/saved/chats/search?q=conversation&deep=yes"];
-    rows["searchDeep"] = ["GET", "/api/saved/chats/search?q=conversation&deep=1"];
+    rows["searchText"] = ["GET", "/api/saved/chats/search?q=conversation"];
     const got = await outcomes(rows);
     for (const o of Object.values(got)) {
       const reply = o[1];
@@ -527,20 +526,20 @@ describe("saved chat lists: query forms", () => {
       ],
       searchEmptyQ: [200, { items: [] }],
       searchTitle: [200, { items: [{ id: "c", title: "Titre", archived: false, project_id: null }] }],
-      searchDeepWord: [
-        422,
+      searchText: [
+        200,
         {
-          detail: [
+          items: [
             {
-              type: "invalid_type",
-              loc: ["query", "deep"],
-              msg: "invalid type (integer expected)",
-              input: null,
+              id: "c",
+              title: "Titre",
+              archived: false,
+              project_id: null,
+              excerpt: ["Bonjour, voici une ", "conversation", " assez longue pour le garde de longueur."],
             },
           ],
         },
       ],
-      searchDeep: [200, { items: [{ id: "c", title: "Titre", archived: false, project_id: null }] }],
     });
   });
 });

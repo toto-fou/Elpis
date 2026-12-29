@@ -171,17 +171,16 @@ describe("a message the server has not accepted", () => {
     expect(server.stored()?.slice(2)).toEqual(["Two", "Three", "Done"]);
   });
 
-  it("stopped before the server had its turn ready: the answer made all the same is not erased", async () => {
+  it("stopped before the server had its turn ready: the interrupted answer it holds is not erased", async () => {
     const server = fakeServer({ c1: answered("One", "aa") });
     const p = await livePage(server);
-    Object.assign(server, { postMs: 300, early: true });
+    server.postMs = 300;
     await p.send("Two");
     p.api.stopGeneration();
     await settle(400);
-    await server.end();
     await p.send("Three");
     await settle(400);
-    expect([p.shown(), p.composer()[0]]).toEqual([["One", "One answered", "Two", "Done"], "Three"]);
+    expect([p.shown(), p.composer()[0]]).toEqual([["One", "One answered", "Two", "Stopped"], "Three"]);
     expect(server.stored()).toEqual(p.shown());
   });
 

@@ -205,11 +205,11 @@
     ["bob", "GET", "/api/saved/chats/{c1}", null],
     null,
     ["bob", "GET", "/api/saved/chats/search?q=TITRE", null],
-    ["bob", "GET", "/api/saved/chats/search?q=monde&deep=1", null],
-    ["bob", "GET", "/api/saved/chats/search?q=mo&deep=1", null],
+    ["bob", "GET", "/api/saved/chats/search?q=monde", null],
+    ["bob", "GET", "/api/saved/chats/search?q=premiers%20suite", null],
     ["bob", "GET", "/api/saved/chats/search?q=", null],
     ["bob", "GET", "/api/saved/chats/search", null],
-    ["bob", "GET", "/api/saved/chats/search?q=x&archived=abc", null],
+    ["bob", "GET", "/api/saved/chats/search?q=emo%20caracteres", null],
     ["bob", "POST", "/api/saved/chats/{c1}/archive", null],
     ["bob", "GET", "/api/saved/chats?archived=1", null],
     ["bob", "POST", "/api/saved/chats/{c1}/unarchive", null],
@@ -2010,12 +2010,12 @@
     },
     {
       "statut": 200,
-      "corps": "{\"items\":[{\"id\":\"{c0}\",\"title\":\"Un titre bien plus long que soixante caractères, avec un émo\",\"updated_at\":1800000230,\"archived\":false,\"project_id\":null}]}",
+      "corps": "{\"items\":[{\"id\":\"{c0}\",\"title\":\"Un titre bien plus long que soixante caractères, avec un émo\",\"updated_at\":1800000230,\"archived\":false,\"project_id\":null,\"excerpt\":[\"Bonjour, le \",\"monde\",\" !! Voici le graphique : !abcdef123456 et !0123456789ab et !ABCDEF123456x\"]}]}",
       "entetes": {}
     },
     {
       "statut": 200,
-      "corps": "{\"items\":[{\"id\":\"{c0}\",\"title\":\"Un titre bien plus long que soixante caractères, avec un émo\",\"updated_at\":1800000230,\"archived\":false,\"project_id\":null}]}",
+      "corps": "{\"items\":[]}",
       "entetes": {}
     },
     {
@@ -2029,8 +2029,8 @@
       "entetes": {}
     },
     {
-      "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"query\",\"archived\"],\"msg\":\"invalid type (integer expected)\",\"input\":null}]}",
+      "statut": 200,
+      "corps": "{\"items\":[{\"id\":\"{c0}\",\"title\":\"Un titre bien plus long que soixante caractères, avec un émo\",\"updated_at\":1800000230,\"archived\":false,\"project_id\":null}]}",
       "entetes": {}
     },
     {

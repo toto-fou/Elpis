@@ -1960,6 +1960,10 @@
      "source": 0,
      "dropped_columns": []
     },
+    "chat_texts": {
+     "source": 0,
+     "dropped_columns": []
+    },
     "chats": {
      "source": 5,
      "dropped_columns": []
@@ -2175,6 +2179,15 @@
      "sample_ok": true
     },
     "projects": {
+     "source": 0,
+     "copied": 0,
+     "orphans": 0,
+     "rejected": 0,
+     "dropped_columns": [],
+     "target": 0,
+     "sample_ok": true
+    },
+    "chat_texts": {
      "source": 0,
      "copied": 0,
      "orphans": 0,
@@ -2978,6 +2991,7 @@
     "ax_nodes",
     "ax_selectors",
     "ax_transitions",
+    "chat_texts",
     "chats",
     "editor_action_cache",
     "editor_routine_runs",
@@ -3063,7 +3077,7 @@
   },
   "non_vide": {
    "erreur": "TransferError",
-   "message": "target not empty (50 tables): the transfer requires an empty database"
+   "message": "target not empty (51 tables): the transfer requires an empty database"
   },
   "identiques": {
    "erreur": "TransferError",
@@ -3072,7 +3086,7 @@
   "partielle_check": {
    "ok": true,
    "target": "sqlite:<d>/cible.db",
-   "tables": 51,
+   "tables": 52,
    "empty": true,
    "partial": true
   },
@@ -3128,6 +3142,15 @@
      "sample_ok": true
     },
     "projects": {
+     "source": 0,
+     "copied": 0,
+     "orphans": 0,
+     "rejected": 0,
+     "dropped_columns": [],
+     "target": 0,
+     "sample_ok": true
+    },
+    "chat_texts": {
      "source": 0,
      "copied": 0,
      "orphans": 0,
@@ -3884,6 +3907,7 @@
     "ax_nodes",
     "ax_selectors",
     "ax_transitions",
+    "chat_texts",
     "chats",
     "editor_action_cache",
     "editor_routine_runs",

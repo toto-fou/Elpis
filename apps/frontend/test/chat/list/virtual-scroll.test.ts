@@ -5,7 +5,7 @@ import { computed, nextTick, ref, watch } from "vue";
 import { afterEach, beforeEach, it, vi } from "vitest";
 
 import { createVirtualScroll } from "../../../src/features/chat/list/virtual-scroll";
-import type { ListMessage } from "../../../src/features/chat/list/virtual-scroll";
+import type { JumpOptions, ListMessage } from "../../../src/features/chat/list/virtual-scroll";
 
 const SEUIL = 30;
 const TAMPON = 10;
@@ -146,6 +146,7 @@ interface Api {
   vsBotPad: { value: number };
   lastAssistantIdx: { value: number };
   onChatScroll(): void;
+  scrollToMessage(i: number, options?: JumpOptions): void;
   _vsInitTail(n: number): void;
   _vsEnsureTail(): void;
   _vsReset(): void;
@@ -324,7 +325,7 @@ it("ouverture : un saut vers un message la termine d'un coup", () => {
   (v.conteneur as unknown as Record<string, unknown>).querySelector = () => null;
   v.api._vsInitTail(20);
   assert.equal(v.indices().length, 8);
-  (v.api as unknown as { scrollToMessage(i: number): void }).scrollToMessage(2);
+  v.api.scrollToMessage(2);
   assert.deepStrictEqual(v.indices(), [...Array(20).keys()]);
   vi.useRealTimers();
 });
@@ -667,9 +668,37 @@ it("réveils, saut vers un membre regroupé : la bulle est rendue et la partie v
     { role: "assistant" },
     { role: "user" },
   ];
-  (v.api as unknown as { scrollToMessage(i: number): void }).scrollToMessage(3);
+  v.api.scrollToMessage(3);
   await nextTick();
   assert.equal(v.conteneur.scrollTop, 1500, "la partie visée est ramenée à 16 px du haut");
+  vi.useRealTimers();
+});
+
+it("jump to a place inside a message, the last one too: at a third of the view; the top of a message without it", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  const place = { getBoundingClientRect: () => ({ top: 900 }) };
+  const row = {
+    getBoundingClientRect: () => ({ top: -4000 }),
+    querySelector: (sel: string) => (sel === ".found" ? place : null),
+  };
+  const v = monter(0);
+  Object.assign(v.conteneur, {
+    clientHeight: 600,
+    style: {},
+    getBoundingClientRect: () => ({ top: 0 }),
+    querySelector: () => row,
+  });
+  v.refs.messages.value = [{ role: "user" }, { role: "assistant" }];
+  const jump = (options: JumpOptions) => {
+    v.conteneur.scrollTop = 5000;
+    v.api.scrollToMessage(1, options);
+    return nextTick();
+  };
+  await jump({ place: ".found" });
+  assert.equal(v.conteneur.scrollTop, 5700);
+  assert.equal(v.refs.isUserScrolling.value, true);
+  await jump({ place: ".absent" });
+  assert.equal(v.conteneur.scrollTop, 984);
   vi.useRealTimers();
 });
 

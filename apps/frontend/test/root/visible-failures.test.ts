@@ -77,6 +77,38 @@ describe("notifications", () => {
   });
 });
 
+describe("end of a reply", () => {
+  const ended = (o: { failed: boolean; onScreen: boolean }) => {
+    const toasts: unknown[][] = [];
+    const announce = vi.fn();
+    const n = createNotifications({
+      http: faireClient({}).http,
+      user: ref({ id: 1 }),
+      showToast: (...a: unknown[]) => void toasts.push(a.slice(0, 2)),
+      announce,
+      openChatById: () => undefined,
+      routines: () => null,
+      appName: ref("App"),
+    } as unknown as Parameters<typeof createNotifications>[0]);
+    n.notifyChatEnd("c1", { title: "Budget", ...o });
+    return { n, toasts, announce };
+  };
+
+  it("opens another chat from a message, a failure as such; the displayed chat only marks the tab", () => {
+    const focus = vi.spyOn(document, "hasFocus").mockReturnValue(true);
+    expect(ended({ failed: false, onScreen: false }).toasts).toEqual([["Budget — réponse prête", "success"]]);
+    expect(ended({ failed: true, onScreen: false }).toasts).toEqual([["Budget — erreur", "error"]]);
+    focus.mockReturnValue(false);
+    const { n, toasts, announce } = ended({ failed: false, onScreen: true });
+    expect([toasts, announce.mock.calls]).toEqual([[], []]);
+    n.applyTitleBadge();
+    expect(document.title).toBe("(1) App");
+    focus.mockReturnValue(true);
+    n.applyTitleBadge();
+    expect(document.title).toBe("App");
+  });
+});
+
 describe("tab session restore", () => {
   it("shows a message when the saved snapshot is unreadable", () => {
     const toasts: string[] = [];
@@ -84,7 +116,6 @@ describe("tab session restore", () => {
       user: ref({ id: 7 }),
       messages: ref([{ role: "user", content: "Q" }]),
       currentChatId: ref<string | null>(null),
-      http: faireClient({}).http,
       showToast: (m: string) => void toasts.push(m),
       chat: () => null,
     };
@@ -104,7 +135,6 @@ describe("tab session restore, failure after a partial restore", () => {
       user: ref({ id: 7 }),
       messages: ref([]),
       currentChatId: ref<string | null>(null),
-      http: faireClient({}).http,
       showToast: (m: string) => void toasts.push(m),
       chat: () => null,
     };

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/test/fichiers-routes.test.ts — routes de fichiers de l'éditeur sur l'hôte TS, servies par le vrai agent Python du bac (sans conteneur) : arbre, quota, écritures et préconditions, envois, structure, recherche, remplacement, archives, historique. */
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { gzipSync } from "node:zlib";
 
@@ -540,6 +541,33 @@ describe.skipIf(!PYTHON)("routes de fichiers de l'hôte TS (agent Python réel)"
     });
     expect((await appel("POST", "/api/sandbox/clear")).json()).toMatchObject({ ok: true });
     expect(existsSync(path.join(W, "h.txt"))).toBe(false);
+  });
+
+  it("files attached to deleted chats: erased with their history, what another file also holds and the other chats left; a sandbox without any is not started", async () => {
+    const attached = (chat: string): string => `attachments/${chat}/20261229_110000/report.txt`;
+    const files = { [attached("c1")]: "alone", [attached("c2")]: "shared", [attached("c3")]: "kept" };
+    for (const [file, content] of Object.entries({ ...files, "notes.txt": "shared" }))
+      expect((await appel("POST", "/api/sandbox/save", { path: file, content })).statusCode).toBe(200);
+    const blob = async (text: string): Promise<number> => {
+      const sha = createHash("sha256").update(text).digest("hex");
+      return (await appel("GET", `/api/sandbox/history/blob?sha=${sha}`)).statusCode;
+    };
+    const erase = async (chats: string[]): Promise<Rep> =>
+      appel("POST", "/api/internal/sandbox/erase-attachments", { chat_ids: chats });
+    expect((await erase(["c1", "c2", "absent", "", "..", "../notes.txt"])).json()).toEqual({
+      ok: true,
+      deleted: 2,
+    });
+    expect(readdirSync(path.join(W, "attachments"))).toEqual(["c3"]);
+    const noted = (await appel("GET", "/api/sandbox/history")).json().files as { path: string }[];
+    expect(noted.map((f) => f.path).filter((p) => p.startsWith("attachments/"))).toEqual([attached("c3")]);
+    expect([await blob("alone"), await blob("shared"), await blob("kept")]).toEqual([404, 200, 200]);
+
+    await h.fermer();
+    const start = vi.fn(() => Promise.reject(new Error("started")));
+    h = await hoteTest(configTest(), { filesSandbox: { racine: async () => W, agent: start } });
+    expect((await erase(["c1", "c9"])).json()).toEqual({ ok: true, deleted: 0 });
+    expect(start).not.toHaveBeenCalled();
   });
 
   it("téléchargement : fichier entier (X-Sha256), dossier en zip ; serve et plage par l'agent, types de mimetypes", async () => {

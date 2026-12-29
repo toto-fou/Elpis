@@ -384,7 +384,7 @@ describe.skipIf(!PYTHON)(
       expect(shown.endsWith("2999\n3000\n")).toBe(true);
       expect(shown).toMatch(/\n… \d+ chars omitted …\n/u);
       expect(shown.length).toBeLessThan(4100);
-      expect(String(r["hint"])).toContain(`read_file(path="${saved}", grep="...")`);
+      expect(String(r["hint"])).toContain(`saved to ${saved}. Read the part you need there`);
       expect(purges).toEqual(["7:alice"]);
     });
 
@@ -407,7 +407,7 @@ describe.skipIf(!PYTHON)(
       });
       const saved = String(r["saved_to"]);
       expect(readFileSync(path.join(sandbox.sandboxPath, saved.slice("/work/".length)))).toEqual(bytes);
-      expect(String(r["hint"])).toContain(`read_file(path="${saved}", offset=0, length=4096)`);
+      expect(String(r["hint"])).toContain(`${saved}: read a byte range there`);
     });
   },
 );

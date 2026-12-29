@@ -56,7 +56,7 @@ it("reprise au démarrage : un compte suspendu avec un réveil resté en attente
   await suspendre(1);
   const neuf = new ServiceJobs({
     base: b.t.base,
-    hote: { tuer: async () => [], veiller: async () => true },
+    hote: { tuer: async () => [], veiller: async () => true, eraseAttachments: async () => {} },
     publier: (m) => void b.publications.push(m),
     horloge: b.horloge,
   });

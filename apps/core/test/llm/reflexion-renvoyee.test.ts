@@ -4,6 +4,7 @@ import "./environnement-fournisseurs";
 
 import { describe, expect, it } from "vitest";
 import type { Dict } from "@elpis/common";
+import { schemaEvenementFlux } from "@elpis/contracts";
 
 import { demarrerFauxMoteur } from "../../../../tests/frontend/lib/faux-moteurs.mjs";
 import { moteurFrais } from "./moteur-frais";
@@ -218,6 +219,7 @@ describe("historique : réflexion enregistrée et rejouée", () => {
       persistError: null,
     });
     expect(final["reasoning_content"]).toBe("r-final");
+    expect(schemaEvenementFlux.safeParse(final).error).toBeUndefined();
     expect(final["metrics"]).not.toHaveProperty("final_reasoning");
   });
 });

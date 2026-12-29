@@ -21,6 +21,7 @@ import {
   accountDir,
   prune,
   fileEntry,
+  forgetFiles,
   getBlob,
   MAX_FILE,
   normRel,
@@ -257,6 +258,22 @@ describe("versions (tests de file_history.py)", () => {
     expect(shaOf(gros)).toBeNull();
     expect(shaOf(TOO_BIG as HistoryContent)).toBeNull();
     expect(await getBlob(1, "../../etc/passwd")).toBeNull();
+  });
+
+  it("forgotten files: gone from every session, with the contents that no other file has", async () => {
+    const text = (s: string): Buffer => Buffer.from(s);
+    await recordWrite(1, "a/x.txt", null, text("old"));
+    await recordWrite(1, "a/x.txt", text("old"), text("both"));
+    await recordWrite(1, "b.txt", null, text("both"));
+    await startSession(1);
+    await recordWrite(1, "a/x.txt", text("both"), text("last"));
+    await forgetFiles(1, (file) => file.startsWith("a/"));
+    const kept = async (s: string): Promise<boolean> => (await getBlob(1, shaOf(text(s)))) !== null;
+    expect([await kept("old"), await kept("both"), await kept("last")]).toEqual([false, true, false]);
+    expect((await sessionInfo(1)).files).toEqual([]);
+    const index = (sid: string): string => readFileSync(path.join(accountDir(1), sid, "index.json"), "utf8");
+    const left = (await sessions(1)).flatMap((sid) => Object.keys(JSON.parse(index(sid)) as object));
+    expect(left).toEqual(["b.txt"]);
   });
 
   it("au plus 100 versions par fichier : la première et les plus récentes", async () => {

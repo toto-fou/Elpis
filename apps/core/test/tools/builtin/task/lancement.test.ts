@@ -263,8 +263,9 @@ describe("handler task", () => {
     expect(o.wrapupSuffix).toContain("## Left open");
     const [systeme = "", premier = ""] = (o.messages as Dict[]).map((m) => String(m["content"]));
     expect(systeme).toContain("You are a sub-agent launched by a parent agent");
-    expect(systeme).toContain("timeout_sec up to 300");
-    expect(systeme).not.toMatch(/Budget:|Mode: READ-ONLY|Date:/u);
+    // This type has no shell: the limits of its commands are not told.
+    expect(systeme).toContain("nothing may outlive you.");
+    expect(systeme).not.toMatch(/timeout_sec|Budget:|Mode: READ-ONLY|Date:/u);
     expect(premier).toMatch(/^<task_context>\nDate: \d{4}-\d{2}-\d{2}\nBudget: 60 tool iterations/u);
     expect(premier).toContain("Mode: READ-ONLY for this run");
     expect(premier.endsWith("</task_context>\n\nTrouve X")).toBe(true);

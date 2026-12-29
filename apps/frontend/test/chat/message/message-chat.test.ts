@@ -156,7 +156,7 @@ describe("MessageChat", () => {
         role: "user",
         content: "Bonjour",
         images: [{ dataUrl: "data:image/png;base64,AA", name: "a.png" }],
-        files: ["notes.md", { name: "code.py", lines: 12 }],
+        files: [{ name: "notes.md" }, { name: "code.py", lines: 12 }],
         image_request: { ref_image_id: "img1" },
       },
       contexte(),

@@ -39,16 +39,18 @@ function mount(chat: string | null = null, messages: ChatMessageData[] = []) {
     currentChatId: Vue.ref(chat),
   } as unknown as ChatRootRefs;
   const e = createChatState();
+  const toasts: string[] = [];
+  const showToast = (message: string): void => void toasts.push(message);
   scope = Vue.effectScope();
   const tools = scope.run(() =>
-    createChatTools({ r, ctx: { http, showToast: () => undefined }, e } as unknown as ChatCore, session),
+    createChatTools({ r, ctx: { http, showToast }, e } as unknown as ChatCore, session),
   )!;
   const signIn = async (): Promise<void> => {
     r.user.value = COMPTE_A as unknown as User;
     await vi.waitFor(() => expect(appels.map((a) => a.url)).toContain("/api/mcp/manifest-servers"));
     await new Promise((ok) => setTimeout(ok, 0));
   };
-  return { r, e, tools, signIn, calls: appels };
+  return { r, e, tools, signIn, toasts, calls: appels };
 }
 
 describe("tools checked by default at load", () => {
@@ -98,6 +100,72 @@ describe("tools checked by default at load", () => {
       expect(names()).toEqual(["Files", "Charts", "Web", "wiki", "tickets", "Files"]);
     } finally {
       await changeLanguage("fr");
+    }
+  });
+});
+
+describe("files the assistant opens with its tools", () => {
+  it("the tools a file needs go on in this chat only, and it is said once; the next chat starts with the usual ones", async () => {
+    const { e, r, tools, signIn, toasts } = mount();
+    // Families not read yet: nothing to turn on.
+    expect(tools.letOpen("a.pdf")).toBe(true);
+    await signIn();
+    const usual = { ...e.localTools.value };
+    e.localTools.value = { ...usual, fs: false };
+    expect([tools.letOpen("a.csv"), tools.letOpen("b.zip")]).toEqual([true, true]);
+    expect(e.localTools.value["fs"]).toBe(true);
+    expect(toasts).toEqual(["« Fichiers » activé dans cette conversation pour ouvrir ce fichier"]);
+    e.localTools.value = { ...usual, fs: false };
+    tools.applyChatTools(tools.defaultToolKeys());
+    expect(e.localTools.value).toEqual(usual);
+    expect([tools.letOpen("c.docx"), tools.openRefusal("c.docx")]).toEqual([
+      false,
+      "c.docx : l'assistant n'a pas d'outil pour l'ouvrir. Demandez à votre administrateur.",
+    ]);
+    expect(toasts).toHaveLength(1);
+    r.settings.value = { enable_mcp: false } as never;
+    expect([tools.letOpen("a.csv"), tools.openRefusal("a.csv")]).toEqual([
+      false,
+      "a.csv : activez « MCP » dans vos paramètres pour que l'assistant puisse l'ouvrir.",
+    ]);
+  });
+
+  it("files joined before the tools of the account were known turn theirs on once they are; one that nothing opens is said", async () => {
+    const { e, signIn, toasts } = mount();
+    e.attachedFiles.value = [{ name: "site.html" }, { name: "b.docx" }, { name: "c.txt", content: "C" }];
+    await signIn();
+    expect(toasts).toEqual([
+      "b.docx : l'assistant n'a pas d'outil pour l'ouvrir. Demandez à votre administrateur.",
+    ]);
+  });
+
+  it("a family that is on gets back the one tool that reads the file, not the others its user took off", async () => {
+    const { e, tools, signIn } = mount();
+    await signIn();
+    e.mcpUserCategories.value = [
+      { name: "fs", tools: [{ name: "read_file" }, { name: "write_file" }, { name: "edit_file" }] },
+    ] as never;
+    e.localTools.value = { fs: true };
+    e.excludedTools.value = { read_file: true, write_file: true };
+    expect(tools.letOpen("a.csv")).toBe(true);
+    expect(e.excludedTools.value).toEqual({ write_file: true });
+  });
+
+  it("a PDF, a Word file, a deck and a workbook turn on the Office tools, never those of files", async () => {
+    const { e, tools, signIn } = mount();
+    await signIn();
+    const readers = ["pdf_read", "docx_read", "pptx_read", "xlsx_read"];
+    e.mcpUserCategories.value = [
+      { name: "fs", tools: [{ name: "read_file" }] },
+      { name: "office", tools: readers.map((name) => ({ name })) },
+    ] as never;
+    for (const [i, name] of ["A.PDF", "b.docx", "c.ppsx", "d.xlsm"].entries()) {
+      e.localTools.value = { fs: false, office: false };
+      expect(tools.letOpen(name)).toBe(true);
+      expect(e.localTools.value).toEqual({ fs: false, office: true });
+      e.excludedTools.value = { [String(readers[i])]: true };
+      expect(tools.letOpen(name)).toBe(true);
+      expect(e.excludedTools.value).toEqual({});
     }
   });
 });

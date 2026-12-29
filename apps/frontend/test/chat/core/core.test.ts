@@ -738,7 +738,7 @@ describe("tour complet", () => {
       isTruncated: true,
     });
     expect(bulle?.taskRuns?.[0]?.state).toBe("cancelled");
-    expect(annulations).toEqual([{ chat_id: "c1" }]);
+    expect(annulations).toEqual([{ chat_id: "c1", run_id: expect.stringMatching(/^[0-9a-f]{16}$/) }]);
     expect(r.isStreaming.value).toBe(false);
     scope.stop();
   });

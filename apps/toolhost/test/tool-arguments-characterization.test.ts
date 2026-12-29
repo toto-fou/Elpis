@@ -853,8 +853,8 @@ const RETIRED_ROWS: Record<string, number> = {
 };
 
 describe("every tool of git, office, browser and skill_run", () => {
-  it("has 36 tools", () => {
-    expect(OWN_TOOLS).toHaveLength(36);
+  it("has 37 tools", () => {
+    expect(OWN_TOOLS).toHaveLength(37);
   });
 
   it("every argument follows the table of its kind, except the retired rows (office: every argument is forwarded)", async () => {
@@ -1066,7 +1066,7 @@ describe("every tool of git, office, browser and skill_run", () => {
   });
 });
 
-const CHECKED_OWN = 1672;
+const CHECKED_OWN = 1690;
 const OWN_DEFAULTS: Record<string, unknown> = {
   git_query: {
     repo: "x",
@@ -1127,6 +1127,7 @@ const OWN_DEFAULTS: Record<string, unknown> = {
   xlsx_read: { path: "x" },
   xlsx_edit: { path: "x", ops: [] },
   office_export: { path: "x" },
+  pdf_read: { path: "x" },
   pw_session: {
     action: "x",
     url: "",

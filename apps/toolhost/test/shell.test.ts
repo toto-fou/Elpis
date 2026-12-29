@@ -373,7 +373,7 @@ describe.skipIf(!PYTHON)("famille shell : bac local et vrai agent", () => {
       expect(sortie).toMatch(/\n… \d+ chars omitted …\n/u);
       expect(sortie.length).toBeLessThan(4100);
       expect(r["stderr"]).toBe("fin\n");
-      expect(String(r["hint"])).toContain(`read_file(path="${String(r["saved_to"])}", grep="...")`);
+      expect(String(r["hint"])).toContain(`saved to ${String(r["saved_to"])}. Read the part you need there`);
       const fichier = path.join(test.sandboxPath, String(r["saved_to"]).slice("/work/".length));
       const attendu =
         Array.from({ length: 3000 }, (_, i) => `${i + 1}\n`).join("") + "\n--- STDERR ---\nfin\n";
@@ -1030,7 +1030,7 @@ describe.skipIf(!PYTHON)("sortie non textuelle d'execute_shell (harnais N-18)", 
       const octets = readFileSync(path.join(test.sandboxPath, ct.slice("/work/".length)));
       expect([octets.length, r["saved_bytes"]]).toEqual([3000, 3000]);
       expect(r["stdout_preview_hex"]).toBe(octets.subarray(0, 512).toString("hex"));
-      expect(String(r["hint"])).toContain(`read_file(path="${ct}", offset=0, length=4096)`);
+      expect(String(r["hint"])).toContain(`${ct}: read a byte range there`);
       expect(String(r["hint"])).not.toContain("COMPLETE");
       expect(JSON.stringify(r).length).toBeLessThan(2000);
     } finally {
@@ -1055,13 +1055,13 @@ describe.skipIf(!PYTHON)("sortie non textuelle d'execute_shell (harnais N-18)", 
         true,
       );
       expect(String(r["hint"])).toContain(
-        `It was saved to ${ct} from byte 19: read a byte range with read_file(path="${ct}", offset=19,`,
+        `It was saved to ${ct} from byte 19: read a byte range there (xxd, od, base64).`,
       );
 
       const s = (await appeler(c, { command: "head -c 2000 /dev/urandom", save_stdout: "out/x.bin" })).r;
       expect(s).toMatchObject({ saved_to: "/work/out/x.bin", saved_bytes: 2000, stdout_bytes: 2000 });
       expect(s["stdout"]).toBe("[binary output: 2000 bytes, not shown]");
-      expect(String(s["hint"])).toContain('read_file(path="/work/out/x.bin", offset=0, length=4096)');
+      expect(String(s["hint"])).toContain("It was saved to /work/out/x.bin: read a byte range there");
       expect(String(s["hint"])).not.toContain("head and tail");
     } finally {
       await fermer();

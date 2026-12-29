@@ -8474,7 +8474,7 @@
     "note": null,
     "saved_to": "/work/.tool-output/skill-<T>.log",
     "saved_bytes": 13893,
-    "hint": "Output shortened to its head and tail — the FULL output was saved to /work/.tool-output/skill-<T>.log. Read the part you need with read_file(path=\"/work/.tool-output/skill-<T>.log\", grep=\"...\") or tail in execute_shell, if this session has either; do not run the script again just to see more."
+    "hint": "Output shortened to its head and tail — the FULL output was saved to /work/.tool-output/skill-<T>.log. Read the part you need there (grep, tail); do not run the script again just to see more."
    },
    "erreur": null,
    "appels": [
@@ -8618,7 +8618,7 @@
     "stdout_binary": true,
     "stdout_bytes": 3000,
     "stdout_preview_hex": "00ff",
-    "hint": "stdout is binary (3000 bytes): not shown, stdout_preview_hex is a hexdump of its first 2 bytes. It was saved to /work/.tool-output/skill-1765000000-abcdef.log: read a byte range with read_file(path=\"/work/.tool-output/skill-1765000000-abcdef.log\", offset=0, length=4096) (base64).",
+    "hint": "stdout is binary (3000 bytes): not shown, stdout_preview_hex is a hexdump of its first 2 bytes. It was saved to /work/.tool-output/skill-1765000000-abcdef.log: read a byte range there (xxd, od, base64).",
     "saved_bytes": 3000,
     "auto_saved": true
    },
@@ -8641,7 +8641,7 @@
     "stdout_preview_hex": "00ff",
     "saved_to": "/work/.tool-output/skill-<T>.log",
     "saved_bytes": 3000,
-    "hint": "stdout is binary (3000 bytes): not shown, stdout_preview_hex is a hexdump of its first 2 bytes. It was saved to /work/.tool-output/skill-<T>.log: read a byte range with read_file(path=\"/work/.tool-output/skill-<T>.log\", offset=0, length=4096) (base64)."
+    "hint": "stdout is binary (3000 bytes): not shown, stdout_preview_hex is a hexdump of its first 2 bytes. It was saved to /work/.tool-output/skill-<T>.log: read a byte range there (xxd, od, base64)."
    },
    "erreur": null,
    "appels": [

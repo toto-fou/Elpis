@@ -22,7 +22,7 @@ const FAMILIES: readonly (readonly [string, readonly ToolDefinition[], number])[
   ["shell", familleShell({}).outils, 2],
   ["git", gitTools(null), 10],
   ["browser", browserFamily({ journal: journalMuet }).outils, 15],
-  ["office", officeFamily({ tc: configTest(), rappel, journal: journalMuet }).outils, 10],
+  ["office", officeFamily({ tc: configTest(), rappel, journal: journalMuet }).outils, 11],
   ["skill_run", familleSkillRun({}).outils, 1],
 ];
 

@@ -167,6 +167,21 @@ ADD "archived_at" REAL
 ADD "meta_json" TEXT NOT NULL DEFAULT '{}'
 ADD "project_id" INTEGER DEFAULT NULL
 
+-- chat_texts
+CREATE TABLE IF NOT EXISTS "chat_texts" (
+  "chat_id" TEXT PRIMARY KEY,
+  "chat_updated_at" REAL NOT NULL,
+  "chat_title" TEXT NOT NULL,
+  "folded" TEXT NOT NULL,
+  "written" TEXT NOT NULL,
+  FOREIGN KEY ("chat_id") REFERENCES "chats"("id") ON DELETE CASCADE
+)
+ADD "chat_id" TEXT
+ADD "chat_updated_at" REAL NOT NULL
+ADD "chat_title" TEXT NOT NULL
+ADD "folded" TEXT NOT NULL
+ADD "written" TEXT NOT NULL
+
 -- editor_action_cache
 CREATE TABLE IF NOT EXISTS "editor_action_cache" (
   "scope" TEXT NOT NULL,

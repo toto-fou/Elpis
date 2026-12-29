@@ -448,6 +448,8 @@ describe("historique : garde-fous de chargement", () => {
     await vi.waitFor(() =>
       expect(attach).toHaveBeenCalledWith("chat-1", expect.objectContaining({ run_id: "r1" })),
     );
+    // Read again in the background: the person stays on the page they opened.
+    expect([a.refs.currentView.value, b.refs.currentView.value]).toEqual(["chat", "accueil"]);
     expect(b.journal).toContain("GET /api/saved/chats/chat-1");
     expect(b.journal.indexOf("detach")).toBeLessThan(b.journal.indexOf("GET /api/saved/chats/chat-1"));
   });
@@ -1053,7 +1055,7 @@ describe("historique : suppression et actions groupées", () => {
     void api.deleteChat("c1");
     expect(confirmations[0]?.slice(0, 4)).toEqual([
       "Supprimer la conversation ?",
-      "Vous pourrez l’annuler quelques secondes.",
+      "Ses fichiers joints seront effacés. Vous pourrez l’annuler quelques secondes.",
       true,
       "Supprimer",
     ]);
@@ -1062,7 +1064,9 @@ describe("historique : suppression et actions groupées", () => {
     api.toggleChatSelectMode();
     api.toggleChatSelect("c1");
     void api.bulkDeleteChats();
-    expect(confirmations[1]?.[1]).toBe("Cette action est irréversible.");
+    expect(confirmations[1]?.[1]).toBe(
+      "Leurs fichiers joints seront effacés. Cette action est irréversible.",
+    );
     reponses[1]?.(1);
     expect(await confirmations[1]?.[5]).toBe("1 tâche de fond sera arrêtée.");
     void api.deleteChat("c2");
@@ -1103,6 +1107,8 @@ describe("historique : suppression et actions groupées", () => {
     const m = monter(null, { courant: "old" });
     m.api.leaveDeletedChats();
     m.api.leaveDeletedChats(["c1"]);
+    m.refs.chats.value.push({ id: "old", title: "Kept", archived: true } as never);
+    m.api.leaveDeletedChats();
     expect(m.refs.currentChatId.value).toBe("old");
     m.api.leaveDeletedChats(["old"]);
     expect(m.refs.currentChatId.value).toBeNull();
@@ -1250,6 +1256,87 @@ describe("historique : suppression et actions groupées", () => {
     toasts[0]?.options?.onAction?.();
     expect(refs.chats.value.map((c) => c.id)).toEqual(["b1"]);
     expect(toasts.map((t) => t.message)).toEqual(["Conversation supprimée"]);
+  });
+
+  it("archive undone after a search found the chat again among the archives: one row, active", async () => {
+    const { api, refs, toasts } = monter(null, { courant: "c2", fetch: () => Promise.resolve(json({})) });
+    const states = (): unknown[] => refs.chats.value.map((c) => [c.id, !!c["archived"]]);
+    await api.archiveChat("c1");
+    refs.chats.value.push({ id: "c1", title: "A", archived: true });
+    toasts[0]?.options?.onAction?.();
+    await vi.waitFor(() =>
+      expect(states()).toEqual([
+        ["c1", false],
+        ["c2", false],
+      ]),
+    );
+    api.toggleChatSelectMode();
+    api.toggleChatSelect("c1");
+    await api.bulkArchiveChats();
+    refs.chats.value.push({ id: "c1", title: "A", archived: true });
+    toasts.at(-1)?.options?.onAction?.();
+    await vi.waitFor(() =>
+      expect(states()).toEqual([
+        ["c2", false],
+        ["c1", false],
+      ]),
+    );
+  });
+
+  it("an archived chat, found or opened by its link, stays known when the list is read again; restored, it is active", async () => {
+    let active = [{ id: "c1", title: "A" }];
+    const batches: unknown[] = [];
+    const { api, refs, journal, toasts } = monter(null, {
+      fetch: (url, init) => {
+        if (url.endsWith("/archive-batch")) batches.push(JSON.parse(String(init?.body)));
+        return Promise.resolve(
+          json(
+            url.endsWith("/old")
+              ? conv([], { id: "old", title: "Old", updated_at: 5, archived: true, project_id: null })
+              : { items: active },
+          ),
+        );
+      },
+    });
+    await api.loadChat("old");
+    expect([api.isArchived("old"), api.isArchived("c1"), api.isArchived(null)]).toEqual([true, false, false]);
+    await api.loadChatsList();
+    expect(refs.chats.value.map((c) => c.id)).toEqual(["c1", "old"]);
+    // Ticked with the others, it is not archived again: undoing would restore it.
+    ["c1", "old"].forEach((id) => api.toggleChatSelect(id));
+    await api.bulkArchiveChats();
+    expect(batches).toEqual([{ ids: ["c1"] }]);
+    toasts.length = 0;
+    active = [...active, { id: "old", title: "Old" }];
+    await api.restoreChat("old");
+    await vi.waitFor(() => expect(api.isArchived("old")).toBe(false));
+    expect(journal).toContain("POST /api/saved/chats/old/unarchive");
+    expect(refs.chats.value.map((c) => c.id)).toEqual(["c1", "old"]);
+    expect(toasts.map((t) => t.message)).toEqual(["Conversation restaurée"]);
+  });
+
+  it("a chat that no longer exists leaves the list, archived or not", async () => {
+    const { api, refs } = monter(null, {
+      fetch: (url) =>
+        Promise.resolve(url.endsWith("/old") ? json({}, 404) : json({ items: [{ id: "c1", title: "A" }] })),
+    });
+    refs.chats.value.push({ id: "old", title: "Old", archived: true });
+    await api.loadChat("old");
+    await vi.waitFor(() => expect(refs.chats.value.map((c) => c.id)).toEqual(["c1"]));
+  });
+
+  it("a chat out of the list is deleted all the same", async () => {
+    const { api, refs, journal, toasts } = monter(null, {
+      courant: "new",
+      fetch: () => Promise.resolve(json({})),
+    });
+    await api.deleteChat("new");
+    expect(refs.currentChatId.value).toBeNull();
+    toasts[0]?.options?.onAction?.();
+    expect(refs.chats.value.map((c) => c.id)).toEqual(["c1", "c2"]);
+    await api.deleteChat("new");
+    await toasts.at(-1)?.options?.onExpire?.();
+    expect(journal).toContain("DELETE /api/saved/chats/new");
   });
 
   it("archive undone after a session change: no unarchive sent, the former row not put back", async () => {
@@ -1507,6 +1594,19 @@ describe("recherche", () => {
     expect(r.isSearchingChats.value).toBe(false);
   });
 
+  it("opened on found words: shown at once, a bar already open starts again", async () => {
+    vi.useFakeTimers();
+    const r = monterRecherche(() => Promise.resolve(null));
+    const states: boolean[] = [];
+    Vue.watch(r.messageSearchActive, (active) => states.push(active));
+    await r.searchMessages("Été");
+    expect([r.messageSearch.value, r.messageSearchQ.value]).toEqual(["Été", "Été"]);
+    await r.searchMessages("mer");
+    await vi.advanceTimersByTimeAsync(HIGHLIGHT_DELAY_MS * 2);
+    expect(r.messageSearchQ.value).toBe("mer");
+    expect(states).toEqual([true, false, true]);
+  });
+
   it("surlignage différé, effacement immédiat, fermeture qui vide", async () => {
     vi.useFakeTimers();
     const r = monterRecherche(() => Promise.resolve(null));
@@ -1538,7 +1638,8 @@ describe("recherche", () => {
       r.chatSearch.value = q;
       await vi.advanceTimersByTimeAsync(ms);
     };
-    const reply = async (q: string, items: object[]): Promise<void> => {
+    const reply = async (q: string, found: object[]): Promise<void> => {
+      const items = found.map((c) => ({ updated_at: 1, archived: false, project_id: null, ...c }));
       waiting.get(q)?.(json({ items }));
       waiting.delete(q);
       await vi.advanceTimersByTimeAsync(0);
@@ -1567,6 +1668,31 @@ describe("recherche", () => {
     expect(r.isSearchingChats.value).toBe(false);
     await r.reply("cons", [{ id: "z", title: "Conserve" }]);
     expect(r.chats.value).toHaveLength(2);
+  });
+
+  it("search: from two letters; the words found around go with the last reply, and leave with the input", async () => {
+    vi.useFakeTimers();
+    const r = slowSearch(ref([{ id: "a", title: "Contrat" }]));
+    await r.type("b");
+    expect([r.asked(), r.isSearchingChats.value]).toEqual([[], false]);
+    await r.type("ba");
+    await r.reply("ba", [
+      { id: "a", title: "Contrat" },
+      { id: "old", title: "Bail", archived: true, excerpt: ["le ", "ba", "il"] },
+    ]);
+    expect([...r.foundChats.value]).toEqual([
+      ["a", undefined],
+      ["old", ["le ", "ba", "il"]],
+    ]);
+    // Kept while the next reply is on its way.
+    await r.type("bai");
+    expect(r.foundChats.value.size).toBe(2);
+    await r.reply("bai", []);
+    expect(r.foundChats.value.size).toBe(0);
+    await r.type("ba");
+    await r.reply("ba", [{ id: "a", title: "Contrat" }]);
+    await r.type("b");
+    expect(r.foundChats.value.size).toBe(0);
   });
 
   it("search: asked again when the list is read again, no more once closed", async () => {

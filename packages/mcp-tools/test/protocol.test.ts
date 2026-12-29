@@ -64,7 +64,7 @@ describe("tools/list goldens of the families", () => {
         expect(Object.keys(d).slice(0, 4)).toEqual(["name", "title", "description", "inputSchema"]);
       }
     }
-    expect(seen.size).toBe(91);
+    expect(seen.size).toBe(92);
   });
 });
 

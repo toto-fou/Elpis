@@ -169,6 +169,27 @@ describe.each(MOTEURS)("routes chat_control (%s)", (moteur) => {
     }
   });
 
+  it("at rest: the last turn of the chat, long after its journal is gone; none for another account", async () => {
+    for (const [id, kind, uid, at] of [
+      ["chat-1", "chat", 1, 10],
+      ["chat-2", "chat", 1, 20],
+      ["subagent-3", "subagent", 1, 30],
+    ] as const)
+      await t.base.run("INSERT INTO runs(id, kind, user_id, chat_id, started_at) VALUES(?, ?, ?, 'c9', ?)", [
+        id,
+        kind,
+        uid,
+        at,
+      ]);
+    const status = async (uid: string) =>
+      (await app.inject({ url: "/api/chat/c9/generation-status", headers: { "x-uid": uid } })).json();
+    const rest = { generation_running: false, run_id: null, resumable: false };
+    expect([await status("1"), await status("2")]).toEqual([{ ...rest, last_run_id: "chat-2" }, rest]);
+    verrousChat.acquire("gen", 1, "c9");
+    expect(await status("1")).toEqual({ ...rest, generation_running: true });
+    await t.base.run("DELETE FROM runs");
+  });
+
   it("Stop : drapeau, tour abandonné, session du moteur arrêtée ; sans chat_id, seuls les tours sans chat", async () => {
     const tour = new AbortController();
     const autre = new AbortController();

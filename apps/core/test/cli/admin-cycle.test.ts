@@ -299,7 +299,7 @@ describe("rechargement par le cycle de vie", () => {
     await attendreQue(() => lignesJournal.some((l) => l.includes("reload impossible")));
   });
 
-  it("générations en cours : verrous « gen » du chat (count_held) ; drain = arrêt gracieux de main.ts", async () => {
+  it('replies in progress: the "gen" locks of the chats, nothing else', async () => {
     expect(await activeGenerations()).toBe(0);
     const jetons = [
       verrousChat.acquire("gen", 1, "a"),
@@ -309,45 +309,10 @@ describe("rechargement par le cycle de vie", () => {
     const autre = verrousChat.acquire("compress", 1, "a");
     try {
       expect(await activeGenerations()).toBe(3);
-      lignesJournal.length = 0;
-      planifierRechargement(new CycleDeVie(journalMuet), journalMuet, 10_000);
-      await attendreQue(() =>
-        lignesJournal.some((l) => l.includes("3 generation(s) running") && l.includes("300 s")),
-      );
     } finally {
       for (const j of [...jetons, autre]) verrousChat.release(j);
     }
     expect(await activeGenerations()).toBe(0);
-  });
-
-  it("drain : l'arrêt attend la fin des générations du process (servi entre-temps), au plus le plafond", async () => {
-    const cycle = new CycleDeVie(journalMuet);
-    let n = 0;
-    cycle.brancherRedemarrage(() => n++);
-    const comptes = [2, 1, 0];
-    const redemarragesVusParSonde: number[] = [];
-    planifierRechargement(cycle, journalMuet, 5, activeGenerations, {
-      locales: () => (redemarragesVusParSonde.push(n), Promise.resolve(comptes.shift() ?? 0)),
-      pauseMs: 20,
-    });
-    await attendreQue(() => n > 0);
-    expect([n, comptes.length, redemarragesVusParSonde]).toEqual([1, 0, [0, 0, 0]]);
-    annulerRechargement();
-    const c2 = new CycleDeVie(journalMuet);
-    let m = 0;
-    let sondes = 0;
-    c2.brancherRedemarrage(() => m++);
-    const debut = performance.now();
-    planifierRechargement(c2, journalMuet, 5, activeGenerations, {
-      locales: () => (sondes++, Promise.resolve(7)),
-      drainMs: 40,
-      pauseMs: 10,
-    });
-    await attendreQue(() => m > 0);
-    expect(m).toBe(1);
-    expect(sondes).toBeGreaterThan(1);
-    expect(performance.now() - debut).toBeGreaterThanOrEqual(45);
-    annulerRechargement();
   });
 
   it("générations de main lues par l'admin sur le canal interne : jeton, inconnues (null) si main est injoignable ou répond mal", async () => {

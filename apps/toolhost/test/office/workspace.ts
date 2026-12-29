@@ -27,6 +27,10 @@ export interface Workspace {
   read(name: string): Buffer;
   has(name: string): boolean;
   readonly sandbox: BacTest;
+  /** What `pdftotext` writes in the sandbox, its exit code; the programs run so far. */
+  printed: string;
+  exit: number;
+  readonly programs: (readonly string[])[];
   close(): Promise<void>;
 }
 
@@ -38,7 +42,12 @@ export async function openWorkspace(): Promise<Workspace> {
   vi.stubEnv("CHART_CACHE_DIR", charts);
   vi.stubEnv("APP_FILE_HISTORY_DIR", path.join(folder, "history"));
   vi.stubEnv("FSTOOLS_FLOCK", "0");
-  installSpaceFactory(async () => new Space(sandbox.sandboxPath, 7, new AgentClient(sandbox)));
+  const programs: (readonly string[])[] = [];
+  const run = async (_uid: number, argv: readonly string[]) => {
+    programs.push(argv);
+    return { code: work.exit, out: Buffer.from(work.printed) };
+  };
+  installSpaceFactory(async () => new Space(sandbox.sandboxPath, 7, new AgentClient(sandbox), run));
   const callback = new CallbackClient({ appUrl: "", jeton: "", journal: journalMuet });
   const server = new ServeurOutils({ limiteDebit: null, limiteConcurrence: null });
   const { outils } = officeFamily({ tc: configTest(), rappel: callback, journal: journalMuet });
@@ -47,8 +56,11 @@ export async function openWorkspace(): Promise<Workspace> {
   const client = new Client({ name: "test", version: "1" });
   await client.connect(connection.transport);
   const at = (name: string): string => path.join(sandbox.sandboxPath, name);
-  return {
+  const work: Workspace = {
     sandbox,
+    printed: "",
+    exit: 0,
+    programs,
     async call(tool, given, chat = "c1", signal) {
       const _meta = { username: "alice", user_id: "7", chat_id: chat };
       const { structuredContent, content } = await client.callTool(
@@ -79,4 +91,5 @@ export async function openWorkspace(): Promise<Workspace> {
       clean();
     },
   };
+  return work;
 }

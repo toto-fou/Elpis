@@ -23,6 +23,7 @@ interface Post {
   run_id: string;
   known_runs: Record<string, boolean>;
   pinned_skills: string[];
+  active_mcp_servers: { filter_categories?: string[] }[];
 }
 
 interface Reader {
@@ -96,6 +97,7 @@ export function fakeServer(threads: Record<string, Stored[]>) {
   function post(b: Post, signal?: AbortSignal | null): Response {
     posts.push(b);
     if (server.down) throw new TypeError("Failed to fetch");
+    if (server.restarting) return json({ detail: "server_restarting" }, 503);
     const chat = b.chat_id || "new";
     if (runs.has(chat)) return json({ detail: "generation_running" }, 409);
     for (const [id, done] of threadRuns(threads[chat]))
@@ -136,15 +138,20 @@ export function fakeServer(threads: Record<string, Stored[]>) {
     posts,
     /** Nothing answers. */
     down: false,
+    /** It is about to stop: no new turn. */
+    restarting: false,
+    /** Id of the next chat created; without one, none is. */
+    nextChat: "",
     /** The chats cannot be read. */
     unreadable: false,
     /** The stop requests fail. */
     deaf: false,
-    /** The stop requests find no turn: it is not ready yet, and will go to its end. */
-    early: false,
     /** Time before the answer to a turn, or a chat read, reaches the page. */
     postMs: 0,
     readMs: 0,
+    /** Time a turn takes to reach the server, and a new chat to be created. */
+    wayMs: 0,
+    newMs: 0,
     end: (chat = "c1"): Promise<void> => finish(chat, "Done"),
     /** What the page has received so far of the answer under way. */
     write: async (text: string, chat = "c1"): Promise<void> => {
@@ -163,6 +170,8 @@ export function fakeServer(threads: Record<string, Stored[]>) {
         runs.get(chat)?.readers.push(reader);
         return response;
       }
+      if (server.wayMs) await new Promise((ok) => setTimeout(ok, server.wayMs));
+      init.signal?.throwIfAborted();
       const response = post(JSON.parse(String(init.body)) as Post, init.signal);
       if (server.postMs) await new Promise((ok) => setTimeout(ok, server.postMs));
       init.signal?.throwIfAborted();
@@ -183,10 +192,15 @@ export function fakeServer(threads: Record<string, Stored[]>) {
         });
       if (url === "/api/chat/cancel") {
         if (server.deaf) return json({}, 500);
-        if (server.early) return json({ status: "cancelled" });
         const id = (JSON.parse(String(init?.body)) as { chat_id: string }).chat_id;
-        void finish(id, "Stopped");
+        if (runs.has(id)) void finish(id, "Stopped");
         return json({ status: "cancelled" });
+      }
+      if (url === "/api/saved/chats/new" && server.newMs)
+        await new Promise((ok) => setTimeout(ok, server.newMs));
+      if (url === "/api/saved/chats/new" && server.nextChat) {
+        threads[server.nextChat] = [];
+        return json({ id: server.nextChat });
       }
       const id = /^\/api\/saved\/chats\/(\w+)$/.exec(url)?.[1];
       if (!id || !threads[id]) return json({}, 404);
@@ -214,8 +228,10 @@ export function closeBench(): void {
   vi.useRealTimers();
 }
 
-/** A page of the application, on `chat`. */
-export async function livePage(server: ReturnType<typeof fakeServer>, chat = "c1") {
+export type FakeServer = ReturnType<typeof fakeServer>;
+
+/** A page of the application, on `chat`; a blank one without. */
+export async function livePage(server: FakeServer, chat = "c1") {
   vi.stubGlobal("fetch", (url: string, init?: RequestInit) => server.stream(url, init));
   const messages = Vue.ref<ChatMessageData[]>([]);
   const r = {
@@ -265,6 +281,6 @@ export async function livePage(server: ReturnType<typeof fakeServer>, chat = "c1
       api.pinnedSkills.value.map((s) => s.name),
     ],
   };
-  await page.open(chat);
+  if (chat) await page.open(chat);
   return page;
 }

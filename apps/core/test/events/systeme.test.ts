@@ -209,6 +209,15 @@ describe("flux d'un client", () => {
     expect([staff?.contenu().length, abonne?.contenu().length]).toEqual([0, 1]);
   });
 
+  it("announce: the pages connected get it, those that connect later too", async () => {
+    const { bus, files } = busAvec([false, 1]);
+    bus.announce({ type: "restart_notice", at: 5 });
+    expect(files[0]?.taille).toBe(1);
+    const later = bus.listen({ userId: 2 });
+    expect((await premier(later)).value).toBe('{"type":"restart_notice","at":5}');
+    await later.return();
+  });
+
   it("fermer : chaque flux reçoit la cause puis se termine, ceux qui arrivent ensuite aussi", async () => {
     const bus = new SystemEvents();
     const avant = bus.listen({ userId: 1 });

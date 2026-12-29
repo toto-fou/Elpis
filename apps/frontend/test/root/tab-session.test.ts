@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/test/root/tab-session.test.ts — reprise après rechargement de l'onglet : méta des étapes, captures du navigateur et erreur du tour gardés, méta illisible écarté. */
 import { ref } from "vue";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createTabSession } from "../../src/app/root/tab-session";
 import type { ChatMessageData } from "../../src/features/chat/core/types";
@@ -20,13 +20,13 @@ const HISTORIQUE = [
   { role: "tool", tool_call_id: "c1", content: "ok" },
 ];
 
-function monter(messages: ChatMessageData[]) {
+function monter(messages: ChatMessageData[], chat: object | null = null) {
   const dep = {
     user: ref({ id: 7 }),
     messages: ref<ChatMessageData[]>(messages),
     currentChatId: ref<string | null>("chat-1"),
     showToast: () => undefined,
-    chat: (): unknown => null,
+    chat: () => chat,
   };
   return { dep, s: createTabSession(dep as never) };
 }
@@ -100,6 +100,49 @@ describe("instantané de l'onglet", () => {
     ]);
   });
 
+  const left = [{ text: "Not sent", files: [], skills: [], run: { id: "aa", chatId: "chat-1" } }];
+
+  it("hands the messages the server had not accepted back before the chat is read again; without a thread too", () => {
+    for (const thread of [[{ role: "user", content: "Q" }], []]) {
+      const order: unknown[] = [];
+      const { dep, s } = monter(thread, {
+        unsent: () => left,
+        restoreUnsent: (x: unknown) => order.push(x),
+        loadChat: (id: string) => order.push(id),
+      });
+      s.saveSession();
+      dep.messages.value = [];
+      s.restoreSession();
+      expect([dep.messages.value.length, order]).toEqual([thread.length, [left, "chat-1"]]);
+    }
+  });
+
+  it("another chat asked for by the address: the thread is not resumed, those messages are", () => {
+    const restoreUnsent = vi.fn();
+    const { dep, s } = monter([{ role: "user", content: "Q" }], { unsent: () => left, restoreUnsent });
+    s.saveSession();
+    dep.messages.value = [];
+    dep.currentChatId.value = null;
+    s.restoreSession("chat-2");
+    expect([dep.messages.value, dep.currentChatId.value]).toEqual([[], null]);
+    expect(restoreUnsent.mock.calls).toEqual([[left]]);
+    expect(sessionStorage).toHaveLength(0);
+  });
+
+  it("a thread too large for the storage of the tab: those messages are kept without it", () => {
+    let stored = "";
+    vi.stubGlobal("sessionStorage", {
+      clear: () => undefined,
+      setItem: (_key: string, value: string) => {
+        if (value.length > 100_000) throw new DOMException("Full", "QuotaExceededError");
+        stored = value;
+      },
+    });
+    monter([{ role: "user", content: "x".repeat(100_000) }], { unsent: () => left }).s.saveSession();
+    vi.unstubAllGlobals();
+    expect(JSON.parse(stored)).toMatchObject({ chatId: "chat-1", unsent: left, messages: [] });
+  });
+
   it("écarte un méta qui ne respecte pas le contrat", () => {
     const msg = {
       role: "assistant",
@@ -115,13 +158,12 @@ describe("instantané de l'onglet", () => {
   });
 
   it("the chat is always read again: it may have gone on in another tab", () => {
-    const { dep, s } = monter([{ role: "user", content: "bonjour" } as ChatMessageData]);
-    const read: unknown[] = [];
-    dep.chat = () => ({ loadChat: (...a: unknown[]) => read.push(a) });
+    const loadChat = vi.fn();
+    const { dep, s } = monter([{ role: "user", content: "bonjour" } as ChatMessageData], { loadChat });
     s.saveSession();
     dep.messages.value = [];
     s.restoreSession("chat-1");
     expect(dep.messages.value).toHaveLength(1);
-    expect(read).toEqual([["chat-1", { force: true, resumed: true }]]);
+    expect(loadChat.mock.calls).toEqual([["chat-1", { force: true, resumed: true }]]);
   });
 });

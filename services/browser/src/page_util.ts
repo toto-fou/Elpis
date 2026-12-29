@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** services/browser/src/page_util.ts — functions run IN the page (serialized by `sourceOf`): selector that designates one element (shadow DOM included), checked click point, changed regions of a visual diff. */
+/** services/browser/src/page_util.ts — functions run IN the page (serialized by `sourceOf`): selector that designates one element (shadow DOM included), candidates of an inspection, checked click point, changed regions of a visual diff; and the selector of the declared targets. */
 
 /** Element that `clickPoint` describes (short CSS, role, text). */
 export interface DescribedElement {
@@ -37,6 +37,11 @@ export interface ModifiedRegions {
   total: number;
   bbox: Box | null;
 }
+
+/** Element read in the page: the form control fields are undefined on the other elements. */
+export type PageField = Element &
+  Partial<Pick<HTMLInputElement, "type" | "value" | "disabled" | "checked" | "required">> &
+  Partial<Pick<HTMLSelectElement, "options" | "multiple">> & { onclick?: unknown };
 
 /** Cache of the walked roots (document, shadow roots), kept on the function in the page. */
 type RootsCache = { roots?: WeakMap<Node, ParentNode[]> };
@@ -107,6 +112,107 @@ export function uniqueSelector(
     parts.unshift(siblings.length > 1 ? `${tag}:nth-of-type(${siblings.indexOf(cur) + 1})` : tag);
   }
   return prefix + parts.join(" > ");
+}
+
+/** Selector of what the HTML declares interactive: tags, handlers, focus, columns of a drag and drop, and the roles every inspection lists, plus `roles`. */
+export const interactiveQuery = (...roles: string[]): string =>
+  [
+    "a[href]",
+    "a[onclick]",
+    "button",
+    'input:not([type="hidden"])',
+    "select",
+    "textarea",
+    "[onclick]",
+    '[tabindex]:not([tabindex="-1"])',
+    '[draggable="true"]',
+    ...[
+      "button",
+      "link",
+      "checkbox",
+      "radio",
+      "tab",
+      "menuitem",
+      "option",
+      "combobox",
+      "switch",
+      "treeitem",
+      "gridcell",
+      "listbox",
+      ...roles,
+    ].map((role) => `[role="${role}"]`),
+  ].join(", ");
+
+// Candidates of an inspection, in two passes: what `query` designates, in the page then in its open shadow roots (querySelectorAll never crosses them, Playwright does), then the elements made interactive by style, script or class (`why`), since the apps that use addEventListener declare nothing in the HTML. `hostSelector` names the host of an element in the shadow (`inShadow`); `onShadow` and `onStyle` see each shadow root and each swept element.
+export function collectCandidates(
+  query: string,
+  pierceShadow: boolean,
+  hostSelector: (host: Element) => string,
+  onShadow: (host: string, root: ShadowRoot, declared: number) => void = () => {},
+  onStyle: (el: Element, cs: CSSStyleDeclaration) => void = () => {},
+) {
+  const candidates = Array.from(document.querySelectorAll<PageField>(query));
+  const inShadow = new WeakMap<Element, string>();
+  let shadowHosts = 0;
+  const walkShadow = (root: Document | ShadowRoot, depth: number) => {
+    if (depth > 4) return;
+    for (const host of root.querySelectorAll("*")) {
+      const sr = host.shadowRoot;
+      if (!sr) continue;
+      shadowHosts++;
+      const name = hostSelector(host);
+      const inner = sr.querySelectorAll<PageField>(query);
+      for (const el of inner) {
+        if (inShadow.has(el)) continue;
+        inShadow.set(el, name);
+        candidates.push(el);
+      }
+      onShadow(name, sr, inner.length);
+      walkShadow(sr, depth + 1);
+    }
+  };
+  if (pierceShadow)
+    try {
+      walkShadow(document, 0);
+    } catch (e) {
+      if (!(e instanceof DOMException || e instanceof RangeError)) throw e;
+    }
+
+  // Widget classes of the most common <div> frameworks.
+  const WIDGET_CLASS =
+    /(^|\s)(gwt-|x-btn|x-grid|x-tool|x-tab|v-button|v-select|dijit|z-button|ui-button|ui-menu-item|mdc-button|mat-button|ant-btn|el-button|btn|button|clickable|link|menu-item|list-item|option|tab)/i;
+  const declared = new WeakSet<Element>(candidates);
+  const why = new WeakMap<Element, string>();
+  const swept: PageField[] = [];
+  // Only plausible containers are swept, and what already holds a declared candidate is left out: a <div> around a <button> would be listed in its place.
+  for (const el of document.querySelectorAll<PageField>("div, span, td, li, i, img, p, label, section, a")) {
+    let cs: CSSStyleDeclaration;
+    try {
+      cs = window.getComputedStyle(el);
+    } catch {
+      continue;
+    }
+    onStyle(el, cs);
+    if (declared.has(el)) continue;
+    const reason =
+      cs.cursor === "pointer"
+        ? "cursor"
+        : typeof el.onclick === "function"
+          ? "onclick-prop"
+          : typeof el.className === "string" && WIDGET_CLASS.test(el.className)
+            ? "widget-class"
+            : null;
+    if (!reason || el.querySelector(query)) continue;
+    why.set(el, reason);
+    swept.push(el);
+  }
+  // The OUTERMOST node of each chain is kept: the container that carries the handler, not its cell.
+  for (const el of swept) {
+    let ancestor = el.parentElement;
+    for (let hops = 1; hops < 8 && ancestor && !why.has(ancestor); hops++) ancestor = ancestor.parentElement;
+    if (!ancestor || !why.has(ancestor)) candidates.push(el);
+  }
+  return { candidates, inShadow, shadowHosts, why };
 }
 
 // Click point of a visible element (scrolled into view; `pos` from its corner, else the centre): touched when the element at the point is itself, a descendant (shadow included) or its <label>; else what covers it. null when it is not visible.

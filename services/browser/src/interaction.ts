@@ -61,12 +61,11 @@ interface SuccessfulClick {
   frame?: Page | Frame | null;
 }
 
-// First visible element of a list (the first `max` are looked at), else null.
-export async function firstVisible(loc: Locator, max = 10): Promise<Locator | null> {
-  const n = Math.min(await loc.count().catch(tolerated("interaction.count", 0)), max);
+// First visible element of a list (the first 10 are looked at), else null.
+export async function firstVisible(loc: Locator): Promise<Locator | null> {
+  const n = Math.min(await loc.count().catch(tolerated("interaction.count", 0)), 10);
   for (let i = 0; i < n; i++)
-    if (await loc.nth(i).isVisible({ timeout: 150 }).catch(tolerated("interaction.isVisible", false)))
-      return loc.nth(i);
+    if (await loc.nth(i).isVisible().catch(tolerated("interaction.isVisible", false))) return loc.nth(i);
   return null;
 }
 
@@ -194,11 +193,19 @@ export async function scrollIntoViewIfNeeded(locator: Locator): Promise<void> {
   }
 }
 
-export async function safeRemoveOverlays(page: Page, aggressive = false): Promise<void> {
+export async function safeRemoveOverlays(page: Page): Promise<void> {
   try {
-    await page.evaluate((agg) => {
-      // ── Phase 1: Known cookie/GDPR banners (always safe) ──
-      const cookieSelectors = [
+    await page.evaluate(() => {
+      const remove = (el: Element) => {
+        try {
+          el.remove();
+        } catch (e) {
+          if (!(e instanceof DOMException)) throw e;
+          /* already detached */
+        }
+      };
+      const known = [
+        // Known cookie/GDPR banners (always safe)
         "#onetrust-banner-sdk",
         "#onetrust-consent-sdk",
         ".cookie-banner",
@@ -222,20 +229,7 @@ export async function safeRemoveOverlays(page: Page, aggressive = false): Promis
         "#usercentrics-root",
         ".cky-consent-container",
         ".qc-cmp-ui-container",
-      ];
-      cookieSelectors.forEach((sel) =>
-        document.querySelectorAll(sel).forEach((el) => {
-          try {
-            el.remove();
-          } catch (e) {
-            if (!(e instanceof DOMException)) throw e;
-            /* already detached */
-          }
-        }),
-      );
-
-      // ── Phase 2: Chat widgets & newsletter popups ──
-      const widgetSelectors = [
+        // Chat widgets & newsletter popups
         "#hubspot-messages-iframe-container",
         "#intercom-container",
         "#drift-widget",
@@ -256,29 +250,12 @@ export async function safeRemoveOverlays(page: Page, aggressive = false): Promis
         '[class*="notification-bar"]',
         ".notistack-SnackbarContainer",
         ".notyf",
+        // Generic modal backdrops (only the backdrop, not the modal itself)
+        '.modal-backdrop, .overlay-backdrop, [class*="backdrop"]',
       ];
-      widgetSelectors.forEach((sel) =>
-        document.querySelectorAll(sel).forEach((el) => {
-          try {
-            el.remove();
-          } catch (e) {
-            if (!(e instanceof DOMException)) throw e;
-            /* already detached */
-          }
-        }),
-      );
+      for (const sel of known) document.querySelectorAll(sel).forEach(remove);
 
-      // ── Phase 3: Generic modal backdrops (only the backdrop, not the modal itself) ──
-      document.querySelectorAll('.modal-backdrop, .overlay-backdrop, [class*="backdrop"]').forEach((el) => {
-        try {
-          el.remove();
-        } catch (e) {
-          if (!(e instanceof DOMException)) throw e;
-          /* already detached */
-        }
-      });
-
-      // ── Phase 4: Unlock body scroll ──
+      // Unlock body scroll
       document.body.style.overflow = "";
       document.body.style.position = "";
       document.body.style.top = "";
@@ -286,7 +263,7 @@ export async function safeRemoveOverlays(page: Page, aggressive = false): Promis
       document.body.classList.remove("modal-open", "no-scroll", "overflow-hidden");
       document.documentElement.style.overflow = "";
 
-      // ── Phase 5: High z-index fixed overlays (only if aggressive or clearly blocking) ──
+      // High z-index fixed overlays, when clearly blocking
       document.querySelectorAll("*").forEach((el) => {
         const style = window.getComputedStyle(el);
         const z = parseInt(style.zIndex) || 0;
@@ -297,21 +274,14 @@ export async function safeRemoveOverlays(page: Page, aggressive = false): Promis
           // Never remove navigation, headers, or sidebars
           if (["nav", "header", "aside", "footer"].includes(tag)) return;
           const role = el.getAttribute("role");
-          // In non-aggressive mode, don't remove dialogs (they might be intentional)
-          if (!agg && (role === "dialog" || role === "alertdialog")) return;
+          // Never remove dialogs (they might be intentional)
+          if (role === "dialog" || role === "alertdialog") return;
           // Only remove if it covers a significant portion of the viewport
-          if (rect.width > window.innerWidth * 0.3 && rect.height > window.innerHeight * 0.15) {
-            try {
-              el.remove();
-            } catch (e) {
-              if (!(e instanceof DOMException)) throw e;
-              /* already detached */
-            }
-          }
+          if (rect.width > window.innerWidth * 0.3 && rect.height > window.innerHeight * 0.15) remove(el);
         }
       });
 
-      // ── Phase 6: position:sticky elements that may cover content ──
+      // position:sticky elements that may cover content
       document.querySelectorAll("*").forEach((el) => {
         const style = window.getComputedStyle(el);
         if (style.position === "sticky" || style.position === "fixed") {
@@ -319,18 +289,11 @@ export async function safeRemoveOverlays(page: Page, aggressive = false): Promis
           if (z > 100 && el.tagName.toLowerCase() !== "nav" && el.tagName.toLowerCase() !== "header") {
             const rect = el.getBoundingClientRect();
             // Small sticky bars (cookie bars, notification bars)
-            if (rect.height < 100 && rect.width > window.innerWidth * 0.5) {
-              try {
-                el.remove();
-              } catch (e) {
-                if (!(e instanceof DOMException)) throw e;
-                /* already detached */
-              }
-            }
+            if (rect.height < 100 && rect.width > window.innerWidth * 0.5) remove(el);
           }
         }
       });
-    }, aggressive);
+    });
   } catch (e) {
     noteFailure("interaction.safeRemoveOverlays", e);
     /* page closed or navigating: nothing removed */
@@ -338,14 +301,9 @@ export async function safeRemoveOverlays(page: Page, aggressive = false): Promis
 }
 
 // From a <label> or a text near a form field to the field to fill.
-export async function resolveFormInput(
-  page: Page,
-  locator: Locator,
-  originalSelector: string,
-): Promise<ResolvedFormField | null> {
+export async function resolveFormInput(page: Page, locator: Locator): Promise<ResolvedFormField | null> {
   try {
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars -- the selector is passed to the page, unused here
-    const resolved = await locator.evaluate((el, sel): ResolvedField | null => {
+    const resolved = await locator.evaluate((el): ResolvedField | null => {
       const tag = el.tagName.toLowerCase();
 
       // Already an input? Return as-is
@@ -367,6 +325,11 @@ export async function resolveFormInput(
         }
       }
 
+      const found = (inp: FormField, method: string): ResolvedField => {
+        const id = inp.id || inp.name || inp.getAttribute("data-testid");
+        return { method, selector: id ? (inp.id ? `#${id}` : `[name="${id}"]`) : null, index: true };
+      };
+
       // Text near a form field: the closest input of the same row or container.
       const searchContainers: HTMLElement[] = [];
       let parent = el.parentElement;
@@ -379,16 +342,8 @@ export async function resolveFormInput(
         const inputs = container.querySelectorAll<FormField>(
           'input:not([type="hidden"]):not([type="submit"]):not([type="button"]), textarea, select',
         );
-        if (inputs.length === 1) {
-          // Only one input in the container — it's probably the target
-          const inp = inputs[0]!;
-          const id = inp.id || inp.name || inp.getAttribute("data-testid");
-          return {
-            method: "nearby-single",
-            selector: id ? (inp.id ? `#${id}` : `[name="${id}"]`) : null,
-            index: true,
-          };
-        }
+        // Only one input in the container — it's probably the target
+        if (inputs.length === 1) return found(inputs[0]!, "nearby-single");
         if (inputs.length > 1) {
           // Multiple inputs — find the one closest to our text
           const elRect = el.getBoundingClientRect();
@@ -404,14 +359,7 @@ export async function resolveFormInput(
               closest = inp;
             }
           }
-          if (closest && minDist < 500) {
-            const id = closest.id || closest.name || closest.getAttribute("data-testid");
-            return {
-              method: "nearby-closest",
-              selector: id ? (closest.id ? `#${id}` : `[name="${id}"]`) : null,
-              index: true,
-            };
-          }
+          if (closest && minDist < 500) return found(closest, "nearby-closest");
         }
       }
 
@@ -433,7 +381,7 @@ export async function resolveFormInput(
       }
 
       return null;
-    }, originalSelector);
+    });
 
     if (resolved) {
       // Re-resolve to get the actual input locator

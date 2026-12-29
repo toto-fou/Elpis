@@ -11,10 +11,8 @@ import { handleExpected, tolerated } from "../best-effort.ts";
 interface MockAddBody {
   url_pattern?: unknown;
   is_regex?: unknown;
-  method?: unknown;
   body?: unknown;
   content_type?: unknown;
-  headers?: unknown;
   status?: unknown;
   delay_ms?: unknown;
   times?: unknown;
@@ -23,7 +21,6 @@ interface MockAddBody {
 /** Body of /mock/remove. */
 interface MockRemoveBody {
   url_pattern?: string;
-  id?: string;
 }
 
 /** The invalid_mock error of the first invalid field. */
@@ -37,7 +34,7 @@ interface MockRefusal {
 /** Outcome of validMock: the checked mock (and a warning), or the error. */
 type CheckedMock =
   | { error: MockRefusal; mock?: undefined; warning?: undefined }
-  | { error?: undefined; mock: Omit<Simulation, "id" | "created_at">; warning?: string };
+  | { error?: undefined; mock: Omit<Simulation, "id">; warning?: string };
 
 // Registered ONCE per session, at its first mock: adding and removing then only change its list; none applies during a vault login.
 async function ensureMockHandler(session: Session) {
@@ -48,12 +45,10 @@ async function ensureMockHandler(session: Session) {
   await context.route("**/*", async (route, request) => {
     if (session._mocksSuspended) return route.fallback().catch(tolerated("simulations.fallback"));
     const url = request.url();
-    const method = request.method();
     const mocks = session._mocks || [];
     // The first mock added wins when several match (the most precise first, a catch-all after).
     for (const m of mocks) {
       if (m._exhausted) continue;
-      if (m.method && m.method.toUpperCase() !== method) continue;
       if (!(m._re ? m._re.test(url) : url.includes(m.url_pattern))) continue;
       if (m.delay_ms && m.delay_ms > 0) await new Promise((r) => setTimeout(r, m.delay_ms));
       m._used = (m._used || 0) + 1;
@@ -63,7 +58,6 @@ async function ensureMockHandler(session: Session) {
           status: m.status,
           contentType: m.content_type,
           body: m.body || "",
-          headers: m.headers || {},
         });
       } catch {
         m._used -= 1; /* route may have been aborted by another handler */
@@ -80,11 +74,10 @@ async function ensureMockHandler(session: Session) {
   session._mockHandlerRegistered = true;
 }
 
-const HTTP_METHODS = new Set(["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"]);
 const PRIORITY_NOTE =
   "When several mocks match a request, the first added (still active) wins: add the most specific first, a catch-all last.";
 
-// Checked mock: pattern (substring; regular expression with is_regex, raw or /…/flags), status 100-599, delay, times, method, text body and headers; else the invalid_mock error of the first wrong field.
+// Checked mock: pattern (substring; regular expression with is_regex, raw or /…/flags), status 100-599, delay, times and text body; else the invalid_mock error of the first wrong field.
 function validMock(b: MockAddBody): CheckedMock {
   const refusal = (field: string, message: string): CheckedMock => ({
     error: {
@@ -101,14 +94,7 @@ function validMock(b: MockAddBody): CheckedMock {
           Number.isInteger(Number(v))
         ? Number(v)
         : NaN;
-  const {
-    url_pattern: pattern,
-    is_regex = false,
-    method = "",
-    body = "",
-    content_type = "application/json",
-    headers = {},
-  } = b;
+  const { url_pattern: pattern, is_regex = false, body = "", content_type = "application/json" } = b;
   if (typeof pattern !== "string" || !pattern)
     return refusal("url_pattern", "url_pattern is required (a non-empty string).");
   if (typeof is_regex !== "boolean") return refusal("is_regex", "is_regex must be true or false.");
@@ -133,18 +119,9 @@ function validMock(b: MockAddBody): CheckedMock {
     return refusal("delay_ms", `delay_ms must be between 0 and 60000 (got ${JSON.stringify(b.delay_ms)}).`);
   if (!(times === -1 || times >= 1))
     return refusal("times", `times must be -1 (unlimited) or at least 1 (got ${JSON.stringify(b.times)}).`);
-  if (typeof method !== "string" || (method && !HTTP_METHODS.has(method.toUpperCase())))
-    return refusal("method", `method must be empty (any) or one of ${[...HTTP_METHODS].join(", ")}.`);
   if (body !== null && typeof body !== "string")
     return refusal("body", "body must be a string (serialize JSON yourself).");
   if (typeof content_type !== "string") return refusal("content_type", "content_type must be a string.");
-  if (
-    !headers ||
-    typeof headers !== "object" ||
-    Array.isArray(headers) ||
-    Object.values(headers).some((v) => typeof v !== "string")
-  )
-    return refusal("headers", "headers must be an object of strings.");
   const airRegex = !is_regex && /\.[*+]|\\[dwsDWS.?/]|^\^|\$$/.test(pattern);
   return {
     mock: {
@@ -156,8 +133,6 @@ function validMock(b: MockAddBody): CheckedMock {
       content_type,
       delay_ms: delay,
       times,
-      method: method.toUpperCase(),
-      headers: headers as Record<string, string>,
     },
     ...(airRegex
       ? {
@@ -174,25 +149,21 @@ export function registerMockRoutes(app: Application, ctx: ServiceContext) {
     "/mock/add",
     getSession,
     async (req: Request<MockAddBody>, res: Response): Promise<Response | void> => {
-      try {
-        const v = validMock(req.body);
-        if (v.error) return res.status(400).json(v.error);
-        await ensureMockHandler(req.session!);
-        req.session!._mocks = req.session!._mocks || [];
-        const id = `mock_${Math.random().toString(36).substring(2, 10)}`;
-        req.session!._mocks.push({ id, ...v.mock, _used: 0, _exhausted: false, created_at: Date.now() });
-        const n = req.session!._mocks.length;
-        res.json({
-          status: "added",
-          id,
-          mocks_count: n,
-          is_regex: v.mock.is_regex,
-          ...(n > 1 ? { note: PRIORITY_NOTE } : {}),
-          ...(v.warning ? { warning: v.warning } : {}),
-        });
-      } catch (e) {
-        res.status(500).json({ error: (e as Error).message });
-      }
+      const v = validMock(req.body);
+      if (v.error) return res.status(400).json(v.error);
+      await ensureMockHandler(req.session!);
+      req.session!._mocks = req.session!._mocks || [];
+      const id = `mock_${Math.random().toString(36).substring(2, 10)}`;
+      req.session!._mocks.push({ id, ...v.mock, _used: 0, _exhausted: false });
+      const n = req.session!._mocks.length;
+      res.json({
+        status: "added",
+        id,
+        mocks_count: n,
+        is_regex: v.mock.is_regex,
+        ...(n > 1 ? { note: PRIORITY_NOTE } : {}),
+        ...(v.warning ? { warning: v.warning } : {}),
+      });
     },
   );
 
@@ -205,7 +176,7 @@ export function registerMockRoutes(app: Application, ctx: ServiceContext) {
       times: m.times,
       used: m._used || 0,
       exhausted: !!m._exhausted,
-      method: m.method || "ANY",
+      method: "ANY",
       is_regex: !!m.is_regex,
     }));
     res.json({ count: list.length, mocks: list, precedence: PRIORITY_NOTE });
@@ -218,11 +189,9 @@ export function registerMockRoutes(app: Application, ctx: ServiceContext) {
   });
 
   app.post("/mock/remove", getSession, async (req: Request<MockRemoveBody>, res: Response) => {
-    const { url_pattern, id } = req.body;
+    const { url_pattern } = req.body;
     const before = (req.session!._mocks || []).length;
-    req.session!._mocks = (req.session!._mocks || []).filter((m) =>
-      id && m.id === id ? false : url_pattern && m.url_pattern === url_pattern ? false : true,
-    );
+    req.session!._mocks = (req.session!._mocks || []).filter((m) => m.url_pattern !== url_pattern);
     res.json({ status: "removed", removed: before - req.session!._mocks.length });
   });
 }

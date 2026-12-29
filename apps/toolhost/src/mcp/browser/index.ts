@@ -90,7 +90,7 @@ export function browserTools(s: ServicesBrowser): ToolDefinition[] {
   ];
 }
 
-/** `browser` family of the host (shape of `FabriqueNative`): AX memory in the database opened at startup (`hostBase`), vault through the core's callbacks (`callback`). */
+/** `browser` family of the host (shape of `FabriqueNative`): AX memory in the database opened at startup (`baseHote`), vault through the core's callbacks (`rappel`). */
 export const browserFamily = (o: {
   journal: Journal;
   rappel?: PortSecrets | null;

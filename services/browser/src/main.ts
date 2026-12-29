@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** services/browser/src/main.ts — entry point of the browser service (`node dist/main.mjs`), started by the tool host in an account's sandbox: Unix socket and call token required, filtering relay, routes registered in their historical order. */
+/** services/browser/src/main.ts — entry point of the browser service (`node dist/main.mjs`), started by the tool host in an account's sandbox: Unix socket and call token required, filtering relay, routes and replies to their errors. */
 import express from "express";
 import type { NextFunction, Request, Response } from "express";
 import { rateLimit } from "express-rate-limit";
@@ -8,6 +8,7 @@ import fs from "fs";
 import { safeDetail } from "./best-effort.ts";
 import { createContext } from "./context.ts";
 import { startRelay } from "./proxy_guard.ts";
+import { replyError } from "./request.ts";
 import { createFolders, SCREENSHOT_DIR } from "./settings.ts";
 import { cleanOutput, normalizeError } from "./result_util.ts";
 import { registerActionRoutes } from "./routes/action.ts";
@@ -113,9 +114,7 @@ process.on("unhandledRejection", (reason) => {
   console.error(`[UNHANDLED] ${reason instanceof Error ? reason.name : "non-error"}: ${safeDetail(reason)}`);
 });
 
-// Routes, in the historical order of their registration.
 registerStartRoutes(app, ctx);
-registerLoginRoutes(app, ctx);
 registerActionRoutes(app, ctx);
 registerLocatorRoutes(app, ctx);
 registerInspectRoutes(app, ctx);
@@ -123,9 +122,16 @@ registerPageRoutes(app, ctx);
 registerTabRoutes(app, ctx);
 registerMiscRoutes(app, ctx);
 registerChainRoutes(app, ctx);
-registerAdminRoutes(app, ctx);
 registerObserveRoutes(app, ctx);
 registerMockRoutes(app, ctx);
+// An error of a route above is answered with its message; before its session, the call has not reached the route.
+app.use((err: unknown, req: Request, res: Response, next: NextFunction) =>
+  req.session ? replyError(res, err) : next(err),
+);
+
+// Registered after it: the message of a login could quote what was typed, its errors only get the last resort.
+registerLoginRoutes(app, ctx);
+registerAdminRoutes(app, ctx);
 registerRecorderRoutes(app, ctx);
 
 // Last resort for a route that throws: a JSON error with no stack and no message (the log has the error name and a sanitized detail).

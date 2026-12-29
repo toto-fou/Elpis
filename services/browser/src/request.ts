@@ -102,6 +102,28 @@ function autoSnapshot(ctx: ServiceContext, req: Call, res: Response, next: NextF
   next();
 }
 
+/** Elements listed by a call that are new, or whose (selector|type|text) key changed, since the step `since` (all of them without its snapshot); the snapshot of this call is kept under its own step, for the last 20 steps. */
+export function changedSince<T extends { selector: string; type: string; text: string }>(
+  req: Pick<Request, "session" | "pas">,
+  listed: T[],
+  since: number,
+) {
+  const key = (it: T): string => `${it.selector}|${it.type}|${it.text}`;
+  const snapshots = (req.session!._inspectSnapshots ??= {});
+  const step = callStep(req);
+  snapshots[step] = new Set(listed.map(key));
+  const steps = Object.keys(snapshots).map(Number);
+  for (const old of steps.sort((a, b) => a - b).slice(0, -20)) delete snapshots[old];
+  const prev = since > 0 ? snapshots[since] : undefined;
+  if (!prev) return { step, items: listed, diff: null };
+  const items = listed.filter((it) => !prev.has(key(it)));
+  return {
+    step,
+    items,
+    diff: { since_step: since, total_now: listed.length, added_or_changed: items.length },
+  };
+}
+
 // Window in which a gesture can start a navigation (submit, link) before it is taken as absent.
 export const NAV_GRACE_MS = 250;
 // Duration of an /action or /chain call from its arrival, below the client's limit (10 s, 60 s): the wait for the landing page takes what remains.

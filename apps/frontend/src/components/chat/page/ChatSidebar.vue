@@ -262,6 +262,8 @@ const currentPage = (view: string): "page" | undefined => (b.currentView === vie
             :title="chatTitle(c.title)"
             :project-id="c.project_id"
             :renamed="c._renamed"
+            :archived="!!c.archived"
+            :excerpt="c.excerpt"
           />
         </TransitionGroup>
         <p v-else-if="b.chatSearch" class="elpis-rail-note">

@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/chat/page/types.ts — domains of the chat page (header, thread, composer, models), read and changed by its components. */
-import type { Secret } from "@elpis/contracts";
+import type { FoundChat, Secret } from "@elpis/contracts";
 
 import type { MoveTarget } from "../../projects/projects";
 import type { SurfaceChat } from "../core/chat";
+import type { JumpOptions } from "../list/virtual-scroll";
 import type { Prompt, Skill } from "../composer/catalogue";
 import type { Attachment } from "../composer/composer";
 import type { SlashView } from "../composer/slash";
@@ -58,6 +59,8 @@ export interface HeaderDomain {
   loadChat(id: string): unknown;
   renameChat(id: string, title: string): unknown;
   archiveChat(id: string): unknown;
+  isArchived(id: string): boolean;
+  restoreChat(id: string): unknown;
   deleteChat(id: string): unknown;
 }
 
@@ -83,7 +86,7 @@ export interface ChatDomain {
   readonly scrollBtnBottom: number;
   scrollToBottom(force?: boolean): void;
   /** Reliable jump to a message, even outside the rendered window of long conversations. */
-  scrollToMessage(idx: number): void;
+  scrollToMessage(idx: number, options?: JumpOptions): void;
 }
 
 interface CompressionState {
@@ -299,6 +302,9 @@ export interface ChatListItem {
   title: string;
   _renamed?: boolean;
   project_id?: unknown;
+  archived?: unknown;
+  /** Text around the place a search found, when it is not the title. */
+  excerpt?: FoundChat["excerpt"];
 }
 
 interface NotificationApp {
@@ -324,6 +330,7 @@ export type BarDomain = Pick<
   | "isSearchingChats"
   | "loadChat"
   | "openChatSearch"
+  | "openFound"
   | "renameChat"
   | "searchOpen"
   | "showMcpPanel"

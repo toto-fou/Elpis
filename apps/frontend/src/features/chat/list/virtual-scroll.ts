@@ -51,9 +51,11 @@ interface ScrollCtx {
   _lockAutoScroll?: () => void;
 }
 
-interface JumpOptions {
+export interface JumpOptions {
   offset?: number | null;
   highlight?: boolean;
+  /** Selector of the place to reach inside the message; its top when it has none. */
+  place?: string;
 }
 
 export function createVirtualScroll(vue: ScrollVue, refs: ScrollRefs, ctx?: ScrollCtx | null) {
@@ -305,10 +307,11 @@ export function createVirtualScroll(vue: ScrollVue, refs: ScrollRefs, ctx?: Scro
   function correct(idx: number, opts: JumpOptions, seq: number, doFlash: boolean): void {
     const cont = chatContainer.value;
     if (!cont || idx >= messages.value.length) return;
-    const el =
+    const row =
       cont.querySelector('[data-vs-idx="' + idx + '"]') || cont.querySelector('[data-vs-part="' + idx + '"]');
-    if (!el) return;
-    const offset = opts.offset != null ? opts.offset : 16;
+    if (!row) return;
+    const el = (opts.place && row.querySelector(opts.place)) || row;
+    const offset = opts.offset ?? (el === row ? 16 : cont.clientHeight / 3);
     const delta = el.getBoundingClientRect().top - cont.getBoundingClientRect().top - offset;
     if (Math.abs(delta) > 2) {
       lock();
@@ -326,12 +329,13 @@ export function createVirtualScroll(vue: ScrollVue, refs: ScrollRefs, ctx?: Scro
     const idx = Math.max(0, Math.min(Math.floor(target), total - 1));
     const seq = ++jumpSeq;
     cancelIdle();
-    jumping = idx !== total - 1;
+    const toEnd = idx === total - 1 && !opts.place;
+    jumping = !toEnd;
     if (opening.value) {
       opening.value = false;
       setWindow(0, total, total);
     }
-    if (idx === total - 1) {
+    if (toEnd) {
       isUserScrolling.value = false;
       _vsEnsureTail();
       void nextTick(() => {

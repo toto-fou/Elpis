@@ -52,9 +52,8 @@ restore and end of turn; nothing is deleted. A conversation counts as used when
 a turn is saved in it or when it is restored. A conversation of a project is
 never counted, and one with a running background job stays active. The value is
 re-read live (`maxRecentChats()`, `packages/config/src/live.ts`, same pattern as
-`featureEnabled`): an admin change applies without a restart. It also bounds the
-results of a search, 50 at least. Archives have no limit: the database grows with
-them until their owner deletes them.
+`featureEnabled`): an admin change applies without a restart. Archives have no
+limit: the database grows with them until their owner deletes them.
 
 ## Chat stream
 

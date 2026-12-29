@@ -14,7 +14,7 @@ import {
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { maxRecentChats } from "@elpis/config";
-import { ciLike, greatest } from "@elpis/db";
+import { greatest } from "@elpis/db";
 import type { Base, Executeur, Valeur } from "@elpis/db";
 
 import { deleteForChats } from "../images/magasin";
@@ -118,7 +118,7 @@ export async function getChatPlanMode(x: Executeur, uid: number, chatId: string)
 }
 
 /** `project_id`: random id of the project, its number stays inside the server. */
-const SUMMARY_COLUMNS =
+export const SUMMARY_COLUMNS =
   "id, title, updated_at, archived, (SELECT p.public_id FROM projects p WHERE p.id=chats.project_id) AS project_id";
 
 /** `get_chat` : la conversation et ses réglages par chat, `null` si elle n'est pas à ce compte. */
@@ -514,32 +514,4 @@ export async function unarchiveChat(x: Executeur, uid: number, chatId: string): 
     uid,
   ]);
   return r.changes > 0;
-}
-
-/** `search_chats` : titre seul (indexé), ou titre et contenu si `deep` et au moins 3 caractères ; plafond max(50, liste). */
-export async function searchChats(
-  x: Executeur,
-  uid: number,
-  query: string,
-  archived = 0,
-  deep = false,
-): Promise<ChatSummaryRow[]> {
-  const q = (query || "").trim();
-  if (!q) return [];
-  const cap = Math.max(50, maxRecentChats());
-  const motif = `%${q}%`;
-  const lignes =
-    deep && q.length >= 3
-      ? await x.all(
-          `SELECT ${SUMMARY_COLUMNS} FROM chats ` +
-            `WHERE user_id=? AND archived=? AND (${ciLike("title", x.dialecte)} OR ${ciLike("messages_json", x.dialecte)}) ` +
-            "ORDER BY updated_at DESC LIMIT ?",
-          [uid, archived, motif, motif, cap],
-        )
-      : await x.all(
-          `SELECT ${SUMMARY_COLUMNS} FROM chats ` +
-            `WHERE user_id=? AND archived=? AND ${ciLike("title", x.dialecte)} ORDER BY updated_at DESC LIMIT ?`,
-          [uid, archived, motif, cap],
-        );
-  return lignes.map(parseChatSummaryRow);
 }

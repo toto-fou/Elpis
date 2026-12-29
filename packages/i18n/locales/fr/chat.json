@@ -89,6 +89,7 @@
       "percent": "{{pct}} %"
     },
     "history_row": {
+      "archived": "Archivée",
       "generating_label": "Génération en cours",
       "generating": "Génération en cours…"
     },
@@ -107,6 +108,7 @@
       "search": "Rechercher",
       "export": "Exporter",
       "archive": "Archiver",
+      "restore": "Restaurer",
       "delete": "Supprimer"
     },
     "export_format": {

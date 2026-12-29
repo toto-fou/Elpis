@@ -89,6 +89,7 @@
       "percent": "{{pct}}%"
     },
     "history_row": {
+      "archived": "Archived",
       "generating_label": "Generating",
       "generating": "Generating…"
     },
@@ -107,6 +108,7 @@
       "search": "Search",
       "export": "Export",
       "archive": "Archive",
+      "restore": "Restore",
       "delete": "Delete"
     },
     "export_format": {

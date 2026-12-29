@@ -90,7 +90,7 @@ erDiagram
 | Domain | Tables |
 |---|---|
 | **Accounts** | `users` (`settings_json`, `is_admin`, `must_change_pwd`, avatar), `groups`, `user_groups`, `revoked_sessions` |
-| **Conversations** | `chats` (`messages_json`, `meta_json` = tool toggles, `archived`), `saved_prompts`, `shared_prompts`, `prompt_templates` |
+| **Conversations** | `chats` (`messages_json`, `meta_json` = tool toggles, `archived`), `chat_texts` (what a reader sees of a chat, for the search; made again by the next search once the chat has changed), `saved_prompts`, `shared_prompts`, `prompt_templates` |
 | **Telemetry** | `usage_events` (consumption ledger, 1 row/turn), `metric_events` (counters), `tool_call_metrics`, `llm_calls` |
 | **Memory** | `session_messages` + `session_messages_fts*` (FTS5) |
 | **Routines** | `editor_routines`, `editor_routine_runs`, `editor_webhook_deliveries` |

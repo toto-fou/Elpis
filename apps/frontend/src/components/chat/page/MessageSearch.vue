@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: MIT -->
 <!-- apps/frontend/src/components/chat/page/MessageSearch.vue — in-conversation search bar: input, previous and next result (Enter, Shift+Enter), close (Escape or button). -->
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 
 import { CHAT_DOMAIN_KEY, useDomain } from "../../../features/chat/page/domains";
 import { neighborPosition, foundRanks } from "../../../features/chat/page/message-search";
@@ -23,8 +23,11 @@ function go(direction: 1 | -1): void {
   const rank = ranks.value[p];
   if (rank === undefined) return;
   position.value = p;
-  conv.scrollToMessage(rank);
+  conv.scrollToMessage(rank, { place: ".elpis-search-hl" });
 }
+
+// Opened on the words of a chat just found: at their first place.
+onMounted(() => go(1));
 
 function close(): void {
   conv.messageSearchActive = false;

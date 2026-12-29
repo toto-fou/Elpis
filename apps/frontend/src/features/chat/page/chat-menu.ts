@@ -21,7 +21,13 @@ export const EXPORT_FORMATS = [
 type FormatExport = (typeof EXPORT_FORMATS)[number]["id"];
 // Action values are data shared with the components (French names kept).
 export type ChatAction =
-  "renommer" | "rechercher" | "archiver" | "supprimer" | `exporter:${FormatExport}` | `move:${MoveTarget}`;
+  | "renommer"
+  | "rechercher"
+  | "archiver"
+  | "restaurer"
+  | "supprimer"
+  | `exporter:${FormatExport}`
+  | `move:${MoveTarget}`;
 
 interface ChatTarget {
   id: string;
@@ -36,6 +42,7 @@ export interface ChatActions {
   loadChat(id: string): unknown;
   renameChat(id: string, title: string): unknown;
   archiveChat(id: string): unknown;
+  restoreChat(id: string): unknown;
   deleteChat(id: string): unknown;
   exportChatAs(format: string): unknown;
   moveChat(id: string, target: MoveTarget): unknown;
@@ -45,6 +52,7 @@ export async function runChatAction(action: ChatAction, target: ChatTarget, d: C
   const id = String(target.id);
   if (action === "renommer") await d.renameChat(id, target.title);
   else if (action === "archiver") await d.archiveChat(id);
+  else if (action === "restaurer") await d.restoreChat(id);
   else if (action === "supprimer") await d.deleteChat(id);
   else if (action.startsWith("move:")) {
     const target = action.slice("move:".length);

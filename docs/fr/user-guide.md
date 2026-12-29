@@ -661,10 +661,10 @@ Une plume à droite d'un titre signale qu'une réponse s'écrit dans cette conve
 [Chercher une conversation par son titre et l'ouvrir](../media/help/fr/chats-search.webm)
 
 1. Cliquez sur la loupe **Rechercher un chat**, à droite de **Conversations**.
-2. Tapez quelques lettres du titre. La liste ne garde que les conversations correspondantes, à chaque frappe.
-3. Cliquez sur une conversation pour l'ouvrir. `Échap`, ou la croix du champ, ferme la recherche.
+2. Tapez un ou plusieurs mots. Les conversations qui les ont dans leur titre viennent d'abord ; ensuite, celles qui les ont dans leurs messages, avec le texte autour.
+3. Cliquez sur une conversation pour l'ouvrir : elle va aux mots trouvés dans ses messages. `Échap`, ou la croix du champ, ferme la recherche.
 
-La recherche porte sur les titres. Pour retrouver un mot dans le texte, ouvrez la conversation et cherchez dedans.
+La recherche lit les titres, les messages et les noms des fichiers joints, dans toutes vos conversations, archives comprises. Elle ignore les majuscules et les accents, et garde les conversations qui ont tous les mots. Une boîte devant un titre signale une conversation archivée.
 
 ### Chercher dans une conversation
 
@@ -694,6 +694,8 @@ Archiver sort une conversation de la liste sans la supprimer.
 2. Un message, par exemple « « Budget formation 2027 » archivée », propose **Annuler** pendant quelques secondes.
 
 Les archives se retrouvent dans Paramètres › **Outils et données** › **Archives**. **Restaurer** remet une conversation dans la liste, **Supprimer** l'efface définitivement. **Sélection** permet d'en cocher plusieurs, puis de les restaurer ou de les supprimer ensemble.
+
+La recherche de la barre latérale trouve aussi les archives. **Restaurer**, dans le menu de la conversation, la remet dans la liste ; un message envoyé dedans fait de même.
 
 ### Supprimer
 
@@ -736,7 +738,7 @@ L'administrateur fixe le nombre de conversations qui restent actives, 100 par d�
 ### Pour en tirer le maximum
 
 - Le clic droit sur un titre donne son menu : inutile d'ouvrir la conversation pour la renommer, l'archiver ou la supprimer.
-- La recherche de la barre latérale ne lit que les titres. Donnez un titre parlant aux conversations que vous voudrez retrouver.
+- Pour retrouver une conversation, tapez deux mots dont vous vous souvenez, dans n'importe quel ordre : `budget formation` est plus précis que `budget`.
 - Exportez en **Markdown** pour reprendre l'échange dans un document, en **JSON** pour garder aussi les mesures de chaque réponse.
 - Si une conversation affiche « Cette conversation n'existe plus. », elle a été supprimée depuis un autre onglet ou un autre poste. La liste se met à jour seule.
 - La même conversation ouverte dans deux onglets, ou sur deux postes, reste à jour des deux côtés. Si vous écrivez au moment où l'autre avance, votre message n'est pas envoyé : il revient dans la zone de saisie, sous la conversation à jour.
@@ -2192,7 +2194,7 @@ Sous chaque réponse, une ligne indique la durée, la vitesse, les jetons de ré
 
 #### Une conversation a disparu
 
-Elle est sans doute archivée : au-delà du nombre de conversations fixé par l'administrateur, celles qui n'ont pas servi depuis le plus longtemps passent dans Paramètres › **Outils et données** › **Archives**. Cliquez sur **Restaurer** pour la ramener. Voir [Les conversations](#les-conversations).
+Elle est sans doute archivée : au-delà du nombre de conversations fixé par l'administrateur, celles qui n'ont pas servi depuis le plus longtemps passent dans Paramètres › **Outils et données** › **Archives**. La recherche de la barre latérale la trouve aussi. Cliquez sur **Restaurer** pour la ramener. Voir [Les conversations](#les-conversations).
 
 #### Un outil a échoué. Est-ce un bug ?
 

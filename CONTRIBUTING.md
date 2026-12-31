@@ -27,6 +27,7 @@ npm ci          # Node ≥ 24 (.nvmrc): TypeScript development tools
 | an agent tool | native family: `apps/toolhost/src/mcp/` (+ `packages/mcp-tools`); Office family: `apps/toolhost/src/mcp/office/` (files, definitions, PDF export) and the engine `packages/office/` |
 | an operation on a sandbox's files | host side: `packages/sandbox`, `apps/toolhost/src/files/`; inside the container: the agent `services/sandbox-agent/server.py` (`/v1` API); never direct host access |
 | a sandbox's Git | `apps/toolhost/src/files/git.ts` (through the agent), `git-relay.ts` (network), routes `apps/toolhost/src/git/` |
+| a sandbox's network | `packages/sandbox/src/egress*.ts` (rule, relay, names); inside the container: the forwarder `services/sandbox-agent/egress.py` |
 | the database | `packages/db/` (schema, migrations, dialects) |
 | the interface | `apps/frontend/src/`: `features/<domain>/` (TS logic), `components/<domain>/` (Vue SFCs), `entries/` (entry points), `app/root/`; styles `apps/frontend/css/`, images `apps/frontend/assets/` |
 | installation, launch | `install.sh`, `elpis`, `deploy/` |

@@ -1,36 +1,35 @@
 // SPDX-License-Identifier: MIT
 /** packages/auth/src/comptes.ts — accounts (all but the complete deletion) and the groups of an account. */
-import { parseStoredJson } from "@elpis/common";
 import { groupConcat } from "@elpis/db";
 import type { Base, Executeur } from "@elpis/db";
 import { completerCoutRefus, hachageAJour, hashPassword, tokenHex, verifyPassword } from "@elpis/security";
 
 import type { LigneUtilisateur } from "./session";
-import { storedSettingsFromText } from "./stored-settings-schema";
+import { reglagesDepuis, storedSettingsFromText } from "./stored-settings-schema";
 import type { StoredSettings } from "./stored-settings-schema";
 
 const NOM_CANONIQUE = /^[A-Za-z0-9_-]+$/u;
-/** Noms qui croisent un dossier interne des bacs ou un repli : `_snapshots`, `guest`, `user_<n>`. */
+/** Names that collide with an internal folder of the sandboxes or with a fallback: `_snapshots`, `guest`, `user_<n>`. */
 const NOM_RESERVE = /^(?:_snapshots|guest|user_[0-9]+)$/iu;
 
 export class ErreurNomUtilisateur extends Error {
   override name = "ErreurNomUtilisateur";
 }
 
-/** Empreinte d'un compte sans mot de passe local : aucune saisie ne la produit. */
+/** Password hash of an account without a local password: no input produces it. */
 export const MARQUEUR_SANS_MOT_DE_PASSE = "!";
 
-/** Refus de poser un mot de passe sur un compte sans mot de passe local. */
+/** Refusal to set a password on an account without a local password. */
 export class ErreurSansMotDePasseLocal extends Error {
   override name = "ErreurSansMotDePasseLocal";
 }
 
-/** Vrai si le compte se connecte par un mot de passe local (empreinte autre que le marqueur). */
+/** True if the account signs in with a local password (hash other than the marker). */
 export function aMotDePasseLocal(ligne: Record<string, unknown> | null | undefined): boolean {
   return String(ligne?.pass_hash ?? "") !== MARQUEUR_SANS_MOT_DE_PASSE;
 }
 
-/** Vrai si la méthode de connexion d'une session est encore celle du compte : mot de passe local pour `password` (ou méthode absente), identité de CE fournisseur pour `oidc:<id>`. */
+/** True if a session's sign-in method is still the account's: local password for `password` (or no method), identity from THIS provider for `oidc:<id>`. */
 export function methodeDuCompte(auth: unknown, ligne: Record<string, unknown> | null | undefined): boolean {
   if (typeof auth === "string" && /^oidc:/u.test(auth))
     return ligne?.ident_provider_id === auth.slice(auth.indexOf(":") + 1);
@@ -50,13 +49,13 @@ export type CompteLite = {
   id: number;
   username: string;
   groups: string;
-  /** Identifiant externe du compte rattaché ; absent pour un compte local. */
+  /** External identifier of the linked account; absent for a local account. */
   ext_username?: string | null;
-  /** Libellé du fournisseur du compte rattaché, `null` s'il a disparu ; absent pour un compte local. */
+  /** Label of the linked account's provider, `null` if it is gone; absent for a local account. */
   provider_label?: string | null;
 };
 
-/** Ligne brute de la requête : le fournisseur n'est rendu que par son libellé. */
+/** Raw query row: the provider is returned only as its label. */
 type LigneLite = {
   id: number;
   username: string;
@@ -86,12 +85,12 @@ export async function getUsernameById(x: Executeur, uid: number): Promise<string
   return r ? r.username : null;
 }
 
-/** `_canon_username` : le nom tel que le gardent les dossiers sandbox et mémoire. */
+/** `_canon_username`: the name as the sandbox and memory folders keep it. */
 export function nomCanonique(username: string | null | undefined): string {
   return (username || "").replace(/[^A-Za-z0-9_-]/gu, "");
 }
 
-/** `validate_username` : charset canonique, et aucun compte existant de même forme canonique (dossier partagé). */
+/** `validate_username`: canonical charset, and no existing account with the same canonical form (shared folder). */
 export async function validerNomUtilisateur(x: Executeur, username: string): Promise<void> {
   if (!username || !username.trim()) throw new ErreurNomUtilisateur("empty username");
   if (!NOM_CANONIQUE.test(username)) {
@@ -112,7 +111,7 @@ export async function validerNomUtilisateur(x: Executeur, username: string): Pro
   }
 }
 
-/** `create_user` : empreinte calculée hors transaction, validation et insertion sous le même verrou d'écriture. */
+/** `create_user`: hash computed outside the transaction, validation and insert under the same write lock. */
 export async function createUser(
   base: Base,
   username: string,
@@ -139,7 +138,7 @@ export async function createUser(
   });
 }
 
-/** Compte sans mot de passe local (marqueur `!`, sel hexadécimal aléatoire, rôle utilisateur), créé comme `createUser` ; dans une écriture en cours, il en devient un point de sauvegarde. */
+/** Account without a local password (`!` marker, random hexadecimal salt, user role), created like `createUser`; inside a write in progress, it becomes a savepoint of it. */
 export function createExternalUser(
   base: Base,
   username: string,
@@ -148,7 +147,7 @@ export function createExternalUser(
   return createUser(base, username, "", { ...options, sansMotDePasse: true });
 }
 
-/** Tout refus coûte un hachage courant, que le nom existe ou non ; un texte non encodable n'est comparé à rien. */
+/** Every refusal costs one current-format hash, whether or not the name exists; a text that cannot be encoded is compared with nothing. */
 export async function verifyUser(x: Executeur, username: string, password: string): Promise<number | null> {
   if (!password.isWellFormed()) return null;
   const ligne = await getUser(x, username);
@@ -166,7 +165,7 @@ export async function verifyUser(x: Executeur, username: string, password: strin
   return null;
 }
 
-/** Rehache au format courant un mot de passe vérifié ; sans effet si la ligne a changé entre-temps. */
+/** Rehashes a verified password in the current format; no effect if the row changed in the meantime. */
 export async function rehacherSiAncien(x: Executeur, uid: number, motDePasse: string): Promise<void> {
   const ligne = await x.get<LigneUtilisateur>("SELECT * FROM users WHERE id=?", [uid]);
   if (!ligne || !aMotDePasseLocal(ligne) || hachageAJour(String(ligne.pass_hash))) return;
@@ -180,7 +179,7 @@ export async function rehacherSiAncien(x: Executeur, uid: number, motDePasse: st
   ]);
 }
 
-/** Pose un mot de passe ; un compte sans mot de passe local le refuse (`ErreurSansMotDePasseLocal`) sauf `detacher`. */
+/** Sets a password; an account without a local password refuses it (`ErreurSansMotDePasseLocal`) unless `detacher`. */
 export async function resetUserPassword(
   x: Executeur,
   uid: number,
@@ -202,23 +201,9 @@ export async function updateUserAvatar(x: Executeur, uid: number, fichier: strin
   await x.run("UPDATE users SET avatar=? WHERE id=?", [fichier, uid]);
 }
 
-/** The stored settings document as plain JSON values (a bare NaN or Infinity written by earlier versions reads as null), objects only; a text that is not JSON gives `{}`, reported to `corrompu`. */
-export function reglagesDepuis(texte: unknown, corrompu?: () => void): Record<string, unknown> {
-  if (typeof texte !== "string" || !texte) return {};
-  let v: unknown;
-  try {
-    v = parseStoredJson(texte);
-  } catch (e) {
-    if (!(e instanceof SyntaxError)) throw e;
-    corrompu?.();
-    return {};
-  }
-  return v !== null && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
-}
-
 /** Log line for a settings_json that cannot be read: the one text every reader of the column uses. */
 export const corruptSettingsMessage = (uid: number): string =>
-  `[users] settings_json corrupted for uid=${uid}: back to the defaults; the next save will overwrite the row`;
+  `[users] settings_json corrupted for uid=${uid}: restrictive values in its place; the next save will overwrite the row`;
 
 /** The stored column text of an account (`undefined` for a missing account): the one SELECT behind every read of the settings. */
 async function settingsText(x: Executeur, uid: number): Promise<unknown> {
@@ -263,7 +248,7 @@ export function reglagesEnJson(reglages: Record<string, unknown>): string {
   return JSON.stringify(reglages);
 }
 
-/** `merge_user_settings` : lecture, `muter` en place et réécriture sous un même verrou d'écriture ; `{}` si le compte n'existe pas. */
+/** `merge_user_settings`: read, in-place `muter` and rewrite under a single write lock; `{}` if the account does not exist. */
 export async function mergeUserSettings(
   base: Base,
   uid: number,
@@ -279,7 +264,7 @@ export async function mergeUserSettings(
   });
 }
 
-/** `get_users_lite` : sans groupes ou hors restriction, tous les autres comptes ; sinon ceux d'au moins un groupe commun ; `libelle` donne le libellé d'un fournisseur (absent : `null`). */
+/** `get_users_lite`: without groups or unrestricted, all the other accounts; otherwise those sharing at least one group; `libelle` gives a provider's label (absent: `null`). */
 export async function getUsersLite(
   x: Executeur,
   exclu: number,
@@ -291,7 +276,7 @@ export async function getUsersLite(
     id: Number(r.id),
     username: r.username,
     groups: r.groups || "",
-    // Identité externe présente seulement pour un compte rattaché : la ligne d'un compte local ne change pas.
+    // External identity present only for a linked account: the row of a local account does not change.
     ...(r.provider_id == null
       ? {}
       : { ext_username: r.ext_username ?? null, provider_label: libelle(String(r.provider_id)) }),

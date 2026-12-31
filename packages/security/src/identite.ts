@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MIT
-/** packages/security/src/identite.ts — enveloppes d'identité signées, registre, identité courante. */
+/** packages/security/src/identite.ts — signed identity envelopes, registry, current identity. */
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createHmac } from "node:crypto";
 
 import { canonicalJson, encodeUtf8Strict, estDict, journalDe, readOne, Utf8EncodeError } from "@elpis/common";
+import { safeSandboxName } from "@elpis/config";
 import type { z } from "zod";
 
 import { Base64DecodeError, urlsafeB64Decode, urlsafeB64EncodeSansRembourrage } from "./base64";
@@ -33,7 +34,7 @@ export interface Identity {
 
 export type ChampsIdentite = Pick<Identity, "user_id" | "username"> & Partial<Identity>;
 
-/** `Identity(...)` avec les défauts du dataclass. */
+/** `Identity(...)` with the defaults of the dataclass. */
 export function creerIdentite(champs: ChampsIdentite): Identity {
   return {
     user_id: champs.user_id,
@@ -47,7 +48,7 @@ export function creerIdentite(champs: ChampsIdentite): Identity {
   };
 }
 
-/** `to_dict` : ordre des champs du dataclass ; sans imposition ni sous-agent, la forme signée reste celle d'avant ces champs. */
+/** `to_dict`: field order of the dataclass; without an imposed profile or a sub-agent, the signed form stays the one from before these fields. */
 export function identityToDict(identite: Identity): Record<string, unknown> {
   return {
     user_id: identite.user_id,
@@ -82,7 +83,7 @@ const contexte = new AsyncLocalStorage<Identity | null>();
 const parId = new Map<number, Identity>();
 const parNom = new Map<string, Identity>();
 
-/** `set_current` … `reset_current` autour de `fn` (et tout ce qu'il lance) ; l'identité entre au registre. */
+/** `set_current` … `reset_current` around `fn` (and everything it starts); the identity is entered in the registry. */
 export function avecIdentite<T>(identite: Identity | null, fn: () => T): T {
   if (identite !== null) remember(identite);
   return contexte.run(identite, fn);
@@ -92,7 +93,7 @@ export function current(): Identity | null {
   return contexte.getStore() ?? null;
 }
 
-/** Au-delà de REGISTRY_MAX, le plus ancien quart (ordre d'insertion) est oublié. */
+/** Beyond REGISTRY_MAX, the oldest quarter (insertion order) is forgotten. */
 export function remember(identite: Identity): void {
   parId.set(identite.user_id, identite);
   parNom.set(identite.username, identite);
@@ -110,22 +111,24 @@ export function forgetAll(): void {
   parNom.clear();
 }
 
-/** Username d'un id : contexte courant, puis registre ; `null` = inconnu. */
+/** Username of an id: current context, then registry; `null` = unknown. */
 export function resolveUsername(userId: number): string | null {
   const courant = current();
   if (courant !== null && courant.user_id === userId) return courant.username;
   return parId.get(userId)?.username ?? null;
 }
 
+/** Identity of an account by its name; the one of the call also by the name of its sandbox, the only one the tools know. */
 export function resolveUser(username: string): Identity | null {
   const nom = username.trim();
   if (!nom) return null;
   const courant = current();
-  if (courant !== null && courant.username === nom) return courant;
+  if (courant !== null && (courant.username === nom || safeSandboxName(courant.username) === nom))
+    return courant;
   return parNom.get(nom) ?? null;
 }
 
-/** Identité d'un id : contexte courant, puis registre. */
+/** Identity of an id: current context, then registry. */
 function identiteDuCompte(userId: number): Identity | null {
   const courant = current();
   return courant !== null && courant.user_id === userId ? courant : (parId.get(userId) ?? null);
@@ -135,7 +138,7 @@ export function resolveNetworkProfileId(userId: number): string | null {
   return identiteDuCompte(userId)?.network_profile_id || null;
 }
 
-/** Imposition portée par l'enveloppe de main (`""` : aucune) ; `null` = non transmise, l'hôte lit sa base. */
+/** Imposed profile carried by main's envelope (`""`: none); `null` = not transmitted, the host reads its database. */
 export function resolveForcedNetworkProfileId(userId: number): string | null {
   return identiteDuCompte(userId)?.forced_network_profile_id ?? null;
 }
@@ -150,12 +153,7 @@ export async function userIdFor(username: string): Promise<number> {
   return resolveUser(username)?.user_id || 0;
 }
 
-/** Network profile of the identity, `isolated` when unknown. */
-export async function userNetworkProfileId(userId: number): Promise<string> {
-  return resolveNetworkProfileId(userId) || "isolated";
-}
-
-/** Type de l'enveloppe d'identité : l'absence de type reste acceptée (hôte d'outils distant plus ancien). */
+/** Type of the identity envelope: a missing type is still accepted (older remote tool host). */
 const TYPE_IDENTITE = "identite";
 
 /** No service token to sign with: an envelope is never signed with an empty key. */
@@ -200,7 +198,7 @@ function b64d(s: string): Buffer {
   return urlsafeB64Decode(s + "=".repeat((4 - (s.length % 4)) % 4));
 }
 
-/** Corps signé, daté à `maxSkewS` près, d'audience `aud` si donnée ; `null` (jamais d'exception) sinon. */
+/** Signed body, dated within `maxSkewS`, with audience `aud` if given; `null` (never an exception) otherwise. */
 function corpsVerifie(
   header: string | null | undefined,
   key: string | null | undefined,
@@ -258,7 +256,7 @@ export interface OptionsVerification {
   maxSkewS?: number;
 }
 
-/** `<charge b64>.<hmac-sha256 b64>` : identité + `ts`, signée avec le jeton de service. */
+/** `<payload b64>.<hmac-sha256 b64>`: identity + `ts`, signed with the service token. */
 export function sign(identity: Identity, key: string, options: OptionsSignature = {}): string {
   if (!key) throw new MissingServiceTokenError("service token missing: the identity cannot be signed");
   return signer({ ...identityToDict(identity), typ: TYPE_IDENTITE }, key, options.now);
@@ -275,7 +273,7 @@ export function verify(
   return identityFromDict(corps);
 }
 
-/** `claims` + `aud` + `ts`, signés comme `sign` : l'audience lie l'enveloppe à son usage. */
+/** `claims` + `aud` + `ts`, signed like `sign`: the audience binds the envelope to its use. */
 export function signClaims(
   claims: Record<string, unknown>,
   key: string,

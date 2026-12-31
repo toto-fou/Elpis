@@ -1,30 +1,10 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/files/git.ts — git of a sandbox run by its agent: local command, network through the authenticating relay, `pull`, repos of the sandbox; the connector token goes only to the EXACT host of its connector. */
-import {
-  adresseIpOuNul,
-  dansReseau,
-  hostname,
-  ipv4Mappee,
-  journalDe,
-  parseNetworks,
-  port,
-  texteIp,
-  trimEndChars,
-  urlsplit,
-  warnNameOnly,
-} from "@elpis/common";
-import type { AdresseIp, Reseau } from "@elpis/common";
-import { readRepoUrl, serverKey } from "@elpis/common/repo-url";
-import { PLAGES_LOCALES, PLAGES_METADONNEES } from "@elpis/sandbox/shared";
-import type { ProfilReseau } from "@elpis/sandbox/shared";
-import {
-  criticalAddress,
-  blockRemoteUrlReason,
-  hostAddressesRecent,
-  resolveSystem,
-  surLaMachine,
-} from "@elpis/security";
-import type { HoteMachine, Resolver, SousAgentHote } from "@elpis/security";
+import { journalDe, texteIp, trimEndChars, warnNameOnly } from "@elpis/common";
+import { readRepoUrl } from "@elpis/common/repo-url";
+import { egressJudge } from "@elpis/sandbox/shared";
+import type { EgressOptions, EgressVerdict, ProfilReseau } from "@elpis/sandbox/shared";
+import type { SousAgentHote } from "@elpis/security";
 
 import { firstNames, nulFields } from "../git/outputs";
 import { textLines } from "../mcp/fs/lines";
@@ -32,9 +12,8 @@ import { AgentError } from "./agent";
 import type { AgentClient, ResultatGitAgent } from "./agent";
 import type { GitCredential } from "./git-credential-schema";
 import { withTicket, basicAuth, displayUrl, RECEIVE, UPLOAD } from "./git-relay";
-import type { RepoVerdict } from "./git-relay";
 import { parseRepoUrl, ruleCovers, profileGitRule, RelayRefused } from "@elpis/sandbox/shared";
-import type { GitScope, GitRule } from "@elpis/sandbox/shared";
+import type { GitScope } from "@elpis/sandbox/shared";
 
 /** Relayed schemes (smart HTTP); `git://` has neither authentication nor relay. */
 export const REMOTE_SCHEMES: readonly string[] = ["http", "https"];
@@ -93,39 +72,8 @@ export interface GitSource {
   importLegacy?(account: CallbackAccount, data: Buffer): Promise<number>;
 }
 
-/** Protections of the network profile applied by the Git relay: local network, host machine, cloud metadata; `allowed`: `host[:port]` that escape the first two (servers chosen by the administrator). */
-interface GitProtections {
-  readonly local: boolean;
-  readonly machine: boolean;
-  readonly metadata: boolean;
-  readonly allowed: ReadonlySet<string>;
-}
-
-const NO_PROTECTION: GitProtections = {
-  local: false,
-  machine: false,
-  metadata: false,
-  allowed: new Set(),
-};
-const LOCAL_PROFILE_NETWORKS = parseNetworks(PLAGES_LOCALES);
-const METADATA_NETWORKS = parseNetworks(PLAGES_METADONNEES);
-
-/** Protections of an open profile for the Git relay; only the servers chosen by the administrator escape the "local network" and "host machine" protections. */
-export function profileProtections(
-  profile: Pick<ProfilReseau, "mode" | "block_metadata" | "block_lan" | "block_host">,
-  rule: GitRule,
-): GitProtections {
-  const open = profile.mode === "bridge";
-  const local = open && profile.block_lan;
-  const machine = open && profile.block_host;
-  const metadata = open && profile.block_metadata;
-  if (!local && !machine && !metadata) return NO_PROTECTION;
-  const allowed = new Set(rule.access === "servers" ? rule.scopes.map((p) => p.host) : []);
-  return { local, machine, metadata, allowed };
-}
-
-/** Guard of a remote repo: reason for a refusal, or validated addresses to reach. */
-export type RepoGuard = (url: string) => Promise<RepoVerdict>;
+/** Judge of a remote repo under a network profile. */
+export type RepoGuard = typeof repoGuard;
 
 /** `git <args>` in `cwd` (relative to /work); `passive`: probe (a stopped container is left as it is, `container_down`). */
 export async function run(
@@ -246,68 +194,33 @@ export async function overwrittenByRebase(
 export const overwriting = (files: readonly string[]): string =>
   `Git does not track these files and would overwrite them: ${firstNames(files)}. Move or rename them first.`;
 
-/** Anti-SSRF guard of a repo (`critical_only`: LAN allowed, loopback and metadata not), then loopback, link-local and the container networks of the machine (the sandboxes) refused for ANY host, encapsulated IPv4 included; addresses kept for the connection. */
+/** Closed profile, whose list is for the shell: the local network, where Git servers are, but not this machine. */
+const CLOSED = { block_metadata: false, block_lan: false, block_host: true };
+
+/** Verdict on the server of a repository: the rule of the sandbox, with the protections of an open profile or those of `CLOSED`, which the servers chosen by the administrator escape. Never cloud metadata nor the containers of this machine. */
 export async function repoGuard(
   url: string,
-  resolve: Resolver = resolveSystem,
-  machine: () => Promise<HoteMachine> = () => hostAddressesRecent(),
-  protections: GitProtections = NO_PROTECTION,
-): Promise<RepoVerdict> {
-  const h = await machine();
-  let seen: string[] | null = null;
-  const reason = await blockRemoteUrlReason(url, {
-    allowSchemes: REMOTE_SCHEMES,
-    criticalOnly: true,
-    resoudre: async (h, p) => (seen = await resolve(h, p)),
-  });
-  if (reason) return { motif: reason, adresses: null };
-  const p = urlsplit(url.trim());
-  const host = (hostname(p) ?? "").toLowerCase();
-  const shielded = protections.local || protections.machine || protections.metadata;
+  profile: ProfilReseau,
+  joined?: readonly string[],
+  o: Pick<EgressOptions, "resolve" | "machine"> = {},
+): Promise<EgressVerdict> {
   const r = readRepoUrl(url);
-  const exempt = r !== null && [...protections.allowed].some((x) => serverKey(x, r.scheme) === r.host);
-  const refused = (ip: AdresseIp): boolean => {
-    const m = surLaMachine(ip, h);
-    if (criticalAddress(ip) || m.conteneurs) return true;
-    const v4 = ipv4Mappee(ip) ?? ip;
-    const inside = (r: Reseau): boolean => r.version === v4.version && dansReseau(v4, r);
-    // Shielded profile: no IPv6, as in the sandbox and for the browser relay.
-    if (shielded && v4.version === 6) return true;
-    if (protections.metadata && METADATA_NETWORKS.some(inside)) return true;
-    if (exempt) return false;
-    return (protections.machine && m.adresse) || (protections.local && LOCAL_PROFILE_NETWORKS.some(inside));
-  };
-  const literal = adresseIpOuNul(host);
-  if (literal !== null)
-    return refused(literal)
-      ? { motif: `blocked_ip (${texteIp(literal)})`, adresses: null }
-      : { motif: null, adresses: null };
-  if (seen === null) {
-    try {
-      seen = await resolve(host, port(p) || null);
-    } catch (e) {
-      warnNameOnly("[git] host not resolved, refused", e);
-      return { motif: "unresolvable_host", adresses: null };
-    }
-  }
-  if (shielded) {
-    const v4 = seen.filter((raw) => {
-      const ip = adresseIpOuNul(raw);
-      return ip !== null && (ipv4Mappee(ip) ?? ip).version === 4;
-    });
-    if (v4.length === 0) return { motif: "ipv6_only", adresses: null };
-    seen = v4;
-  }
-  for (const raw of seen) {
-    const ip = adresseIpOuNul(raw);
-    if (ip !== null && refused(ip)) return { motif: `resolves_to_blocked (${texteIp(ip)})`, adresses: null };
-  }
-  return { motif: null, adresses: seen };
+  if (r === null || r.credentials) return { ok: false, rule: "unknown", reason: "unreadable address" };
+  const open = profile.mode === "bridge" ? profile : { ...profile, mode: "bridge" as const, ...CLOSED };
+  const chosen = profile.git_access === "servers" ? { block_lan: false, block_host: false } : {};
+  const judge = egressJudge(() => ({ ...open, ...chosen }), {
+    ...o,
+    ipv6: true,
+    policy: (ip, _name, { metadata, containers }) =>
+      metadata || containers ? `address reserved to the host or its local network (${texteIp(ip)})` : null,
+  });
+  return judge(new URL(r.url).hostname, null, joined);
 }
 
-/** Reason for refusing a remote repo, `null` when it is allowed. */
-export async function remoteBlockReason(url: string): Promise<string | null> {
-  return (await repoGuard(url)).motif;
+/** Reason for refusing a remote repo to a sandbox, `null` when it is allowed. */
+export async function remoteBlockReason(agent: AgentClient, url: string): Promise<string | null> {
+  const v = await repoGuard(url, await agent.sandbox.networkProfile());
+  return v.ok ? null : v.reason;
 }
 
 /** (username, token) of the git account of the EXACT host of the repo (returned by the core to the signed account), otherwise `["", ""]`; a credential of another host is dropped. */
@@ -472,23 +385,30 @@ export async function runNetwork(
   // URL read first: a malformed one keeps its reason; the rule, the guard and the account are asked about the address the relay joins.
   const [origin] = parseRepoUrl(o.url);
   const url = readRepoUrl(o.url)?.url ?? o.url;
-  // Git rule of the profile read once, in the context of the call, then applied before any guard, at each relay request.
-  const profile = agent.sandbox.networkProfile;
-  const rule = await profileGitRule(profile, () => o.source.connectorScopes(account)).catch((e: unknown) => {
-    warnNameOnly("[git] scopes of the Git accounts unavailable", e);
-    throw new RelayRefused("git_accounts_unavailable", "the user's Git accounts cannot be read: try again.");
-  });
-  if (!ruleCovers(rule, url))
-    throw new RelayRefused(
-      "git_rule",
-      rule.access === "accounts"
-        ? "repository refused: none of the user's Git accounts covers it; the user can add one in Settings › Secrets › Git accounts, or ask the administrator."
-        : "repository refused: this repository is not allowed for this sandbox; only the administrator can allow it.",
+  /** Verdict under the network profile as it is now, asked again at each request of the relay: its Git rule, then the guard. */
+  const judge = async (joined?: readonly string[]): Promise<EgressVerdict & { readonly byRule?: true }> => {
+    const profile = await agent.sandbox.networkProfile();
+    const rule = await profileGitRule(profile, () => o.source.connectorScopes(account)).catch(
+      (e: unknown) => {
+        warnNameOnly("[git] scopes of the Git accounts unavailable", e);
+        throw new RelayRefused(
+          "git_accounts_unavailable",
+          "the user's Git accounts cannot be read: try again.",
+        );
+      },
     );
-  const guard: RepoGuard =
-    o.guard ?? ((u) => repoGuard(u, undefined, undefined, profileProtections(profile, rule)));
-  const { motif } = await guard(url);
-  if (motif) throw new RelayRefused("blocked_remote", `repository refused (SSRF protection): ${motif}`);
+    if (!ruleCovers(rule, url)) {
+      const reason =
+        rule.access === "accounts"
+          ? "none of the user's Git accounts covers it; the user can add one in Settings › Secrets › Git accounts, or ask the administrator."
+          : "this repository is not allowed for this sandbox; only the administrator can allow it.";
+      return { ok: false, rule: "list", reason, byRule: true };
+    }
+    return (o.guard ?? repoGuard)(url, profile, joined);
+  };
+  const v = await judge();
+  if (!v.ok && v.byRule) throw new RelayRefused("git_rule", `repository refused: ${v.reason}`);
+  if (!v.ok) throw new RelayRefused("blocked_remote", `repository refused (SSRF protection): ${v.reason}`);
   await importLegacyCredentials(agent, o.source, account);
   const entered = o.auth?.token && o.auth.origin === origin ? o.auth : null;
   const [user, token] = entered ? [entered.user, entered.token] : await credential(o.source, account, url);
@@ -503,7 +423,7 @@ export async function runNetwork(
       durationS: timeoutS + 60,
       auth: token ? basicAuth(user, token) : "",
       authOnChallenge: entered !== null,
-      guard: () => guard(url),
+      guard: judge,
     },
     async (relay, relayRefusals, challenged) => {
       const d = await agent.git(cwd, [...args], {

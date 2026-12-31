@@ -52,7 +52,7 @@ function masqueIp(version: 4 | 6, prefixe: number): bigint {
   return UNS[version] ^ ((1n << (bits - BigInt(prefixe))) - 1n);
 }
 
-/** Longueur de préfixe d'un masque `1*0*`, ou null. */
+/** Prefix length of a `1*0*` mask, or null. */
 function prefixeDeMasque(v: bigint, version: 4 | 6): number | null {
   const bits = version === 4 ? 32 : 128;
   for (let p = 0; p <= bits; p++) if (masqueIp(version, p) === v) return p;
@@ -114,7 +114,6 @@ const V4 = {
   boucle: reseaux("127.0.0.0/8"),
   lienLocal: reseaux("169.254.0.0/16"),
   multicast: reseaux("224.0.0.0/4"),
-  reservees: reseaux("240.0.0.0/4"),
 };
 
 const V6 = {
@@ -141,28 +140,11 @@ const V6 = {
   ),
   lienLocal: reseaux("fe80::/10"),
   multicast: reseaux("ff00::/8"),
-  reservees: reseaux(
-    "::/8",
-    "100::/8",
-    "200::/7",
-    "400::/6",
-    "800::/5",
-    "1000::/4",
-    "4000::/3",
-    "6000::/3",
-    "8000::/3",
-    "a000::/3",
-    "c000::/3",
-    "e000::/4",
-    "f000::/5",
-    "f800::/6",
-    "fe00::/9",
-  ),
 };
 
 const dansUn = (a: AdresseIp, liste: readonly Reseau[]): boolean => liste.some((r) => dansReseau(a, r));
 
-/** `IPv6Address.ipv4_mapped` : l'IPv4 de `::ffff:a.b.c.d`, sinon null. */
+/** `IPv6Address.ipv4_mapped`: the IPv4 of `::ffff:a.b.c.d`, otherwise null. */
 export function ipv4Mappee(a: AdresseIp): AdresseIp | null {
   if (a.version !== 6 || a.valeur >> 32n !== 0xffffn) return null;
   return { version: 4, valeur: a.valeur & 0xffffffffn, zone: null };
@@ -208,11 +190,6 @@ export function estNonSpecifieeIp(a: AdresseIp): boolean {
 export function estMulticastIp(a: AdresseIp): boolean {
   if (a.version === 4) return dansUn(a, V4.multicast);
   return selonMappee(a, estMulticastIp, () => dansUn(a, V6.multicast));
-}
-
-export function estReserveeIp(a: AdresseIp): boolean {
-  if (a.version === 4) return dansUn(a, V4.reservees);
-  return selonMappee(a, estReserveeIp, () => dansUn(a, V6.reservees));
 }
 
 /** `str(address)`: dotted IPv4; IPv6 as the WHATWG serializer writes it, a mapped IPv4 dotted; then the zone. */

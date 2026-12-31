@@ -98,7 +98,7 @@ const FLAGS_PLACEHOLDER = "--shm-size=2g\n--ulimit=nofile=4096:8192";
       </div>
 
       <div
-        v-if="['sandbox-limits', 'sandbox-network'].includes(adm.adminTab) && adm.staleNetContainers.length"
+        v-if="adm.adminTab === 'sandbox-limits' && adm.staleNetContainers.length"
         class="rounded-md border border-amber-200 bg-amber-50 px-3 py-2.5"
       >
         <p class="text-xs text-amber-800 font-medium flex items-center gap-1.5">
@@ -478,19 +478,6 @@ const FLAGS_PLACEHOLDER = "--shm-size=2g\n--ulimit=nofile=4096:8192";
                 <span class="np-card__name">{{ prof.name || t("admin:sandbox.profiles.unnamed") }}</span>
                 <span class="np-card__id">{{ prof.id }}</span>
                 <span class="np-card__sum ml-auto pl-3">{{ adm.netProfileSummary(prof) }}</span>
-                <span
-                  v-if="adm.withoutSudo(prof)"
-                  class="np-pastille np-pastille--durci"
-                  :title="t('admin:sandbox.profiles.no_sudo_title')"
-                  ><i class="ph ph-lock-simple" aria-hidden="true"></i
-                  >{{ t("admin:sandbox.profiles.no_sudo") }}</span
-                >
-                <span v-if="adm.unresolvedDomains(prof).length" class="np-pastille np-pastille--warn"
-                  ><i class="ph ph-warning" aria-hidden="true"></i
-                  >{{
-                    t("admin:sandbox.profiles.unresolved", { count: adm.unresolvedDomains(prof).length })
-                  }}</span
-                >
                 <span
                   v-if="adm.networkAccounts"
                   class="np-pastille"

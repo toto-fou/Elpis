@@ -1271,19 +1271,12 @@ install_browser() {
     if as_app env ELPIS_NODE_CACHE="$ELPIS_NODE_CACHE" "$ROOT/deploy/node/installer.sh" browser-shell "${o[@]}"; then ok "Browser service ready."; else note_warn "Chromium installation incomplete (see above)."; fi
 }
 
-# old_docker DOCKER… : Docker older than 26 isolates the sandboxes from each other less (Debian 12): accepted, reported.
-old_docker() {
-    local v; v="$("$@" version --format '{{.Server.Version}}' 2>/dev/null)"  # unreachable: no version, nothing to report
-    case "${v%%.*}" in ''|*[!0-9]*) ;; *) [ "${v%%.*}" -ge 26 ] || note_warn "Docker $v: sandboxes less isolated from each other than with Docker 26 or later (Debian 13, Ubuntu 24.04)." ;; esac
-}
-
 install_sandbox_image() {
     local sb="$ROOT/deploy/docker/sandbox" image archive
     have docker || { note_warn "Docker missing: no sandbox image (terminal and code execution unavailable)."; return 0; }
     image="$("$sb/build_offline.sh" --print-image)"
     local dk=(docker)
     docker info >/dev/null 2>&1 || dk=($SUDO docker)
-    old_docker "${dk[@]}"
     if "${dk[@]}" image inspect "$image" >/dev/null 2>&1; then
         ok "Sandbox image $image already present."
         return 0

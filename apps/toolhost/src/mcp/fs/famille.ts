@@ -1,13 +1,11 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/fs/famille.ts — `fs` family served by the host: read_file, write_file, edit_file, list_files, manage_files and code. */
-import type { PortProfilRappel } from "@elpis/sandbox";
 import type { Dict } from "@elpis/common";
 import { servedTool } from "@elpis/mcp-tools";
 import type { ContexteAppel, ToolDefinition } from "@elpis/mcp-tools";
 
 import { gardeDisque, politiqueFs, sousGardeDisque } from "../disque";
 import type { GardeDisque } from "../disque";
-import { setProfileCallback } from "../space";
 import { enrichirErreur } from "./edition";
 import { editFile, writeFile } from "./ecriture";
 import {
@@ -23,7 +21,7 @@ import { readFile } from "./lecture";
 import { listFiles } from "./liste";
 import { codeOutil } from "./navigation";
 
-/** Outils de la famille `fs`, dans l'ordre de `register` (fs_tools.py) ; `disque` : garde de remplissage des écritures (harnais N-08). */
+/** Tools of the `fs` family, in the order of `register` (fs_tools.py); `disque`: disk usage guard of the writes (harness N-08). */
 export function outilsFs(disque: GardeDisque | null = null): ToolDefinition[] {
   const garde = (outil: string, v: Dict, ctx: ContexteAppel, f: () => Promise<Dict>): Promise<Dict> =>
     sousGardeDisque(disque, ctx, politiqueFs(outil, v), f);
@@ -43,11 +41,10 @@ export function outilsFs(disque: GardeDisque | null = null): ToolDefinition[] {
   ];
 }
 
-/** Famille `fs` de l'hôte (forme `FabriqueNative` de B3-10b) : espace de chaque appel = bac du compte sous le profil effectif (rappel au core). */
-export function familleFs(o: { readonly rappel?: PortProfilRappel | null } = {}): {
+/** `fs` family of the host (`FabriqueNative` shape of B3-10b): space of each call = the account's sandbox, callback to the core for the quota. */
+export function familleFs(o: { readonly rappel?: unknown } = {}): {
   famille: string;
   outils: readonly ToolDefinition[];
 } {
-  if (o.rappel) setProfileCallback(o.rappel);
   return { famille: "fs", outils: outilsFs(gardeDisque(o.rappel ?? null)) };
 }

@@ -3344,7 +3344,7 @@ class _Jobs:
                 self._close_log(job)
 
 
-_DOCKER_DNS = "0B00007F"                             # 127.0.0.11, Docker's own resolver
+_FORWARDER_UID = "10003"                             # network forwarder (egress.py), no server of the user
 
 
 def _command_name(pid: str) -> str:
@@ -3374,9 +3374,8 @@ def listening_ports() -> list:
         with contextlib.suppress(FileNotFoundError), open(table, encoding="ascii") as f:
             for row in list(f)[1:]:
                 cols = row.split()
-                address, port = cols[1].rsplit(":", 1)
-                if cols[3] == "0A" and address != _DOCKER_DNS:
-                    inodes[cols[9]] = int(port, 16)
+                if cols[3] == "0A" and cols[7] != _FORWARDER_UID:
+                    inodes[cols[9]] = int(cols[1].rsplit(":", 1)[1], 16)
     names = _socket_owners(inodes)
     return [{"port": p, "name": names.get(p, "")} for p in sorted(set(inodes.values()))]
 

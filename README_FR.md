@@ -77,8 +77,8 @@ flowchart LR
 
 main et admin sont deux process du même core TypeScript (Node.js 24,
 Fastify) ; `toolhost` est l'hôte d'outils, en TypeScript lui aussi. Restent en
-Python : l'agent qui tourne dans chaque
-sandbox et l'assistant d'installation. Détail : [ARCHITECTURE.md](ARCHITECTURE.md).
+Python : l'agent et le redirecteur réseau qui tournent dans chaque
+sandbox, et l'assistant d'installation. Détail : [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Sécurité
 
@@ -99,8 +99,7 @@ ouvre les fournisseurs voulus dans Console › Modèles › Accès utilisateurs
 ## Prérequis
 
 - Debian 12/13 ou Ubuntu 24.04 (amd64), avec `sudo` (ou lancé en root). Debian 13 est la
-  référence : le Docker de Debian 12 (20.10) isole moins les sandboxes entre elles que
-  Docker 26 ou plus récent ([SECURITY.md](SECURITY.md)) ; l'installeur et `./elpis doctor` le signalent.
+  référence.
 - `git` pour cloner le dépôt (`sudo apt install git`), ou l'archive de la
   version voulue.
 - Un moteur d'inférence : `llama-server` (llama.cpp) ou tout serveur

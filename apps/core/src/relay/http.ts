@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/relay/http.ts — relais HTTP en flux vers l'hôte d'outils (`_relay_http`) : corps jamais tamponnés, contre-pression des deux côtés. */
+/** apps/core/src/relay/http.ts — streaming HTTP relay to the tool host (`_relay_http`): bodies never buffered, backpressure on both sides. */
 import type { ServerResponse } from "node:http";
 
 import type { FastifyReply, FastifyRequest } from "fastify";
@@ -9,6 +9,7 @@ import type { Dispatcher } from "undici";
 import type { Journal } from "../journal";
 import { ENREGISTRES_PAR_MAIN, entetesReponse, entetesRequete, urlAmont } from "./chemins";
 import type { SandboxHost } from "./hotes";
+import { announceNetworkProfile } from "../sandbox";
 import { enregistrerChoixBac, entetesRelais } from "./identite";
 import { corpsRelaye, decouperCible, entetesFlux } from "@elpis/http";
 import { percentDecode } from "@elpis/common";
@@ -22,14 +23,14 @@ const SESSION_EXPIREE_SSE = "data: [SESSION_EXPIRED]\n\n";
 export interface ContexteHttp {
   readonly agent: Dispatcher;
   readonly journal: Journal;
-  /** Flux longs (SSE) en cours, terminés proprement à l'arrêt du process. */
+  /** Long streams (SSE) in progress, ended cleanly when the process stops. */
   readonly flux: Set<() => void>;
   readonly arret?: AbortSignal | undefined;
-  /** `SESSION_RECHECK_S` : période de revalidation de la session pendant un flux SSE relayé. */
+  /** `SESSION_RECHECK_S`: period of session revalidation during a relayed SSE stream. */
   readonly revalidationMs: number;
 }
 
-/** Session du navigateur toujours valide ? (`undefined` : flux jamais revalidé, cas d'un aperçu). */
+/** Is the browser session still valid? (`undefined`: stream never revalidated, the case of a preview). */
 export type Revalidation = (() => Promise<boolean>) | undefined;
 
 /** A refusal of the relay: `{"detail": …}` as JSON. */
@@ -45,9 +46,10 @@ export function decrire(erreur: unknown): string {
   return String(erreur);
 }
 
-/** POST de `ENREGISTRES_PAR_MAIN` réussi : réponse lue en entier, choix enregistré par main (navigateur parti ou non), puis rendue telle quelle. */
+/** Successful POST of `ENREGISTRES_PAR_MAIN`: response read in full, choice recorded by main (whether or not the browser has left) and applied by the host, then returned as is. */
 async function rendreApresEnregistrement(
   reponse: FastifyReply,
+  hote: SandboxHost,
   amont: Dispatcher.ResponseData,
   entetesAmont: Map<string, string[]>,
   uid: number,
@@ -65,8 +67,10 @@ async function rendreApresEnregistrement(
   } finally {
     amont.body.destroy();
   }
-  if (!(entetesAmont.get("content-encoding") ?? []).join(", "))
+  if (!(entetesAmont.get("content-encoding") ?? []).join(", ")) {
     await enregistrerChoixBac(uid, corps, ctx.journal);
+    await announceNetworkProfile(hote, uid);
+  }
   if (reponse.raw.destroyed) {
     reponse.hijack();
     return undefined;
@@ -91,7 +95,7 @@ export function drainOuFermeture(flux: ServerResponse): Promise<void> {
   });
 }
 
-/** Relaie la requête (URL bâtie depuis le chemin brut) puis recopie la réponse en flux ; si l'hôte coupe, la réponse est coupée sans bloc final. */
+/** Relays the request (URL built from the raw path), then streams the response back; if the host cuts off, the response is cut without a final chunk. */
 export async function relayerHttp(
   requete: FastifyRequest,
   reponse: FastifyReply,
@@ -145,7 +149,7 @@ export async function relayerHttp(
   const entetesAmont = entetesReponse(amont.headers as unknown as string[]);
   if (enregistre && amont.statusCode === 200) {
     brut.off("close", surFermeture);
-    return rendreApresEnregistrement(reponse, amont, entetesAmont, uid, url, ctx).finally(() =>
+    return rendreApresEnregistrement(reponse, hote, amont, entetesAmont, uid, url, ctx).finally(() =>
       corps?.destroy(),
     );
   }

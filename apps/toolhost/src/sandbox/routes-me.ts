@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/sandbox/routes-me.ts — `/api/sandbox/me` (sandbox/routes_lifecycle.py) : état du bac du compte, choix du profil réseau (imposition lue dans l'enveloppe), redémarrage, destruction. */
+/** apps/toolhost/src/sandbox/routes-me.ts — `/api/sandbox/me` (sandbox/routes_lifecycle.py): state of the account's sandbox, choice of the network profile (imposed one read from the envelope), restart, destruction. */
 import {
   callDocker,
   bacDuCompte,
@@ -7,14 +7,12 @@ import {
   decoderRemplace,
   ensureImageLoaded,
   ExecError,
-  profilRetenu,
   getImageLoadState,
   imageStateDict,
   labelFilter,
   loadAdminConfig,
   resetUserSandboxCache,
   resolveNetworkProfileIdFromSettings,
-  retenirChoixProfil,
 } from "@elpis/sandbox";
 import type { SandboxConfig, EtatBac, UserSandbox } from "@elpis/sandbox";
 import { decoderUtf8, HttpError, journalDe, warnThrottled, safeSlice, within } from "@elpis/common";
@@ -43,25 +41,25 @@ const cacheStats = new Map<number, { expire: number; valeur: unknown }>();
 
 const maintenant = (): number => performance.now() / 1000;
 
-/** Pour les tests : caches du démon et des statistiques vidés. */
+/** For the tests: daemon and statistics caches cleared. */
 export function oublierCachesMe(): void {
   cacheDemon = null;
   cacheStats.clear();
 }
 
-/** `require_user_id` sur l'hôte : l'identité vérifiée de l'enveloppe. */
+/** `require_user_id` on the host: the verified identity from the envelope. */
 export function uidDe(requete: FastifyRequest): number {
   return Math.trunc(requete.identite?.user_id ?? 0);
 }
 
-/** `_reglages_du_profil` : imposition et profil de l'enveloppe (l'hôte n'a pas la base des comptes), choix retenu compris. */
+/** `_reglages_du_profil`: imposed profile and profile from the envelope (the host does not have the accounts database). */
 function reglagesDuProfil(uid: number): {
   forced_network_profile_id: string;
   network_profile_id: string;
 } {
   return {
     forced_network_profile_id: resolveForcedNetworkProfileId(uid) ?? "",
-    network_profile_id: profilRetenu(uid, resolveNetworkProfileId(uid) || ""),
+    network_profile_id: resolveNetworkProfileId(uid) || "",
   };
 }
 
@@ -87,7 +85,7 @@ async function statsEnCache(uid: number, sb: UserSandbox): Promise<unknown> {
   return valeur;
 }
 
-/** `asyncio.wait_for` : l'appel reçoit le signal (annulé au délai, comme la `CancelledError`) et l'attente est rendue au délai. */
+/** `asyncio.wait_for`: the call receives the signal (aborted on timeout, like the `CancelledError`) and the wait is handed back on timeout. */
 async function avecDelai<T>(ms: number, f: (signal: AbortSignal) => Promise<T>): Promise<T> {
   const signal = AbortSignal.timeout(ms);
   const appel = f(signal);
@@ -113,20 +111,18 @@ function id12(etat: EtatBac): string | null {
   return etat.container_id ? safeSlice(etat.container_id, 0, 12) : null;
 }
 
-/** `GET /api/sandbox/me` : mode, limites, état de l'image, profils ; crée le conteneur une fois l'image chargée. */
+/** `GET /api/sandbox/me`: mode, limits, image state, profiles; creates the container once the image is loaded. */
 async function meGet(requete: FastifyRequest, log: Journal): Promise<Dict> {
   const uid = uidDe(requete);
   const username = await usernameFor(uid);
   const reglages = reglagesDuProfil(uid);
   const cfg = loadAdminConfig();
   const sb = await bacDuCompte(uid, username);
-  let impose = reglages.forced_network_profile_id.trim();
+  const impose = reglages.forced_network_profile_id.trim();
   let profilId = resolveNetworkProfileIdFromSettings(reglages);
   const profils = cfg.network_profiles.map((p) => ({ ...p }));
-  if (!profils.some((p) => p.id === profilId)) {
+  if (!profils.some((p) => p.id === profilId))
     profilId = profils.some((p) => p.id === "isolated") ? "isolated" : (profils[0]?.id ?? "isolated");
-    impose = "";
-  }
   const out: Dict = {
     user_mode: "docker",
     effective_mode: "docker",
@@ -197,7 +193,7 @@ async function meGet(requete: FastifyRequest, log: Journal): Promise<Dict> {
   return out;
 }
 
-/** `_force_cleanup_user_containers` : conteneurs ARRÊTÉS du compte (jamais un conteneur en marche) supprimés. */
+/** `_force_cleanup_user_containers`: STOPPED containers of the account (never a running container) removed. */
 async function nettoyerConteneursArretes(uid: number, log: Journal): Promise<number> {
   const r = await callDocker(
     [
@@ -229,7 +225,7 @@ async function nettoyerConteneursArretes(uid: number, log: Journal): Promise<num
   return ids.length;
 }
 
-/** Journaux du conteneur après un démarrage raté : `docker logs --tail 30` (sorties jointes), sans le bruit « No such container ». */
+/** Container logs after a failed start: `docker logs --tail 30` (outputs joined), without the "No such container" noise. */
 async function journauxConteneur(username: string, log: Journal): Promise<string | null> {
   try {
     const r = await callDocker(["logs", "--tail", "30", containerName(safeSandboxName(username))], 5_000, {
@@ -244,7 +240,7 @@ async function journauxConteneur(username: string, log: Journal): Promise<string
   return null;
 }
 
-/** `POST /api/sandbox/me` : mode (toujours docker) et profil réseau ; l'imposition de l'admin fait autorité (403). */
+/** `POST /api/sandbox/me`: mode (always docker) and network profile, stored by the core, which then applies it (`/api/internal/sandbox/network`); the admin's imposition is authoritative (403). */
 async function mePost(requete: FastifyRequest, log: Journal): Promise<Dict> {
   const uid = uidDe(requete);
   const corps = parseBody(requete, schemaCorpsBacMoi);
@@ -257,23 +253,21 @@ async function mePost(requete: FastifyRequest, log: Journal): Promise<Dict> {
     mode = "docker";
   }
   const cfg: SandboxConfig = loadAdminConfig();
-  const ancienMode = "docker";
-  const ancienProfil = profilRetenu(uid, resolveNetworkProfileId(uid) || "isolated");
-  let impose = reglagesDuProfil(uid).forced_network_profile_id.trim();
-  if (impose && !cfg.network_profiles.some((p) => p.id === impose)) impose = "";
+  const ancienProfil = resolveNetworkProfileId(uid) || "isolated";
+  const impose = reglagesDuProfil(uid).forced_network_profile_id.trim();
   const profil = requestedProfile ?? ancienProfil;
   if (impose && profil !== impose)
     throw new HttpError(
       403,
       `Your network profile is set by the administrator (${JSON.stringify(impose)}) and cannot be changed here.`,
     );
-  if (!cfg.network_profiles.some((p) => p.id === profil))
+  if (requestedProfile !== undefined && !cfg.network_profiles.some((p) => p.id === profil))
     throw new HttpError(
       400,
       `Network profile ${JSON.stringify(profil)} not found. Available: ` +
         `${JSON.stringify(cfg.network_profiles.map((p) => p.id))}`,
     );
-  // Sans imposition transmise (main sans base), un changement de profil ne peut pas être vérifié : refusé.
+  // Without a transmitted imposition (main without a database), a profile change cannot be checked: refused.
   if (resolveForcedNetworkProfileId(uid) === null && profil !== ancienProfil)
     throw new HttpError(
       503,
@@ -291,31 +285,12 @@ async function mePost(requete: FastifyRequest, log: Journal): Promise<Dict> {
     action: "user.sandbox.mode",
     details: { mode, network_profile_id: profil },
   });
-  retenirChoixProfil(uid, profil);
   const amorce: Dict = {};
-  if (ancienMode === "docker" && ancienProfil !== profil) {
-    log.info("[sandbox] profile changed: existing container destroyed to be created again");
-    try {
-      const ancien = await bacDuCompte(uid, username);
-      ancien.networkProfileId = ancienProfil;
-      await ancien.destroy();
-      log.info(
-        `[sandbox] container destroyed: elpis-sb-${username} (reason: profile change ${ancienProfil} → ${profil})`,
-      );
-    } catch (e) {
-      log.warn(`[sandbox] former container not destroyed: ${(e as Error).message}`);
-    }
-    resetUserSandboxCache(uid);
-  }
   const etatImage = await ensureImageLoaded(cfg.image);
   amorce["image_status"] = imageStateDict(etatImage);
   if (etatImage.status === "loaded") {
     try {
       const sb = await bacDuCompte(uid, username);
-      sb.networkProfileId = profil;
-      log.info(
-        `[sandbox] container starting with profile=${profil} (mode=${String(sb.networkProfile.mode)})`,
-      );
       const st = await avecDelai(60_000, (signal) => sb.ensureRunning(signal));
       amorce["container"] = { running: st.running, container_name: st.container_name, profile_id: profil };
     } catch (e) {
@@ -336,7 +311,7 @@ async function mePost(requete: FastifyRequest, log: Journal): Promise<Dict> {
   return { ok: true, mode, network_profile_id: profil, bootstrap: amorce };
 }
 
-/** `POST /api/sandbox/me/restart` : conteneur détruit puis recréé (état corrompu, OOM). */
+/** `POST /api/sandbox/me/restart`: container destroyed then recreated (corrupted state, OOM). */
 async function meRestart(requete: FastifyRequest, log: Journal): Promise<Dict> {
   const uid = uidDe(requete);
   const username = await usernameFor(uid);
@@ -347,7 +322,7 @@ async function meRestart(requete: FastifyRequest, log: Journal): Promise<Dict> {
   const etatImage = await ensureImageLoaded(cfg.image, { blocking: true });
   if (etatImage.status !== "loaded")
     throw new HttpError(503, `Image unavailable: ${etatImage.error || etatImage.progress_msg}`);
-  log.info(`[sandbox] restart asked: ${sb.containerName} (profile=${sb.networkProfileId || "isolated"})`);
+  log.info(`[sandbox] restart asked: ${sb.containerName}`);
   let st: EtatBac;
   try {
     st = await sb.restart();
@@ -368,7 +343,7 @@ async function meRestart(requete: FastifyRequest, log: Journal): Promise<Dict> {
   };
 }
 
-/** `DELETE /api/sandbox/me` : conteneur détruit (RAM libérée), dossier gardé. */
+/** `DELETE /api/sandbox/me`: container destroyed (RAM freed), directory kept. */
 async function meDelete(requete: FastifyRequest): Promise<Dict> {
   const uid = uidDe(requete);
   const username = await usernameFor(uid);

@@ -764,7 +764,7 @@ export function gitRoutes(ctx: FilesContext): DefinitionRoute[] {
     withRepo("remote", gitRemoteBodySchema, async (d, data) => {
       const { url } = cloneSource(data.url);
       if (!url) throw new HttpError(400, "URL required");
-      const reason = await gitNetwork.remoteBlockReason(url);
+      const reason = await gitNetwork.remoteBlockReason(d.agent, url);
       if (reason) throw new HttpError(403, `URL refused (SSRF protection): ${reason}`);
       const names = await remotes(d);
       const name = usualRemote(names);

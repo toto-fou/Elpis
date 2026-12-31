@@ -7,6 +7,52 @@
 ./elpis upgrade --offline <package>  # without network, from the offline package
 ```
 
+## Upgrading from 0.5.4
+
+After 0.5.4, a sandbox has no network card: its connections go through the tool host
+([Network path](../sandbox.md#network-path)). There is no extra step, `./elpis upgrade` is
+enough. What changes:
+
+- each sandbox is recreated at its next use: `/work` is kept, what had been installed in it
+  outside `/work` is lost;
+- the commands of a sandbox open TCP connections over IPv4 only: `ping` and UDP no longer
+  work;
+- `sudo` depends only on **Sudo** (Admin console › Sandbox › Limits & policy › Advanced),
+  whatever the network profile;
+- the connections leave from the machine of the tool host: firewall rules written on the
+  `br-elpis-sb` interface no longer match anything. Remove them, and tick what the open
+  profiles must refuse (Admin console › Sandbox › Network);
+- names are resolved by that machine: a `--dns` option in the `docker run` flags is ignored;
+- the Docker network `elpis-sandbox` is no longer used. Remove it if you wish:
+  `docker network rm elpis-sandbox`;
+- a sandbox has at most 256 connections open at a time, and 6,000 connections and names per
+  minute;
+- under a list of addresses, the browser no longer looks up the names the profile does not
+  hold: add these sites to it, or give it a DNS server;
+- the Elpis machine and the cloud metadata addresses are reached by their exact address only: a
+  network of a list, `192.168.0.0/16` for example, no longer opens the machine it contains. Add
+  its address if the sandboxes use a service on it;
+- **Local network** covers every address that is not on the internet, public addresses of the
+  network the Elpis machine is on included. To reach a neighbour that has one, use an
+  allowlist profile that holds its address;
+- under a profile without network or with a list, the Git tools no longer reach the Elpis machine
+  itself. For a Git server installed on it, add its address to the Git servers of the profile;
+- a third-party sandbox image must provide `/usr/bin/env`, `/usr/bin/python3` and, for every
+  profile that has a network, `/usr/sbin/iptables-restore`.
+
+If `config.json` was written by hand, check its `executors` section first. The profiles saved by
+the console hold everything they need.
+
+- `network_mode` and `network_allowlist`, the settings from before the profiles, are no longer
+  read: the sandboxes are then isolated. Write a profile instead;
+- in a profile, a missing `block_metadata`, `block_lan` or `block_host` is on, a missing
+  `git_access` allows the servers of `git_servers` only, and a key Elpis does not know closes the profile (one
+  that starts with `_` is a comment). Two profiles under the same `id` are both closed;
+- an account whose profile was deleted reaches nothing, repositories included, until it is given
+  another one;
+- while the file does not read, its last version stays in force. If it does not read when Elpis
+  starts, no sandbox starts.
+
 ## Upgrading to 0.5.0
 
 From 0.3.0 or any later version, in the Elpis folder, under the account that owns it
@@ -211,19 +257,11 @@ version:
 - The sandbox image becomes `elpis/sandbox:1.8.1`, **mandatory**:
   `./elpis upgrade` loads or builds it; otherwise `./install.sh --sandbox
   build`, or `deploy/docker/sandbox/load_image.sh <archive>` offline. As long
-  as it is missing, existing containers are not recreated and, without the new
-  image's agent, the sandboxes' files, editor and Git are unavailable (explicit
-  message); only the terminal and command execution still work. They are
-  recreated on first use once the image is present. The image no longer has
-  LibreOffice (`soffice`).
-- The containers keep only the capabilities they need: without `NET_RAW`, `ping` works,
-  `tcpdump` and `mtr` do not. A specific need is restored in Admin console › Sandbox ›
-  Limits & policy › Advanced ("`docker run` flags", one argument per line, for
-  example `--cap-add=NET_RAW`); it applies to containers created afterwards
-  (delete them in "Active containers", they are recreated on next use). A
-  third-party image derived from an `elpis/sandbox` older than 1.7.0 must
-  remove the file capability from `ping` (`setcap -r /usr/bin/ping`) or start
-  again from 1.7.0.
+  as it is missing, existing containers are neither used nor recreated
+  (explicit message). They are recreated on first use once the image is
+  present. The image no longer has LibreOffice (`soffice`).
+- The containers keep only the capabilities they need, without `NET_RAW`:
+  `tcpdump` and `mtr` do not work.
 - Without a `security.listen` setting (configuration from before this
   setting), the application stays open to the network, as before;
   `./elpis configure --listen local` restricts it to this machine.

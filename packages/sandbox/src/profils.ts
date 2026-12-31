@@ -1,22 +1,17 @@
 // SPDX-License-Identifier: MIT
 /** packages/sandbox/src/profils.ts — network profiles of the sandbox read from config.json and checked again at each read, and the one an account gets. */
-import { createHash } from "node:crypto";
-
 import {
   adresseIpOuNul,
-  canonicalJson,
   journalDe,
   parseNetwork,
   texteIp,
-  warnThrottled,
   safeSlice,
   trimEndChars,
   trimWhiteSpace,
 } from "@elpis/common";
-import { configFile, UNREADABLE } from "@elpis/config";
+import { configFile, deepFreeze, UNREADABLE } from "@elpis/config";
 import type { ExecutorsSection, NetworkProfileEntry } from "@elpis/config";
 
-import { pinnedAddressesSchema } from "./docker-inspect-schema";
 import { allowedRunArgs } from "./run-options";
 
 /** Console rules (POST /api/admin/executors); `[a-zA-Z]` keeps the ASCII case-insensitive match. */
@@ -28,7 +23,7 @@ const NETWORK_MODES = ["none", "bridge", "allowlist_ip"] as const;
 const isNetworkMode = (v: string): v is ProfilReseau["mode"] =>
   (NETWORK_MODES as readonly string[]).includes(v);
 
-/** Règle Git d'un profil : tous les dépôts (`all`), ceux des serveurs choisis par l'administrateur (`servers`), ceux que couvrent les comptes Git du compte (`accounts`). */
+/** Git rule of a profile: all repositories (`all`), those of the servers chosen by the administrator (`servers`), those covered by the account's Git accounts (`accounts`). */
 export const ACCES_GIT = ["all", "servers", "accounts"] as const;
 export type AccesGit = (typeof ACCES_GIT)[number];
 const isGitAccess = (v: string): v is AccesGit => (ACCES_GIT as readonly string[]).includes(v);
@@ -36,7 +31,7 @@ const SEGMENT_GIT = /^[A-Za-z0-9._~-]+$/u;
 const HOTE_GIT =
   /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*(?::[1-9][0-9]{0,4})?$/u;
 
-/** Serveur Git saisi par l'administrateur, en forme : `hôte[:port]` (tout le serveur) ou `hôte[:port]/organisation[/…]`, hôte sans la casse et chemin tel quel, `.git` et barres des bords retirés ; `null` s'il ne se lit pas. */
+/** Git server entered by the administrator, in canonical form: `host[:port]` (the whole server) or `host[:port]/organization[/…]`, host lowercased and path as is, `.git` and leading or trailing slashes removed; `null` if it cannot be read. */
 export function serveurGitCanonique(texte: string): string | null {
   let t = trimWhiteSpace(texte).replace(/^https?:\/\//iu, "");
   t = trimEndChars(t, "/");
@@ -67,16 +62,16 @@ export interface ProfilReseau {
   domains: string[];
   ports: number[];
   dns: string[];
-  /** Protections d'un profil ouvert (`bridge`) : métadonnées du cloud, réseau local, machine hôte refusés ; sans effet dans les autres modes. */
+  /** Protections of an open profile (`bridge`): cloud metadata, local network, host machine refused; no effect in the other modes. */
   block_metadata: boolean;
   block_lan: boolean;
   block_host: boolean;
-  /** Dépôts que joint le relais Git pour les bacs du profil, quel que soit son mode ; `git_servers` : serveurs en forme (`serveurGitCanonique`). */
+  /** Repositories the Git relay reaches for the profile's sandboxes, whatever its mode; `git_servers`: servers in canonical form (`serveurGitCanonique`). */
   git_access: AccesGit;
   git_servers: string[];
 }
 
-/** `SandboxAdminConfig`, sans l'image (inutile à main). */
+/** `SandboxAdminConfig`, without the image (of no use to main). */
 export interface ConfigBac {
   memory_mb: number;
   cpu_quota_pct: number;
@@ -88,7 +83,7 @@ export interface ConfigBac {
   network_profiles: ProfilReseau[];
   runtime: string;
   extra_run_args: string[];
-  /** `sudo` permis dans les bacs dont le réseau n'est pas filtré (root dans le conteneur) ; vrai par défaut, faux : tous les bacs durcis. */
+  /** `sudo` allowed in the sandboxes (root in the container); true by default, false: every sandbox hardened. */
   allow_sudo: boolean;
   /** Isolation keys of config.json that could not be read: no container is created while one is listed. */
   unreadableKeys: readonly string[];
@@ -98,14 +93,14 @@ export type Avertir = (message: string) => void;
 
 const signales = new Set<string>();
 
-/** `_signaler_une_fois` : un même avertissement n'est journalisé qu'une fois par processus. */
+/** `_signaler_une_fois`: a given warning is logged only once per process. */
 export function signalerUneFois(message: string): void {
   if (signales.has(message)) return;
   signales.add(message);
   journalDe("sandbox").warn(message);
 }
 
-/** Pour les tests : avertissements de nouveau journalisables. */
+/** For tests: warnings can be logged again. */
 export function oublierSignalements(): void {
   signales.clear();
 }
@@ -132,7 +127,12 @@ function profilIsole(): ProfilReseau {
   };
 }
 
-/** Adresse ou réseau IPv4 en forme canonique (`a.b.c.d` ou `a.b.c.d/n`, bits d'hôte effacés) ; `null` pour toute autre saisie, IPv6 comprise : le filtre du conteneur est IPv4. */
+/** Nothing outside, the Git relay included: account or profile unknown, account refused, or core silent for too long. */
+export function closedProfile(): ProfilReseau {
+  return { ...profilIsole(), git_access: "servers" };
+}
+
+/** IPv4 address or network in canonical form (`a.b.c.d` or `a.b.c.d/n`, host bits cleared); `null` for any other input, IPv6 included: the sandboxes go out over IPv4. */
 export function ipv4Canonique(texte: string): string | null {
   const r = parseNetwork(trimWhiteSpace(texte));
   if (r === null || r.version !== 4) return null;
@@ -142,7 +142,7 @@ export function ipv4Canonique(texte: string): string | null {
   return prefixe === 32 ? adresse : `${adresse}/${prefixe}`;
 }
 
-/** Résolveur DNS d'un profil : une adresse IPv4 seule, rendue en forme canonique ; `null` sinon. */
+/** DNS resolver of a profile: a single IPv4 address, returned in canonical form; `null` otherwise. */
 export function resolveurValide(texte: string): string | null {
   const a = adresseIpOuNul(trimWhiteSpace(texte));
   return a !== null && a.version === 4 && a.zone === null ? texteIp(a) : null;
@@ -210,9 +210,6 @@ function fallbackProfileFrom(entry: NetworkProfileEntry, name: string, warn: Ave
     domains: entry.domains.length > 0,
     dns: entry.dns.length > 0,
     ports: entry.ports.length > 0,
-    block_metadata: entry.block_metadata,
-    block_lan: entry.block_lan,
-    block_host: entry.block_host,
   }).flatMap(([key, set]) => (set ? [key] : []));
   if (asked.length > 0)
     warn(
@@ -247,16 +244,16 @@ export function networkProfileFrom(
   if (isNetworkMode(entry.mode)) mode = entry.mode;
   else warn(`network profile ${JSON.stringify(id)}: unknown mode ${JSON.stringify(entry.mode)}, no network`);
   const ports = entry.ports.filter((p): p is number => p !== null && p >= 1 && p <= 65535);
-  // Ports asked and none valid: a closed profile, rather than one open on every port.
+  // Ports asked and none valid: no network, rather than one open on every port.
   const closed = entry.ports.length > 0 && ports.length === 0;
-  if (closed) warn(`network profile ${JSON.stringify(id)}: no valid port, no destination kept`);
+  if (closed) warn(`network profile ${JSON.stringify(id)}: no valid port, no network`);
   return {
     id,
     name,
-    mode,
-    ips: closed ? [] : addresses(entry.ips, id, "ips", ipv4Canonique, warn),
+    mode: closed ? "none" : mode,
+    ips: addresses(entry.ips, id, "ips", ipv4Canonique, warn),
     description: safeSlice(entry.description, 0, 200),
-    domains: closed ? [] : validDomains(entry.domains, id, warn),
+    domains: validDomains(entry.domains, id, warn),
     ports,
     dns: addresses(entry.dns, id, "dns", resolveurValide, warn),
     block_metadata: entry.block_metadata,
@@ -266,14 +263,14 @@ export function networkProfileFrom(
   };
 }
 
-/** Options `docker run` de l'administrateur : celles hors de la liste permise sont retirées et signalées (config.json édité à la main). */
+/** The administrator's `docker run` options: those outside the allowed list are removed and reported (config.json edited by hand). */
 function optionsPermises(args: readonly string[], avertir: Avertir): string[] {
   const { allowed, refused } = allowedRunArgs(args.filter((x) => trimWhiteSpace(x) !== ""));
   for (const r of refused) avertir(`executors.extra_run_args: ${r} ignored`);
   return allowed;
 }
 
-/** `uid:gid` numérique des commandes du compte ; toute autre forme, ou root quand sudo est refusé, revient à l'utilisateur de l'image avec un avertissement. */
+/** Numeric `uid:gid` of the account's commands; any other form, or root when sudo is refused, falls back to the image's user with a warning. */
 const EXEC_USER_RE = /^[0-9]{1,7}:[0-9]{1,7}$/u;
 const EXEC_USER_DEFAUT = "10001:10001";
 function execUserValide(brut: string, sudo: boolean, avertir: Avertir): string {
@@ -289,32 +286,10 @@ function execUserValide(brut: string, sudo: boolean, avertir: Avertir): string {
   return texte;
 }
 
-/** Profile migrated from a section without profiles (`network_mode`, `network_allowlist`). */
-function legacyProfile(s: ExecutorsSection, warn: Avertir): ProfilReseau {
-  return {
-    id: "legacy",
-    name: "Migrated profile (legacy)",
-    mode: isNetworkMode(s.network_mode) ? s.network_mode : "none",
-    ips: addresses(s.network_allowlist, "legacy", "ips", ipv4Canonique, warn),
-    description: "Migrated from the former configuration.",
-    domains: [],
-    ports: [],
-    dns: [],
-    block_metadata: false,
-    block_lan: false,
-    block_host: false,
-    git_access: "all",
-    git_servers: [],
-  };
-}
-
-/** `SandboxAdminConfig.from_dict` : profils invalides ignorés et signalés, migration legacy, « isolated » toujours présent. */
+/** Settings of the sandboxes: entries that do not read are left out and told, "isolated" is always there. */
 export function configBacDepuis(s: ExecutorsSection, avertir: Avertir = signalerUneFois): ConfigBac {
   const profils = s.network_profiles.flatMap((e) => networkProfileFrom(e, avertir) ?? []);
-  if (profils.length === 0 && (s.network_mode !== "" || s.network_allowlist.length > 0))
-    profils.push(legacyProfile(s, avertir));
-  if (profils.length === 0) profils.push(profilIsole());
-  else if (!profils.some((p) => p.id === FALLBACK_PROFILE_ID)) profils.unshift(profilIsole());
+  if (!profils.some((p) => p.id === FALLBACK_PROFILE_ID)) profils.unshift(profilIsole());
   return {
     memory_mb: s.limits.memory_mb,
     cpu_quota_pct: s.limits.cpu_quota_pct,
@@ -334,65 +309,21 @@ export function configBacDepuis(s: ExecutorsSection, avertir: Avertir = signaler
   };
 }
 
-/** `get_profile` : le profil demandé, sinon « isolated » lui-même. */
+/** The one profile of this id; unknown, or written twice: closed. */
 export function profilParId(config: ConfigBac, id: string): ProfilReseau {
-  return (
-    config.network_profiles.find((p) => p.id === id) ??
-    config.network_profiles.find((p) => p.id === FALLBACK_PROFILE_ID) ??
-    profilIsole()
-  );
+  const [found, twin] = config.network_profiles.filter((p) => p.id === id);
+  return found !== undefined && twin === undefined ? found : closedProfile();
 }
 
-/** `load_admin_config` : section `executors` de config.json, relue à chaud. */
-export function chargerConfigBac(avertir: Avertir = signalerUneFois): ConfigBac {
-  return configBacDepuis(configFile().executors, avertir);
+let last: { readonly section: ExecutorsSection; readonly config: ConfigBac } | null = null;
+/** `load_admin_config`: `executors` section of config.json, read live; the same frozen result until the file is read again. */
+export function chargerConfigBac(): ConfigBac {
+  const section = configFile().executors;
+  if (last?.section !== section) last = { section, config: deepFreeze(configBacDepuis(section)) };
+  return last.config;
 }
 
-/** Label text is ASCII by construction (domain regex, IPv4 text, ports, fixed modes); anything else would change the hash and recreate every container, so it is refused. */
-export function asciiLabelText(text: string): string {
-  if (/[^\x20-\x7e]/u.test(text)) throw new RangeError("sandbox label text holds a non-ASCII character");
-  return text;
-}
-
-/** `elpis.resolved` : adresses épinglées à la création pour chaque domaine résolu d'un profil en liste blanche (JSON compact, trié). */
-export function etiquetteDomaines(resolus: Readonly<Record<string, readonly string[]>>): string {
-  const tries: Record<string, string[]> = {};
-  for (const dom of Object.keys(resolus).sort()) {
-    const ips = [...(resolus[dom] ?? [])].sort();
-    if (ips.length > 0) tries[dom] = ips;
-  }
-  return asciiLabelText(canonicalJson(tries));
-}
-
-/** Adresses épinglées lues sur l'étiquette `elpis.resolved` ; absente ou illisible : `null`. */
-export function domainesEpingles(etiquette: string): Record<string, string[]> | null {
-  let v: unknown;
-  try {
-    v = JSON.parse(etiquette);
-  } catch (e) {
-    if (!(e instanceof SyntaxError)) throw e;
-    if (etiquette !== "") warnThrottled("[sandbox] pinned addresses label unreadable", e);
-    return null;
-  }
-  const r = pinnedAddressesSchema.safeParse(v);
-  if (!r.success)
-    journalDe("sandbox").debug("[sandbox] pinned addresses label is not a table of address lists");
-  return r.success ? r.data : null;
-}
-
-/** Domaines à présent rendus dont aucune adresse n'est épinglée dans le conteneur (recréation utile) ; un domaine sans réponse (`null`) ou irrésoluble (`[]`) n'y entre pas. */
-export function domainesPerimes(
-  epingles: Readonly<Record<string, readonly string[]>>,
-  actuels: Readonly<Record<string, readonly string[] | null>>,
-): string[] {
-  return Object.entries(actuels)
-    .filter(
-      ([dom, ips]) => ips !== null && ips.length > 0 && !ips.some((ip) => (epingles[dom] ?? []).includes(ip)),
-    )
-    .map(([dom]) => dom);
-}
-
-/** Protections appliquées d'un profil : celles cochées d'un profil ouvert, aucune dans les autres modes. */
+/** Protections applied for a profile: the ticked ones of an open profile, none in the other modes. */
 export function protectionsDe(
   p: Pick<ProfilReseau, "mode" | "block_metadata" | "block_lan" | "block_host">,
 ): ("metadata" | "lan" | "host")[] {
@@ -406,28 +337,4 @@ export function protectionsDe(
   )
     .filter(([, coche]) => coche)
     .map(([nom]) => nom);
-}
-
-/** `netcfg_hash` : empreinte stable (12 hex) de la config réseau d'un profil (étiquette `elpis.netcfg`) ; les protections n'y entrent que cochées (profils d'avant inchangés). */
-export function netcfgHash(p: ProfilReseau): string {
-  const tries = (l: readonly string[]): string[] => [...l].sort();
-  const protections = protectionsDe(p);
-  const charge = asciiLabelText(
-    canonicalJson({
-      mode: p.mode,
-      ips: tries(p.ips),
-      domains: tries(p.domains),
-      ports: [...p.ports].sort((a, b) => a - b),
-      dns: tries(p.dns),
-      ...(protections.length > 0 ? { blocks: protections } : {}),
-    }),
-  );
-  return createHash("sha256").update(charge, "utf8").digest("hex").slice(0, 12);
-}
-
-/** Étiquette `elpis.netcfg` d'un conteneur : empreinte du profil, suivie pour un profil protégé de celle des plages refusées posées dans le conteneur (adresses de la machine comprises). */
-export function etiquetteNetcfg(p: ProfilReseau, refusees: readonly string[]): string {
-  if (protectionsDe(p).length === 0) return netcfgHash(p);
-  const plages = createHash("sha256").update(refusees.join(" "), "utf8").digest("hex").slice(0, 12);
-  return `${netcfgHash(p)}-${plages}`;
 }

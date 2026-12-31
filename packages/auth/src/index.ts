@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/auth/src/index.ts — sessions, CSRF, gardes d'accès, révocations et jetons personnels du core. */
+/** packages/auth/src/index.ts — sessions, CSRF, access guards, revocations and personal tokens of the core. */
 export * from "./cookie";
 export { estInterSite, netlocUrl } from "./csrf";
 export {
@@ -41,7 +41,7 @@ export * from "./jetons";
 export * from "./defaut";
 export * from "./comptes";
 export * from "./groupes";
-export { parseStoredSettings, storedSettingsFromText } from "./stored-settings-schema";
+export { parseStoredSettings, reglagesDepuis, storedSettingsFromText } from "./stored-settings-schema";
 export type { StoredSettings } from "./stored-settings-schema";
 export {
   authenticateClient,

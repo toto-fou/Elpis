@@ -11,7 +11,7 @@ commands, conventions, known pitfalls. For the code map, read
 memory, skills), code editor on a per-user Docker sandbox,
 routines, admin console. Core (main, admin) and tool
 host in TypeScript (Node 24, Fastify); interface in TypeScript and Vue 3
-(SFCs compiled by Vite). Still in Python: `desktop-agent/`, the sandbox agent (`services/sandbox-agent/`) and
+(SFCs compiled by Vite). Still in Python: `desktop-agent/`, the sandbox agent and network forwarder (`services/sandbox-agent/`) and
 the installation (`deploy/configure.py`, `deploy/wizard.py`). Inference
 `llama-server` (llama.cpp) or any OpenAI-compatible engine. Interface in
 French and English (texts in `packages/i18n/locales`), documentation in English. MIT license.

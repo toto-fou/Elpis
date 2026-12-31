@@ -41,6 +41,8 @@ export interface HttpsPorts {
 
 const STALE_MS = 1000;
 const EMPTY: Readonly<Dict> = Object.freeze({});
+/** A file that is there and was never read: neither does its section of the sandboxes, which closes them. */
+const UNREAD: Readonly<Dict> = Object.freeze({ executors: "config.json does not read" });
 
 let cacheKey: string | null = null;
 let cacheValue: Readonly<Dict> = EMPTY;
@@ -49,20 +51,21 @@ const lastReloads = { desktop: 0, compression: 0, memoire: 0, moteur: 0 };
 let typedViewOf: unknown = null;
 let typedView: ConfigFile | null = null;
 
-/** Shared frozen view of config.json: reread when mtime, size or inode change, and at the latest after 1 s. */
+/** Shared frozen view of config.json: reread when mtime, size or inode change, and at the latest after 1 s; a file that does not read leaves the last view in force, not the defaults. */
 export function configView(): Readonly<Dict> {
+  const last = cacheValue === EMPTY ? UNREAD : cacheValue;
   let key: string;
   try {
     const st = statSync(config.CONFIG_JSON_PATH, { bigint: true });
     key = `${st.mtimeNs}:${st.size}:${st.ino}`;
   } catch (e) {
-    invalidateConfigCache();
-    if (!isAbsent(e)) warnThrottled("[config] config.json stat", e);
-    return EMPTY;
+    if (cacheValue === EMPTY && isAbsent(e)) return EMPTY;
+    warnThrottled("[config] config.json stat", e);
+    return last;
   }
   const now = performance.now();
   if (key === cacheKey && now - cachedAt < STALE_MS) return cacheValue;
-  const value = deepFreeze(readJsonFile(config.CONFIG_JSON_PATH));
+  const value = deepFreeze(readJsonFile(config.CONFIG_JSON_PATH, last));
   cacheKey = key;
   cacheValue = value;
   cachedAt = now;

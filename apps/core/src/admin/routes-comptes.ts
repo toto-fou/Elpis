@@ -83,9 +83,9 @@ interface DependancesAdminComptes {
   readonly base: Base;
   readonly auth: DependancesAuth & DependancesJetons;
   readonly journal: Journal;
-  /** `publish_event({"type": "session_revoked", "uid": …})` : flux du compte coupés dans tous les process. */
+  /** `publish_event({"type": "session_revoked", "uid": …})`: streams of the account cut in every process. */
   readonly revoquer: (uid: number | null) => Promise<unknown>;
-  /** Suspension propagée aux process (flux, terminaux, exécutions) ; absente : une simple révocation. */
+  /** Suspension propagated to the processes (streams, terminals, executions); absent: a plain revocation. */
   readonly publierSuspension?: (uid: number) => Promise<boolean>;
   readonly bac?: SandboxPort;
 }
@@ -173,7 +173,7 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
     return reponse;
   }
 
-  /** Compte visé par une suspension : jamais l'opérateur. */
+  /** Account targeted by a suspension: never the operator. */
   async function cibleDeSuspension(req: FastifyRequest): Promise<number> {
     const operateur = requestAccountId(req);
     const cible = targetIdOf(req);
@@ -437,32 +437,14 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
       } else delete s["forced_network_profile_id"];
     });
     const apres = resolveNetworkProfileIdFromSettings(await readUserSettings(base, cible));
-    let detruit = false;
-    if (apres !== avant) {
-      try {
-        if (!dep.bac) throw new Error("no sandbox driver in this process");
-        await dep.bac.destroyContainer(cible, username, sandboxWorkDir(username, cible), avant);
-        detruit = true;
-      } catch (e) {
-        dep.journal.warn(
-          `[admin] container destruction failed for user_id=${cible} after network profile change: ` +
-            `${e instanceof Error ? e.message : String(e)}`,
-        );
-      }
-    }
+    if (apres !== avant) await dep.bac?.applyNetworkProfile(cible);
     auditer(req, "admin.user.network_profile", {
       target_user_id: cible,
       target_username: username,
       forced: profil || null,
       effective: apres,
-      container_destroyed: detruit,
     });
-    return {
-      ok: true,
-      forced_network_profile_id: profil,
-      network_profile_id: apres,
-      container_destroyed: detruit,
-    };
+    return { ok: true, forced_network_profile_id: profil, network_profile_id: apres };
   }
 
   async function accesDuCompte(req: FastifyRequest): Promise<Dict> {

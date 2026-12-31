@@ -340,7 +340,7 @@ session (never from a browser header), pushes the skills mirror
 opens the file-history session at sign-in (``POST /internal/file-history/session``).
 With a ``toolhost.json`` (remote host), the host does not open ``app.db``: identity by envelope/``_meta``
 (``IdentityCapture``), ``/api/internal/*`` callbacks (introspection of ``ept_``
-tokens, identity, git credentials; for the ``desktop`` family served by the TS host:
+tokens, identity and network profile of an account, git credentials; for the ``desktop`` family served by the TS host:
 anchor memory, account taken from
 the signed identity envelope) with the service token, LOCAL database
 (``toolhost.json › db_path``) for its terminal sessions and the AX memory. The site
@@ -409,7 +409,8 @@ user verifies them in Settings › Secrets.
 ``TOOLHOST_APP_URL`` points to the local core (``http://127.0.0.1:8001``, set by
 ``./elpis`` unless a value is already in the environment): without the core URL, the
 ``/api/internal/*`` callbacks are inactive (``shell_job`` answers ``not_available_here``,
-git credentials, PR, quota and notifications are ignored). An MCP request that no
+git credentials, PR, quota and notifications are ignored, and the sandboxes have no
+network). An MCP request that no
 native family takes answers 503 (``/sse`` is served only if ``sse`` is in
 ``bind.transports``). ``mcp_upstream`` and ``mcp_upstream_sse`` (or
 ``TOOLHOST_MCP_UPSTREAM[_SSE]``), which designated elpis-tools, are ignored with a
@@ -445,8 +446,9 @@ the sandbox of a remote host out of reach of account names through that host's i
 ``…/discard`` (signed envelope, never relayed), all given the same timestamp by the console. The sandbox of
 this machine is renamed by the console, which never runs Docker: the tool host of this machine removes its
 container (``POST /api/internal/sandboxes/destroy``) and empties its /work when the console has no right to
-(``POST /api/internal/sandbox/purge-work``, same timestamp). An enforced network profile destroys the
-container on the account's host.
+(``POST /api/internal/sandbox/purge-work``, same timestamp). A change of an account's network profile,
+enforced by an administrator or chosen by the account, is announced to its host
+(``POST /api/internal/sandbox/network``), which applies it to the running sandbox.
 Cleanup of this machine's own sandbox folder only ever goes to a tool host declared on loopback with a service token, never to a remote one.
 Every account deletion also calls ``POST /api/internal/account/purge`` on
 each declared host that has a URL and a service token (same signed envelope), before the account is deleted: the site credentials in the account's AX memory

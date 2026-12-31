@@ -645,8 +645,8 @@
     "special": "The password must contain at least one special character."
   },
   "sandbox_warning": {
-    "whole_internet": "Profile {{profile}}: {{address}} opens the WHOLE internet; the Open mode (bridge) does the same.",
-    "link_local": "Profile {{profile}}: {{address}} covers 169.254.0.0/16 (cloud metadata, such as 169.254.169.254).",
+    "whole_internet": "Profile {{profile}}: {{address}} allows every address, the local network included.",
+    "metadata": "Profile {{profile}}: {{address}} opens the cloud metadata.",
     "isolated_mode": "The 'isolated' profile is the security fallback: its mode is forced to “Block everything”."
   },
   "speech": {

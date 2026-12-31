@@ -52,7 +52,8 @@ run Elpis on a dedicated machine or VM. Details below.
   one container per account.
 - Sandbox ↔ host: the container is the boundary (only the necessary
   capabilities — neither `NET_RAW` nor `MKNOD` —, memory, CPU and process
-  limits, network by profile). Every agent operation runs inside the user's
+  limits, no network card: the host makes its connections, under the
+  account's network profile). Every agent operation runs inside the user's
   sandbox: the host neither reads nor writes the content of
   `/work` (exceptions, metadata only: `du` for the quota, idle clock,
   account deletion, creation of `P/work` —
@@ -108,15 +109,16 @@ run Elpis on a dedicated machine or VM. Details below.
 - A Git remote over `http://` is relayed in clear, connector credential
   included.
 - Which repositories the Git relay reaches is set per network profile, whatever its
-  mode: all of them (the default), only servers chosen by the administrator (a whole
-  server, or a server and an organization), or only those covered by the account's own
-  verified Git accounts. A Git account on a server the rule leaves out is refused, and
+  mode: all of them, only servers chosen by the administrator (a whole server, or a server
+  and an organization; the default in `config.json`, none without a list), or only those covered
+  by the account's own verified Git accounts. A Git account on a server the rule leaves out is refused, and
   the pull requests Elpis opens follow the same rule. The rule is read when an operation
-  starts and applied to each of its requests. It bounds the Git relay only: an open
-  profile still reaches the network directly, unless its protections refuse it; the
-  Git relay applies those protections too, with no IPv6 when one is ticked; only the
-  servers chosen by the administrator escape the local network and host protections,
-  never the metadata one. Under a profile without network, this relay is the sandbox's
+  starts and applied to each of its requests. It bounds the Git relay only: the
+  commands of the sandbox reach what the network profile allows. The Git relay applies
+  the protections of an open profile too, with no IPv6 when one is on; under a closed
+  profile it reaches the local network, but not the host nor an IPv6 address. Only the
+  servers chosen by the administrator escape the local network and host protections.
+  It never reaches cloud metadata. Under a profile without network, this relay is the sandbox's
   only way out (the browser relay refuses everything there): with chosen servers and
   none listed, nothing leaves over the network.
 - At every turn, the assistant's context lists the allowed domains and ports of its
@@ -186,45 +188,43 @@ system read-only except its own folders, a private `/tmp` and `/dev`, and memory
 limits; `systemd-analyze security` rates each unit "OK" (details in `docs/operations/systemd.md`).
 
 **Sandbox containers** (`packages/sandbox/src/container.ts`, `hardening.ts`,
-`services/sandbox-agent/demarrage.sh`): commands, the agent, the browser service and the
-terminal enter directly under the account's user (`executors.exec_user`, 10001 by
-default), never through a root step, and the container's own `PATH` holds system
-folders only. By default the account can become root in its own container with `sudo`
-(`executors.allow_sudo`); a kernel flaw is then all that separates that root from the
-host. With `sudo` turned off, and always on a network profile that filters
-(allowlist, or open with a protection), the container is hardened: `no-new-privileges`,
-seven capabilities (plus `NET_ADMIN` for the startup script of a filtered profile,
-dropped before the account's command), read-only root filesystem, `/tmp` in memory, and the account never
-runs as root there. Only the startup script, with a clean environment, and a few host
-steps (ownership of `/work`, process cleanup, the sweep of stale uploads, account
-purge) run as root, with system programs. Open and allowlist sandboxes are on the
-`elpis-sandbox` network (bridge `br-elpis-sb`), with traffic between containers
-disabled (Docker 26 or later; `./elpis doctor` warns otherwise). The host still reaches
-a sandbox. An allowlist profile refuses everything, then opens its
-IPv4 destinations and its resolvers on port 53; with no destination left, nothing else
-is reachable. An open profile can refuse cloud metadata (169.254.0.0/16 and the other
-addresses of the main providers), the local network (private, shared, link-local,
-multicast and reserved ranges) and the host (its IPv4 addresses, broadcast and
-multicast; the list is read again before each use, and a container that does not
-refuse a new address yet is recreated); new profiles refuse metadata and the host. A profile with one of these
-protections runs hardened, and the browser relay applies the same protections, with no
-IPv6 at all; the account can read the refused list inside its sandbox. Names are
-resolved by Docker's internal DNS, which asks the host's resolvers from the host itself
-(Docker 26 and later), whatever the protections. The addresses
-of an allowlist's domains are pinned when the container is created, except loopback,
-link-local, multicast, cloud metadata addresses and the host's own addresses and
-container networks, which a domain never opens unless the profile lists them among
-its addresses; the console shows
-the domains that no longer resolve and offers to recreate the containers none of whose
-pinned addresses for a domain are still returned. An open profile without protection
-reaches the LAN, the host's ports bound to all interfaces and a cloud metadata
-address; filter them on the host if needed, for example:
+`services/sandbox-agent/start.sh`): commands, the agent and the terminal enter directly
+under the account's user (`executors.exec_user`, 10001 by default), the browser service and
+the network forwarder under accounts of their own, never through a root step, and the
+container's own `PATH` holds system folders only. By default the account can become root in
+its own container with `sudo` (`executors.allow_sudo`); a kernel flaw is then all that
+separates that root from the host. With `sudo` turned off, the container is hardened:
+`no-new-privileges`, six capabilities, read-only root filesystem, `/tmp` in memory, and
+the account never runs as root there. Only the startup script, with a clean environment,
+and a few host steps (ownership of `/work`, process cleanup, the sweep of stale uploads,
+account purge) run as root, with system programs.
 
-```bash
-iptables -I DOCKER-USER -i br-elpis-sb -d 169.254.169.254 -j DROP
-iptables -I DOCKER-USER -i br-elpis-sb -d 10.0.0.0/8 -j DROP   # LAN, adapt
-iptables -I INPUT -i br-elpis-sb -m conntrack --ctstate NEW -j DROP   # the host's own ports
-```
+**Sandbox network** (`packages/sandbox/src/egress.ts`, `egress-relay.ts`,
+`egress-rule.ts`): a container has no network card, whatever its profile, and no sandbox
+holds `NET_ADMIN`. Its TCP connections and DNS queries go to a relay of the tool host, over
+a unix socket; the rules set in the container only lead there, and without them nothing gets
+out. Nothing runs in a container that has a network of its own. For each connection, the
+host judges the port, the name and every address of the name under the profile the account
+has at that moment, resolves the name itself and connects only to the addresses it judged.
+Destinations, allowed or refused, are recorded in the security journal (`sandbox.egress`,
+`sandbox.egress.denied`). A change of profile applies to the running sandbox and cuts the
+connections it no longer allows; if the core stops answering, the last profile holds for 10
+minutes, then the sandbox has no network. The relay bounds what one sandbox takes from the
+host: 256 connections open at a time, 6,000 connections and names per minute, the first 16
+addresses of a name.
+
+An allowlist profile lets out only the names and addresses it lists, on its ports. A name
+it does not list is refused without a DNS query, unless the profile lists both addresses and
+resolvers: these are asked, and the name must lead to those addresses. Neither a listed name
+nor a listed network opens a cloud metadata address or an address of the host: the profile
+must list that exact address. An open profile refuses, unless told otherwise, cloud metadata
+(169.254.0.0/16 and the other addresses of the main providers), the host (its own addresses)
+and the local network: whatever is not known to be on the internet, the networks the host is
+on included. No profile reaches the host's loopback or the internal networks of its
+containers. A setting that is missing or does not read closes, it never opens.
+The browser relay and the Git relay apply the same rule. Connections come from the machine of
+the tool host, and an open profile without protection reaches what that machine reaches: keep
+its protections, or list the destinations.
 
 Known limits of the sandbox: the `/work` quota is enforced by the application, not by
 the kernel, so put `user_sandboxes/` on its own filesystem if a full disk must not
@@ -235,8 +235,10 @@ and elsewhere no sandbox starts). `./elpis doctor` reports the state of this iso
 
 **Hardened isolation**, not covered by our tests:
 
-- an application-kernel runtime, gVisor (`executors.runtime = "runsc"`):
-  the most isolating option for a multi-user instance;
+- an application-kernel runtime, gVisor (`executors.runtime = "runsc"`): the most
+  isolating option, for sandboxes without network only. It has a network stack of its own,
+  which the route to the relay does not reach: a profile with a network fails there with an
+  error, and nothing gets out;
 - UID remapping of the Docker daemon (`userns-remap`) or rootless Docker: the
   container's root is no longer root on the host. These are daemon settings,
   which apply to all its containers; on the host, the files in `/work`

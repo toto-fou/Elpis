@@ -66,16 +66,16 @@ export function resolveRel(p: string, root: string): string {
     .join("/")}`;
 }
 
-/** `{}` when the file is missing, unreadable, not JSON or not an object; a refused stat or a link loop throws. */
-export function readJsonFile(filePath: string): Dict {
-  if (statSync(filePath, { throwIfNoEntry: false }) === undefined) return {};
+/** `fallback` when the file is missing, unreadable, not JSON or not an object; a refused stat or a link loop throws. */
+export function readJsonFile(filePath: string, fallback: Dict = {}): Dict {
+  if (statSync(filePath, { throwIfNoEntry: false }) === undefined) return fallback;
   return withFallback(
     "[config] read json file",
     () => {
       const data = parseJsonNonFinite(UTF8.strict.decode(readFileSync(filePath)));
-      return estDict(data) ? data : {};
+      return estDict(data) ? data : fallback;
     },
-    {},
+    fallback,
     isAbsent,
   );
 }

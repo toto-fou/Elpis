@@ -13,13 +13,11 @@ import type { Ref } from "vue";
 
 import { t } from "../../platform/i18n";
 import type { TextKey } from "../../platform/i18n";
-import { copyText } from "../../utils/dom";
 import { readableProfile, storedTexts } from "../../utils/network-profile";
 import { reportFailure, reportReadFailure, send, whileBusy } from "./failure";
 import { DEFAULT_DISK, DEFAULT_JOBS } from "./state";
 import type { BaseAdmin, EditedExecConfig, EditedNetworkProfile } from "./state";
-import { domainsWithoutAddress, IPV4, isHardenedProfile, appliedRules } from "./network-view";
-import { rulesText } from "./network-labels";
+import { IPV4 } from "./network-view";
 import type { ViewContext, ServerState } from "./network-view";
 import { loadFailed, loadSucceeded } from "./load-tracking";
 import { trimEndChars } from "@elpis/common/text-slicing";
@@ -46,7 +44,7 @@ interface StaleContainer {
 type ListKey = "ips" | "domains" | "ports" | "dns";
 type ProtectionKey = "block_metadata" | "block_lan" | "block_host";
 
-/** Protections of an open profile: when ticked, its sandboxes run without sudo. */
+/** Protections of an open profile. */
 export const NETWORK_PROTECTIONS: readonly { key: ProtectionKey; label: TextKey; title: TextKey }[] =
   Object.freeze([
     {
@@ -141,7 +139,7 @@ const MODE_HELP: Readonly<Record<string, TextKey>> = {
   bridge: "admin:sandbox.mode.bridge",
 };
 /** Tabs of the "What the sandboxes see" panel. */
-export const NETWORK_VIEWS = ["graphe", "tableau", "regles"] as const;
+export const NETWORK_VIEWS = ["graphe", "tableau"] as const;
 export type NetworkView = (typeof NETWORK_VIEWS)[number];
 const GIT_SERVER =
   /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*(?::[1-9][0-9]{0,4})?(?:\/[A-Za-z0-9._~-]+)*$/;
@@ -222,21 +220,18 @@ export function createSandboxAdmin(b: BaseAdmin) {
   const sandboxContainers: Ref<SandboxContainer[]> = ref([]);
   const staleNetContainers: Ref<StaleContainer[]> = ref([]);
   const staleNetBusy = ref(false);
-  /** Resolution state of filtered profiles' domains: per profile then per domain (`[]` unresolvable, `null` no answer). */
-  const domainStates: Ref<Record<string, Record<string, string[] | null>>> = ref({});
   /** Accounts and effective profile of their sandbox; `null` until the state is read. */
   const networkAccounts: Ref<CompteProfilReseau[] | null> = ref(null);
   /** Machine reading, what the "host" protection refuses; `null` if missing. */
   const netMachine: Ref<MachineReseau | null> = ref(null);
   /** State of `/api/admin/executors/status`: awaiting, failed or received. */
   const netState: Ref<ServerState> = ref("pending");
-  /** Declared remote tool hosts: their sandboxes receive their host's addresses, not those read here. */
+  /** Declared remote tool hosts: their sandboxes follow their host's addresses, not those read here. */
   const remoteHosts = ref(false);
-  /** What a profile's view knows beyond the edited profile: sudo, machine, domain addresses by name, server state. */
+  /** What a profile's view knows beyond the edited profile: sudo, machine, server state. */
   const networkContext = computed<ViewContext>(() => ({
     sudo: execConfig.value.allow_sudo,
     machine: netMachine.value,
-    domains: Object.assign({}, ...Object.values(domainStates.value)) as Record<string, string[] | null>,
     state: netState.value,
   }));
   let profileCounter = 0;
@@ -494,7 +489,7 @@ export function createSandboxAdmin(b: BaseAdmin) {
       loadFailed("loadExecConfig", err instanceof Error ? err.message : String(err), () => loadExecConfig());
     }
   }
-  /** Resolved domains, containers to recreate, accounts and machine reading, in the background: a slow resolution does not hold the page; a failure is shown by the view. */
+  /** Containers to recreate, accounts and machine reading, in the background: a slow answer does not hold the page; a failure is shown by the view. */
   async function loadExecStatus(): Promise<void> {
     const generation = stateGeneration;
     const r = await http.get("/api/admin/executors/status", schemaReponseEtatExecuteurs);
@@ -504,16 +499,11 @@ export function createSandboxAdmin(b: BaseAdmin) {
       return;
     }
     const d = r.value;
-    domainStates.value = d.domains_status;
     networkAccounts.value = d.accounts;
     netMachine.value = d.machine;
     remoteHosts.value = d.remote_toolhosts;
     netState.value = "loaded";
     if (d.stale_containers.length) staleNetContainers.value = d.stale_containers as StaleContainer[];
-  }
-  /** A profile's domains without an address right now (unresolved, or no answer in time). */
-  function unresolvedDomains(prof: EditedNetworkProfile): string[] {
-    return domainsWithoutAddress(prof, networkContext.value);
   }
   /** Accounts whose sandbox follows this profile, linked by its saved id. */
   function profileAccounts(prof: EditedNetworkProfile): CompteProfilReseau[] {
@@ -524,10 +514,6 @@ export function createSandboxAdmin(b: BaseAdmin) {
     const n = prof.id === prof._loadedId ? 0 : profileAccounts(prof).length;
     if (n === 0) return "";
     return t("admin:sandbox.id_changed", { count: n, id: prof._loadedId });
-  }
-  /** Hardened profile sandboxes: without sudo, read-only system. */
-  function withoutSudo(prof: EditedNetworkProfile): boolean {
-    return isHardenedProfile(prof, execConfig.value.allow_sudo);
   }
   function modeHelp(prof: EditedNetworkProfile): string {
     return (
@@ -541,17 +527,6 @@ export function createSandboxAdmin(b: BaseAdmin) {
   }
   function chooseNetworkView(prof: EditedNetworkProfile, view: NetworkView): void {
     prof._tab = view;
-  }
-  /** Copies the rules a profile's sandbox would now receive. */
-  async function copyNetworkRules(prof: EditedNetworkProfile): Promise<void> {
-    const r = appliedRules(prof, networkContext.value);
-    if (r.kind !== "rules") return;
-    try {
-      await copyText(rulesText(r));
-      showToast(t("admin:sandbox.rules_copied"), "success");
-    } catch {
-      showToast(t("admin:sandbox.copy_failed"), "error");
-    }
   }
   async function loadExecHealthcheck(): Promise<void> {
     const r = await http.get("/api/admin/executors/healthcheck", schemaReponseSanteDocker);
@@ -646,18 +621,14 @@ export function createSandboxAdmin(b: BaseAdmin) {
     staleNetContainers,
     staleNetBusy,
     recreateStaleNetContainers,
-    domainStates,
-    unresolvedDomains,
     networkAccounts,
     networkContext,
     remoteHosts,
     profileAccounts,
     idWarning,
-    withoutSudo,
     modeHelp,
     gitAccessHelp,
     chooseNetworkView,
-    copyNetworkRules,
     netProtections: NETWORK_PROTECTIONS,
     gitAccess: GIT_ACCESS,
     commitGitServers,

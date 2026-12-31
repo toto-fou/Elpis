@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/shell/outil.ts — `shell` family served by the host: `execute_shell` and `shell_job` in the account's container. */
-import { estErreurAgent, racineTravail } from "@elpis/sandbox";
-import type { PortProfilRappel } from "@elpis/sandbox";
+import { estErreurAgent, networkInPlace, racineTravail } from "@elpis/sandbox";
 import { safeSlice, textOf, trimChars, trimEndChars, warnThrottled } from "@elpis/common";
 import type { Dict, Journal } from "@elpis/common";
 import { AgentError } from "../../files";
@@ -40,13 +39,13 @@ import { enveloppeAnnulee, PontExec, reglagesPont } from "./pont";
 import type { OptionsShell } from "./pont";
 import { ATTENTE_DISQUE_MS, auPlus, rappelQuota, refusDisque, sousGardeDisque } from "../disque";
 import type { GardeDisque } from "../disque";
-import { setProfileCallback, Space } from "../space";
+import { Space } from "../space";
 import { WorkChanges } from "../changes";
 import { redactedCause } from "../../redacted-cause";
 
 const DEFAULT_TIMEOUT_S = 120;
 const MAX_TIMEOUT_S = 600;
-/** Commande en argument positionnel (`$1`), jamais réinterpolée ; `;` et `setsid` : `$!` est le PID de la commande. */
+/** Command as a positional argument (`$1`), never re-interpolated; `;` and `setsid`: `$!` is the PID of the command. */
 export const WRAPPER_FOND =
   'mkdir -p "$(dirname "$2")"; nohup setsid bash -c "$1" >"$2" 2>&1 </dev/null & echo "$!"';
 /** bash options of `strict=true`. */
@@ -56,7 +55,7 @@ const PYTHON_NU = /(?:^|[^\p{L}\p{N}_.])python(?:$|[^\p{L}\p{N}_3])/u;
 const REDEMARRER =
   "Container may be down. Try restarting it via the sandbox panel (POST /api/sandbox/me/restart).";
 
-/** Relevé d'une commande (`WorkChanges`) : `debut()` avant, `fin()` après, puis `attacher(result)` ; ne lève jamais. */
+/** Readout of a command (`WorkChanges`): `debut()` before, `fin()` after, then `attacher(result)`; never throws. */
 export interface ReleveCommande {
   debut(): Promise<void>;
   fin(): Promise<void>;
@@ -65,7 +64,7 @@ export interface ReleveCommande {
 
 const B64_STRICT = /^([A-Za-z0-9+/]*)(={0,2})$/u;
 
-/** `base64.b64decode(s, validate=True)` (a2b_base64 strict) : `null` hors alphabet ou si le remplissage ne complète pas exactement le dernier quadruplet. */
+/** `base64.b64decode(s, validate=True)` (strict a2b_base64): `null` outside the alphabet or if the padding does not complete exactly the last quadruplet. */
 export function b64Valide(s: string): Buffer | null {
   const m = B64_STRICT.exec(s);
   if (m === null) return null;
@@ -83,17 +82,19 @@ export interface AppuisShell {
   releve(uid: number | null, username: string, racine: string): ReleveCommande;
   executer(o: OptionsShell): Promise<Dict>;
   plancherDebord(): number;
-  /** Purge des journaux de l'outil dans le bac (harnais SH-12) ; absente : aucune purge. */
+  /** Purge of the tool logs in the sandbox (harness SH-12); absent: no purge. */
   purger?(uid: number, username: string): Promise<void>;
-  /** Appuis de `shell_job` (rappel au core compris) ; absents : refus `not_available_here`. */
+  /** Anchors of `shell_job` (callback to the core included); absent: `not_available_here` refusal. */
   jobs?: AppuisJobs;
-  /** Alerte de remplissage du bac (harnais N-08), `null` sous le seuil ; absente : aucune. */
+  /** False when the container lacks the network its profile gives; absent: nothing is said of it. */
+  networkInPlace?(uid: number): Promise<boolean>;
+  /** Disk usage alert of the sandbox (harness N-08), `null` below the threshold; absent: none. */
   alerteDisque?(uid: number, racine: string): Promise<string | null>;
-  /** Motif de refus d'un lancement de tâche, bac presque plein (harnais N-08), `null` sous le seuil ; absent : aucun refus. */
+  /** Reason for refusing a job launch, sandbox almost full (harness N-08), `null` below the threshold; absent: no refusal. */
   refusDisque?(uid: number, racine: string): Promise<string | null>;
 }
 
-/** Attente bornée de l'alerte après la commande : au-delà, rien cette fois (la mesure finit et remplit le cache). */
+/** Bounded wait for the alert after the command: beyond it, nothing this time (the measurement finishes and fills the cache). */
 export const ATTENTE_ALERTE_MS = ATTENTE_DISQUE_MS;
 
 const dernieresPurges = new Map<string, number>();
@@ -111,14 +112,14 @@ export function purgerAuBesoin(
   return a.purger(uid, username).catch((e: unknown) => warnThrottled("shell: disk purge", redactedCause(e)));
 }
 
-/** Oublie les dates des dernières purges (tests). */
+/** Forgets the dates of the last purges (tests). */
 export function oublierPurges(): void {
   dernieresPurges.clear();
 }
 
 class ValeurRefusee extends Error {}
 
-/** Tête d'un message (avant `:`, ` —`, ` (`, un guillemet ou une fin de phrase) : là où commencent ses données. */
+/** Head of a message (before `:`, ` —`, ` (`, a quote or the end of a sentence): where its data begins. */
 const FIN_DE_TETE = /:|\s[—–]|\s\(|['"`«]|\.(?:\s|$)/u;
 
 /** Stable code without data: head of the message in `[a-z0-9_]`, 40 at most. */
@@ -129,12 +130,12 @@ export function codeErreur(message: string): string {
   return code || "shell_error";
 }
 
-/** `_err(msg, hint, **kw)` de shell_tools. */
+/** `_err(msg, hint, **kw)` of shell_tools. */
 export function errShell(message: string, hint = "", kw: Dict = {}): Dict {
   return err(codeErreur(message), message, { fix: hint || null, ...kw });
 }
 
-/** `_clip_marked` : champ de diagnostic borné AVEC marque. */
+/** `_clip_marked`: bounded diagnostic field WITH a marker. */
 export function clipMarked(s: unknown, cap = 2000): string {
   const t = typeof s === "string" ? s : "";
   if (t.length <= cap) return t;
@@ -142,14 +143,14 @@ export function clipMarked(s: unknown, cap = 2000): string {
   return `${gardee}… [+${t.length - gardee.length} chars omitted]`;
 }
 
-/** `str.encode("utf-8")` : un texte à demi-paire isolée est refusé, avec l'indice (en unités UTF-16) de la première. */
+/** `str.encode("utf-8")`: a text with a lone surrogate is refused, with the index (in UTF-16 units) of the first one. */
 export function encoderStdin(s: string): Buffer {
   if (!s.isWellFormed())
     throw new Error(`stdin holds a lone surrogate at index ${s.search(/[\ud800-\udfff]/u)}`);
   return Buffer.from(s, "utf8");
 }
 
-/** `_rel_sandbox` : chemin relatif à `/work`, sans lire le disque. */
+/** `_rel_sandbox`: path relative to `/work`, without reading the disk. */
 function relBac(chemin: string, racine: string, quoi = "path"): string {
   if (!chemin) throw new ValeurRefusee(`${quoi} required`);
   try {
@@ -160,7 +161,7 @@ function relBac(chemin: string, racine: string, quoi = "path"): string {
   }
 }
 
-/** `Espace.stat` : une entrée ; `kind: error` levé en `AgentError`. */
+/** `Espace.stat`: one entry; `kind: error` raised as `AgentError`. */
 async function statUne(a: AppuisShell, username: string, racine: string, rel: string): Promise<Dict> {
   const e = (await a.stats(username, racine, [rel]))[0];
   if (e === undefined) throw new Error("list index out of range");
@@ -168,7 +169,7 @@ async function statUne(a: AppuisShell, username: string, racine: string, rel: st
   return e;
 }
 
-/** `_resolve_cwd` : dossier de travail relatif à `/work`, vérifié par l'agent. */
+/** `_resolve_cwd`: working directory relative to `/work`, checked by the agent. */
 async function resoudreCwd(
   a: AppuisShell,
   cwd: string | null,
@@ -189,7 +190,7 @@ async function resoudreCwd(
   return rel;
 }
 
-/** `execute_shell` : commande passée telle quelle à `bash -c` dans le conteneur du compte ; erreurs rendues en enveloppe, jamais levées. */
+/** `execute_shell`: command passed as is to `bash -c` in the account's container; errors returned as an envelope, never thrown. */
 export async function executeShell(
   args: ExecuteShellArguments,
   ctx: ContexteAppel,
@@ -389,6 +390,8 @@ export async function executeShell(
       ).trim();
     }
     if (repli !== null) result["on_timeout_fallback"] = repli;
+    if ((await a.networkInPlace?.(uid)) === false)
+      result["network_warning"] = "The sandbox network is unavailable: ask the administrator.";
     const alerte = disque !== null ? await auPlus(disque, ATTENTE_ALERTE_MS) : null;
     if (alerte) result["disk_warning"] = alerte;
     return result;
@@ -397,7 +400,7 @@ export async function executeShell(
   }
 }
 
-/** Rappel au core qui porte les routes des jobs (`CallbackClient`), sinon `null`. */
+/** Callback to the core that carries the job routes (`CallbackClient`), otherwise `null`. */
 function rappelJobs(rappel: unknown): PortRappelJobs | null {
   const r = rappel as Partial<PortRappelJobs> | null | undefined;
   const enabled = (rappel as { enabled?: unknown } | null | undefined)?.enabled !== false;
@@ -410,7 +413,7 @@ function rappelJobs(rappel: unknown): PortRappelJobs | null {
     : null;
 }
 
-/** Points d'appui réels : `/work` du compte, espace et relevé par l'agent (`Space.forUser`, `WorkChanges`), identité de l'enveloppe, pont d'exécution, alerte de remplissage ; `shell_job` si `rappel` joint le core. */
+/** Real anchors: the account's `/work`, space and readout by the agent (`Space.forUser`, `WorkChanges`), identity from the envelope, execution bridge, disk usage alert; `shell_job` if `rappel` reaches the core. */
 export function appuisParDefaut(
   pont: PontExec,
   racine: (username: string) => Promise<string> = racineTravail,
@@ -455,19 +458,20 @@ export function appuisParDefaut(
     executer: (o) => pont.runShell(o),
     plancherDebord,
     purger: (uid, username) => pont.purger(uid, username),
+    networkInPlace,
     alerteDisque: (uid, rac) => alerteRemplissage(rappelQuota(rappel), uid, rac),
     refusDisque: (uid, rac) => refusRemplissage(rappelQuota(rappel), uid, rac),
   };
 }
 
-/** `shell_job` sans rappel au core (hôte sans `app_url` ni jeton) : refus stable, sans rien lancer. */
+/** `shell_job` without a callback to the core (host with no `app_url` or token): stable refusal, launching nothing. */
 async function shellJobIndisponible(): Promise<Dict> {
   return err("not_available_here", "shell_job is not available on this server (no job registry).", {
     fix: "Use execute_shell instead.",
   });
 }
 
-/** Garde de remplissage de `shell_job(start)` sur le bac des tâches ; sans mesure : aucune. */
+/** Disk usage guard of `shell_job(start)` on the sandbox of the jobs; without a measurement: none. */
 function gardeJobs(a: AppuisShell, j: AppuisJobs): GardeDisque | null {
   if (!a.alerteDisque && !a.refusDisque) return null;
   return {
@@ -477,7 +481,7 @@ function gardeJobs(a: AppuisShell, j: AppuisJobs): GardeDisque | null {
   };
 }
 
-/** Outils de la famille `shell` sur leurs points d'appui. */
+/** Tools of the `shell` family on their anchors. */
 export function outilsShell(a: AppuisShell): ToolDefinition[] {
   const garde = a.jobs ? gardeJobs(a, a.jobs) : null;
   return [
@@ -490,12 +494,11 @@ export function outilsShell(a: AppuisShell): ToolDefinition[] {
   ];
 }
 
-/** Famille `shell` de l'hôte (forme `FabriqueNative`) : pont et espaces sur le bac du compte sous le profil effectif (rappel au core), journal de l'hôte. */
+/** `shell` family of the host (`FabriqueNative` shape): bridge and spaces on the account's sandbox, callback to the core for the quota and the background jobs, host log. */
 export function familleShell(o: {
-  readonly rappel?: PortProfilRappel | null;
+  readonly rappel?: unknown;
   readonly journal?: Pick<Journal, "info" | "warn"> | null;
 }): { famille: string; outils: readonly ToolDefinition[] } {
-  if (o.rappel) setProfileCallback(o.rappel);
-  const pont = new PontExec({ rappel: o.rappel ?? null, journal: o.journal ?? null });
+  const pont = new PontExec({ journal: o.journal ?? null });
   return { famille: "shell", outils: outilsShell(appuisParDefaut(pont, racineTravail, o.rappel ?? null)) };
 }

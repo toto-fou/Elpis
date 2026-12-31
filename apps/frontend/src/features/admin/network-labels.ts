@@ -33,10 +33,3 @@ function textParams(params: NonNullable<Message["params"]>): Record<string, stri
 export function labelRow(row: ViewRow): LabelledRow {
   return { ...row, name: showText(row.name), detail: showText(row.detail), ports: showText(row.ports) };
 }
-
-/** Text shown and copied: the iptables-restore input, then the ip6tables calls. */
-export function rulesText(r: { ipv4: readonly string[]; ipv6: readonly string[] }): string {
-  return [...r.ipv4, "", t("admin:network.rules.ipv6_comment"), ...r.ipv6.map((l) => `ip6tables ${l}`)].join(
-    "\n",
-  );
-}

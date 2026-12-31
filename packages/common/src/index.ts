@@ -94,7 +94,6 @@ export {
   estMulticastIp,
   estNonSpecifieeIp,
   estPriveeIp,
-  estReserveeIp,
   ipv4Mappee,
   parseNetwork,
   parseNetworks,

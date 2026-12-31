@@ -3,7 +3,6 @@
 import fs from "fs";
 import http from "http";
 import net from "net";
-import path from "path";
 import type { Socket } from "net";
 import { noteFailure } from "./best-effort.ts";
 
@@ -22,12 +21,6 @@ export type Verifier = (host: string, port: number) => Promise<Verdict>;
 interface Upstream {
   socket: string;
   token: string;
-}
-
-/** The relay's socket is the host's, like its folder: the account's shell, which writes there too, could take its place while the host is down. */
-function ofTheHost(socket: string): boolean {
-  const owner = fs.statSync(socket, { throwIfNoEntry: false })?.uid;
-  return owner !== undefined && owner === fs.statSync(path.dirname(socket)).uid;
 }
 
 /** Started local relay: its port on 127.0.0.1 and its closing (open connections cut). */
@@ -142,7 +135,7 @@ export function startRelay({ verify, log = () => {}, upstream }: RelayOptions): 
   async function judge(host: string, port: number): Promise<Verdict> {
     try {
       const v = await verify(host, port);
-      return v.upstream && !(upstream && ofTheHost(upstream.socket))
+      return v.upstream && !(upstream && fs.existsSync(upstream.socket))
         ? { ok: false, motif: "the Elpis server does not answer" }
         : v;
     } catch (e) {

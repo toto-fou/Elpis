@@ -991,7 +991,7 @@
     },
     "network_switch": {
       "title": "Switch to the network “{{name}}”?",
-      "message": "The sandbox restarts with this network; your files stay.",
+      "message": "Applied at once; connections this network refuses are cut.",
       "confirm": "Change network",
       "done": "Network: {{name}}"
     },

@@ -5,11 +5,10 @@ import {
   getUser,
   ligneUtilisateur,
   nomCanonique,
-  parseStoredSettings,
   readUserSettings,
   resoudreJeton,
 } from "@elpis/auth";
-import type { DependancesAuth, DependancesJetons, StoredSettings } from "@elpis/auth";
+import type { DependancesAuth, DependancesJetons } from "@elpis/auth";
 import { base64Strict, HttpError } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { readRepoUrl } from "@elpis/common/repo-url";
@@ -57,12 +56,7 @@ async function canonicalId(base: InternalDeps["auth"]["base"], name: string): Pr
 async function identityOf(dep: InternalDeps, uid: number): Promise<Dict | null> {
   const row = await ligneUtilisateur(dep.auth.base, uid);
   if (!row || compteSuspendu(row) || typeof row.username !== "string") return null;
-  let settings: StoredSettings;
-  try {
-    settings = await readUserSettings(dep.auth.base, uid);
-  } catch {
-    settings = parseStoredSettings({}).settings;
-  }
+  const settings = await readUserSettings(dep.auth.base, uid);
   const admin = row.is_admin as unknown;
   return {
     user_id: uid,
@@ -105,11 +99,15 @@ export function createInternalToolhostRoutes(dep: InternalDeps): Famille {
       }),
       mainService("GET", "/api/internal/identity", async (req) => {
         const q = parseParams(req, {
-          query: { username: textParam().default(""), canonical: textParam().default("") },
+          query: {
+            username: textParam().default(""),
+            canonical: textParam().default(""),
+            user_id: intParam().default(0),
+          },
         }).query;
         const name = (q.username || "").trim();
-        if (!name) throw new HttpError(400, "username required");
-        const row = await getUser(base, name);
+        if (!name && q.user_id <= 0) throw new HttpError(400, "username or user_id required");
+        const row = name ? await getUser(base, name) : { id: q.user_id };
         const id = row ? (row.id ?? null) : q.canonical === "1" ? await canonicalId(base, name) : null;
         if (id === null) return { ok: false };
         const ident = await identityOf(dep, id);

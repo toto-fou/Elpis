@@ -10,7 +10,7 @@ One persistent container per user (`elpis-sb-<name>`), volume
 
 ```
 --user 10001:10001            # exec_user configurable ("0:0" = root)
---network none | bridge | <allowlist profile>
+--network none                # under every profile (see "Network path")
 --memory --cpus --pids-limit  # admin limits
 -v <sandbox>:/work:rw
 # NO /var/run/docker.sock  → no DinD escape
@@ -19,8 +19,64 @@ One persistent container per user (`elpis-sb-<name>`), volume
 
 "Permissive but compartmentalized" model: **inside** its container the user (and
 the model) has full powers (sudo NOPASSWD, apt/pip, toolchain), except in a
-hardened sandbox (`allow_sudo` off, or a profile that filters the network),
-where sudo is refused; what protects the host and others stays in place.
+hardened sandbox (`allow_sudo` off), where sudo is refused; what protects the
+host and others stays in place.
+
+### Network path
+
+A container has no network card, whatever its profile. Its connections go through the
+tool host, which judges and makes each of them ([diagram](architecture.md#sandbox-network)):
+
+1. The **forwarder** (`services/sandbox-agent/egress.py`, in the container, under an
+   account of its own) receives the TCP connections and the DNS queries of the container.
+   It gives each name an address of `198.18.0.0/15`, so that it can hand the name and the
+   port asked for to the host, over `/run/elpis-net/egress.sock`: a folder of the host, one
+   per account, that the container can only read.
+2. The **relay** (`packages/sandbox/src/egress-relay.ts`, in the tool host, one per
+   account) has the destination judged, connects to the judged addresses and carries the
+   bytes. Destinations, allowed or refused, go into the security journal
+   ([audit-events.md](audit-events.md#sandbox-and-code-execution)).
+3. The **rule** (`packages/sandbox/src/egress-rule.ts`) looks at the port, the name, then
+   every address of the name, resolved by the host (`egress-names.ts`, `dns-query.ts`). One
+   refused address refuses the name. The browser's relay and the Git relay ask the same rule.
+
+An address passes in three cases only: the profile lists this very address; the profile lists
+its name or its network, and it is neither the Elpis machine nor cloud metadata; or the
+profile is open and the protections of its place are off. Anything else is refused.
+
+When the profile has a network, the tool host sets this up from outside at each start of
+the container (`packages/sandbox/src/egress.ts`): a short-lived helper container, which
+shares only its network namespace, sets the route, then the forwarder starts. A sandbox
+never holds `NET_ADMIN`. The rules set inside only lead to the forwarder: without them, the
+container has no network at all. A container found with a network of its own is refused, then
+recreated: no command, terminal or agent runs in it.
+
+The forwarder holds a connection to the relay for as long as it runs, so the tool host knows
+that a container is served. A forwarder that stopped is started again at the next use of the
+sandbox, or within 15 s for the programs already running. If it cannot start, the commands run
+without network, the assistant is told so (`network_warning`), the reason goes into the log of
+the tool host, and it is tried again, less and less often.
+
+Seen from the container:
+
+- TCP over IPv4 only: no `ping`, no UDP, no IPv6 address.
+- DNS answers address queries only (no MX, TXT or SRV), with an address that stands for the
+  name; only the host knows the real one.
+- A refused name does not resolve; a refused connection opens, then is reset: a port scan
+  (`nc -z`) finds every port open. A connection cut on the way is reset too, unless the
+  program had already closed its side: its reply then just stops.
+- At most 256 connections are open at a time, and 6,000 connections and names go through per
+  minute: the next ones are dropped. Of a name, the first 16 addresses count.
+- Once a program has closed its connection, or has nothing more to send, the connection lasts as
+  long as the destination replies: it is let go after 2 minutes of silence. A program that is
+  slow to read its reply gets it whole.
+- Its only interface besides the loopback, `elpis0`, leads nowhere: it is there for web
+  browsers, which believe they are offline without one. It needs the `dummy` module of the
+  host's kernel; without it, the network works and pages read `navigator.onLine` as false.
+- Connections come from the machine of the tool host. A restart of the tool host cuts
+  them; the sandboxes left running are put back on the network as soon as it can reach
+  the core, programs already running included. A program that kept the address of a name has
+  to look it up again.
 
 ### Network profiles
 
@@ -29,31 +85,52 @@ Defined by the admin in `executors.network_profiles`:
 | Field | Role |
 |---|---|
 | `id` / `name` / `description` | Identity |
-| `mode` | `none` \| `bridge` \| `allowlist_ip` |
-| `ips` | Allowed IPs or CIDRs (allowlist mode) |
-| `domains` | Resolved and allowed domains |
-| `ports` | Allowed ports |
-| `dns` | Resolvers |
+| `mode` | `none` \| `bridge` (open) \| `allowlist_ip` |
+| `ips` | Allowed IPv4 addresses or CIDRs (allowlist mode) |
+| `domains` | Allowed names, exactly as written: a subdomain is another name |
+| `ports` | Allowed TCP ports of `allowlist_ip`, for names and addresses; empty: all |
+| `dns` | Resolvers asked for the names not listed, when `ips` is not empty |
+| `block_metadata` / `block_lan` / `block_host` | Protections of an open profile; on unless the file says `false` |
+| `git_access` / `git_servers` | Repositories the Git relay reaches; without `git_access`, those of `git_servers` only ([sandbox-gateway.md](sandbox-gateway.md#git)) |
 
+- **The Elpis machine and cloud metadata** pass by their exact address only: neither a listed name
+  nor a listed network opens them.
+- **`block_lan` covers whatever is not known to be on the internet**: private, shared and reserved
+  addresses, the networks the Elpis machine is on, whatever their addresses, that machine and
+  cloud metadata.
+- **What does not read is closed**: a profile with a key Elpis does not know (one that starts with
+  `_` is a comment), an unknown mode, no valid port among those it asks for, or the id of another
+  one has no network. An account whose profile no longer exists reaches nothing, repositories
+  included. While `config.json` does not read, its last version stays in force; if it does
+  not read when Elpis starts, no sandbox starts.
 - **Resolution**: **always** go through `resolveNetworkProfileIdFromSettings`
   (`packages/sandbox/src/profils.ts`) — the admin can **enforce** a profile
   (`forced_network_profile_id`), which takes precedence over the user's
   choice. Fail-closed fallback: `isolated`.
 - The `isolated` profile is re-anchored on `mode: none`.
-- `allowlist_ip` filtering is applied by iptables in the container's
-  namespace.
-- Filtering by **ports** is done by the startup script of the installation, whatever the image.
-- `elpis.netcfg` serves as a drift marker: if the profile config changes, the
-  container is reconfigured.
-- The console (Sandbox › Network) shows, for the profile being edited, the iptables
-  rules a sandbox created now would receive and what its sandboxes reach (graph and
-  table), computed in the browser by `apps/frontend/src/features/admin/network-view.ts`:
-  a mirror of `plagesRefusees` and of `services/sandbox-agent/demarrage.sh`, which
-  `apps/core/test/admin-network-view.test.ts` compares with the real script (rules, `--dns`,
-  `--add-host`), so a change to either goes with the mirror. Each verdict is read from
-  those rules (first matching rule of the OUTPUT chain, then the policy) for
-  representative addresses: the machine's, one per local range, the three metadata
-  addresses, the whole internet; traffic between sandboxes stays cut by the bridge.
+- **Current profile**: the tool host asks the core which profile the account has
+  (`liveProfile`, kept 15 s) and reads its content in `config.json` at each connection. A
+  change applies to the running container, which is kept: the core announces it
+  (`POST /api/internal/sandbox/network`), and the open connections are judged again, at once
+  and every 15 s, then cut if the profile no longer allows them; the programs already running
+  get the network of a profile that opens. If the core does not answer, the last profile holds
+  for 10 minutes; after that the sandbox has no network. A tool host without a core gives none.
+- **Names** are resolved by the machine of the tool host (hosts file, its loopback lines left
+  out, then its DNS servers and search domains) and kept 5 s.
+- **Names not listed**, in allowlist mode, are refused without a DNS query. With both `ips`
+  and `dns`, the resolvers of the profile are asked, and every address found must be in `ips`.
+- **Never reached**, under any profile: the host's loopback, multicast and reserved
+  addresses, the IPv6 addresses that carry an IPv4 one (6to4, Teredo), and the internal networks
+  of the host's containers (every bridge without a network card, whatever its name). If the host
+  cannot read its own addresses, nothing is reached.
+- The Git relay and the browser's relay follow the same current profile. A list is for the
+  shell and the browser: under a closed profile, the Git relay reaches the internet and the local
+  network, and the Elpis machine only if `git_servers` or the list of the profile holds it.
+- The console (Sandbox › Network) shows what the sandboxes of the profile being edited
+  reach (graph and table), computed in the browser by
+  `apps/frontend/src/features/admin/network-view.ts`: a mirror of the rule of `egress-rule.ts`,
+  which `apps/core/test/admin-network-view.test.ts` compares with the real one, row by row, so a
+  change to either goes with the other.
 
 ### `/work` permissions
 

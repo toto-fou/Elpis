@@ -6,19 +6,28 @@ export * from "./image-loader";
 export * from "./cli";
 export {
   RESTART_SANDBOX,
-  CAPABILITIES,
+  CAPABILITIES_SUDO,
   ExecError,
   loadAdminConfig,
   privateRoot,
   sandboxSettings,
   RUN_SPEC,
-  sandboxAdminConfigFrom,
   UserSandbox,
 } from "./container";
 export type { SandboxConfig, ExecResult, ExecOptions } from "./container";
 export * from "./cycle";
 export { arreterReadinessCache, ReadinessCache } from "./disponibilite";
 export * from "./docker";
+export {
+  closeNetwork,
+  liveProfile,
+  networkInPlace,
+  networkSettings,
+  reportEgress,
+  reviewNetwork,
+  setProfileSource,
+  sweepNetwork,
+} from "./egress";
 export * from "./image";
 export { agentDir, agentFingerprint, mountSettings, RELAY_DIR } from "./montages";
 export {
@@ -29,27 +38,13 @@ export {
   browserMountSources,
 } from "./browser";
 export { isEntryAllowed, ENTRY_FORMAT, ACCOUNT_PATH, NPM_PREFIX, SYSTEM_PATH } from "./hardening";
-export {
-  adressesEpinglables,
-  PLAGES_LOCALES,
-  PLAGES_METADONNEES,
-  plagesRefusees,
-  PONT_BACS,
-  releveHote,
-  RESEAU_BACS,
-} from "./reseau";
 export * from "./run-options";
 export * from "./suppression";
 export {
   chargerConfigBac,
   configBacDepuis,
   DOMAIN_RE,
-  domainesEpingles,
-  domainesPerimes,
-  etiquetteDomaines,
-  etiquetteNetcfg,
   ipv4Canonique,
-  netcfgHash,
   oublierSignalements,
   PROFILE_ID_RE,
   profilParId,

@@ -9,12 +9,6 @@
 #  ----------------
 #   * ping without a file capability: the container runs without NET_RAW.
 #
-#  Changes vs 1.5.0
-#  ----------------
-#   * First image built with the "fine-grained network" entrypoint:
-#     ELPIS_ALLOWLIST_PORTS (allowed TCP ports) and ELPIS_DNS (resolvers)
-#     are finally applied (ignored by 1.5.0, see packages/sandbox/src/container.ts).
-#
 #  Changes vs 1.4.0
 #  ----------------
 #  Profile "general software engineering + databases + Windows binary
@@ -296,16 +290,8 @@ ENV MOZ_HEADLESS=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
     PIP_BREAK_SYSTEM_PACKAGES=1
 
-HEALTHCHECK --interval=60s --timeout=5s --start-period=10s --retries=3 \
-    CMD pgrep -f "sleep infinity" || exit 1
-
-# ─── 7. Entrypoint ────────────────────────────────────────────────────────
-# The container starts briefly as root (iptables setup if ELPIS_ALLOWLIST),
-# then switches to UID 10001 through setpriv for the CMD.
-COPY entrypoint.sh /entrypoint.sh
-RUN chmod 0755 /entrypoint.sh
-
+# ─── 7. Start ─────────────────────────────────────────────────────────────
+# No USER nor ENTRYPOINT: Elpis starts each container on its own script
+# (services/sandbox-agent/start.sh), which leaves root before the command.
 WORKDIR /work
-# No "USER 10001": the entrypoint handles the privilege drop itself.
-ENTRYPOINT ["/entrypoint.sh"]
 CMD ["sleep", "infinity"]

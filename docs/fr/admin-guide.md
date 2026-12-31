@@ -164,7 +164,7 @@ Chaque limite a sa page. Ce tableau dit où aller.
 | Les routines | **Routines** › **Groupes autorisés** | Tous les comptes |
 | Les sous-agents | **Sous-agents** | Voir [Encadrer les sous-agents et les routines](#encadrer-les-sous-agents-et-les-routines) |
 | Le réseau de la sandbox | **Réseau**, imposé depuis **Comptes** | Aucun réseau, au choix du compte |
-| Les droits root dans la sandbox | **Limites & politique** › **Avancé** | Selon le profil réseau |
+| Les droits root dans la sandbox | **Limites & politique** › **Avancé** | Permis |
 | Le pilotage d'un ordinateur | **Vision & machines**, puis **Comptes** | Administrateurs seulement, ou tout le monde, pour chaque machine |
 | Les outils depuis une autre application | **Outils MCP** › **Jetons d'outils** | Permis |
 | Le choix de l'habillage | **Apparence** › **Imposer le skin par défaut** | Au choix du compte |
@@ -376,23 +376,26 @@ Ces limites valent **par conteneur** : multipliez la mémoire par le nombre de p
 
 Un profil réseau dit ce qu'une sandbox peut atteindre. Chacun en choisit un dans ses paramètres, sauf si vous en imposez un depuis **Comptes**.
 
-| Mode | Ce qui sort | Droits root |
-|---|---|---|
-| **Tout bloquer** | Rien | Selon **Sudo** |
-| **Liste autorisée** | Seulement les adresses, domaines et ports listés | Non |
-| **Tout autoriser** | Internet, sauf les cases cochées sous **Refuser aussi** | Non dès qu'une case est cochée |
+| Mode | Ce qui sort |
+|---|---|
+| **Tout bloquer** | Rien |
+| **Liste autorisée** | Seulement les adresses, domaines et ports listés |
+| **Tout autoriser** | Internet, sauf les cases cochées sous **Refuser aussi** |
 
 1. Dans **Réseau**, cliquez sur **Nouveau profil** et donnez-lui un nom et une description : les personnes les lisent au moment de choisir.
-2. Choisissez le mode. Pour une liste, ajoutez les domaines ou les adresses, puis les ports, par exemple 443.
+2. Choisissez le mode. Pour une liste, ajoutez chaque domaine et sous-domaine, ou les adresses, puis les ports, par exemple 443.
 3. Regardez **Ce que voient les sandboxes**, en dessous : pour chaque destination, il montre si elle est permise ou refusée, et pourquoi.
-4. Enregistrez. Le profil s'applique à la prochaine utilisation de la sandbox : elle est alors recréée, et seul `/work` est gardé.
+4. Enregistrez. Le profil s'applique en 15 secondes au plus aux sandboxes en service, programmes déjà lancés compris, sans les redémarrer. Les connexions qu'il ne permet plus sont coupées.
 
-- **Un profil ouvert sans protection atteint aussi votre réseau local, la machine hôte et, dans un cloud, ses métadonnées.** Cochez **Réseau local**, **Machine hôte** et **Métadonnées du cloud** sauf besoin contraire.
+- **Un profil ouvert sans protection atteint aussi votre réseau local, la machine hôte et, dans un cloud, ses métadonnées.** Cochez **Réseau local**, **Machine hôte** et **Métadonnées du cloud** sauf besoin contraire. **Réseau local** seul refuse aussi les deux autres.
+- Dans une liste autorisée, seule leur adresse exacte ouvre la machine hôte et les métadonnées du cloud : un site ou un réseau IP qui y mène ne les ouvre pas.
+- Un compte dont le profil a été supprimé n'a ni réseau ni dépôts Git tant qu'il n'en reçoit pas un autre.
+- Quel que soit le profil, les commandes n'ouvrent que des connexions TCP en IPv4 : `ping` et UDP ne marchent pas. Une sandbox a au plus 256 connexions ouvertes à la fois, et 6 000 connexions et noms par minute.
 - Le profil `isolated` est celui de repli : il ne peut pas être supprimé.
 
 ### Dépôts Git
 
-Les outils Git de l'assistant passent par un relais sur le serveur, pas par le réseau de la sandbox. **Relais Git** a donc sa propre règle : **Tous** par défaut, **Serveurs choisis**, ou **Comptes Git** pour ne garder que les dépôts couverts par les comptes Git de chacun.
+Les outils Git de l'assistant passent par un relais sur le serveur, pas par le réseau de la sandbox. **Relais Git** a donc sa propre règle : **Tous** par défaut, **Serveurs choisis**, ou **Comptes Git** pour ne garder que les dépôts couverts par les comptes Git de chacun. Un serveur Git installé sur la machine d'Elpis s'ajoute dans **Serveurs choisis**.
 
 Pour que rien ne sorte de la sandbox, choisissez **Tout bloquer** et **Serveurs choisis** sans en lister. Les serveurs MCP distants et les ordinateurs pilotés sont appelés par l'application, hors de la sandbox : ils suivent leurs propres réglages.
 
@@ -402,7 +405,7 @@ Le niveau de réseau, les domaines et ports permis et les serveurs Git choisis s
 
 ### Droits root
 
-**Sudo**, dans la partie **Avancé** de **Limites & politique**, permet `sudo` dans la sandbox pour installer des paquets système. Refusé, il durcit le conteneur. Il est toujours refusé sur un profil avec une liste ou une protection.
+**Sudo**, dans la partie **Avancé** de **Limites & politique**, permet `sudo` dans la sandbox pour installer des paquets système, quel que soit le profil réseau. Refusé, il durcit le conteneur.
 
 ### Tâches de fond
 
@@ -410,7 +413,7 @@ La même page limite les commandes qui continuent après la réponse : 3 par con
 
 ### Conteneurs en service
 
-**Conteneurs** montre les conteneurs actifs. **Stopper** interrompt ce qui y tourne ; **Détruire** supprime le conteneur, pas les fichiers de `/work`. Après un changement de limites ou d'image, **Recréer maintenant** applique les nouveaux réglages aux conteneurs déjà lancés.
+**Conteneurs** montre les conteneurs actifs. **Stopper** interrompt ce qui y tourne ; **Détruire** supprime le conteneur, pas les fichiers de `/work`. Après une mise à jour ou un changement de **Sudo**, **Recréer maintenant**, dans **Limites & politique**, applique les nouveaux réglages aux conteneurs déjà lancés.
 
 **Hôtes d'outils** ne sert que si vous répartissez les sandboxes sur plusieurs serveurs : vous voyez où se trouve chaque compte et pouvez le déplacer. **Migrer** copie les fichiers, **Affecter** ne les copie pas.
 
@@ -560,7 +563,7 @@ L'application utilise un fichier SQLite local, qui convient à la plupart des in
 ## Le journal de sécurité
 <!-- help: admin-security-log -->
 
-Il note qui a fait quoi : connexions, comptes, droits, réglages, sauvegardes, exports, commandes. Chaque ligne est signée : une modification ou une suppression se voit. Seuls les administrateurs peuvent le lire, et chaque recherche est elle-même enregistrée.
+Il note qui a fait quoi : connexions, comptes, droits, réglages, sauvegardes, exports, commandes, destinations demandées par les sandboxes. Chaque ligne est signée : une modification ou une suppression se voit. Seuls les administrateurs peuvent le lire, et chaque recherche est elle-même enregistrée.
 
 [Filtrer le journal de sécurité et ouvrir une ligne](../media/help/fr/admin-log.webm)
 
@@ -644,8 +647,8 @@ Commencez par **Vue d'ensemble**, puis `./elpis doctor`. Demandez à la personne
 
 ### Les commandes échouent dans la sandbox
 
-- **Un téléchargement est refusé** : le profil réseau du compte. **Ce que voient les sandboxes** dit ce qui le refuse.
-- **`sudo` est refusé** : normal sur un profil avec une liste ou une protection.
+- **Un téléchargement est refusé** : le profil réseau du compte. **Ce que voient les sandboxes** dit ce qui le refuse. Sauf si le profil bloque tout, le journal de sécurité donne la destination demandée.
+- **`sudo` est refusé** : normal quand **Sudo** est refusé dans **Limites & politique** › **Avancé**.
 - **Aucune sandbox ne démarre** : vérifiez dans **Limites & politique** que l'image Docker est chargée, puis `./elpis doctor`.
 - **Les écritures sont refusées** : quota atteint ou disque plein. Augmentez le quota dans **Comptes** ou libérez de la place.
 

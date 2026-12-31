@@ -1,15 +1,18 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/sandbox/internal.ts — internal sandbox routes for the console (outside the prefixes main relays: never reached from a browser): set aside, restore, /work emptied and sandbox removal, and site credentials, of a deleted account. */
+/** apps/toolhost/src/sandbox/internal.ts — internal sandbox routes for the core (outside the prefixes it relays: never reached from a browser): change of network profile, set aside, restore, /work emptied and sandbox removal, and site credentials, of a deleted account. */
 import path from "node:path";
 
 import {
+  bacDuCompte,
   ExecError,
   getUserSandbox,
   mettreBacDeCote,
   nomMisDeCote,
   remettreBacMisDeCote,
   resetUserSandboxCache,
+  reviewNetwork,
   supprimerBacMisDeCote,
+  sweepNetwork,
   which,
   WORK_SUBDIR,
 } from "@elpis/sandbox";
@@ -24,7 +27,8 @@ import { z } from "zod";
 import type { DefinitionRoute } from "../app";
 import { routesOf } from "../routes";
 import { baseHote } from "../base-hote";
-import { readService } from "../mcp/browser/sandbox-service";
+import { reviewTickets } from "../files";
+import { readService, reviewBrowserNetworks } from "../mcp/browser/sandbox-service";
 import { jsonReply } from "../base";
 import { uidDe } from "./routes-me";
 import { redactedCause } from "../redacted-cause";
@@ -42,6 +46,21 @@ function stampFromBody(request: FastifyRequest, required: boolean): number {
   if (stamp === undefined && !required) return Date.now();
   if (stamp === undefined || stamp <= 0) throw new HttpError(400, "invalid timestamp");
   return stamp;
+}
+
+/** Every way out judged again: the open connections of the shells (of `userId`, whose profile just changed, else of every account), the browsers, the Git operations. */
+export async function reviewNetworks(userId?: number): Promise<void> {
+  await (userId === undefined ? sweepNetwork() : reviewNetwork(userId));
+  await reviewBrowserNetworks();
+  await reviewTickets();
+}
+
+/** Network profile of the envelope's account changed: applied now to its running sandbox, whose connections it no longer allows are cut. */
+async function applyNetworkProfile(request: FastifyRequest, reply: FastifyReply): Promise<FastifyReply> {
+  const uid = uidDe(request);
+  await reviewNetworks(uid);
+  await (await bacDuCompte(uid)).resumeNetwork();
+  return jsonReply(reply, { ok: true });
 }
 
 /** Container removed, then `P` and the snapshots renamed out of reach of account names (the host administrator can recover them); refusal → 502 with the reason. */
@@ -187,6 +206,7 @@ const route = routesOf("enveloppe");
 
 export function internalRoutes(): DefinitionRoute[] {
   return [
+    route("POST", "/api/internal/sandbox/network", applyNetworkProfile),
     route("POST", "/api/internal/sandbox/set-aside", setAsideAccountSandbox),
     route("POST", "/api/internal/sandbox/restore", restoreAccountSandbox),
     route("POST", "/api/internal/sandbox/discard", discardAccountSandbox),

@@ -11,10 +11,19 @@ import {
   labelFilter,
   labelTpl,
   resetUserSandboxCache,
+  runningContainers,
   sousVerrouDeCycle,
   which,
 } from "@elpis/sandbox";
-import { estDict, HttpError, journalDe, safeSlice, warnThrottled, integerFromText } from "@elpis/common";
+import {
+  bestEffort,
+  estDict,
+  HttpError,
+  integerFromText,
+  journalDe,
+  safeSlice,
+  warnThrottled,
+} from "@elpis/common";
 import { config, safeSandboxName } from "@elpis/config";
 import { numberParam, parseParams, textParam } from "@elpis/http";
 import { z } from "zod";
@@ -82,20 +91,13 @@ async function healthCheck(request: FastifyRequest, reply: FastifyReply): Promis
   });
 }
 
-/** Running containers labelled `elpis.user_id`, one raw line (name, account, labels) each; any docker error: no line. */
-async function runningContainers(_request: FastifyRequest, reply: FastifyReply): Promise<FastifyReply> {
-  const format =
-    `{{.Names}}\t${labelTpl("user_id", true)}\t${labelTpl("username", true)}\t` +
-    `${labelTpl("netcfg", true)}\t${labelTpl("spec", true)}\t${labelTpl("durci", true)}\t` +
-    labelTpl("resolved", true);
-  const r = await callDocker(["ps", ...labelFilter("user_id"), "--format", format], dockerTimeouts.ps);
-  const rows: string[][] = [];
-  if (!r.timedOut && r.code === 0)
-    for (const line of textLines(decoderRemplace(r.output))) {
-      const parts = line.split("\t");
-      if (parts.length >= 4) rows.push(Array.from({ length: 7 }, (_, i) => parts[i] ?? ""));
-    }
-  return jsonReply(reply, { containers: rows });
+/** Running containers of the accounts, name and labels of each; any docker error: none. */
+async function running(_request: FastifyRequest, reply: FastifyReply): Promise<FastifyReply> {
+  const labels = ["user_id", "username", "spec", "durci"];
+  const containers = await bestEffort("[sandbox] running containers not listed", () =>
+    runningContainers(config.SANDBOX_DIR, labelFilter("user_id"), labels),
+  );
+  return jsonReply(reply, { containers: containers ?? [] });
 }
 
 /** Containers labelled `elpis.user_id`, account read again by `docker inspect`; 502 when `docker ps` fails. */
@@ -229,7 +231,7 @@ export function consoleRoutes(): DefinitionRoute[] {
   const route = routesOf("enveloppe");
   return [
     route("GET", "/api/internal/sandboxes/health", healthCheck),
-    route("GET", "/api/internal/sandboxes/running", runningContainers),
+    route("GET", "/api/internal/sandboxes/running", running),
     route("GET", "/api/internal/sandboxes/containers", listContainers),
     route("POST", "/api/internal/sandboxes/stop", (q, r) => actOnSandbox(q, r, "stop")),
     route("POST", "/api/internal/sandboxes/destroy", (q, r) => actOnSandbox(q, r, "destroy")),

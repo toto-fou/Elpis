@@ -109,19 +109,23 @@ export function parseStoredSettings(raw: unknown): { settings: StoredSettings; f
 /** Lines already reported for an account: a key that keeps failing is reported once, again if it fails anew after a good read. */
 const failing = new Map<number, ReadonlySet<string>>();
 
-/** Settings of a stored column text; an unreadable key is reported once while it keeps failing (the key and why, never the value). Text that is not JSON, or JSON that is not an object, gives the defaults and calls `onCorrupt`. */
-export function storedSettingsFromText(text: unknown, uid: number, onCorrupt?: () => void): StoredSettings {
-  let decoded: unknown = {};
-  if (typeof text === "string" && text !== "") {
-    try {
-      decoded = parseStoredJson(text);
-      if (!estDict(decoded)) onCorrupt?.();
-    } catch (e) {
-      if (!(e instanceof SyntaxError)) throw e;
-      onCorrupt?.();
-    }
+/** The stored settings document as plain JSON values (a bare NaN or Infinity written by earlier versions reads as null); a text that is not a JSON object gives the restrictive values, which the next save writes, and calls `onCorrupt`. */
+export function reglagesDepuis(text: unknown, onCorrupt?: () => void): Record<string, unknown> {
+  if (typeof text !== "string" || !text) return {};
+  let decoded: unknown = null;
+  try {
+    decoded = parseStoredJson(text);
+  } catch (e) {
+    if (!(e instanceof SyntaxError)) throw e;
   }
-  const { settings, fallbacks } = parseStoredSettings(decoded);
+  if (estDict(decoded)) return decoded;
+  onCorrupt?.();
+  return { ...RESTRICTIVE };
+}
+
+/** Settings of a stored column text; an unreadable key is reported once while it keeps failing (the key and why, never the value). */
+export function storedSettingsFromText(text: unknown, uid: number, onCorrupt?: () => void): StoredSettings {
+  const { settings, fallbacks } = parseStoredSettings(reglagesDepuis(text, onCorrupt));
   const lines = new Set(fallbacks.map((f) => `settings_json uid=${uid} › ${f}`));
   const before = failing.get(uid);
   for (const line of lines) if (before?.has(line) !== true) journalDe("users").warn(line);

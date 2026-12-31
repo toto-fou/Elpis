@@ -1,16 +1,15 @@
 <!-- SPDX-License-Identifier: MIT -->
-<!-- apps/frontend/src/components/admin/NetworkProfilePanel.vue — console › Sandbox › Network: what the sandboxes of a profile being edited see (graph, table, rules set). -->
+<!-- apps/frontend/src/components/admin/NetworkProfilePanel.vue — console › Sandbox › Network: what the sandboxes of a profile being edited see (graph, table). -->
 <script setup lang="ts">
 import { computed } from "vue";
 
 import { useAdminDomain } from "../../features/admin/domain";
 import type { EditedNetworkProfile } from "../../features/admin/state";
-import { labelRow, rulesText, showText } from "../../features/admin/network-labels";
+import { labelRow, showText } from "../../features/admin/network-labels";
 import {
   viewDestinations,
   VERDICT_ICONS,
   VERDICT_LABELS,
-  appliedRules,
   sourceView,
   VERDICTS,
 } from "../../features/admin/network-view";
@@ -26,12 +25,10 @@ const adm = useAdminDomain();
 const TABS: readonly { key: NetworkView; icon: string; label: TextKey }[] = [
   { key: "graphe", icon: "ph-graph", label: "admin:network.panel.tabs.graph" },
   { key: "tableau", icon: "ph-table", label: "admin:network.panel.tabs.table" },
-  { key: "regles", icon: "ph-code", label: "admin:network.panel.tabs.rules" },
 ];
 const LEGENDS: Readonly<Record<Verdict, TextKey>> = {
   ok: "admin:network.panel.legend.ok",
   partiel: "admin:network.panel.legend.partial",
-  inactif: "admin:network.panel.legend.inactive",
   refus: "admin:network.panel.legend.refused",
   relais: "admin:network.panel.legend.relay",
 };
@@ -58,8 +55,6 @@ const tab = computed<NetworkView>(() =>
 const id = computed(() => "np-vue-" + props.profile._uid);
 const state = computed(() => adm.networkContext.state);
 const rows = computed(() => viewDestinations(props.profile, adm.networkContext).map(labelRow));
-const rules = computed(() => appliedRules(props.profile, adm.networkContext));
-const text = computed(() => (rules.value.kind === "rules" ? rulesText(rules.value) : ""));
 const source = computed(() => {
   const view = sourceView(props.profile, adm.networkContext);
   return { sudo: showText(view.sudo), network: showText(view.network) };
@@ -218,7 +213,7 @@ function byKeyboard(ev: KeyboardEvent): void {
         </div>
       </template>
 
-      <div v-else-if="tab === 'tableau'" class="overflow-x-auto">
+      <div v-else class="overflow-x-auto">
         <table class="np-table">
           <thead>
             <tr>
@@ -252,44 +247,6 @@ function byKeyboard(ev: KeyboardEvent): void {
           </tbody>
         </table>
       </div>
-
-      <template v-else>
-        <p v-if="rules.kind === 'no-network'" class="np-vide">
-          <i class="ph ph-prohibit" aria-hidden="true"></i>{{ t("admin:network.panel.no_interface") }}
-        </p>
-        <p v-else-if="rules.kind === 'no-filter'" class="np-vide">
-          <i class="ph ph-warning" aria-hidden="true"></i>{{ t("admin:network.panel.no_filter") }}
-        </p>
-        <p v-else-if="rules.kind === 'unknown-machine'" class="np-vide">
-          <i class="ph ph-warning" aria-hidden="true"></i
-          >{{
-            state === "pending"
-              ? t("admin:network.panel.machine_reading")
-              : adm.networkContext.machine === null
-                ? t("admin:network.panel.machine_unavailable")
-                : t("admin:network.panel.machine_no_ipv4")
-          }}
-        </p>
-        <template v-else>
-          <div class="np-regles__tete">
-            <span class="np-aide">{{ t("admin:network.panel.rules_help") }}</span>
-            <button type="button" class="adm-btn adm-btn--sm ml-auto" @click="adm.copyNetworkRules(profile)">
-              <i class="ph ph-copy" aria-hidden="true"></i> {{ t("common:actions.copy") }}
-            </button>
-          </div>
-          <p v-if="rules.unread.length" class="np-aide np-aide--warn">
-            <i class="ph ph-warning shrink-0" aria-hidden="true"></i
-            >{{
-              state === "loaded"
-                ? t("admin:network.panel.recorded_missing", { names: rules.unread.join(", ") })
-                : state === "pending"
-                  ? t("admin:network.panel.resolving")
-                  : t("admin:network.panel.resolution_unavailable")
-            }}
-          </p>
-          <pre class="np-regles">{{ text }}</pre>
-        </template>
-      </template>
     </div>
 
     <div class="np-comptes">

@@ -66,6 +66,13 @@ cells; `office_export` refuses a workbook of over 100,000.
   switch "Office preview" (`features.office_preview`). Cache:
   `user_sandboxes/.office-cache` (pruned by maintenance).
 
+## Network of a sandbox
+
+The commands of a sandbox reach the network through the tool host
+([Network path](../sandbox.md#network-path)). Their connections leave from its machine, which
+must reach the destinations itself and resolve their names (hosts file, DNS servers, search
+domains). **No proxy**: the tool host connects directly (`*_PROXY` variables are ignored).
+
 ## Git in a sandbox
 
 The Git commands of the agent tools and of the editor's Git panel

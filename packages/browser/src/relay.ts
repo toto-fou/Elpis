@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/browser/src/relay.ts — secret relay of a sandbox's browser (outside the container, in the tool host): HTTP proxy on a unix socket that carries all the outgoing traffic of the browser; destinations judged by the host; for the origins of a secret in use only, TLS terminated by the authority of the instance, substitute of a login replaced by the value (armed window, origin of the secret, request body), 401 Basic and Digest challenges answered by the relay, value and encoded forms purged from the responses; elsewhere an untouched CONNECT tunnel. */
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
-import { chmodSync, closeSync, constants, fstatSync, lstatSync, openSync, unlinkSync } from "node:fs";
-import path from "node:path";
 import { createServer as httpServer, request as httpRequest } from "node:http";
 import type {
   ClientRequestArgs,
@@ -13,7 +11,7 @@ import type {
 } from "node:http";
 import { request as httpsRequest } from "node:https";
 import type { RequestOptions as OptionsHttps } from "node:https";
-import { connect as netConnect, isIP } from "node:net";
+import { isIP } from "node:net";
 import type { Socket } from "node:net";
 import { Transform } from "node:stream";
 import type { Duplex, TransformCallback } from "node:stream";
@@ -22,18 +20,16 @@ import { connect as tlsConnect, createSecureContext, getCACertificates, TLSSocke
 import type { ConnectionOptions, SecureContext } from "node:tls";
 import { createBrotliDecompress, createGunzip, createInflate } from "node:zlib";
 
-import { isErrno } from "@elpis/common";
-import { grabSocket, secretForms } from "@elpis/security";
+import type { EgressVerdict } from "@elpis/sandbox/shared";
+import { carry, connectAddresses, sandboxRelay, secretForms } from "@elpis/security";
+import type { SandboxRelay } from "@elpis/security";
 
 import { LeafCertificates } from "./authority";
 import { traceStreamAbort, warnNameOnly } from "./trace";
 import type { Authority } from "./authority";
 
-/** Verdict of the host on a destination: address to join (never resolved again) and every judged address, or reason of the refusal, the one the model reads (`log`: text of the host's log when it differs). */
-export type RelayVerdict =
-  | { readonly ok: true; readonly adresse: string; readonly adresses?: readonly string[] }
-  | { readonly ok: false; readonly motif: string; readonly journal?: string };
-export type RelayJudge = (host: string, port: number) => Promise<RelayVerdict>;
+/** Judge of the destinations, on the host: addresses to join (never resolved again), or reason of the refusal, the one the model reads. */
+export type RelayJudge = (host: string, port: number) => Promise<EgressVerdict>;
 
 /** Credentials of a secret, resolved by the core at the last moment: SECRET, kept in memory as long as the binding (purge of the responses). */
 export interface RelayCredentials {
@@ -89,10 +85,6 @@ export const browserRelaySettings = {
   maxBody: 1024 * 1024,
   /** Bytes of bodies that one relay keeps in memory at a time (every request); beyond: 503. */
   maxBuffered: 8 * 1024 * 1024,
-  /** Upstream connection: total time, every address tried (ms). */
-  connectMs: 10_000,
-  /** Time before the next address is tried while a connection drags on (ms, RFC 8305). */
-  nextAttemptMs: 250,
   /** Substitutions per armed window: one submit (a second one could store the value to read it back otherwise). */
   maxSubstitutions: 1,
 };
@@ -373,81 +365,14 @@ class Detector extends Transform {
   }
 }
 
-/** Socket open to all (0666: the sandbox service has not the UID of the host) without following a link set by the sandbox: taken with O_PATH|O_NOFOLLOW, checked to be a socket, mode set through /proc/self/fd on that inode only; returns its inode. */
-export function openSocketToAll(path: string): number {
-  const fd = grabSocket(path);
-  try {
-    chmodSync(`/proc/self/fd/${fd}`, 0o666);
-    return fstatSync(fd).ino;
-  } finally {
-    closeSync(fd);
-  }
-}
-
-/** Addresses alternated by family, the family of the first one first (RFC 8305). */
-function alternate(addresses: readonly string[]): string[] {
-  const first = isIP(addresses[0] ?? "");
-  const a = addresses.filter((x) => isIP(x) === first);
-  const b = addresses.filter((x) => isIP(x) !== first);
-  const output: string[] = [];
-  for (let i = 0; i < Math.max(a.length, b.length); i++)
-    output.push(...[a[i], b[i]].filter((x) => x !== undefined));
-  return output;
-}
-
-/** TCP connection to the first judged address that answers: next try after `nextAttemptMs` or at a failure (Happy Eyeballs), the whole held to `connectMs`. */
-export function connectAddresses(addresses: readonly string[], port: number): Promise<Socket> {
-  const list = alternate(addresses);
-  return new Promise((ok, ko) => {
-    const attempts = new Set<Socket>();
-    let i = 0;
-    let done = false;
-    let last: unknown = new Error("no address to connect to");
-    let step: NodeJS.Timeout | undefined;
-    const total = setTimeout(
-      () => finish(new Error(`connection to port ${port} timed out`)),
-      browserRelaySettings.connectMs,
-    );
-    const finish = (e: unknown, s?: Socket): void => {
-      if (done) return;
-      done = true;
-      clearTimeout(total);
-      clearTimeout(step);
-      for (const x of attempts) if (x !== s) x.destroy();
-      if (s) ok(s);
-      else ko(e);
-    };
-    const next = (): void => {
-      clearTimeout(step);
-      if (done) return;
-      const address = list[i++];
-      if (address === undefined) {
-        if (attempts.size === 0) finish(last);
-        return;
-      }
-      const s = netConnect({ host: address, port });
-      attempts.add(s);
-      s.once("connect", () => finish(null, s));
-      s.on("error", (e) => {
-        if (done) return;
-        attempts.delete(s);
-        s.destroy();
-        last = e;
-        next();
-      });
-      step = setTimeout(next, browserRelaySettings.nextAttemptMs);
-    };
-    next();
-  });
-}
-
-/** Refusal of the relay; with `req` (body not read) the connection is closed after the response. */
+/** Refusal of the relay, which a page of another site cannot take for an answer of the destination; with `req` (body not read) the connection is closed after the response. */
 function refuse(res: ServerResponse, status: number, reason: string, req?: IncomingMessage): void {
   if (res.headersSent) return void res.destroy();
   const text = `Blocked by the Elpis browser relay: ${reason}.`;
   res.writeHead(status, {
     "content-type": "text/plain; charset=utf-8",
     "cache-control": "no-store",
+    "cross-origin-resource-policy": "same-origin",
     ...(req ? { connection: "close" } : {}),
   });
   res.end(text);
@@ -455,11 +380,13 @@ function refuse(res: ServerResponse, status: number, reason: string, req?: Incom
 }
 
 interface RelayOptions {
-  /** Unix socket of the relay on the host (`<P>/.elpis-agent/browser-relay.sock`). */
+  /** Unix socket of the relay on the host (`<SANDBOX_DIR>/.elpis-net/<account id>/browser-relay.sock`). */
   readonly socket: string;
   /** `Proxy-Authorization: Bearer` token expected from the sandbox service. */
   readonly token: string;
   readonly judge: RelayJudge;
+  /** Told each destination the browser asks for, with its verdict. */
+  readonly report?: (host: string, port: number, v: EgressVerdict) => void;
   readonly authority: Authority;
   readonly journal?: (m: string) => void;
   /** Trusted authorities for the upstream in strict TLS (default: those of Node and of the system). */
@@ -468,15 +395,11 @@ interface RelayOptions {
 
 /** Secret relay of the browser of ONE sandbox (one per account). */
 export class BrowserRelay {
-  private server: Server;
   private readonly internal: Server;
   private readonly leaves: LeafCertificates;
   private readonly bindings = new Map<string, BindingState>();
-  private readonly opened = new Set<Socket>();
   private readonly journal: (m: string) => void;
-  private ino: number | null = null;
-  /** Folder of the socket, kept open as long as the server listens. */
-  private dirFd: number | null = null;
+  private readonly socket: SandboxRelay;
   /** Bytes of request bodies kept in memory now (bound `maxBuffered`). */
   private buffered = 0;
   /** Authorities of the joined servers, loaded once. */
@@ -488,7 +411,6 @@ export class BrowserRelay {
     this.o = o;
     this.journal = o.journal ?? ((): void => undefined);
     this.leaves = new LeafCertificates(o.authority);
-    this.server = this.createServer();
     this.internal = httpServer((req, res) => {
       const origin = (req.socket as Socket & { elpisOrigin?: string }).elpisOrigin ?? "";
       this.toOrigin(req, res, origin, req.url ?? "/").catch((e: unknown) => this.failure(res, e));
@@ -501,6 +423,7 @@ export class BrowserRelay {
       const origin = (s as Socket & { elpisOrigin?: string }).elpisOrigin ?? null;
       this.upgrade(req, s, head, origin).catch((e: unknown) => this.failure(s, e));
     });
+    this.socket = sandboxRelay(this.createServer(), o.socket);
   }
 
   /** Failure of a request (client gone, upstream cut): connection closed, never an unhandled rejection (the tool host serves every account). */
@@ -519,71 +442,26 @@ export class BrowserRelay {
     srv.on("upgrade", (req: IncomingMessage, s: Socket, head: Buffer) => {
       this.upgrade(req, s, head, null).catch((e: unknown) => this.failure(s, e));
     });
-    srv.on("connection", (s: Socket) => this.follow(s));
     return srv;
   }
 
-  /** Listens again (socket removed or replaced in the sandbox), bindings kept. */
-  async reopen(): Promise<void> {
-    this.server.close();
-    this.closeDir();
-    this.server = this.createServer();
-    await this.open();
+  /** Listens on the socket, former one removed, bindings kept. */
+  open(): Promise<void> {
+    return this.socket.open();
   }
 
-  /** Folder of the socket closed after the server: libuv removes the socket by this path, which must still designate the same folder. */
-  private closeDir(): void {
-    const fd = this.dirFd;
-    if (fd === null) return;
-    this.dirFd = null;
-    closeSync(fd);
-  }
-
-  private follow(s: Socket): void {
-    this.opened.add(s);
-    s.once("close", () => this.opened.delete(s));
-    s.on("error", () => s.destroy());
-  }
-
-  /** Listens on the socket (0666: the sandbox service has not the UID of the host), former socket removed. */
-  async open(): Promise<void> {
-    try {
-      unlinkSync(this.o.socket);
-    } catch (e) {
-      if (!isErrno(e, "ENOENT"))
-        this.journal(`old relay socket not removed: ${e instanceof Error ? e.name : "error"}`);
-    }
-    // Socket created through /proc/self/fd/N/name: a sandbox path too long for sun_path (108 bytes) stays usable.
-    const folder = openSync(path.dirname(this.o.socket), constants.O_RDONLY | constants.O_DIRECTORY);
-    try {
-      await new Promise<void>((ok, ko) => {
-        this.server.once("error", ko);
-        this.server.listen(`/proc/self/fd/${folder}/${path.basename(this.o.socket)}`, () => ok());
-      });
-    } catch (e) {
-      closeSync(folder);
-      throw e;
-    }
-    this.dirFd = folder;
-    this.ino = openSocketToAll(this.o.socket);
-  }
-
-  /** True when the socket listened to is still the one of the relay (the sandbox can remove or replace the files of /run/elpis). */
+  /** True when the socket listened to is still the one of the relay. */
   listening(): boolean {
-    try {
-      const st = lstatSync(this.o.socket);
-      return st.isSocket() && st.ino === this.ino && this.server.listening;
-    } catch (e) {
-      if (!isErrno(e, "ENOENT"))
-        warnNameOnly("[browser-relay] socket check failed, relay treated as gone", e);
-      return false;
-    }
+    return this.socket.listening();
   }
 
-  async close(): Promise<void> {
-    for (const s of this.opened) s.destroy();
-    await new Promise<void>((ok) => this.server.close(() => ok()));
-    this.closeDir();
+  /** Every connection cut, bindings kept: the browser opens them again. */
+  cut(): void {
+    this.socket.cut();
+  }
+
+  close(): void {
+    this.socket.close();
     this.bindings.clear();
   }
 
@@ -647,14 +525,14 @@ export class BrowserRelay {
     schema: "http" | "https",
     host: string,
     port: number,
-    v: { readonly adresse: string; readonly adresses?: readonly string[] },
+    v: { readonly addresses: readonly string[] },
   ): Promise<Coverage> {
     const bound: BindingState[] = [];
     const exact: BindingState[] = [];
     const schemas = new Set<"http" | "https">();
     if (this.bindings.size === 0) return { bound, exact, schemas };
     const name = normalHost(host);
-    const target = new Set(v.adresses ?? [v.adresse]);
+    const target = new Set(v.addresses);
     for (const e of this.alive()) {
       let touched = false;
       for (const o of e.l.origins) {
@@ -666,7 +544,8 @@ export class BrowserRelay {
             warnNameOnly("[browser-relay] origin not judged, not matched", err);
             return null;
           });
-          same = w !== null && w.ok && (w.adresses ?? [w.adresse]).some((a) => target.has(a));
+          // Not judged, the origin may be this address: its replies are scrubbed.
+          same = !w?.ok || w.addresses.some((a) => target.has(a));
         }
         if (!same) continue;
         touched = true;
@@ -734,18 +613,24 @@ export class BrowserRelay {
     await this.toOrigin(req, res, originOf("http", host, Number(u.port || 80)), u.pathname + u.search);
   }
 
+  /** Verdict on a destination the browser asks for. */
+  private async asked(host: string, port: number): Promise<EgressVerdict> {
+    const v = await this.o.judge(host, port);
+    this.o.report?.(host, port, v);
+    return v;
+  }
+
   /** CONNECT: refusal, untouched tunnel, or TLS terminated for the origin of a secret. */
   private async tunnel(req: IncomingMessage, client: Socket, head: Buffer): Promise<void> {
-    this.follow(client);
     if (!this.allows(req))
       return void client.end("HTTP/1.1 407 Proxy Authentication Required\r\ncontent-length: 0\r\n\r\n");
     const hp = hostPort(req.url ?? "", 443);
     if (hp === null) return void client.end("HTTP/1.1 400 Bad Request\r\ncontent-length: 0\r\n\r\n");
-    const v = await this.o.judge(hp.hote, hp.port);
+    const v = await this.asked(hp.hote, hp.port);
     if (client.destroyed) return;
     if (!v.ok) {
-      this.journal(`refused tunnel ${req.url ?? ""}: ${v.journal ?? v.motif}`);
-      const body = `Blocked by the Elpis browser relay: ${v.motif}.`;
+      this.journal(`refused tunnel ${req.url ?? ""}: ${v.reason}`);
+      const body = `Blocked by the Elpis browser relay: ${v.reason}.`;
       return void client.end(
         `HTTP/1.1 403 Forbidden\r\ncontent-type: text/plain; charset=utf-8\r\ncontent-length: ${Buffer.byteLength(body)}\r\n\r\n${body}`,
       );
@@ -763,25 +648,16 @@ export class BrowserRelay {
     if (c.bound.length === 0) {
       let upstream: Socket;
       try {
-        upstream = await connectAddresses(v.adresses ?? [v.adresse], hp.port);
+        upstream = await connectAddresses(v.addresses, hp.port, { allowHalfOpen: true });
       } catch (e) {
         this.journal(`tunnel ${req.url ?? ""} unreachable: ${e instanceof Error ? e.message : String(e)}`);
         if (!client.destroyed) client.end("HTTP/1.1 502 Bad Gateway\r\ncontent-length: 0\r\n\r\n");
         return;
       }
-      this.follow(upstream);
-      const fin = (): void => {
-        upstream.destroy();
-        client.destroy();
-      };
-      upstream.on("error", fin);
-      client.on("close", fin);
-      if (client.destroyed) return fin();
+      if (client.destroyed) return void upstream.destroy();
       client.write("HTTP/1.1 200 Connection Established\r\n\r\n");
-      if (head.length) upstream.write(head);
-      upstream.pipe(client);
-      client.pipe(upstream);
-      return;
+      if (head.length) client.unshift(head);
+      return carry(client, upstream, req.url ?? "");
     }
     let context: ReturnType<LeafCertificates["contexte"]>;
     try {
@@ -808,6 +684,8 @@ export class BrowserRelay {
     path: string,
   ): Promise<void> {
     req.on("error", () => undefined);
+    // A browser waits for a reply before its next request: the others on the same connection would escape its bounds.
+    if (res.socket === null) return void req.socket.destroy();
     const method = (req.method ?? "GET").toUpperCase();
     // TRACE and TRACK send back the request that the upstream received (substitution, Authorization): never relayed.
     if (method === "TRACE" || method === "TRACK") return refuse(res, 405, `${method} is not relayed`);
@@ -815,10 +693,10 @@ export class BrowserRelay {
     if (p === null) return refuse(res, 400, "malformed destination");
     const https = p.schema === "https";
     const { port, hote: host } = p;
-    const v = await this.o.judge(host, port);
+    const v = await this.asked(host, port);
     if (!v.ok) {
-      this.journal(`refused ${origin}: ${v.journal ?? v.motif}`);
-      return refuse(res, 403, v.motif);
+      this.journal(`refused ${origin}: ${v.reason}`);
+      return refuse(res, 403, v.reason);
     }
     const { bound, exact } = await this.covering(p.schema, host, port, v);
     const now = Date.now();
@@ -926,13 +804,14 @@ export class BrowserRelay {
         : req;
     const send = (authorization: string | null): Promise<IncomingMessage> =>
       new Promise((ok, ko) => {
+        if (res.destroyed) return ko(new Error("client gone"));
         const t = { ...headers, ...(authorization ? { authorization } : {}) };
         // Connection by the judged addresses (next try, bounded time), TLS on top; no agent (no reuse).
         const openConnection = (
           _o: ClientRequestArgs,
           done: (e: Error | null, s: Duplex) => void,
         ): undefined => {
-          void connectAddresses(v.adresses ?? [v.adresse], port).then(
+          void connectAddresses(v.addresses, port).then(
             (tcp) => done(null, https ? tlsConnect({ socket: tcp, ...this.optionsTls(host, exact) }) : tcp),
             (e: unknown) => (done as (e: Error) => void)(e instanceof Error ? e : new Error(String(e))),
           );
@@ -1062,7 +941,6 @@ export class BrowserRelay {
     head: Buffer,
     interceptedOrigin: string | null,
   ): Promise<void> {
-    this.follow(client);
     let u: URL;
     try {
       u = new URL(interceptedOrigin === null ? (req.url ?? "") : `${interceptedOrigin}${req.url ?? "/"}`);
@@ -1074,9 +952,9 @@ export class BrowserRelay {
     const tls = u.protocol === "https:" || u.protocol === "wss:";
     const port = Number(u.port || (tls ? 443 : 80));
     const host = normalHost(u.hostname);
-    const v = await this.o.judge(host, port);
+    const v = await this.asked(host, port);
     if (!v.ok) {
-      this.journal(`refused websocket ${u.origin}: ${v.journal ?? v.motif}`);
+      this.journal(`refused websocket ${u.origin}: ${v.reason}`);
       return void client.destroy();
     }
     if (client.destroyed) return void client.destroy();
@@ -1092,19 +970,17 @@ export class BrowserRelay {
         lines.push(`${req.rawHeaders[i]}: ${req.rawHeaders[i + 1]}`);
     let tcp: Socket;
     try {
-      tcp = await connectAddresses(v.adresses ?? [v.adresse], port);
+      tcp = await connectAddresses(v.addresses, port, { allowHalfOpen: true });
     } catch (e) {
       warnNameOnly("[browser-relay] upstream connection failed, client closed", e);
       return void client.destroy();
     }
     if (client.destroyed) return void tcp.destroy();
     const upstream = tls ? tlsConnect({ socket: tcp, ...this.optionsTls(host, exact) }) : tcp;
-    this.follow(upstream);
     const ready = (): void => {
       upstream.write(lines.join("\r\n") + "\r\n\r\n");
       if (head.length) upstream.write(head);
-      upstream.pipe(client);
-      client.pipe(upstream);
+      carry(client, upstream, u.host);
     };
     if (tls) upstream.once("secureConnect", ready);
     else ready();

@@ -1568,7 +1568,7 @@ separate_permissions() {
         if data_directory "$S" 2750 "$allowed" "$UNIT_PREFIX-toolhost"; then
             apply_permissions ecarter "$S" || e=1
             apply_permissions arbre "$S" "$G" "${sandbox_args[@]}" ${except_host[@]+"${except_host[@]}"} "${patterns[@]}" --sauf '_snapshots/*' \
-                --regle "$UNIT_PREFIX-toolhost:-:-:0755:$S/.elpis-relay" || e=1
+                --regle "$UNIT_PREFIX-toolhost:-:-:0755:$S/.elpis-relay" --regle "$UNIT_PREFIX-toolhost:-:-:0755:$S/.elpis-net" || e=1
             apply_permissions arbre "$S/_snapshots" "$G" "${sandbox_args[@]}" --sous "$S" || e=1
         else
             e=1
@@ -2022,22 +2022,11 @@ json_app() {
 }
 
 doctor_sandbox_isolation() {
-    local sec runtime sudo_allowed network version open_profiles
-    if [ -r "$ROOT/services/sandbox-agent/demarrage.sh" ]; then ok "sandbox startup script present"
-    else warn "sandbox startup script missing (services/sandbox-agent/demarrage.sh): no sandbox starts; reinstall or update"; bad=$((bad + 1)); fi
-    version="$(docker info --format '{{.ServerVersion}}' 2>/dev/null)"; [ -n "$version" ] || return 0  # docker unreachable: skipped
+    local sec runtime sudo_allowed open_profiles agent="$ROOT/services/sandbox-agent"
+    if [ -r "$agent/start.sh" ] && [ -r "$agent/egress.py" ]; then ok "sandbox startup files present"
+    else warn "sandbox startup files missing (services/sandbox-agent/start.sh, egress.py): no sandbox starts, or none has a network; reinstall or update"; bad=$((bad + 1)); fi
+    [ -n "$(docker info --format '{{.ServerVersion}}' 2>/dev/null)" ] || return 0  # docker unreachable: skipped
     sec="$(docker info --format '{{join .SecurityOptions " "}}' 2>/dev/null)"  # old docker: empty list
-    # network absent is the answer
-    if network="$(docker network inspect elpis-sandbox --format '{{.Driver}}|{{.EnableIPv6}}|{{index .Options "com.docker.network.bridge.enable_icc"}}|{{index .Options "com.docker.network.bridge.name"}}' 2>/dev/null)"; then
-        if [ "$network" = "bridge|false|false|br-elpis-sb" ]; then ok "sandbox network: dedicated bridge, traffic between sandboxes cut"
-        else warn "Docker network elpis-sandbox does not conform ($network): sandboxes of the open or filtered profiles do not start (docker network rm elpis-sandbox once the sandboxes are stopped: it will be recreated)"; bad=$((bad + 1)); fi
-        if [ "$(cat /proc/sys/net/bridge/bridge-nf-call-iptables 2>/dev/null)" != 1 ]; then  # no bridge module: not 1
-            warn "bridged traffic filtering inactive (net.bridge.bridge-nf-call-iptables): the cut between sandboxes relies on it (br_netfilter module)"; bad=$((bad + 1))
-        fi
-    else
-        info "sandbox network: created at the first sandbox of an open or filtered profile"
-    fi
-    case "${version%%.*}" in ''|*[!0-9]*) ;; *) [ "${version%%.*}" -ge 26 ] || warn "Docker $version: the cut between sandboxes needs Docker 26 or newer (before, the link-local IPv6 of the interfaces connects the containers); accepted limit, full isolation on Debian 13 or Ubuntu 24.04" ;; esac
     # missing docker option: not false
     [ "$(docker info --format '{{.SwapLimit}}' 2>/dev/null)" != false ] || warn "kernel without container swap limit: a sandbox can exceed its memory in swap (enable cgroup swap)"
     runtime="$(conf_json 'try: print(((conf(sys.argv[1]).get("executors") or {}).get("runtime") or ""))
@@ -2051,15 +2040,16 @@ print(("yes" if v is True else "no") if readable else "")' "$ROOT/config.json" 2
         *userns*|*rootless*|*runsc*|*kata*) ok "sandbox isolation: reinforced (${runtime:-$sec})" ;;
         *) info "sandbox isolation: neither userns-remap, nor rootless Docker, nor gVisor; a kernel flaw leads from a sandbox to the host (SECURITY.md, 'Hardened isolation')" ;;
     esac
+    case "$runtime" in *runsc*|*kata*) warn "runtime $runtime: the network of the sandboxes does not go through it; only a network profile that blocks everything works (executors.runtime)" ;; esac
     case "$sudo_allowed" in
-        yes) info "sudo allowed in sandboxes on an unfiltered network (executors.allow_sudo): the account is root of its container there" ;;
+        yes) info "sudo allowed in sandboxes (executors.allow_sudo): the account is root of its container" ;;
         no) ok "hardened sandboxes: sudo refused (executors.allow_sudo)" ;;
         *) warn "setting executors.allow_sudo not read (config.json or Python unavailable)" ;;
     esac
     open_profiles="$(conf_json 'try: p = (conf(sys.argv[1]).get("executors") or {}).get("network_profiles") or []
 except Exception: p = []
-print(" ".join(str(x.get("id")) for x in p if isinstance(x, dict) and x.get("mode") == "bridge" and not any(x.get(k) for k in ("block_metadata", "block_lan", "block_host"))))' "$ROOT/config.json" 2>/dev/null)"  # unreadable config.json: empty value
-    [ -z "$open_profiles" ] || info "network profiles open without protection ($open_profiles): their sandboxes reach the local network, the host machine and the cloud metadata (console › Sandbox, the 'Block' options)"
+print(" ".join(str(x.get("id")) for x in p if isinstance(x, dict) and x.get("mode") == "bridge" and all(x.get(k) is False for k in ("block_metadata", "block_lan", "block_host"))))' "$ROOT/config.json" 2>/dev/null)"  # unreadable config.json: empty value
+    [ -z "$open_profiles" ] || info "network profiles open without protection ($open_profiles): their sandboxes reach the local network, the host machine and the cloud metadata (admin console › Sandbox › Network, 'Also refuse')"
     return 0
 }
 
@@ -2111,7 +2101,7 @@ sys.exit(0 if stale else 1)' "$bs/package-lock.json" "$bs/node_modules/.package-
 
 # Browser, in each account's sandbox only: relay authority (key 0600), mounted directories readable by the sandbox UID, headless shell (the one the tool host reads, under sudo the one of the repository owner: never root's cache), running account services and their relay; called by cmd_doctor (counter bad).
 doctor_sandbox_browser() {
-    local ca cpu pw nm sb s d j tokens_dir h tc="" n=0 visible=1 rev checked=()
+    local ca cpu pw nm sb s d j r tokens_dir h tc="" n=0 visible=1 rev checked=()
     # Browser not installed: already reported by the "browser service" check.
     [ -d "$ROOT/services/browser/node_modules" ] || return 0
     ca="${ELPIS_BROWSER_CA_DIR:-$DATA_DIR/user_db/browser-relay-ca}"
@@ -2160,7 +2150,8 @@ except Exception: print(100)' "$ROOT/config.json" 2>/dev/null)"  # unreadable co
         [ -S "$s" ] || continue
         d="$(dirname "$(dirname "$s")")"; j="$tokens_dir/${d##*/}.service.token"; n=$((n+1))
         if [ -s "$j" ] && sandbox_browser_health "$s" "$j"; then
-            check "sandbox ${d##*/} browser: running, host relay listening" "./elpis logs toolhost ; ./elpis logs browser ${d##*/}" test ! -L "$d/.elpis-agent/browser-relay.sock" -a -S "$d/.elpis-agent/browser-relay.sock"
+            r="$sb/.elpis-net/$(docker inspect --format '{{index .Config.Labels "elpis.user_id"}}' "elpis-sb-${d##*/}" 2>/dev/null)/browser-relay.sock"  # docker unreachable: no such socket
+            check "sandbox ${d##*/} browser: running, host relay listening" "./elpis logs toolhost ; ./elpis logs browser ${d##*/}" test ! -L "$r" -a -S "$r"
         else
             info "sandbox ${d##*/} browser: stopped (restarted at the next pw_* tool; ./elpis logs browser ${d##*/})"
         fi

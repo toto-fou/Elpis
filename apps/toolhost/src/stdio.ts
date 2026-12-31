@@ -2,7 +2,13 @@
 /** apps/toolhost/src/stdio.ts — `main.mjs --stdio --families <f>`: native families served on stdio (`_meta` identity, no token, no port). */
 import type { Readable, Writable } from "node:stream";
 
-import { arreterReadinessCache, definirFabriqueAgent } from "@elpis/sandbox";
+import {
+  arreterReadinessCache,
+  closeNetwork,
+  definirFabriqueAgent,
+  networkSettings,
+  setProfileSource,
+} from "@elpis/sandbox";
 import { reloadConfig } from "@elpis/config";
 import { AgentClient } from "./files";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
@@ -18,6 +24,7 @@ import type { FabriqueNative } from "./mcp/natives";
 import { NATIVE_FACTORIES } from "./mcp/registry";
 import { engine } from "./office/engine/pool";
 import { drainSheetBuilds } from "./office/previews/sheets";
+import { reviewNetworks } from "./sandbox/internal";
 import { CallbackClient } from "./callback";
 
 const SIGNALS: readonly NodeJS.Signals[] = ["SIGTERM", "SIGINT", "SIGHUP"];
@@ -57,6 +64,8 @@ async function serveNatives(
   const agent = new Agent({ connect: { timeout: 5_000 }, keepAliveTimeout: 4_000 });
   const callback = new CallbackClient({ appUrl: tc.app_url, jeton: tc.token, journal: o.journal, agent });
   definirFabriqueAgent((bac) => new AgentClient(bac));
+  if (callback.enabled) setProfileSource((uid) => callback.networkProfileOf(uid));
+  const sweep = setInterval(() => void reviewNetworks(), networkSettings.liveMs);
   await ouvrirBaseHote(createJournal);
   const { serveur: server } = creerServeurNatif(
     { tc, fabriques: factories, rappel: callback, journal: o.journal },
@@ -73,6 +82,8 @@ async function serveNatives(
   await server.connecter(transport, { famille: null, niveau: null, jetonDefaut: null });
   await closed;
   for (const s of SIGNALS) process.off(s, close);
+  clearInterval(sweep);
+  closeNetwork();
   arreterReadinessCache();
   await drainSheetBuilds();
   engine.close();

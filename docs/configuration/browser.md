@@ -5,14 +5,14 @@ host starts its service in the container at the account's first `pw_*` call (Doc
 image `elpis/sandbox:1.8.1` are required). It reaches the sandbox loopback directly
 (`http://localhost:<port>`: sites served in `/work`); all its other traffic — navigation, redirects,
 subresources, WebSocket — goes through the account's secret relay in the tool host, which resolves
-each name itself and connects only to the address it has judged. The account's network profile
-decides first (the default `isolated` profile allows nothing outside the sandbox, with a clear
-error); then the browser policy refuses loopback, link-local (including metadata addresses),
-addresses belonging to the Elpis host, and container networks. The local network is allowed by
-default (intranet). Optional allowlist, re-read live: `browser.url_allowlist` in `config.json` —
-exact hosts, `*.domain`, IP addresses or CIDR blocks; when set, it restricts the LOCAL NETWORK to
-the hosts and networks it names (public destinations stay reachable, and the refusals above stay
-absolute).
+each name itself and connects only to the address it has judged. The account's current network
+profile decides first, by the same rule as for the commands of the sandbox (the default `isolated`
+profile allows nothing outside the sandbox, with a clear error); then the browser policy refuses
+loopback, link-local (including metadata addresses), addresses belonging to the Elpis host, and
+container networks. The local network is allowed by default (intranet). Optional allowlist, re-read
+live: `browser.url_allowlist` in `config.json` — exact hosts, `*.domain`, IP addresses or CIDR
+blocks; when set, it restricts the LOCAL NETWORK to the hosts and networks it names (public
+destinations stay reachable, and the refusals above stay absolute).
 
 Downloads, recordings and visual references go to the account's `/work` (`downloads/`, `recordings/`,
 `baselines/`); saved states are kept by the tool host, out of the sandbox's reach. The service of a

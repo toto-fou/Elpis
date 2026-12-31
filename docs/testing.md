@@ -97,6 +97,9 @@ head -c 32 /dev/urandom | base64 > "$ELPIS_VAULT_KEY_PATH"
 
 - Tests that need the sandbox Docker image, a real LLM or Chromium skip
   themselves when it is missing.
+- The trial of the sandbox network in a real container
+  (`packages/sandbox/test/egress-e2e.test.ts`) runs only with
+  `ELPIS_TEST_SANDBOX_NETWORK=1` (Docker, image `elpis/sandbox:1.8.1`).
 
 ## Vitest
 

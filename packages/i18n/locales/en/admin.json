@@ -1056,7 +1056,6 @@
     "verdict": {
       "ok": "Allowed",
       "partial": "Partial",
-      "inactive": "Inactive",
       "refused": "Refused",
       "relay": "Via relay"
     },
@@ -1065,40 +1064,15 @@
       "lan": "Local network",
       "host": "Host machine"
     },
-    "cause": {
-      "list": "the list",
-      "resolver": "DNS resolver",
-      "domain": "the domain {{domain}}"
-    },
-    "rules": {
-      "ipv6_comment": "# IPv6: everything refused"
-    },
     "ports_all": "all",
     "detail": {
-      "separator": "; ",
-      "open_line": "{{head}}: {{items}}",
-      "other_refused": "other ports and protocols refused",
-      "rest_outside": "the rest outside the list",
-      "refusal_item": "{{items}} (refused by {{cause}})",
-      "host_addresses_one": "{{count}} address of the machine, refused by {{names}}{{broadcast}}",
-      "host_addresses_other": "{{count}} addresses of the machine, refused by {{names}}{{broadcast}}",
-      "broadcast_too": ", broadcast and multicast too",
-      "no_interface": "no network interface (--network none)",
-      "sandboxes_cut_by": "traffic between sandboxes cut by the {{network}} network, whatever the rules",
-      "sandboxes_cut": "traffic between sandboxes cut",
-      "reachable": "reachable",
-      "reachable_plural": "reachable",
-      "allowed_by": "allowed by {{cause}}",
-      "allowed_by_f": "allowed by {{cause}}",
-      "allowed_by_fp": "allowed by {{cause}}",
-      "refused_by": "refused by {{cause}}: {{items}}",
-      "refused_by_f": "refused by {{cause}}: {{items}}",
-      "refused_by_fp": "refused by {{cause}}: {{items}}",
-      "reachable_except": "reachable, except {{except}}",
-      "reachable_except_plural": "reachable, except {{except}}",
-      "refused_by_names": "refused by {{names}}",
-      "refused_by_names_f": "refused by {{names}}",
-      "refused_by_names_fp": "refused by {{names}}"
+      "refused_by": "refused by {{names}}",
+      "refusal_item": "{{items}} (refused by {{names}})",
+      "except": "all except {{items}}",
+      "in_list": "in the list: {{items}}",
+      "in_list_partly": "in the list: {{items}}; the rest outside the list",
+      "no_exit": "no network egress",
+      "sandboxes_cut": "traffic between sandboxes cut"
     },
     "open": {
       "internet": "public destinations",
@@ -1135,40 +1109,29 @@
     "list": {
       "network_allowed": "network allowed",
       "address_allowed": "address allowed",
-      "resolving": "resolving",
-      "resolution_unavailable": "resolution unavailable: addresses recorded at creation",
-      "recorded_on_save": "addresses recorded when the profile was saved",
-      "dns_timeout": "no DNS answer within 3 s: creation waits longer and may pin it",
-      "not_found": "name not found: a sandbox created now would not reach it",
-      "pinned": "{{first}} pinned{{also}}",
-      "also_one": ", {{others}} allowed too",
-      "also_other": ", {{others}} allowed too",
-      "no_resolver": "no resolver: only the listed domains have an address"
+      "never_reached": "never reachable from a sandbox",
+      "resolved_live": "resolved by the host at each connection",
+      "asked_to": "asked by the host to {{dns}}, reached if their address is listed",
+      "listed_only": "only the listed domains are resolved"
     },
     "host": {
       "reading": "machine addresses being read",
       "unavailable": "machine survey unavailable",
-      "none": "no machine address found",
-      "would_not_start": "{{state}}: the sandbox would not start",
-      "outside_list": "outside the list, unless a listed address covers it ({{state}})",
-      "open_with_state": "{{open}} ({{state}})"
+      "with_state": "{{detail}} ({{state}})"
     },
     "source": {
       "no_sudo": "no sudo · read-only",
       "sudo": "sudo allowed",
-      "no_interface": "no network interface",
-      "network": "{{network}} network"
+      "through_host": "TCP out through the host"
     },
     "panel": {
       "tabs": {
         "graph": "Graph",
-        "table": "Table",
-        "rules": "Applied rules"
+        "table": "Table"
       },
       "legend": {
         "ok": "allowed",
         "partial": "partial (part passes)",
-        "inactive": "inactive (domain without address)",
         "refused": "refused",
         "relay": "through a host relay"
       },
@@ -1180,7 +1143,7 @@
       "accounts_unavailable": "Accounts unavailable",
       "title": "What the sandboxes see",
       "view_aria": "Profile view",
-      "survey_help": "Survey of the console's machine; a sandbox placed on another tool host receives that host's addresses.",
+      "survey_help": "Survey of the console's machine; a sandbox placed on another tool host follows that host's addresses.",
       "source": "Profile sandbox",
       "accounts_loading": "accounts: …",
       "accounts_unavailable_lower": "accounts unavailable",
@@ -1192,19 +1155,10 @@
       "col_detail": "Detail",
       "risk_title": "Open, to protect",
       "risk_paren": " (open, to protect)",
-      "no_interface": "The container starts without a network interface (--network none): no rule to set.",
-      "no_filter": "No rule in the container: the profile's network goes out unfiltered. Check a protection to set some.",
-      "machine_reading": "Machine addresses being read…",
-      "machine_unavailable": "Machine survey unavailable: the rules of the “Host machine” protection cannot be shown.",
-      "machine_no_ipv4": "No IPv4 address of the machine found: a sandbox of this profile would not start.",
-      "rules_help": "Set by the startup script, all at once, before the account's command.",
-      "resolving": "Domain resolution in progress: their addresses are missing below.",
-      "resolution_unavailable": "Domain resolution unavailable: their addresses are missing below.",
       "accounts": "Accounts",
       "no_account": "No account",
       "enforce_profile": "Enforce a profile: Users ›",
       "dest_title": "{{name}} — {{verdict}}: {{detail}}",
-      "recorded_missing": "Addresses recorded when the profile was saved, missing below: {{names}}",
       "accounts_count_one": "{{count}} account",
       "accounts_count_other": "{{count}} accounts",
       "and_others_one": "and {{count}} other",
@@ -1219,11 +1173,11 @@
       },
       "lan": {
         "label": "Local network",
-        "title": "Refuses private addresses (10/8, 172.16/12, 192.168/16, 100.64/10), link-local, multicast and reserved addresses."
+        "title": "Refuses private addresses (10/8, 172.16/12, 192.168/16, 100.64/10) and link-local."
       },
       "host": {
         "label": "Host machine",
-        "title": "Refuses the addresses of the machine that hosts Elpis, broadcast and multicast; re-read before each use, the sandbox is recreated if they change."
+        "title": "Refuses the addresses of the machine that hosts Elpis, re-read continuously."
       }
     },
     "fields": {
@@ -1235,21 +1189,21 @@
       },
       "domains": {
         "label": "Domains",
-        "help": "Resolved when the sandbox is created: the first address is pinned, all are allowed.",
-        "title": "Resolved on the host side when the container is created: its first address is pinned in /etc/hosts, all are allowed; no need to open DNS, and rebinding is neutralized.",
+        "help": "Exact names, resolved by the host at each connection.",
+        "title": "A subdomain is listed separately. Refused if it leads to cloud metadata or to the Elpis machine, unless that address is listed.",
         "placeholder": "api.example.com"
       },
       "ports": {
         "label": "Ports",
-        "help": "List: TCP on these ports; All: all ports and protocols.",
+        "help": "List: these TCP ports; All: every TCP port.",
         "title": "Outgoing TCP ports allowed, for all the destinations of the profile.",
         "placeholder": "443"
       },
       "quick_web": "Web",
       "dns": {
         "label": "DNS resolvers",
-        "help": "Reachable on port 53 only; without a resolver, only the listed domains have an address.",
-        "title": "Reachable resolvers (--dns + port 53). Only useful if the container must resolve directly; the domains listed above do not need them.",
+        "help": "Asked by the host for names that are not listed; without a resolver, only the listed domains are resolved.",
+        "title": "A name that is not listed is reached only if its address is listed.",
         "placeholder": "10.0.0.53"
       },
       "quick_ssh": "SSH"
@@ -1271,9 +1225,9 @@
       }
     },
     "mode": {
-      "none": "The container has no network interface; only the host relays (Git, browser) answer.",
-      "allowlist": "Everything is refused except the destinations listed below; the sandboxes run without sudo.",
-      "bridge": "Open internet; check what else to refuse."
+      "none": "No way out; only the host relays (Git, browser) answer.",
+      "allowlist": "Everything is refused except the destinations listed below.",
+      "bridge": "Open internet over TCP (no ping, no UDP); check what else to refuse."
     },
     "errors": {
       "not_port": "“{{s}}” is not a port",
@@ -1312,8 +1266,6 @@
     "containers_recreated": "{{done}} container(s) will be recreated on next access",
     "containers_partial": "{{done}}/{{total}} container(s) processed",
     "exec_unavailable": "The server could not answer: ask your administrator.",
-    "rules_copied": "Rules copied",
-    "copy_failed": "Copy failed: select the text",
     "save_failed": "Could not save: ask your administrator.",
     "save_unconfirmed": "Save not confirmed: re-read the page or ask your administrator.",
     "containers": {
@@ -1351,7 +1303,7 @@
     "stale": {
       "help": "Recreate them to apply the current settings; their working folder is kept.",
       "recreate": "Recreate now",
-      "title": "{{value}} running container(s) still use old settings or old addresses."
+      "title": "{{value}} running container(s) still use old settings."
     },
     "limits": {
       "title": "Limits per container",
@@ -1388,7 +1340,7 @@
     "advanced": {
       "title_attr": "Execution identity, runtime, Docker flags, agent",
       "title": "Advanced",
-      "sudo_help": "Root in the sandbox through sudo (apt, system packages); the agent can then reach the browser's data too. Refused: hardened sandbox, no root, read-only system. Always refused on a filtered network profile. Running containers must be recreated after a change.",
+      "sudo_help": "Root in the sandbox through sudo (apt, system packages); the agent can then reach the browser's data too. Refused: hardened sandbox, no root, read-only system. Running containers must be recreated after a change.",
       "sudo": "Sudo",
       "sudo_allowed": "Allowed",
       "sudo_refused": "Refused",
@@ -1430,8 +1382,6 @@
       "collapse": "Collapse",
       "edit": "Edit this profile",
       "unnamed": "Unnamed",
-      "no_sudo_title": "Sandboxes without sudo, read-only system",
-      "no_sudo": "no sudo",
       "profile": "Profile",
       "name_placeholder": "Display name",
       "name_aria": "Profile name",
@@ -1442,7 +1392,7 @@
       "id_help": "Technical identifier: lowercase letters, digits, _ or -.",
       "egress": "Network egress",
       "fallback_none": "Fallback profile: always without network",
-      "none_title": "No network at all: the container starts without an interface (--network=none)",
+      "none_title": "No network egress",
       "block_all": "Block everything",
       "list_title": "Only the destinations listed below get out",
       "allowlist": "Allow list",
@@ -1456,7 +1406,7 @@
       "ports_list": "List",
       "no_entry": "No entry",
       "refuse_also": "Also refuse",
-      "protections_help": "A protection is checked: this profile's sandboxes run without sudo, read-only system. The browser relay applies the same refusals.",
+      "protections_help": "The browser follows the same refusals.",
       "full_access": "Full access: internet, local network, host machine and cloud metadata.",
       "git_relay": "Git relay",
       "git_aria": "Reachable Git repositories",
@@ -1465,9 +1415,7 @@
       "git_servers_title": "A whole server (git.example.lan, git.example.lan:3000) or a server and an organization (github.com/acme), one per line.",
       "git_none": "No server: Git refused for this profile.",
       "git_servers_help": "One per line: host[:port], or host/organization. A Git account on another server is refused.",
-      "applied_help": "Applied in the container when it is (re)created — nothing is changed on the host.",
-      "unresolved_one": "{{count}} domain without address",
-      "unresolved_other": "{{count}} domains without address",
+      "applied_help": "Applied by the host at each connection, running sandboxes included.",
       "accounts_title": "Accounts on this profile: {{count}}",
       "accounts_count_one": "{{count}} account",
       "accounts_count_other": "{{count}} accounts",
@@ -2389,7 +2337,7 @@
     },
     "network": {
       "force_title": "Force “{{profile}}” on {{name}}?",
-      "force_locked_text": "Their network profile will be locked and their container recreated.",
+      "force_locked_text": "Their network profile will be locked and applied at once.",
       "force": "Force",
       "forced": "Network profile forced",
       "chosen": "Network profile chosen by the account",
@@ -2602,7 +2550,9 @@
       "audit_writer_start": "Writer started",
       "audit_writer_heartbeat": "Hourly heartbeat",
       "audit_writer_stop": "Writer stopped",
-      "audit_key_unavailable": "Log not signed (key unavailable)"
+      "audit_key_unavailable": "Log not signed (key unavailable)",
+      "sandbox_egress": "Sandbox network egress",
+      "sandbox_egress_denied": "Sandbox network egress refused"
     },
     "banner": {
       "retention": {
@@ -2806,7 +2756,8 @@
       "git": "Git connectors",
       "code": "Code execution",
       "sandbox": "Sandbox",
-      "cli": "Command line"
+      "cli": "Command line",
+      "egress": "Network egress"
     },
     "period_max": "Period of {{days}} days at most.",
     "open_detail": "{{action}} · open the detail",

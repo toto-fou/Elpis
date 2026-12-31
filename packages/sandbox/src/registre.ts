@@ -1,146 +1,50 @@
 // SPDX-License-Identifier: MIT
-/** packages/sandbox/src/registre.ts — the process's sandboxes by account, the current account's sandbox from the envelope. */
-import { realpathLenient, warnThrottled } from "@elpis/common";
+/** packages/sandbox/src/registre.ts — the process's sandboxes by account. */
+import { realpathLenient } from "@elpis/common";
 import { config, safeSandboxName } from "@elpis/config";
-import {
-  current,
-  resolveForcedNetworkProfileId,
-  resolveNetworkProfileId,
-  usernameFor,
-  userNetworkProfileId,
-} from "@elpis/security";
+import { usernameFor } from "@elpis/security";
 
 import type { AgentBac } from "./agent";
 import { loadAdminConfig, UserSandbox } from "./container";
 import { ensureWorkSubdir } from "./work";
 
-const bacs = new Map<string, UserSandbox>();
+const sandboxes = new Map<string, UserSandbox>();
 
-/** Clé (id, nom brut) : deux comptes non résolus (id 0) ne partagent jamais un bac. */
-function cle(uid: number, username: string): string {
+/** Key (id, raw name): two unresolved accounts (id 0) never share a sandbox. */
+function keyOf(uid: number, username: string): string {
   return `${uid}\0${username}`;
 }
 
-/** `get_user_sandbox` : une instance par compte et par process (remplacée si elle sert un autre `/work`) ; configuration relue, profil mis à jour s'il est fourni. */
-export function getUserSandbox(
-  uid: number,
-  username: string,
-  sandboxPath: string,
-  networkProfileId: string | null = null,
-): UserSandbox {
-  const deja = bacs.get(cle(uid, username));
-  if (deja !== undefined && deja.sandboxPath === sandboxPath) {
-    deja.cfg = loadAdminConfig();
-    if (networkProfileId !== null && networkProfileId !== deja.networkProfileId) {
-      deja.networkProfileId = networkProfileId;
-      deja.forgetChecks();
-    }
-    return deja;
+/** `get_user_sandbox`: one instance per account and process (replaced when it serves another `/work`); configuration read again. */
+export function getUserSandbox(uid: number, username: string, sandboxPath: string): UserSandbox {
+  const known = sandboxes.get(keyOf(uid, username));
+  if (known !== undefined && known.sandboxPath === sandboxPath) {
+    known.cfg = loadAdminConfig();
+    return known;
   }
-  const sb = new UserSandbox(uid, username, sandboxPath, null, networkProfileId);
-  bacs.set(cle(uid, username), sb);
+  const sb = new UserSandbox(uid, username, sandboxPath);
+  sandboxes.set(keyOf(uid, username), sb);
   return sb;
 }
 
-/** Instances oubliées : ce compte seul, ou toutes (changement de configuration). */
+/** Instances forgotten: this account's only, or all of them (configuration changed). */
 export function resetUserSandboxCache(uid: number | null = null): void {
-  if (uid === null) bacs.clear();
-  else for (const k of [...bacs.keys()]) if (k.startsWith(`${uid}\0`)) bacs.delete(k);
+  if (uid === null) sandboxes.clear();
+  else for (const k of [...sandboxes.keys()]) if (k.startsWith(`${uid}\0`)) sandboxes.delete(k);
 }
 
-const CHOIX_TTL_S = 30;
-const choixRecents = new Map<number, { profil: string; jusqua: number }>();
-
-/** Choix du profil validé par POST /me, retenu 30 s : main ne l'enregistre (et l'enveloppe ne le porte) qu'après la réponse. */
-export function retenirChoixProfil(uid: number, profil: string): void {
-  const maintenant = performance.now() / 1000;
-  if (choixRecents.size >= 1024)
-    for (const [k, v] of [...choixRecents]) if (v.jusqua < maintenant) choixRecents.delete(k);
-  choixRecents.set(uid, { profil, jusqua: maintenant + CHOIX_TTL_S });
-}
-
-/** Profil de l'enveloppe, sauf choix retenu encore absent de l'enveloppe (une imposition de l'admin l'emporte). */
-export function profilRetenu(uid: number, enveloppe: string): string {
-  const c = choixRecents.get(uid);
-  if (c === undefined) return enveloppe;
-  if (enveloppe === c.profil || performance.now() / 1000 > c.jusqua || resolveForcedNetworkProfileId(uid)) {
-    choixRecents.delete(uid);
-    return enveloppe;
-  }
-  return c.profil;
-}
-
-/** `_user_sandbox_dir` : `P/work` du compte (`P = <SANDBOX_DIR>/<nom sûr>` résolu), migré une fois. */
+/** `_user_sandbox_dir`: `P/work` of the account (`P = <SANDBOX_DIR>/<safe name>`, resolved), migrated once. */
 export function racineTravail(username: string): Promise<string> {
   return ensureWorkSubdir(realpathLenient(`${config.SANDBOX_DIR}/${safeSandboxName(username)}`));
 }
 
-/** `_user_sandbox_for` / `_get_sandbox_for_user` : bac du compte avec son profil EFFECTIF (imposition > choix). */
+/** `_user_sandbox_for` / `_get_sandbox_for_user`: sandbox of an account, the same for every family of the host. */
 export async function bacDuCompte(uid: number, username?: string): Promise<UserSandbox> {
-  const nom = username ?? (await usernameFor(uid));
-  return getUserSandbox(
-    uid,
-    nom,
-    await racineTravail(nom),
-    profilRetenu(uid, await userNetworkProfileId(uid)),
-  );
+  const name = username ?? (await usernameFor(uid));
+  return getUserSandbox(uid, name, await racineTravail(name));
 }
 
-/** Profil réseau effectif vu par main, par rappel `/api/internal/identity` (CallbackClient de l'hôte d'outils). */
-export interface PortProfilRappel {
-  readonly enabled: boolean;
-  identityForUsername(username: string): Promise<{ readonly network_profile_id: string } | null>;
-}
-
-/** Effective profile of a tool call: enforced by the envelope, else the one of the identity, else the one main gives through the callback, else `isolated`. */
-export async function profilReseauEffectif(
-  uid: number,
-  username: string,
-  rappel: PortProfilRappel | null = null,
-): Promise<string> {
-  const impose = resolveForcedNetworkProfileId(uid);
-  if (impose) return impose;
-  const enveloppe = resolveNetworkProfileId(uid);
-  if (enveloppe) return enveloppe;
-  if (rappel?.enabled) {
-    let echec = false;
-    const d = await rappel.identityForUsername(current()?.username || username).catch((e: unknown) => {
-      warnThrottled("[sandbox] account identity unreadable, restrictive network profile used", e);
-      echec = true;
-      return null;
-    });
-    if (d?.network_profile_id) return d.network_profile_id;
-    // An admin imposition not carried by the envelope may only live in main: never fall back broader than it.
-    if (echec && resolveForcedNetworkProfileId(uid) === null) return "isolated";
-  }
-  return userNetworkProfileId(uid);
-}
-
-/** Profil du bac d'un appel d'outil : l'effectif ; le choix retenu 30 s après POST /me ne vaut que si l'enveloppe dit qu'il n'y a pas d'imposition. */
-export async function profilDuBac(
-  uid: number,
-  username: string,
-  rappel: PortProfilRappel | null = null,
-): Promise<string> {
-  const effectif = await profilReseauEffectif(uid, username, rappel);
-  return resolveForcedNetworkProfileId(uid) === "" ? profilRetenu(uid, effectif) : effectif;
-}
-
-/** Bac d'un appel d'outil (familles fs, shell, git… de l'hôte) : `P/work` du compte sous `profilDuBac`, le même pour toutes les familles. */
-export async function bacDeLOutil(
-  uid: number,
-  username: string,
-  rappel: PortProfilRappel | null = null,
-): Promise<UserSandbox> {
-  return getUserSandbox(
-    uid,
-    username,
-    await racineTravail(username),
-    await profilDuBac(uid, username, rappel),
-  );
-}
-
-/** `agent_for` : client de l'agent du bac du compte. */
+/** `agent_for`: client of the agent of the account's sandbox. */
 export async function agentFor(uid: number): Promise<AgentBac> {
   return (await bacDuCompte(uid)).agent;
 }

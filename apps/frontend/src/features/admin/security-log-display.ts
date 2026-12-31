@@ -18,6 +18,8 @@ export const ACTION_KEYS: Readonly<Record<string, TextKey>> = Object.freeze({
   "auth.access.revoke.failed": "admin:security_log.actions.auth_access_revoke_failed",
   "code.exec.tools.shell": "admin:security_log.actions.code_exec_tools_shell",
   "user.sandbox.mode": "admin:security_log.actions.user_sandbox_mode",
+  "sandbox.egress": "admin:security_log.actions.sandbox_egress",
+  "sandbox.egress.denied": "admin:security_log.actions.sandbox_egress_denied",
   "token.create": "admin:security_log.actions.token_create",
   "oauth.authorize": "admin:security_log.actions.oauth_authorize",
   "admin.config.patch": "admin:security_log.actions.admin_config_patch",

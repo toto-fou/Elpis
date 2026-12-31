@@ -12,8 +12,9 @@ import {
   readFileSync,
 } from "node:fs";
 
-import { browserMounts, LaunchError } from "@elpis/sandbox";
-import type { EtatBac, UserSandbox } from "@elpis/sandbox";
+import { browserMounts, LaunchError, liveProfile, reportEgress } from "@elpis/sandbox";
+import type { EtatBac, ProfilReseau, UserSandbox } from "@elpis/sandbox";
+import type { EgressVerdict } from "@elpis/sandbox/shared";
 import { ecrireSecret, errorMessage, isErrno, journalDe, warnThrottled } from "@elpis/common";
 import { configFile } from "@elpis/config";
 import {
@@ -22,7 +23,7 @@ import {
   sandboxBrowserPaths,
   browserTokensDir,
   sandboxToken,
-  jugeRelaisBac,
+  browserJudge,
   BrowserRelay,
   serviceRequest,
   browserService,
@@ -61,8 +62,9 @@ export const browserOverrides: {
 
 interface AccountState {
   relay: BrowserRelay | null;
-  /** Sandbox of the account at its last call: its current network profile judges the destinations. */
   sandbox: UserSandbox | null;
+  /** What the open connections were judged under (`judgedUnder`), `""` before the first one, `"-"` when it changed among them. */
+  network: string;
   /** Judge of the destinations, shared by the relay and the tool that is given an address (one name resolution for both). */
   readonly judge: RelayJudge;
   /** Service of the last launch and token of its relay. */
@@ -117,15 +119,23 @@ export async function sandboxUnavailable(sb: UserSandbox, failure: unknown): Pro
   return notStarted(sb.username, failure ?? "sandbox stopped");
 }
 
+/** What decides the destinations of a browser: the network profile and the allowlist of the local network. */
+const judgedUnder = (profile: ProfilReseau): string =>
+  JSON.stringify([profile, configFile().browser.url_allowlist]);
+
 function stateOf(username: string): AccountState {
   const known = states.get(username);
   if (known !== undefined) return known;
   const e: AccountState = {
     relay: null,
     sandbox: null,
-    judge: jugeRelaisBac(
-      () => e.sandbox?.networkProfile ?? { id: "isolated", mode: "none", ips: [], domains: [], ports: [] },
-    ),
+    network: "",
+    judge: browserJudge(async () => {
+      const profile = await liveProfile(e.sandbox?.userId ?? 0);
+      const now = judgedUnder(profile);
+      e.network = e.network === "" || e.network === now ? now : "-";
+      return profile;
+    }),
     tokens: null,
     starting: null,
     activity: 0,
@@ -138,6 +148,11 @@ function stateOf(username: string): AccountState {
 /** Judge of the destinations that an account's browser may reach. */
 export const accountJudge = (username: string): RelayJudge =>
   browserOverrides.judge?.(username) ?? stateOf(username).judge;
+
+/** Writes a destination that an account's browser asks for in the security journal. */
+export function reportVisit(username: string, host: string, port: number, v: EgressVerdict): void {
+  reportEgress(stateOf(username).sandbox?.userId ?? 0, host, port, v);
+}
 
 /** Authority of the instance (loaded or created once per process, renewed when its term nears). */
 export function instanceAuthority(): Authority {
@@ -187,14 +202,16 @@ export function bindingLifetimeMs(): number {
   return idleSeconds() * 1000;
 }
 
-/** The account's relay, listening: opened with `token`, or again if the sandbox removed its socket. */
-async function openRelay(e: AccountState, username: string, token: string): Promise<void> {
+/** The account's relay, listening: opened with `token`, or again if another process took its socket. */
+async function openRelay(e: AccountState, sb: UserSandbox, token: string): Promise<void> {
+  const { username } = sb;
   if (e.relay?.listening()) return;
-  if (e.relay !== null) return e.relay.reopen();
+  if (e.relay !== null) return e.relay.open();
   e.relay = new BrowserRelay({
-    socket: sandboxBrowserPaths(username).relay,
+    socket: sb.relaySocket("browser-relay.sock"),
     token,
     judge: accountJudge(username),
+    report: (host, port, v) => reportVisit(username, host, port, v),
     authority: instanceAuthority(),
     journal: (m) => log().warn(`[relay ${username}] ${m}`),
     ...(browserOverrides.upstreamCa ? { upstreamCa: browserOverrides.upstreamCa } : {}),
@@ -229,7 +246,7 @@ async function ensureService(username: string, e: AccountState): Promise<Browser
   const last = (e.tokens ??= { service: browserService(username), relay: sandboxToken(c.relayToken)[0] });
   let seen = await health(last.service);
   if (seen === "up" && !rotation && last.relay) {
-    await openRelay(e, username, last.relay);
+    await openRelay(e, sb, last.relay);
     return last.service;
   }
   if (seen !== "down") await bestEffortQuiet("browser: stopping the browser service", () => sb.stopBrowser());
@@ -239,9 +256,9 @@ async function ensureService(username: string, e: AccountState): Promise<Browser
   }
   const token = randomBytes(32).toString("hex");
   const relay = randomBytes(32).toString("hex");
-  await e.relay?.close();
+  e.relay?.close();
   e.relay = null;
-  await openRelay(e, username, relay);
+  await openRelay(e, sb, relay);
   const t0 = performance.now();
   const [uid] = await Promise.all([
     sb.startBrowser(idleSeconds(), [token, relay]),
@@ -323,9 +340,7 @@ export async function sweepIdleRelays(now = Date.now()): Promise<string[]> {
     if (now - e.lastCall <= bindingLifetimeMs() + browserTimings.idleMarginMs) continue;
     states.delete(u);
     released.push(u);
-    await bestEffortQuiet("browser: closing the secret relay", async () => {
-      await e.relay?.close();
-    });
+    e.relay?.close();
     log().info(`[browser] ${u}: idle, secret relay released`);
   }
   if (states.size === 0 && sweepTimer !== null) {
@@ -335,11 +350,24 @@ export async function sweepIdleRelays(now = Date.now()): Promise<string[]> {
   return released;
 }
 
-/** Tests: sets an account's relay as after a start, last call at `lastCall`. */
-export function setRelayForTests(username: string, relay: BrowserRelay, lastCall: number): void {
-  const e = stateOf(username);
-  e.relay = relay;
-  e.lastCall = lastCall;
+/** Browsers whose destinations changed: their connections are cut, to open again under the new rule. */
+export async function reviewBrowserNetworks(): Promise<void> {
+  for (const e of [...states.values()].filter((s) => s.network !== "")) {
+    const now = judgedUnder(await liveProfile(e.sandbox?.userId ?? 0));
+    if (now === e.network) continue;
+    e.network = now;
+    e.relay?.cut();
+  }
+}
+
+/** Tests: sets an account's relay and sandbox as after a start, last call at `lastCall`. */
+export function setRelayForTests(
+  username: string,
+  relay: BrowserRelay,
+  lastCall: number,
+  sandbox: UserSandbox | null = null,
+): void {
+  Object.assign(stateOf(username), { relay, lastCall, sandbox });
 }
 
 /** Tests and shutdown: relays closed, states forgotten. */
@@ -349,5 +377,5 @@ export async function closeBrowserRelays(): Promise<void> {
   authority = null;
   if (sweepTimer !== null) clearInterval(sweepTimer);
   sweepTimer = null;
-  await Promise.all(all.map((e) => e.relay?.close() ?? Promise.resolve()));
+  for (const e of all) e.relay?.close();
 }

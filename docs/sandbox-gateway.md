@@ -9,6 +9,7 @@ never touches the contents of `/work` itself, apart from the exceptions below.
 | Caller | Path | Boundary |
 |---|---|---|
 | `execute_shell`, terminal | `docker exec`, UID 10001 | kernel / container |
+| their network connections | forwarder of the container, then sandbox relay of the tool host ([sandbox.md](sandbox.md#network-path)) | network profile of the account |
 | file tools; editor (tree, read, write, search, previews, imports) | container agent | container |
 | Git tools, editor Git panel | container agent (`git`) | container |
 | Git network operations started by Elpis (`clone`, `fetch`, `pull`, `push`, `ls-remote`) | agent, then host relay | ticket per operation |
@@ -44,10 +45,11 @@ links (`packages/security/src/confinement.ts`).
 ## The agent
 
 - `services/sandbox-agent/server.py`: Python (standard library,
-  Python ≥ 3.9), the only gateway code that runs in the container. The code
-  is mounted read-only (`/opt/elpis/agent`), started on demand by
-  `docker exec -d` under the container UID, with no capabilities, and
-  restarted if its version (file fingerprint) differs from the app's.
+  Python ≥ 3.9), the only gateway code that runs in the container besides the
+  network forwarder (`egress.py`, same folder). The code is mounted read-only
+  (`/opt/elpis/agent`), started on demand by `docker exec -d` under the
+  container UID, with no capabilities, and restarted if its version (file
+  fingerprint) differs from the app's.
 - Channel: HTTP/1.1 over `/run/elpis/agent.sock` (on the host:
   `<user>/.elpis-agent/agent.sock`). The host opens the socket without
   following links and treats every response as untrusted: sizes and timeouts
@@ -82,12 +84,16 @@ links (`packages/security/src/confinement.ts`).
     `url.<relay>.insteadOf` (the remote URL does not change);
   - the relay accepts only the Git "smart HTTP" protocol for the ticket's
     repository, filters headers, adds the connector's credentials (credentials
-    typed by the user are sent only after a 401 from upstream), repeats the
-    anti-SSRF check and reaches the upstream without a proxy, over TLS for an
+    typed by the user are sent only after a 401 from upstream), has each
+    connection judged by the rule of the sandbox network
+    ([sandbox.md](sandbox.md#network-path)) and reaches the upstream without a
+    proxy, over TLS for an
     `https://` remote (an `http://` remote goes in clear); an upstream
     redirect is refused; on push, it reads the commands and refuses a ref
     outside the ticket or a deletion. The refs of an editor push ticket are
     those returned by `git push --dry-run --porcelain`;
+  - an operation under way is judged again with the open connections of the
+    sandbox, and cut once its profile no longer allows the repository;
   - Git's output and `FETCH_HEAD` keep the original URL; `pull` = `fetch`
     through the relay, then merge in the container.
 - The relay socket is reachable from all sandboxes: a connection without a
@@ -96,10 +102,11 @@ links (`packages/security/src/confinement.ts`).
   sandbox, for the ticket's repository, service and refs only. Outside an
   operation, the terminal has only the network of its profile.
 - What the assistant is told (`<runtime_context>`,
-  `apps/core/src/context/reseau.ts`): the sandbox's real network (none, the
-  allowed domains and ports with the number of address ranges and DNS
-  resolvers, or full access minus the profile's protections and IPv6; no IPv6
-  for the shell and the browser relay's own refusals on both) and the
+  `apps/core/src/context/reseau.ts`): the sandbox's real network (none; the
+  allowed domains and ports, with the number of address ranges and DNS
+  resolvers; or full access minus the profile's protections; on both, TCP over
+  IPv4 only for the shell, where every port looks open, and the browser relay's
+  own refusals) and the
   profile's Git rule, with the refusals this relay applies on a protected
   profile. Its Git tools reach remote repositories through this relay; a `git`
   command in its shell has only the sandbox network. It is never told the

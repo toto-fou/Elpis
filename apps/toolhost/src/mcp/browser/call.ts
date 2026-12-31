@@ -20,7 +20,7 @@ import { current, lireSousAgent } from "@elpis/security";
 import type { SousAgentHote } from "@elpis/security";
 
 import type { Journal } from "../../journal";
-import { accountJudge, accountService, BrowserUnavailable, notStarted } from "./sandbox-service";
+import { accountJudge, accountService, BrowserUnavailable, notStarted, reportVisit } from "./sandbox-service";
 import { binding } from "./bindings";
 import { refusSecret } from "./secrets";
 import type { PortSecrets } from "./secrets";
@@ -125,7 +125,10 @@ export async function callUrlRefusal(call: Call, url: unknown): Promise<Dict | n
     return null;
   const port = Number(u.port || (u.protocol === "https:" ? 443 : 80));
   const v = await accountJudge(call.username)(host, port);
-  return v.ok ? null : refusal(v.motif);
+  if (v.ok) return null;
+  // The browser never gets to ask for it: its relay cannot report it.
+  reportVisit(call.username, host, port, v);
+  return refusal(v.reason);
 }
 
 /** Integer setting of the environment read at each call; `fallback` when unset, blank or not an integer (warned once). */

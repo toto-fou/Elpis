@@ -660,8 +660,8 @@
     "special": "Le mot de passe doit contenir au moins un caractère spécial."
   },
   "sandbox_warning": {
-    "whole_internet": "Profil {{profile}} : {{address}} autorise TOUT internet — autant utiliser le mode Ouvert (bridge).",
-    "link_local": "Profil {{profile}} : {{address}} recouvre 169.254.0.0/16 (métadonnées cloud, ex. 169.254.169.254).",
+    "whole_internet": "Profil {{profile}} : {{address}} autorise toutes les adresses, réseau local compris.",
+    "metadata": "Profil {{profile}} : {{address}} ouvre les métadonnées du cloud.",
     "isolated_mode": "Le profil 'isolated' est le repli de sécurité : son mode est forcé à « Tout bloquer »."
   },
   "speech": {

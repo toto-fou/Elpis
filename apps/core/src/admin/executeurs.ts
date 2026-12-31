@@ -2,45 +2,37 @@
 /** apps/core/src/admin/executeurs.ts — sandbox settings seen and validated by the console, containers of the accounts listed by the tool host. */
 import type { StoredSettings } from "@elpis/auth";
 import {
-  bestEffort,
+  bareIp,
+  dansReseau,
   estDict,
   HttpError,
   parseNetwork,
-  Places,
+  parseNetworks,
   safeSlice,
   trimEndChars,
   warnThrottled,
 } from "@elpis/common";
-import type { Dict, Reseau } from "@elpis/common";
+import type { Dict } from "@elpis/common";
+import { METADATA_RANGES } from "@elpis/common/network-ranges";
 import {
   ACCES_GIT,
-  adressesEpinglables,
   allowedRunArgs,
   assainirSeuilsDisque,
   configBacDepuis,
   DEFAULT_IMAGE,
   diskThresholdsFrom,
   DOMAIN_RE,
-  domainesEpingles,
-  domainesPerimes,
   effectiveImage,
   gitRuleFrom,
   ipv4Canonique,
-  netcfgHash,
   networkProfileFrom,
   PROFILE_ID_RE,
-  filteredProfile,
-  protectionsDe,
   resolveurValide,
-  resoudreIpv4,
   RUN_SPEC,
   serveurGitCanonique,
 } from "@elpis/sandbox/shared";
-import type { ProfilReseau } from "@elpis/sandbox/shared";
 import { configFileOf, UNREADABLE } from "@elpis/config";
 import type { ExecutorsSection, NetworkProfileEntry } from "@elpis/config";
-import { hostAddressesRecent } from "@elpis/security";
-import type { HoteMachine } from "@elpis/security";
 import type { ReglagesJobs } from "@elpis/contracts";
 
 import { t } from "../language";
@@ -60,8 +52,8 @@ import type { Acteur } from "./hote-console";
 const MODES = ["none", "bridge", "allowlist_ip"];
 const EXEC_USER_RE = /^[0-9]{1,7}:[0-9]{1,7}$/u;
 const RUNTIME_RE = /^[A-Za-z0-9._-]+$/u;
-const LIEN_LOCAL = parseNetwork("169.254.0.0/16") as Reseau;
-/** `get_image_load_state().to_dict()` du process admin, qui ne charge jamais d'image. */
+const METADATA = parseNetworks(METADATA_RANGES);
+/** `get_image_load_state().to_dict()` of the admin process, which never loads an image. */
 const ETAT_CHARGEMENT_IMAGE = {
   status: "not_checked",
   image: null,
@@ -70,7 +62,7 @@ const ETAT_CHARGEMENT_IMAGE = {
 };
 const INDICE_HOTE = "Ask your administrator to check the tool host.";
 
-/** `NetworkProfile.to_dict()` du profil par défaut (« isolated »). */
+/** `NetworkProfile.to_dict()` of the default profile ("isolated"). */
 function profilIsoleDict(): Dict {
   return {
     id: "isolated",
@@ -132,20 +124,7 @@ export function vueExecuteurs(section: ExecutorsSection, jobs: ReglagesJobs): Di
   };
 }
 
-function longueurPrefixe(r: Reseau): number {
-  let n = 0;
-  for (let m = r.masque; m > 0n; m >>= 1n) n += Number(m & 1n);
-  return n;
-}
-
-/** `IPv4Network.overlaps` : deux réseaux CIDR se recouvrent si l'un contient l'adresse de l'autre. */
-function recouvre(a: Reseau, b: Reseau): boolean {
-  return (
-    a.version === b.version && ((a.adresse & b.masque) === b.adresse || (b.adresse & a.masque) === a.adresse)
-  );
-}
-
-/** Validation d'un profil `allowlist_ip` : IP/CIDR, domaines, ports et résolveurs, avec leurs plafonds. */
+/** Validation of an `allowlist_ip` profile: IP/CIDR, domains, ports and resolvers, with their limits. */
 function validerListeBlanche(
   pid: string,
   ips: readonly string[],
@@ -163,10 +142,11 @@ function validerListeBlanche(
       throw new HttpError(400, `Profile ${p}: invalid IP ${JSON.stringify(ip)} (use an IP or CIDR)`);
     if (net.version !== 4)
       throw new HttpError(400, `Profile ${p}: ${JSON.stringify(ip)} is an IPv6 (IPv4 or IPv4 CIDR only)`);
-    if (longueurPrefixe(net) === 0)
+    const exact = bareIp(ip);
+    if (net.masque === 0n)
       avertissements.push(t("server:sandbox_warning.whole_internet", { profile: p, address: ip }));
-    else if (net.version === 4 && recouvre(net, LIEN_LOCAL))
-      avertissements.push(t("server:sandbox_warning.link_local", { profile: p, address: ip }));
+    else if (exact !== null && METADATA.some((r) => dansReseau(exact, r)))
+      avertissements.push(t("server:sandbox_warning.metadata", { profile: p, address: ip }));
   }
   if (ips.length > 64) throw new HttpError(400, `Profile ${p}: too many IPs (max 64)`);
   for (const dom of domaines)
@@ -188,9 +168,9 @@ function validerListeBlanche(
   return ports;
 }
 
-/** Règle Git d'un profil saisie en console : `git_access` parmi les trois (absent ou `null` : tous, comme à la lecture), serveurs en liste et en forme, 32 au plus. */
+/** Git rule of a profile as entered in the console: `git_access` among the three (absent or `null`: the listed servers, as at read time), servers as a list and in canonical form, 32 at most. */
 function regleGitSaisie(pid: string, p: ProfileBody): Dict {
-  const acces = p.git_access ?? "all";
+  const acces = p.git_access ?? "servers";
   if (typeof acces !== "string" || !(ACCES_GIT as readonly string[]).includes(acces))
     throw new HttpError(400, `Profile ${JSON.stringify(pid)}: invalid git_access (all, servers or accounts)`);
   const serveurs: string[] = [];
@@ -208,7 +188,7 @@ function regleGitSaisie(pid: string, p: ProfileBody): Dict {
   return { git_access: acces, git_servers: acces === "servers" ? serveurs : [] };
 }
 
-/** Profils réseau d'un `POST /api/admin/executors` : validés, « isolated » ré-ancré sur « none », avertissements non bloquants. */
+/** Network profiles of a `POST /api/admin/executors`: validated, "isolated" re-anchored on "none", non-blocking warnings. */
 export function profilsAssainis(nouveau: Dict, avertissements: string[]): Dict[] {
   const sortie: Dict[] = [];
   const vus = new Set<string>();
@@ -243,7 +223,7 @@ export function profilsAssainis(nouveau: Dict, avertissements: string[]): Dict[]
       ips = ips.map((x) => ipv4Canonique(x) ?? x);
       dns = dns.map((x) => resolveurValide(x) ?? x);
     } else [ips, domaines, dns] = [[], [], []];
-    // Protections d'un profil ouvert : cochées, elles font tourner ses bacs sans sudo.
+    // Only an open profile has protections.
     const protections =
       mode === "bridge"
         ? { block_metadata: p.block_metadata, block_lan: p.block_lan, block_host: p.block_host }
@@ -273,7 +253,7 @@ const BORNES: readonly [string, number, number][] = [
   ["timeout_s", 5, 7200],
 ];
 
-/** Suite de la validation, sur la section `executors` en place (`cur`) : un champ avancé absent du POST est conservé, l'image tierce aussi. */
+/** Rest of the validation, against the current `executors` section (`cur`): an advanced field missing from the POST is kept, and so is the third-party image. */
 export function configAssainie(nouveau: Dict, cur: unknown, profils: Dict[]): Dict {
   if (cur !== undefined && cur !== null && !estDict(cur))
     throw new Error("the executors section of config.json is not an object");
@@ -360,66 +340,24 @@ export function configAssainie(nouveau: Dict, cur: unknown, profils: Dict[]): Di
   return assainie;
 }
 
-// ── Conteneurs des comptes (relevés par l'hôte d'outils) ─────────────────────────────
+// ── Containers of the accounts (listed by the tool host) ─────────────────────────────
 
-/** `_find_stale_network_containers` : conteneurs en marche (relevés par l'hôte d'outils) dont le réseau (`elpis.netcfg`), la version des options (`elpis.spec`), le durcissement (`elpis.durci`) ou, quand `domaines` donne la résolution du moment d'un profil, les adresses épinglées de ses domaines (`elpis.resolved`) ne suivent plus les réglages ; toute erreur → `[]`. */
-export async function conteneursPerimes(
-  acteur: Acteur | undefined,
-  profils: readonly ProfilReseau[],
-  reglagesDe: (uid: number) => Promise<StoredSettings>,
-  profilDe: (reglages: StoredSettings) => string,
-  sudo: boolean,
-  domaines: Readonly<Record<string, Readonly<Record<string, string[] | null>>>> = {},
-): Promise<Dict[]> {
+/** Running containers (listed by the tool host) whose options version (`elpis.spec`) or hardening (`elpis.durci`) no longer match the settings: recreated at their next use; any error → `[]`. */
+export async function conteneursPerimes(acteur: Acteur | undefined, sudo: boolean): Promise<Dict[]> {
   try {
-    const parId = new Map<string, ProfilReseau>(profils.map((p) => [p.id, p]));
     const releve = await appelerConsole(acteur, "GET", "/api/internal/sandboxes/running", { delaiS: 30 });
-    const lignes = runningContainerRows(releve);
-    if (lignes === null) return [];
-    const perimes: Dict[] = [];
-    for (const parts of lignes) {
-      const [
-        nomConteneur = "",
-        uidTexte = "",
-        nomCompte = "",
-        brut = "",
-        spec = "",
-        durci = "",
-        resolu = "",
-      ] = parts;
-      const etiquette = brut.trim();
-      const uid = labelUserId(uidTexte);
-      if (uid === null) continue;
-      const profil = parId.get(profilDe(await reglagesDe(uid))) ?? parId.get("isolated");
-      if (profil === undefined) continue;
-      const options = spec === RUN_SPEC && durci === (!sudo || filteredProfile(profil) ? "1" : "0");
-      const actuels = domaines[profil.id];
-      const adresses =
-        profil.mode !== "allowlist_ip" ||
-        actuels === undefined ||
-        domainesPerimes(domainesEpingles(resolu.trim()) ?? {}, actuels).length === 0;
-      // Profil protégé : réglages du profil seulement ; les plages de la machine sont relues par la sandbox avant chaque usage.
-      const reseau =
-        protectionsDe(profil).length === 0
-          ? etiquette === netcfgHash(profil)
-          : etiquette.startsWith(`${netcfgHash(profil)}-`);
-      if (options && adresses && reseau) continue;
-      if (options && !etiquette && !filteredProfile(profil)) continue;
-      perimes.push({
-        user_id: uid,
-        username: nomCompte || null,
-        container: nomConteneur,
-        profile_id: profil.id,
-      });
-    }
-    return perimes;
+    return (runningContainerRows(releve) ?? []).flatMap(([container = "", id = "", name, spec, durci]) => {
+      const uid = labelUserId(id);
+      if (uid === null || (spec === RUN_SPEC && durci === (sudo ? "0" : "1"))) return [];
+      return [{ user_id: uid, username: name || null, container }];
+    });
   } catch (e) {
     warnThrottled("[admin] stale sandbox containers not listed", e);
     return [];
   }
 }
 
-/** Comptes et profil réseau de leur sandbox (`profilDe`, celui des conteneurs) avec son origine : imposé, choisi, sinon le profil isolé, qui sert aussi de repli à un profil disparu. */
+/** Accounts and the network profile of their sandbox (`profilDe`, that of the containers) with its origin: imposed, chosen, otherwise the isolated profile, which is also the fallback for a profile that no longer exists. */
 export function comptesDesProfils(
   comptes: readonly { id: number; username: string; reglages: StoredSettings }[],
   profils: readonly { id: string }[],
@@ -435,67 +373,7 @@ export function comptesDesProfils(
   });
 }
 
-/** Résolutions des domaines pour l'état de la console : gardées `ttlMs`, `simultanees` à la fois au plus, une seule par nom en cours. */
-export const reglagesEtatDomaines = { ttlMs: 60_000, simultanees: 2 };
-const resolutions = new Map<string, { t: number; v: Promise<string[] | null> }>();
-const resolving = new Places();
-
-/** Pour les tests : résolutions gardées oubliées. */
-export function oublierEtatDomaines(): void {
-  resolutions.clear();
-}
-
-/** Adresses du moment d'un domaine : `[]` s'il n'existe pas (ENOTFOUND, ENODATA), `null` sur un échec passager (non gardé). */
-function resolution(dom: string, resoudre: (dom: string) => Promise<string[]>): Promise<string[] | null> {
-  const t = Date.now();
-  for (const [k, e] of resolutions) if (t - e.t >= reglagesEtatDomaines.ttlMs) resolutions.delete(k);
-  const connue = resolutions.get(dom);
-  if (connue !== undefined) return connue.v;
-  resolving.resize(reglagesEtatDomaines.simultanees);
-  const v = resolving
-    .run(() => resoudre(dom))
-    .catch((e: unknown) => {
-      const code = (e as { code?: unknown } | null)?.code;
-      return code === "ENOTFOUND" || code === "ENODATA" ? [] : null;
-    });
-  resolutions.set(dom, { t, v });
-  void v.then((ips) => {
-    if (ips === null && resolutions.get(dom)?.v === v) resolutions.delete(dom);
-  });
-  return v;
-}
-
-/** Adresses IPv4 du moment des domaines des profils en liste blanche, attendues `delaiMs` au plus, réduites à celles qu'une sandbox créée maintenant épinglerait (`adressesEpinglables`) : par profil puis par domaine, `[]` pour un nom irrésoluble ou sans adresse épinglable, `null` sans réponse à temps. */
-export async function etatDomaines(
-  profils: readonly ProfilReseau[],
-  delaiMs = 3000,
-  resoudre: (dom: string) => Promise<string[]> = resoudreIpv4,
-  machine: () => Promise<HoteMachine> = () => hostAddressesRecent(),
-): Promise<Record<string, Record<string, string[] | null>>> {
-  let minuteur: ReturnType<typeof setTimeout> | undefined;
-  const echeance = new Promise<null>((r) => (minuteur = setTimeout(() => r(null), delaiMs)));
-  const etat: Record<string, Record<string, string[] | null>> = {};
-  const attentes: Promise<void>[] = [];
-  const avecDomaines = profils.filter((p) => p.mode === "allowlist_ip" && p.domains.length > 0);
-  const h = avecDomaines.length > 0 ? ((await bestEffort("[admin] host addresses", machine)) ?? null) : null;
-  for (const p of avecDomaines) {
-    const parDomaine: Record<string, string[] | null> = {};
-    etat[p.id] = parDomaine;
-    for (const dom of p.domains) {
-      parDomaine[dom] = null;
-      attentes.push(
-        Promise.race([resolution(dom, resoudre), echeance]).then((ips) => {
-          parDomaine[dom] = ips === null ? null : adressesEpinglables(ips, p.ips, h).gardees;
-        }),
-      );
-    }
-  }
-  await Promise.all(attentes);
-  clearTimeout(minuteur);
-  return etat;
-}
-
-/** `GET /api/admin/executors/healthcheck` : démon, image chargée et archive sur disque relevés par l'hôte d'outils, plus l'état de chargement du process ; hôte injoignable : démon tenu pour absent. */
+/** `GET /api/admin/executors/healthcheck`: daemon, loaded image and archive on disk as reported by the tool host, plus the load state of the process; unreachable host: daemon taken as absent. */
 export async function controleSante(acteur: Acteur | undefined, image: string): Promise<Dict> {
   let r: unknown;
   try {
@@ -515,16 +393,16 @@ export async function controleSante(acteur: Acteur | undefined, image: string): 
   return r["daemon_ok"] === true ? { ...r, image_load_state: { ...ETAT_CHARGEMENT_IMAGE } } : r;
 }
 
-/** `GET /api/admin/sandbox/containers` : conteneurs étiquetés `elpis.user_id` relevés par l'hôte d'outils ; 502 si `docker ps` échoue. */
+/** `GET /api/admin/sandbox/containers`: containers labelled `elpis.user_id` listed by the tool host; 502 if `docker ps` fails. */
 export async function listerConteneurs(acteur: Acteur | undefined): Promise<Dict> {
   const r = await appelerConsole(acteur, "GET", "/api/internal/sandboxes/containers", { delaiS: 120 });
   if (!estDict(r)) throw new Error("unreadable host reply");
   return r;
 }
 
-// ── Cycle de vie : arrêt, destruction, GC ──────────────────────────────────
+// ── Life cycle: stop, destruction, GC ──────────────────────────────────
 
-/** Arrêt ou destruction du conteneur du compte (suspendu compris) par l'hôte d'outils du relevé (celui qui l'a listé), sous son verrou de cycle de vie. */
+/** Stop or destruction of the account's container (suspended account included) by the tool host of the listing (the one that listed it), under its life-cycle lock. */
 export async function actionConteneur(compte: Acteur, action: "stop" | "destroy"): Promise<void> {
   await appelerConsole(undefined, "POST", `/api/internal/sandboxes/${action}`, {
     delaiS: 150,
@@ -533,7 +411,7 @@ export async function actionConteneur(compte: Acteur, action: "stop" | "destroy"
   });
 }
 
-/** `gc_idle_containers` : l'hôte d'outils arrête les conteneurs dont le `/work` est inactif depuis `idle_kill_hours` ; rend leurs noms, `[]` si l'hôte ne répond pas. */
+/** `gc_idle_containers`: the tool host stops the containers whose `/work` has been idle for `idle_kill_hours`; returns their names, `[]` if the host does not answer. */
 export async function gcIdleContainers(acteur: Acteur | undefined, idleKillHours: number): Promise<string[]> {
   if (idleKillHours * 3600 <= 0) return [];
   try {

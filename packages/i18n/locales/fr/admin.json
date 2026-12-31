@@ -1062,7 +1062,6 @@
     "verdict": {
       "ok": "Autorisé",
       "partial": "Partiel",
-      "inactive": "Inactif",
       "refused": "Refusé",
       "relay": "Par relais"
     },
@@ -1071,41 +1070,15 @@
       "lan": "Réseau local",
       "host": "Machine hôte"
     },
-    "cause": {
-      "list": "la liste",
-      "resolver": "résolveur DNS",
-      "domain": "le domaine {{domain}}"
-    },
-    "rules": {
-      "ipv6_comment": "# IPv6 : tout refusé"
-    },
     "ports_all": "tous",
     "detail": {
-      "separator": " ; ",
-      "open_line": "{{head}} : {{items}}",
-      "other_refused": "autres ports et protocoles refusés",
-      "rest_outside": "le reste hors liste",
-      "refusal_item": "{{items}} (refus par {{cause}})",
-      "host_addresses_one": "{{count}} adresse de la machine, refusée par {{names}}{{broadcast}}",
-      "host_addresses_other": "{{count}} adresses de la machine, refusées par {{names}}{{broadcast}}",
-      "broadcast_too": ", diffusion et multidiffusion aussi",
-      "no_interface": "aucune interface réseau (--network none)",
-      "sandboxes_cut_by": "trafic entre sandboxes coupé par le réseau {{network}}, quelles que soient les règles",
-      "sandboxes_cut": "trafic entre sandboxes coupé",
-      "host_addresses_many": "{{count}} adresses de la machine, refusées par {{names}}{{broadcast}}",
-      "reachable": "joignable",
-      "reachable_plural": "joignables",
-      "allowed_by": "autorisé par {{cause}}",
-      "allowed_by_f": "autorisée par {{cause}}",
-      "allowed_by_fp": "autorisées par {{cause}}",
-      "refused_by": "refusé par {{cause}} : {{items}}",
-      "refused_by_f": "refusée par {{cause}} : {{items}}",
-      "refused_by_fp": "refusées par {{cause}} : {{items}}",
-      "reachable_except": "joignable, sauf {{except}}",
-      "reachable_except_plural": "joignables, sauf {{except}}",
-      "refused_by_names": "refusé par {{names}}",
-      "refused_by_names_f": "refusée par {{names}}",
-      "refused_by_names_fp": "refusées par {{names}}"
+      "refused_by": "refus par {{names}}",
+      "refusal_item": "{{items}} (refus par {{names}})",
+      "except": "tout sauf {{items}}",
+      "in_list": "dans la liste : {{items}}",
+      "in_list_partly": "dans la liste : {{items}} ; le reste hors liste",
+      "no_exit": "aucune sortie réseau",
+      "sandboxes_cut": "trafic entre sandboxes coupé"
     },
     "open": {
       "internet": "destinations publiques",
@@ -1142,41 +1115,29 @@
     "list": {
       "network_allowed": "réseau autorisé",
       "address_allowed": "adresse autorisée",
-      "resolving": "résolution en cours",
-      "resolution_unavailable": "résolution indisponible : adresses relevées à la création",
-      "recorded_on_save": "adresses relevées à l'enregistrement du profil",
-      "dns_timeout": "pas de réponse DNS en 3 s : la création attend plus longtemps et peut l'épingler",
-      "not_found": "nom introuvable : une sandbox créée maintenant ne le joindrait pas",
-      "pinned": "{{first}} épinglée{{also}}",
-      "also_one": ", {{others}} autorisée aussi",
-      "also_other": ", {{others}} autorisées aussi",
-      "no_resolver": "aucun résolveur : seuls les domaines listés ont une adresse",
-      "also_many": ", {{others}} autorisées aussi"
+      "never_reached": "jamais joignable depuis une sandbox",
+      "resolved_live": "résolu par l'hôte à chaque connexion",
+      "asked_to": "demandés par l'hôte à {{dns}}, joints si leur adresse est listée",
+      "listed_only": "seuls les domaines listés sont résolus"
     },
     "host": {
       "reading": "adresses de la machine en cours de lecture",
       "unavailable": "relevé de la machine indisponible",
-      "none": "aucune adresse de la machine relevée",
-      "would_not_start": "{{state}} : la sandbox ne démarrerait pas",
-      "outside_list": "hors liste, sauf adresse listée qui la couvre ({{state}})",
-      "open_with_state": "{{open}} ({{state}})"
+      "with_state": "{{detail}} ({{state}})"
     },
     "source": {
       "no_sudo": "sans sudo · lecture seule",
       "sudo": "sudo permis",
-      "no_interface": "sans interface réseau",
-      "network": "réseau {{network}}"
+      "through_host": "sortie TCP par l'hôte"
     },
     "panel": {
       "tabs": {
         "graph": "Graphe",
-        "table": "Tableau",
-        "rules": "Règles posées"
+        "table": "Tableau"
       },
       "legend": {
         "ok": "autorisé",
         "partial": "partiel (une partie passe)",
-        "inactive": "inactif (domaine sans adresse)",
         "refused": "refusé",
         "relay": "par un relais de l'hôte"
       },
@@ -1188,7 +1149,7 @@
       "accounts_unavailable": "Comptes indisponibles",
       "title": "Ce que voient les sandboxes",
       "view_aria": "Vue du profil",
-      "survey_help": "Relevé de la machine de la console ; une sandbox placée sur un autre hôte d'outils reçoit les adresses de cet hôte.",
+      "survey_help": "Relevé de la machine de la console ; une sandbox placée sur un autre hôte d'outils suit les adresses de cet hôte.",
       "source": "Sandbox du profil",
       "accounts_loading": "comptes : …",
       "accounts_unavailable_lower": "comptes indisponibles",
@@ -1200,19 +1161,10 @@
       "col_detail": "Détail",
       "risk_title": "Ouvert, à protéger",
       "risk_paren": " (ouvert, à protéger)",
-      "no_interface": "Le conteneur démarre sans interface réseau (--network none) : aucune règle à poser.",
-      "no_filter": "Aucune règle dans le conteneur : le réseau du profil sort sans filtre. Cochez une protection pour en poser.",
-      "machine_reading": "Adresses de la machine en cours de lecture…",
-      "machine_unavailable": "Relevé de la machine indisponible : les règles de la protection « Machine hôte » ne peuvent pas être montrées.",
-      "machine_no_ipv4": "Aucune adresse IPv4 de la machine relevée : une sandbox de ce profil ne démarrerait pas.",
-      "rules_help": "Posées par le script de démarrage, en une fois, avant la commande du compte.",
-      "resolving": "Résolution des domaines en cours : leurs adresses manquent ci-dessous.",
-      "resolution_unavailable": "Résolution des domaines indisponible : leurs adresses manquent ci-dessous.",
       "accounts": "Comptes",
       "no_account": "Aucun compte",
       "enforce_profile": "Imposer un profil : Utilisateurs ›",
       "dest_title": "{{name}} — {{verdict}} : {{detail}}",
-      "recorded_missing": "Adresses relevées à l'enregistrement du profil, absentes ci-dessous : {{names}}",
       "accounts_count_one": "{{count}} compte",
       "accounts_count_other": "{{count}} comptes",
       "and_others_one": "et {{count}} autre",
@@ -1229,11 +1181,11 @@
       },
       "lan": {
         "label": "Réseau local",
-        "title": "Refuse les adresses privées (10/8, 172.16/12, 192.168/16, 100.64/10), le lien local, la multidiffusion et les adresses réservées."
+        "title": "Refuse les adresses privées (10/8, 172.16/12, 192.168/16, 100.64/10) et le lien local."
       },
       "host": {
         "label": "Machine hôte",
-        "title": "Refuse les adresses de la machine qui héberge Elpis, la diffusion et la multidiffusion ; relues avant chaque usage, la sandbox est recréée si elles changent."
+        "title": "Refuse les adresses de la machine qui héberge Elpis, relues en continu."
       }
     },
     "fields": {
@@ -1245,21 +1197,21 @@
       },
       "domains": {
         "label": "Domaines",
-        "help": "Résolus à la création de la sandbox : la première adresse est épinglée, toutes sont autorisées.",
-        "title": "Résolu côté hôte à la création du conteneur : sa première adresse est épinglée dans /etc/hosts, toutes sont autorisées ; pas besoin d'ouvrir le DNS, et le rebinding est neutralisé.",
+        "help": "Noms exacts, résolus par l'hôte à chaque connexion.",
+        "title": "Un sous-domaine se liste à part. Refusé s'il mène aux métadonnées du cloud ou à la machine d'Elpis, sauf si cette adresse est listée.",
         "placeholder": "api.exemple.com"
       },
       "ports": {
         "label": "Ports",
-        "help": "Liste : TCP sur ces ports ; Tous : tous ports et protocoles.",
+        "help": "Liste : ces ports TCP ; Tous : tous les ports TCP.",
         "title": "Ports TCP sortants autorisés, pour toutes les destinations du profil.",
         "placeholder": "443"
       },
       "quick_web": "Web",
       "dns": {
         "label": "Résolveurs DNS",
-        "help": "Joignables sur le port 53 seulement ; sans résolveur, seuls les domaines listés ont une adresse.",
-        "title": "Résolveurs joignables (--dns + port 53). Utile seulement si le conteneur doit résoudre en direct ; les domaines listés ci-dessus n'en ont pas besoin.",
+        "help": "Interrogés par l'hôte pour les noms non listés ; sans résolveur, seuls les domaines listés sont résolus.",
+        "title": "Un nom non listé n'est joint que si son adresse est listée.",
         "placeholder": "10.0.0.53"
       },
       "quick_ssh": "SSH"
@@ -1281,9 +1233,9 @@
       }
     },
     "mode": {
-      "none": "Le conteneur n'a aucune interface réseau ; seuls les relais de l'hôte (Git, navigateur) répondent.",
-      "allowlist": "Tout est refusé, sauf les destinations listées ci-dessous ; les sandboxes tournent sans sudo.",
-      "bridge": "Internet ouvert ; cochez ce qu'il faut refuser en plus."
+      "none": "Aucune sortie ; seuls les relais de l'hôte (Git, navigateur) répondent.",
+      "allowlist": "Tout est refusé, sauf les destinations listées ci-dessous.",
+      "bridge": "Internet ouvert en TCP (ni ping, ni UDP) ; cochez ce qu'il faut refuser en plus."
     },
     "errors": {
       "not_port": "« {{s}} » n'est pas un port",
@@ -1324,8 +1276,6 @@
     "containers_recreated": "{{done}} conteneur(s) recréé(s) au prochain accès",
     "containers_partial": "{{done}}/{{total}} conteneur(s) traités",
     "exec_unavailable": "Le serveur n'a pas pu répondre : demandez à votre administrateur.",
-    "rules_copied": "Règles copiées",
-    "copy_failed": "Copie impossible : sélectionnez le texte",
     "save_failed": "Sauvegarde impossible : demandez à votre administrateur.",
     "save_unconfirmed": "Sauvegarde non confirmée : relisez la page ou demandez à votre administrateur.",
     "containers": {
@@ -1364,7 +1314,7 @@
     "stale": {
       "help": "Recréez-les pour appliquer les réglages actuels ; leur dossier de travail est gardé.",
       "recreate": "Recréer maintenant",
-      "title": "{{value}} conteneur(s) en marche utilisent encore d'anciens réglages ou d'anciennes adresses."
+      "title": "{{value}} conteneur(s) en marche utilisent encore d'anciens réglages."
     },
     "limits": {
       "title": "Limites par container",
@@ -1401,7 +1351,7 @@
     "advanced": {
       "title_attr": "Identité d'exécution, runtime, flags Docker, agent",
       "title": "Avancé",
-      "sudo_help": "Root dans la sandbox par sudo (apt, paquets système) ; l'agent peut alors atteindre aussi les données du navigateur. Refusé : sandbox durcie, sans root, système en lecture seule. Toujours refusé sur un profil réseau filtré. Les conteneurs en marche sont à recréer après un changement.",
+      "sudo_help": "Root dans la sandbox par sudo (apt, paquets système) ; l'agent peut alors atteindre aussi les données du navigateur. Refusé : sandbox durcie, sans root, système en lecture seule. Les conteneurs en marche sont à recréer après un changement.",
       "sudo": "Sudo",
       "sudo_allowed": "Permis",
       "sudo_refused": "Refusé",
@@ -1443,8 +1393,6 @@
       "collapse": "Replier",
       "edit": "Modifier ce profil",
       "unnamed": "Sans nom",
-      "no_sudo_title": "Sandboxes sans sudo, système en lecture seule",
-      "no_sudo": "sans sudo",
       "profile": "Profil",
       "name_placeholder": "Nom affiché",
       "name_aria": "Nom du profil",
@@ -1455,7 +1403,7 @@
       "id_help": "Identifiant technique : minuscules, chiffres, _ ou -.",
       "egress": "Sortie réseau",
       "fallback_none": "Profil de repli : toujours sans réseau",
-      "none_title": "Aucun réseau du tout : le conteneur démarre sans interface (--network=none)",
+      "none_title": "Aucune sortie réseau",
       "block_all": "Tout bloquer",
       "list_title": "Seules les destinations listées ci-dessous sortent",
       "allowlist": "Liste autorisée",
@@ -1469,7 +1417,7 @@
       "ports_list": "Liste",
       "no_entry": "Aucune entrée",
       "refuse_also": "Refuser aussi",
-      "protections_help": "Une protection cochée : les sandboxes de ce profil tournent sans sudo, système en lecture seule. Le relais du navigateur applique les mêmes refus.",
+      "protections_help": "Le navigateur suit les mêmes refus.",
       "full_access": "Accès total : internet, réseau local, machine hôte et métadonnées du cloud.",
       "git_relay": "Relais Git",
       "git_aria": "Dépôts Git joignables",
@@ -1478,9 +1426,7 @@
       "git_servers_title": "Un serveur entier (git.exemple.lan, git.exemple.lan:3000) ou un serveur et une organisation (github.com/acme), un par ligne.",
       "git_none": "Aucun serveur : Git refusé pour ce profil.",
       "git_servers_help": "Un par ligne : hôte[:port], ou hôte/organisation. Un compte Git sur un autre serveur est refusé.",
-      "applied_help": "Appliqué dans le conteneur à sa (re)création — rien n'est modifié sur l'hôte.",
-      "unresolved_one": "{{count}} domaine sans adresse",
-      "unresolved_other": "{{count}} domaines sans adresse",
+      "applied_help": "Appliqué par l'hôte à chaque connexion, sandboxes en marche comprises.",
       "accounts_title": "Comptes sur ce profil : {{count}}",
       "accounts_count_one": "{{count}} compte",
       "accounts_count_other": "{{count}} comptes",
@@ -1491,7 +1437,6 @@
       "add_to_aria": "Ajouter à {{field}}",
       "add_preset_title": "Ajouter {{values}}",
       "git_rule_note": "La règle borne le relais Git et les PR qu'Elpis ouvre, pas le réseau du profil.",
-      "unresolved_many": "{{count}} domaines sans adresse",
       "accounts_count_many": "{{count}} comptes"
     },
     "hosts": {
@@ -2414,7 +2359,7 @@
     },
     "network": {
       "force_title": "Imposer « {{profile}} » à {{name}} ?",
-      "force_locked_text": "Son profil réseau sera verrouillé et son conteneur recréé.",
+      "force_locked_text": "Son profil réseau sera verrouillé et appliqué tout de suite.",
       "force": "Imposer",
       "forced": "Profil réseau imposé",
       "chosen": "Profil réseau choisi par le compte",
@@ -2630,7 +2575,9 @@
       "audit_writer_start": "Début d'écriture",
       "audit_writer_heartbeat": "Battement horaire",
       "audit_writer_stop": "Fin d'écriture",
-      "audit_key_unavailable": "Journal non signé (clé indisponible)"
+      "audit_key_unavailable": "Journal non signé (clé indisponible)",
+      "sandbox_egress": "Sortie réseau de la sandbox",
+      "sandbox_egress_denied": "Sortie réseau de la sandbox refusée"
     },
     "banner": {
       "retention": {
@@ -2844,7 +2791,8 @@
       "git": "Connecteurs Git",
       "code": "Exécution de code",
       "sandbox": "Sandbox",
-      "cli": "Ligne de commande"
+      "cli": "Ligne de commande",
+      "egress": "Sorties réseau"
     },
     "period_max": "Période de {{days}} jours au plus.",
     "open_detail": "{{action}} · ouvrir le détail",

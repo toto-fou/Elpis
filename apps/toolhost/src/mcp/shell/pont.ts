@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/mcp/shell/pont.ts — pont des outils vers le conteneur du compte (llm_core/tools/_exec_bridge.py) : bac et profil réseau du compte, exécution, sortie live, sortie complète sauvée dans le bac, résultat formaté. */
+/** apps/toolhost/src/mcp/shell/pont.ts — bridge from the tools to the account's container (llm_core/tools/_exec_bridge.py): sandbox and network profile of the account, execution, live output, full output saved in the sandbox, formatted result. */
 import { closeSync, mkdtempSync, openSync, readSync, rmSync, unlinkSync, writeSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { bacDeLOutil, erreurAgent, estErreurAgent } from "@elpis/sandbox";
-import type { PortProfilRappel } from "@elpis/sandbox";
+import { bacDuCompte, erreurAgent, estErreurAgent } from "@elpis/sandbox";
 import type { AgentBac, DonneesEnvoi, ExecResult, ExecOptions } from "@elpis/sandbox";
 import { decoderRemplace, ACCOUNT_PATH, NPM_PREFIX } from "@elpis/sandbox";
 import { fixedText, journalDe, safeSlice, UTF8, warnThrottled, within } from "@elpis/common";
@@ -25,13 +24,13 @@ import type { AgentClient } from "../../files";
 import { failureText } from "../agent-errors";
 import { redactedCause } from "../../redacted-cause";
 
-/** Réglages du pont (modifiables par les tests). */
+/** Bridge settings (changeable by the tests). */
 export const reglagesPont = {
   fluxSeuil: 2048,
   fluxDelaiMs: 150,
   fluxPlafond: 65_536,
   fluxFermetureMs: 2_000,
-  /** `SpooledTemporaryFile(max_size=4 << 20)` : au-delà, copie sur le disque de l'hôte. */
+  /** `SpooledTemporaryFile(max_size=4 << 20)`: beyond this, copy on the host's disk. */
   tamponMemoire: 4 << 20,
   /** Beyond this (per stream), the full copy is dropped: nothing is saved. */
   tamponMax: 256 << 20,
@@ -55,7 +54,7 @@ export const SCRIPT_PURGE =
   'rm -f -- "$p" && total=$((total - taille)); fi; done';
 
 const MARQUE_STDERR = Buffer.from("\n--- STDERR ---\n");
-/** Environnement de base des commandes de l'outil (`execute_shell`, jobs de fond). */
+/** Base environment of the tool's commands (`execute_shell`, background jobs). */
 export const ENV_BASE: Readonly<Record<string, string>> = {
   PATH: ACCOUNT_PATH,
   HOME: "/work",
@@ -68,12 +67,11 @@ export const ENV_BASE: Readonly<Record<string, string>> = {
   PIP_BREAK_SYSTEM_PACKAGES: "1",
 };
 
-/** Ce que le pont demande au bac d'un compte (`UserSandbox`). */
+/** What the bridge asks of an account's sandbox (`UserSandbox`). */
 export interface BacShell {
   readonly containerName: string;
-  /** `P/work` monté sur `/work` (noms seulement, jamais ouvert par l'hôte). */
+  /** `P/work` mounted on `/work` (names only, never opened by the host). */
   readonly sandboxPath: string;
-  readonly networkProfileId: string | null;
   readonly agent: AgentBac;
   exec(cmd: readonly string[], options?: ExecOptions): Promise<ExecResult>;
 }
@@ -89,17 +87,16 @@ function agentWriter(bac: BacShell): AgentWriter {
   return a as AgentWriter;
 }
 
-/** Bac d'un appel : `bacDeLOutil` de @elpis/sandbox (profil effectif commun aux familles de l'hôte) ; doublé par les tests. */
-type FabriqueBacShell = (uid: number, username: string, rappel: PortProfilRappel | null) => Promise<BacShell>;
+/** Sandbox of a call: `bacDuCompte` of @elpis/sandbox, shared by the host's families; replaced by test doubles. */
+type FabriqueBacShell = (uid: number, username: string) => Promise<BacShell>;
 
 interface DependancesPont {
-  readonly rappel?: PortProfilRappel | null;
   readonly journal?: Pick<Journal, "info" | "warn"> | null;
   readonly bac?: FabriqueBacShell;
   readonly audit?: typeof auditCodeExec;
 }
 
-/** Sortie d'une exécution (`ExecResult`), telle que le formatage la lit. */
+/** Output of an execution (`ExecResult`), as the formatting reads it. */
 export type ResultatExec = Pick<
   ExecResult,
   "returncode" | "stdout" | "stderr" | "duration_s" | "timed_out" | "executor_tag"
@@ -107,7 +104,7 @@ export type ResultatExec = Pick<
 
 export interface OptionsShell {
   readonly tokens: readonly string[];
-  /** `P/work` vu par l'outil (le bac le recalcule : `racineTravail`). */
+  /** `P/work` as the tool sees it (the sandbox computes it again: `racineTravail`). */
   readonly sandboxRoot: string;
   readonly workdirRel?: string;
   readonly envExtra: Readonly<Record<string, string>>;
@@ -122,13 +119,13 @@ export interface OptionsShell {
   readonly autoSpillRel?: string | null;
   readonly spillOverChars?: number | null;
   readonly streamLive?: boolean;
-  /** Flux non textuel remplacé par un résumé et toujours sauvé (`execute_shell`, harnais N-18). */
+  /** Non-text stream replaced by a summary and always saved (`execute_shell`, harness N-18). */
   readonly resumerBinaire?: boolean;
-  /** Abandon de l'appel (Stop, annulation ou délai du sous-agent) : la commande est tuée dans le conteneur ; jamais posé pour un lancement en fond, dont le processus doit survivre. */
+  /** Abandoned call (Stop, cancellation or sub-agent timeout): the command is killed in the container; never set for a background launch, whose process must survive. */
   readonly signal?: AbortSignal;
 }
 
-/** Résultat d'une commande interrompue par l'abandon de son appel : la commande a pu agir avant d'être tuée. */
+/** Result of a command interrupted because its call was abandoned: the command may have acted before being killed. */
 export function enveloppeAnnulee(outil: string): Dict {
   return err(
     "cancelled",
@@ -149,7 +146,7 @@ function sansAttente(p: Promise<unknown> | null | undefined): void {
   p?.catch((e: unknown) => warnThrottled("shell: unawaited call", redactedCause(e)));
 }
 
-/** `_ShellStreamBatcher` : sortie d'un exec en notifications `shell_output` (2 Kio ou 150 ms, 64 Kio en tout), `done` toujours émis. */
+/** `_ShellStreamBatcher`: output of an exec as `shell_output` notifications (2 KiB or 150 ms, 64 KiB in all), `done` always sent. */
 export class FluxShell {
   private readonly ctx: ContexteAppel;
   private readonly callId: string | null;
@@ -226,7 +223,7 @@ export class FluxShell {
       );
   }
 
-  /** Dernier lot puis `done` ; attend (2 s au plus) que tout soit écrit avant le résultat de l'outil. */
+  /** Last batch then `done`; waits (2 s at most) for everything to be written before the tool result. */
   async fermer(o: { returncode: number; durationMs: number; timedOut: boolean }): Promise<void> {
     this.vider();
     this.seq++;
@@ -244,7 +241,7 @@ export class FluxShell {
   }
 }
 
-/** Fichier anonyme 0600 de l'hôte (`TemporaryFile`) : son nom est retiré aussitôt ouvert, rien ne reste si le process meurt. */
+/** Anonymous 0600 file of the host (`TemporaryFile`): its name is removed as soon as it is opened, nothing is left if the process dies. */
 function fichierAnonyme(): number {
   const dossier = mkdtempSync(path.join(tmpdir(), "elpis-shell-"));
   try {
@@ -271,14 +268,14 @@ async function* lireFd(fd: number, taille: number): AsyncGenerator<Uint8Array> {
   }
 }
 
-/** `SpooledTemporaryFile` : octets en mémoire, puis dans un fichier anonyme de l'hôte ; `echec` dit pourquoi la copie a été abandonnée. */
+/** `SpooledTemporaryFile`: bytes in memory, then in an anonymous file of the host; `echec` says why the copy was dropped. */
 export class Tampon {
   private morceaux: Buffer[] = [];
   private fd: number | null = null;
   octets = 0;
   echec: string | null = null;
 
-  /** Descripteur du fichier de l'hôte (`null` tant que tout tient en mémoire). */
+  /** Descriptor of the host's file (`null` as long as everything fits in memory). */
   get descripteur(): number | null {
     return this.fd;
   }
@@ -309,7 +306,7 @@ export class Tampon {
     this.echec = raison;
   }
 
-  /** Recopie le contenu d'un autre tampon à la suite. */
+  /** Appends the content of another buffer. */
   recopier(autre: Tampon): void {
     if (autre.echec !== null) {
       this.abandonner(autre.echec);
@@ -328,7 +325,7 @@ export class Tampon {
     }
   }
 
-  /** Corps à envoyer à l'agent : les octets, ou le fichier anonyme lu par blocs (taille connue). */
+  /** Body to send to the agent: the bytes, or the anonymous file read in blocks (known size). */
   envoi(): DonneesEnvoi {
     if (this.fd !== null) return { flux: lireFd(this.fd, this.octets), taille: this.octets };
     return Buffer.concat(this.morceaux);
@@ -341,7 +338,7 @@ export class Tampon {
   }
 }
 
-/** `_format_result` : sorties décodées, QUEUE gardée au-delà de `maxOutput` (unités UTF-16), petits champs d'abord. */
+/** `_format_result`: decoded outputs, TAIL kept beyond `maxOutput` (UTF-16 units), small fields first. */
 export function formatResult(r: ResultatExec, cmd: unknown, maxOutput: number, cwd: string): Dict {
   let stdout = decoderRemplace(r.stdout);
   let stderr = decoderRemplace(r.stderr);
@@ -383,7 +380,7 @@ export function formatResult(r: ResultatExec, cmd: unknown, maxOutput: number, c
 /** Saved output: head and tail injected, about 4 KB in all. */
 export const APERCU_SAUVE = { tete: 1500, queue: 2500 };
 
-/** Tête et queue de `s` reliées par la ligne « … N chars omitted … » ; `null` si `s` tient dans le budget. */
+/** Head and tail of `s` joined by the line "… N chars omitted …"; `null` if `s` fits in the budget. */
 export function apercu(s: string, tete: number, queue: number): string | null {
   if (s.length <= tete + queue) return null;
   const debut = safeSlice(s, 0, tete);
@@ -391,7 +388,7 @@ export function apercu(s: string, tete: number, queue: number): string | null {
   return `${debut}\n… ${s.length - debut.length - fin.length} chars omitted …\n${fin}`;
 }
 
-/** Flux sauvés remplacés par leur aperçu quand il est plus court (stderr, s'il est sauvé, a au moins le quart du budget et ce que stdout n'use pas) ; vrai si l'un l'a été. */
+/** Saved streams replaced by their preview when it is shorter (stderr, if saved, has at least a quarter of the budget and what stdout does not use); true if one of them was. */
 function apercuSauve(formatted: Dict, r: ResultatExec, stdoutSeul: boolean): boolean {
   const total = APERCU_SAUVE.tete + APERCU_SAUVE.queue;
   const out = decoderRemplace(r.stdout);
@@ -412,13 +409,13 @@ function apercuSauve(formatted: Dict, r: ResultatExec, stdoutSeul: boolean): boo
   return fait;
 }
 
-/** Octets d'une sortie binaire montrés en hexadécimal (comme `read_file`). */
+/** Bytes of a binary output shown in hexadecimal (like `read_file`). */
 const APERCU_BINAIRE = 512;
 const ECHANTILLON_BINAIRE = 8192;
-/** Contrôles admis dans un texte : bip, retour arrière, tabulations, fins de ligne, saut de page, ESC (couleurs ANSI). */
+/** Control characters allowed in a text: bell, backspace, tabs, line endings, form feed, ESC (ANSI colors). */
 const CONTROLES_TEXTE = new Set([7, 8, 9, 10, 11, 12, 13, 27]);
 
-/** Part des caractères suspects (NUL et autres contrôles hors texte, DEL, octets UTF-8 invalides) dans `octets`. */
+/** Share of suspicious characters (NUL and other non-text controls, DEL, invalid UTF-8 bytes) in `octets`. */
 export function partNonTexte(octets: Uint8Array): number {
   let n = 0;
   let suspects = 0;
@@ -430,7 +427,7 @@ export function partNonTexte(octets: Uint8Array): number {
   return n ? suspects / n : 0;
 }
 
-/** Sortie non textuelle : au moins 30 % de caractères suspects dans ses 8 premiers ou ses 8 derniers Kio. */
+/** Non-text output: at least 30% of suspicious characters in its first 8 or its last 8 KiB. */
 export function sortieBinaire(octets: Uint8Array): boolean {
   if (!octets.length) return false;
   const parts =
@@ -446,13 +443,13 @@ interface FluxBinaire {
   readonly tete: Uint8Array;
 }
 
-/** Taille complète d'un flux : sa copie par l'outil si elle est entière, sinon sa capture. */
+/** Full size of a stream: its copy by the tool if it is complete, otherwise its capture. */
 function tailleFlux(t: Tampon | null, capture: Buffer): number {
   const c = copieUtile(t, capture);
   return c !== null && c.echec === null ? c.octets : capture.length;
 }
 
-/** Flux non textuels d'une exécution, avec leur taille complète. */
+/** Non-text streams of an execution, with their full size. */
 function fluxBinaires(r: ResultatExec, copies: { out: Tampon | null; err: Tampon | null }): FluxBinaire[] {
   const vus: FluxBinaire[] = [];
   for (const [flux, capture, copie] of [
@@ -464,7 +461,7 @@ function fluxBinaires(r: ResultatExec, copies: { out: Tampon | null; err: Tampon
   return vus;
 }
 
-/** Flux binaires remplacés par un résumé (taille, hexdump de la tête) et un `hint` vers le fichier sauvé ou `save_stdout`. */
+/** Binary streams replaced by a summary (size, hexdump of the head) and a `hint` to the saved file or `save_stdout`. */
 function resumerBinaires(
   formatted: Dict,
   binaires: readonly FluxBinaire[],
@@ -492,12 +489,12 @@ function resumerBinaires(
   formatted["truncated"] = true;
 }
 
-/** `_got` : la copie complète, sauf si l'exécuteur n'a rien recopié alors que sa capture n'est pas vide. */
+/** `_got`: the full copy, unless the executor copied nothing while its capture is not empty. */
 function copieUtile(t: Tampon | null, capture: Buffer): Tampon | null {
   return t !== null && (t.octets > 0 || capture.length === 0) ? t : null;
 }
 
-/** `_save_outputs` : `save_stdout` ou débord automatique (stdout, puis stderr après une marque) depuis les copies complètes ; vrai si un fichier était demandé. */
+/** `_save_outputs`: `save_stdout` or automatic spill (stdout, then stderr after a marker) from the full copies; true if a file was requested. */
 export async function saveOutputs(
   formatted: Dict,
   r: ResultatExec,
@@ -559,21 +556,19 @@ export async function saveOutputs(
   return false;
 }
 
-/** Pont des familles du bac (shell, skill_run) : un par hôte, ports posés par la composition. */
+/** Bridge of the sandbox families (shell, skill_run): one per host, ports set by the composition. */
 export class PontExec {
-  private readonly rappel: PortProfilRappel | null;
   private readonly journal: Pick<Journal, "info" | "warn">;
   private readonly fabrique: FabriqueBacShell;
   private readonly audit: typeof auditCodeExec;
 
   constructor(dep: DependancesPont = {}) {
-    this.rappel = dep.rappel ?? null;
     this.journal = dep.journal ?? journalDe("uvicorn.error");
-    this.fabrique = dep.bac ?? bacDeLOutil;
+    this.fabrique = dep.bac ?? bacDuCompte;
     this.audit = dep.audit ?? auditCodeExec;
   }
 
-  /** Purge best-effort des journaux de l'outil dans le conteneur du compte (`SCRIPT_PURGE`) ; une panne lève. */
+  /** Best-effort purge of the tool logs in the account's container (`SCRIPT_PURGE`); a failure throws. */
   async purger(uid: number, username: string): Promise<void> {
     const sb = await this.bac(uid, username);
     await sb.exec(
@@ -590,12 +585,12 @@ export class PontExec {
     );
   }
 
-  /** `get_user_sandbox` sous le profil effectif (`profilDuBac`) : le même bac que l'espace des autres familles. */
+  /** The same sandbox as the space of the other families. */
   bac(uid: number, username: string): Promise<BacShell> {
-    return this.fabrique(uid, username, this.rappel);
+    return this.fabrique(uid, username);
   }
 
-  /** Exécution consignée (`auditCodeExec`) : genre `kind`, commande déjà masquée, conteneur. */
+  /** Execution put on record (`auditCodeExec`): category `kind`, command already masked, container. */
   auditer(o: {
     userId: number;
     username: string;
@@ -617,16 +612,16 @@ export class PontExec {
     });
   }
 
-  /** `run_shell_via_executor` : exécution dans le conteneur (toujours par Docker), sortie live si demandée, sortie complète sauvée, résultat formaté ; une panne d'infrastructure lève. */
+  /** `run_shell_via_executor`: execution in the container (always through Docker), live output if requested, full output saved, formatted result; an infrastructure failure throws. */
   async runShell(o: OptionsShell): Promise<Dict> {
     const ctx = o.ctx ?? null;
     const sb = await this.bac(o.userId, o.username);
     const apercu = o.tokens.slice(0, 4).join(" ");
-    // Journal et audit ne gardent jamais un secret tapé sur la ligne de commande, ni son empreinte (devinable hors ligne).
+    // Log and audit never keep a secret typed on the command line, nor its fingerprint (guessable offline).
     const argv = masquerArgv(o.tokens);
     this.journal.info(
       `[bridge] execute_shell user=${JSON.stringify(o.username)} user_id=${o.userId} tokens=${JSON.stringify(argv.slice(0, 3))} ` +
-        `→ docker exec ${sb.containerName} (profile=${sb.networkProfileId || "isolated"})`,
+        `→ docker exec ${sb.containerName}`,
     );
     sansAttente(ctx?.info(`shell → ${sb.containerName}: ${apercu}`));
     sansAttente(ctx?.reportProgress(0.0, 1.0, `running: ${apercu}`));
@@ -658,7 +653,7 @@ export class PontExec {
     }
   }
 
-  /** Exécution, fin du flux live et des notifications, formatage puis sauvegarde des sorties. */
+  /** Execution, end of the live stream and of the notifications, formatting then saving of the outputs. */
   private async executer(
     sb: BacShell,
     o: OptionsShell,

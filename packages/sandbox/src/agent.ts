@@ -15,18 +15,18 @@ export interface EtatBac {
   readonly error: string | null;
 }
 
-/** Ce que le client de l'agent demande au bac (`UserSandbox`). */
+/** What the agent client asks of the sandbox (`UserSandbox`). */
 export interface BacPourAgent {
-  /** `P/work`, monté sur `/work` ; le socket de l'agent est sous `P/.elpis-agent`. */
+  /** `P/work`, mounted on `/work`; the agent socket is under `P/.elpis-agent`. */
   readonly sandboxPath: string;
-  /** Profil réseau du bac (sa règle Git décide de ce que joint le relais). */
-  readonly networkProfile: ProfilReseau;
+  /** Network profile of the account at this moment (its Git rule decides what the relay reaches). */
+  networkProfile(): Promise<ProfilReseau>;
   status(): Promise<EtatBac>;
   ensureRunning(): Promise<EtatBac>;
   startAgent(replace: boolean): Promise<void>;
 }
 
-/** `AgentError` : `code` stable, `status` HTTP (0 = transport), `data` du refus. */
+/** `AgentError`: stable `code`, HTTP `status` (0 = transport), `data` of the refusal. */
 export interface ErreurAgent extends Error {
   readonly name: "AgentError";
   readonly code: string;
@@ -59,7 +59,7 @@ export interface ExtractReport extends ArchiveCounts {
   readonly conflict_paths: readonly string[];
 }
 
-/** Archive en flux : `debut` (le plan), puis octets ou trames ; `fin` (le bilan) une fois lue en entier. */
+/** Streamed archive: `debut` (the plan), then bytes or frames; `fin` (the report) once read in full. */
 export interface ArchiveAgent extends AsyncIterable<Buffer | ArchiveFrame> {
   readonly debut: ArchiveCounts;
   readonly fin: ArchiveCounts | null;
@@ -79,7 +79,7 @@ export interface OptionsArchive {
   readonly activity?: boolean;
 }
 
-/** Corps envoyé à l'agent (il exige sa taille) : octets, fichier de l'hôte, flux de taille connue, ou flux nu recopié d'abord. */
+/** Body sent to the agent (which requires its size): bytes, a host file, a stream of known size, or a bare stream copied first. */
 export type DonneesEnvoi =
   | Uint8Array
   | { readonly chemin: string; readonly debut?: number }
@@ -95,7 +95,7 @@ export interface OptionsExtraction {
   readonly onSent?: (n: number) => void;
 }
 
-/** Client de l'agent d'UN bac, vu du cycle de vie et des instantanés. */
+/** Agent client of ONE sandbox, as seen by the life cycle and the snapshots. */
 export interface AgentBac {
   hello(): Promise<Dict>;
   archive(paths: readonly string[], options: OptionsArchive): Promise<ArchiveAgent>;
@@ -106,7 +106,7 @@ export type FabriqueAgent = (bac: BacPourAgent) => AgentBac;
 
 let fabrique: FabriqueAgent | null = null;
 
-/** Posée par la composition de l'hôte (`(bac) => new AgentClient(bac)`) ; `null` pour l'oublier. */
+/** Set by the host's composition (`(bac) => new AgentClient(bac)`); `null` to forget it. */
 export function definirFabriqueAgent(f: FabriqueAgent | null): void {
   fabrique = f;
 }
@@ -119,7 +119,7 @@ export function estErreurAgent(e: unknown): e is ErreurAgent {
   return e instanceof Error && e.name === "AgentError" && typeof (e as { code?: unknown }).code === "string";
 }
 
-/** Erreur conforme à `ErreurAgent`, pour ce module (agent absent) et les doublures de test. */
+/** Error conforming to `ErreurAgent`, for this module (missing agent) and the test doubles. */
 export function erreurAgent(code: string, message = "", status = 0, data: Dict = {}): ErreurAgent {
   const e = new Error(message ? `${code}: ${message}` : code) as Error & {
     code: string;

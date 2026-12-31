@@ -6,15 +6,15 @@ import {
   criticalAddress,
   blockRemoteUrlReason,
   hostAddressesRecent,
+  onMachine,
   resolveSystem,
-  surLaMachine,
 } from "@elpis/security";
-import type { HoteMachine, Resolver } from "@elpis/security";
+import type { MachineAddresses, Resolver } from "@elpis/security";
 
 let forbidden: (ip: AdresseIp) => boolean = criticalAddress;
 
 /** Survey of the machine whose container networks are refused (adjustable by the tests). */
-export const gitGuardSettings: { machine: () => Promise<HoteMachine> } = {
+export const gitGuardSettings: { machine: () => Promise<MachineAddresses> } = {
   machine: () => hostAddressesRecent(),
 };
 
@@ -43,7 +43,7 @@ const UNRESOLVED: GitVerdict = { reason: "unresolvable_host", addresses: null };
 export async function gitGuard(url: string, options: GitGuardOptions): Promise<GitVerdict> {
   const resolve: Resolver = options.resolve ?? resolveSystem;
   const machine = await gitGuardSettings.machine();
-  const refused = (ip: AdresseIp): boolean => forbidden(ip) || surLaMachine(ip, machine).conteneurs;
+  const refused = (ip: AdresseIp): boolean => forbidden(ip) || onMachine(ip, machine).containers;
   const seen: { addresses: string[] | null } = { addresses: null };
   const reason = await blockRemoteUrlReason(url, {
     allowSchemes: options.allowSchemes,

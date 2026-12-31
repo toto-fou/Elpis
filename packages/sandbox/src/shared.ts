@@ -5,11 +5,8 @@ export {
   chargerConfigBac,
   configBacDepuis,
   DOMAIN_RE,
-  domainesEpingles,
-  domainesPerimes,
   gitRuleFrom,
   ipv4Canonique,
-  netcfgHash,
   networkProfileFrom,
   PROFILE_ID_RE,
   profilParId,
@@ -19,9 +16,10 @@ export {
   serveurGitCanonique,
 } from "./profils";
 export { DEFAULT_IMAGE, effectiveImage } from "./image";
-export { filteredProfile, RUN_SPEC } from "./hardening";
+export { egressJudge } from "./egress-rule";
+export type { EgressJudge, EgressOptions, EgressVerdict } from "./egress-rule";
+export { RUN_SPEC } from "./hardening";
 export { AGENT_RUN_DIR, BROWSER_STATES_DIR, WORK_SUBDIR } from "./work";
-export { adressesEpinglables, PLAGES_LOCALES, PLAGES_METADONNEES, releveHote, resoudreIpv4 } from "./reseau";
 export { allowedRunArgs, checkMounts } from "./run-options";
 export { assainirSeuilsDisque, diskThresholdsFrom } from "./seuils-disque";
 export {

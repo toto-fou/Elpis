@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/mcp/shell/jobs/veilleur.ts — veille des jobs de fond (shell_job) : un long-poll passif par compte sur `/v1/jobs/watch`, lots relayés au core, curseur avancé après l'acquittement, conteneur arrêté → `lost` synthétisés. */
+/** apps/toolhost/src/mcp/shell/jobs/veilleur.ts — watch of the background jobs (shell_job): one passive long-poll per account on `/v1/jobs/watch`, batches relayed to the core, cursor advanced after the acknowledgement, stopped container → `lost` synthesized. */
 import { setTimeout as attendre } from "node:timers/promises";
 
 import { estErreurAgent, getUserSandbox, racineTravail } from "@elpis/sandbox";
@@ -9,7 +9,7 @@ import type { SignedAccount } from "../../../callback";
 import type { AgentClient } from "../../../files";
 import { errorMessage, estErreurAnnulation } from "@elpis/common";
 
-/** Appels de l'agent du bac dont se sert la veille (`AgentClient`). */
+/** Calls of the sandbox agent used by the watch (`AgentClient`). */
 interface AgentVeille {
   jobsWatch(...o: Parameters<AgentClient["jobsWatch"]>): Promise<{ events: Dict[]; done: Dict }>;
 }
@@ -29,26 +29,26 @@ interface JournalVeille {
   warn(message: string): void;
 }
 
-/** Réglages de la veille (modifiables par les tests). */
+/** Watch settings (changeable by the tests). */
 export const reglagesVeille = {
-  /** Attente d'un long-poll (secondes, 25 au plus côté agent). */
+  /** Wait of a long-poll (seconds, 25 at most on the agent side). */
   attenteS: 25,
-  /** Attente du tour de confirmation, quand plus aucun job ne tourne. */
+  /** Wait of the confirmation round, when no job is running any more. */
   confirmationS: 1,
   repriseMinMs: 1_000,
   repriseMaxMs: 30_000,
-  /** Écart entre les deux constats « conteneur arrêté » qui déclenchent les `lost`. */
+  /** Gap between the two "container stopped" observations that trigger the `lost` events. */
   arretConfirmeMs: 2_000,
-  /** Essais de relais des `lost` d'un conteneur arrêté avant d'abandonner (compte supprimé, core qui refuse). */
+  /** Attempts to relay the `lost` events of a stopped container before giving up (account deleted, core refusing). */
   essaisPerdus: 20,
-  /** Refus définitifs d'un lot par le core (4xx) avant d'abandonner la veille ; le core la reconfie s'il a encore des jobs actifs. */
+  /** Definitive refusals of a batch by the core (4xx) before giving up the watch; the core entrusts it again if it still has active jobs. */
   essaisRefus: 20,
   curseursMax: 4096,
 };
 
 const TERMINAUX: ReadonlySet<string> = new Set(["exited", "killed", "lost", "failed"]);
 
-/** Refus définitif du core (compte inconnu, enveloppe refusée) : 4xx hors délai (408) et débit (429). */
+/** Definitive refusal by the core (unknown account, refused envelope): 4xx except timeout (408) and rate limit (429). */
 const refusDefinitif = (code: number): boolean => code >= 400 && code < 500 && code !== 408 && code !== 429;
 const ID_JOB = /^j-[0-9a-f]{8}$/u;
 
@@ -56,20 +56,20 @@ interface Veille {
   readonly compte: SignedAccount;
   curseur: number;
   readonly vivants: Set<string>;
-  /** Incrémenté à chaque job confié : une veille ne s'arrête pas sur un tour antérieur à un ajout. */
+  /** Incremented on each job entrusted: a watch does not stop on a round that predates an addition. */
   ajouts: number;
 }
 
 interface DependancesVeilleur {
-  /** Agent du bac du compte, sans démarrer le conteneur. */
+  /** Agent of the account's sandbox, without starting the container. */
   readonly agent: (compte: SignedAccount) => Promise<AgentVeille>;
   readonly relais: RelaisJobs;
   readonly journal?: JournalVeille | null;
-  /** Arrêt du process : toutes les veilles se ferment. */
+  /** Process shutdown: all watches close. */
   readonly arret?: AbortSignal;
 }
 
-/** Événement `lost` synthétisé par l'hôte (conteneur arrêté, job inconnu de l'agent) : `seq` 0, `synthetic`. */
+/** `lost` event synthesized by the host (stopped container, job unknown to the agent): `seq` 0, `synthetic`. */
 function evenementPerdu(jobId: string, maintenant = Date.now() / 1000): Dict {
   return {
     seq: 0,
@@ -92,7 +92,7 @@ function evenementPerdu(jobId: string, maintenant = Date.now() / 1000): Dict {
   };
 }
 
-/** Agent du bac d'un compte pour la veille : l'instance du registre, profil inchangé, jamais démarrée ici. */
+/** Agent of an account's sandbox for the watch: the registry instance, never started here. */
 export async function agentVeilleDuCompte(compte: SignedAccount): Promise<AgentVeille> {
   const sb = getUserSandbox(compte.user_id, compte.username, await racineTravail(compte.username));
   return sb.agent as unknown as AgentVeille;
@@ -116,7 +116,7 @@ export class VeilleurJobs {
     return this.controle.signal;
   }
 
-  /** Veille du compte (re)démarrée si elle ne tourne pas, jobs confiés ajoutés ; curseur : celui retenu, sinon `sinceSeq`, sinon 0. */
+  /** Account watch (re)started if not running, entrusted jobs added; cursor: the retained one, otherwise `sinceSeq`, otherwise 0. */
   veiller(compte: SignedAccount, jobIds: readonly string[], sinceSeq: number | null = null): boolean {
     if (this.signal.aborted || compte.user_id <= 0 || !compte.username) return false;
     const deja = this.veilles.get(compte.user_id);
@@ -138,7 +138,7 @@ export class VeilleurJobs {
     return true;
   }
 
-  /** Lancement en cours dans ce process : jamais déclaré perdu tant que la fonction rendue n'est pas appelée. */
+  /** Launch in progress in this process: never declared lost until the returned function is called. */
   lancement(jobId: string): () => void {
     this.lancements.add(jobId);
     return () => void this.lancements.delete(jobId);
@@ -148,12 +148,12 @@ export class VeilleurJobs {
     return this.veilles.has(uid);
   }
 
-  /** Curseur retenu pour un compte (tests, journal). */
+  /** Cursor retained for an account (tests, log). */
   curseur(uid: number): number | null {
     return this.veilles.get(uid)?.curseur ?? this.curseurs.get(uid) ?? null;
   }
 
-  /** `lost` synthétisés et relayés une fois (jobs inconnus de l'agent, conteneur arrêté) ; vrai si le core a acquitté. */
+  /** `lost` events synthesized and relayed once (jobs unknown to the agent, stopped container); true if the core acknowledged. */
   async declarerPerdus(compte: SignedAccount, jobIds: readonly string[]): Promise<boolean> {
     const ids = jobIds.filter((id) => ID_JOB.test(id) && !this.lancements.has(id));
     if (!ids.length) return true;
@@ -172,7 +172,7 @@ export class VeilleurJobs {
     this.veilles.clear();
   }
 
-  /** Attend la fin des veilles en cours (tests). */
+  /** Waits for the running watches to end (tests). */
   async calme(): Promise<void> {
     while (this.boucles.size) await Promise.allSettled([...this.boucles.values()]);
   }
@@ -193,7 +193,7 @@ export class VeilleurJobs {
       this.curseurs.delete(this.curseurs.keys().next().value as number);
   }
 
-  /** Pause interrompue par l'arrêt du process ; faux si l'arrêt est demandé. */
+  /** Pause interrupted by process shutdown; false if the shutdown is requested. */
   private async pause(ms: number): Promise<boolean> {
     try {
       await attendre(ms, undefined, { signal: this.signal, ref: false });
@@ -208,12 +208,12 @@ export class VeilleurJobs {
     return Math.min(reglagesVeille.repriseMaxMs, reglagesVeille.repriseMinMs * 2 ** Math.min(echecs, 16));
   }
 
-  /** `lost` d'un job déjà déclaré perdu par l'hôte : écarté (un second réveil pour la même fin). */
+  /** `lost` event of a job already declared lost by the host: discarded (a second wake-up for the same end). */
   private aRelayer(uid: number, e: Dict): boolean {
     return !(e["trigger"] === "lost" && this.perdusDeclares.get(uid)?.has(String(e["job_id"])));
   }
 
-  /** `lost` synthétisés pour les jobs vivants restants, relayés jusqu'à l'acquittement (ou l'arrêt du process). */
+  /** `lost` events synthesized for the remaining live jobs, relayed until acknowledged (or process shutdown). */
   private async relayerPerdus(v: Veille): Promise<boolean> {
     for (let echecs = 0; !this.signal.aborted; echecs++) {
       const ids = [...v.vivants].filter((id) => !this.lancements.has(id));
@@ -229,7 +229,7 @@ export class VeilleurJobs {
     return false;
   }
 
-  /** Boucle d'un compte : long-poll, relais, curseur acquitté ; fin quand plus rien ne tourne (deux tours d'affilée, sans ajout) ou conteneur arrêté. */
+  /** Loop of an account: long-poll, relay, cursor acknowledged; ends when nothing runs any more (two rounds in a row, with no addition) or the container is stopped. */
   private async boucler(v: Veille): Promise<void> {
     const uid = v.compte.user_id;
     const journal = this.dep.journal;
@@ -314,7 +314,7 @@ export class VeilleurJobs {
 
 let installe: VeilleurJobs | null = null;
 
-/** Veilleur du process, posé par la composition de l'hôte ; `null` pour l'oublier. */
+/** Watcher of the process, set by the host composition; `null` to forget it. */
 export function installerVeilleurJobs(v: VeilleurJobs | null): void {
   installe = v;
 }

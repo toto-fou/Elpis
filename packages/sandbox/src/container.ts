@@ -21,6 +21,7 @@ import path from "node:path";
 import {
   decoderUtf8,
   ErreurDecodage,
+  errorMessage,
   fixedText,
   groupeDonnees,
   journalDe,
@@ -35,9 +36,7 @@ import {
   within,
 } from "@elpis/common";
 import { config, configFile, safeSandboxName } from "@elpis/config";
-import type { ExecutorsSection } from "@elpis/config";
-import { hostAddressesRecent, O_PATH, viaFd } from "@elpis/security";
-import type { HoteMachine } from "@elpis/security";
+import { O_PATH, viaFd } from "@elpis/security";
 
 import { debugClass, warnClass, warnUnlessAbsent } from "./absence";
 import { erreurAgent, estErreurAgent, fabriqueAgent } from "./agent";
@@ -51,6 +50,15 @@ import { sousVerrouDeCycle } from "./cycle";
 import { getReadinessCache } from "./disponibilite";
 import { containerName, decoderRemplace, label, labelTpl } from "./docker";
 import {
+  connectNetwork,
+  EGRESS_SOCKET,
+  FORWARDER_DNS,
+  FORWARDER_USER,
+  forwarderArgs,
+  liveProfile,
+  routeArgs,
+} from "./egress";
+import {
   HARDENED_CAPABILITIES,
   CAPABILITIES_SUDO,
   ROOT_ENTRY,
@@ -60,7 +68,6 @@ import {
   ACCOUNT_PATH,
   NPM_PREFIX,
   SYSTEM_PATH,
-  filteredProfile,
   RUN_SPEC,
   hardenedUser,
   IMAGE_USER,
@@ -72,6 +79,8 @@ import {
   agentDir,
   agentFingerprint,
   startScriptFingerprint,
+  NET_DIR,
+  NET_MOUNT,
   RELAY_DIR,
   RELAY_MOUNT,
   START_SCRIPT,
@@ -88,25 +97,8 @@ import {
   browserMounts,
 } from "./browser";
 import { checkMounts } from "./run-options";
-import {
-  configBacDepuis,
-  etiquetteDomaines,
-  etiquetteNetcfg,
-  netcfgHash,
-  profilParId,
-  protectionsDe,
-} from "./profils";
-import {
-  adressesEpinglables,
-  argvCreationReseau,
-  DNS_DE_GARDE,
-  FORMAT_RESEAU,
-  plagesRefusees,
-  RESEAU_BACS,
-  RESEAU_CONFORME,
-  resoudreIpv4,
-} from "./reseau";
-import type { Avertir, ConfigBac, ProfilReseau } from "./profils";
+import { chargerConfigBac } from "./profils";
+import type { ConfigBac, ProfilReseau } from "./profils";
 import { estNomMisDeCote } from "./suppression";
 import {
   AGENT_RUN_DIR,
@@ -117,10 +109,8 @@ import {
   WORK_SUBDIR,
 } from "./work";
 
-/** Capabilities of the container when the account may become root in it; `HARDENED_CAPABILITIES` otherwise. */
-export const CAPABILITIES: readonly string[] = CAPABILITIES_SUDO;
-export { RUN_SPEC };
-/** Refusal to enter a container that would keep control of its network filter, or reply of a stale agent; the detail goes to the log. */
+export { CAPABILITIES_SUDO, RUN_SPEC };
+/** Refusal to enter a container whose options are not those expected, or reply of a stale agent; the detail goes to the log. */
 export const RESTART_SANDBOX =
   "The sandbox must be restarted. If the problem persists, ask your administrator.";
 /** Start impossible because of the installation (script, network, daemon); the detail goes to the log. */
@@ -151,8 +141,8 @@ const KILL_EXEC_SCRIPT =
 export const sandboxSettings = {
   /** Recreation deferred for lack of image: delay before retrying (s). */
   configRetryS: 60,
-  /** Wait after `docker run` before checking that the entrypoint holds (ms). */
-  creationWaitMs: 800,
+  /** Wait after `docker run` before checking that the start script holds (ms). */
+  creationWaitMs: 200,
   /** Wait for a killed `docker exec` to end (ms). */
   killedWaitMs: 2_000,
   /** Timeout of the call that kills an abandoned exec's processes in the container (s): 1 s retry, 5 s grace, margin. */
@@ -162,14 +152,9 @@ export const sandboxSettings = {
 /** `SandboxAdminConfig`: `ConfigBac` and the effective image. */
 export type SandboxConfig = ConfigBac & { image: string };
 
-/** `SandboxAdminConfig.from_dict` (image included). */
-export function sandboxAdminConfigFrom(section: ExecutorsSection, warn?: Avertir): SandboxConfig {
-  return { image: effectiveImage(section.image), ...configBacDepuis(section, warn) };
-}
-
-/** `load_admin_config`: `executors` section of config.json, read again on each call. */
+/** `executors` section of config.json as it is now. */
 export function loadAdminConfig(): SandboxConfig {
-  return sandboxAdminConfigFrom(configFile().executors);
+  return { ...chargerConfigBac(), image: effectiveImage(configFile().executors.image) };
 }
 
 /** `{{.State.ExitCode}}` as Docker prints it, a decimal integer; `null` for any other text. */
@@ -211,14 +196,10 @@ export type ImageLoader = (
   image: string,
   options: { blocking?: boolean; signal?: AbortSignal },
 ) => Promise<ImageLoadState>;
-export type DomainResolver = (profile: ProfilReseau) => Promise<Record<string, string[]>>;
 
 export interface UserSandboxOptions {
   readonly cli?: DockerClient;
   readonly loadImage?: ImageLoader;
-  readonly resolveDomains?: DomainResolver;
-  /** Reading of the machine's addresses ("host" protection). */
-  readonly readHost?: () => Promise<HoteMachine>;
 }
 
 function sandboxState(fields: Partial<EtatBac> & { exists: boolean; running: boolean }): EtatBac {
@@ -234,22 +215,6 @@ function sandboxState(fields: Partial<EtatBac> & { exists: boolean; running: boo
 
 function isCancellation(e: unknown, signal: AbortSignal | undefined): boolean {
   return signal?.aborted === true && e === signal.reason;
-}
-
-/** `resolve_profile_domains`: the profile's domains as sorted IPv4 (best effort: an unresolvable domain is skipped). */
-export async function resolveProfileDomains(profile: ProfilReseau): Promise<Record<string, string[]>> {
-  const resolved: Record<string, string[]> = {};
-  for (const domain of profile.domains) {
-    try {
-      const ips = await resoudreIpv4(domain);
-      if (ips.length > 0) resolved[domain] = ips;
-    } catch (e) {
-      journalDe("sandbox").warn(
-        `[sandbox] profile ${profile.id}: domain '${domain}' cannot be resolved (${(e as Error).message}): ignored`,
-      );
-    }
-  }
-  return resolved;
 }
 
 /** `_racine_privee`: sandbox root reserved to the service account (0700), readable but not writable by the data group (0750, setgid kept) when each service has its own account. */
@@ -375,6 +340,7 @@ export function mountRefusal(sandboxPath: string, root: string, name?: string, a
       [fP, WORK_SUBDIR],
       [fP, AGENT_RUN_DIR],
       [fS, RELAY_DIR],
+      [fS, NET_DIR],
     ] as const) {
       if (fd === null) continue;
       try {
@@ -416,7 +382,6 @@ export class UserSandbox implements BacPourAgent {
   readonly username: string;
   readonly sandboxPath: string;
   cfg: SandboxConfig;
-  networkProfileId: string | null;
   mountVerified = false;
   modesVerified = false;
   configVerified = false;
@@ -427,29 +392,26 @@ export class UserSandbox implements BacPourAgent {
   /** Settings for which the container was verified (`expectedSettings`): once changed, it is verified again. */
   private verifiedFor = "";
   private agentClient: AgentBac | null = null;
-  private readonly verifiedEntries = new Set<string>();
+  /** Entry options of the container as Docker gives them (`ENTRY_FORMAT`), once an entry was allowed. */
+  private entry: string | null = null;
+  /** Container the checks were made on: another one under its name is checked again. */
+  private checkedId = "";
   readonly cli: DockerClient;
   private readonly loadImage: ImageLoader;
-  private readonly resolveDomains: DomainResolver;
-  private readonly readHost: () => Promise<HoteMachine>;
 
   constructor(
     userId: number,
     username: string | null,
     sandboxPath: string,
     cfg?: SandboxConfig | null,
-    networkProfileId?: string | null,
     options: UserSandboxOptions = {},
   ) {
     this.userId = userId;
     this.username = safeSandboxName(username);
     this.sandboxPath = sandboxPath;
     this.cfg = cfg ?? loadAdminConfig();
-    this.networkProfileId = networkProfileId ?? null;
     this.cli = options.cli ?? new DockerCli();
     this.loadImage = options.loadImage ?? ensureImageLoaded;
-    this.resolveDomains = options.resolveDomains ?? resolveProfileDomains;
-    this.readHost = options.readHost ?? (() => hostAddressesRecent());
   }
 
   /** Container name: the account's, or that of the set-aside sandbox (purges), which no account can bear. */
@@ -457,22 +419,26 @@ export class UserSandbox implements BacPourAgent {
     return containerName(this.accountEntry());
   }
 
-  /** Active network profile (resolved on each access). */
-  get networkProfile(): ProfilReseau {
-    return profilParId(this.cfg, this.networkProfileId || "isolated");
+  /** Network profile of the account now. */
+  networkProfile(): Promise<ProfilReseau> {
+    return liveProfile(this.userId);
   }
 
   private call(args: readonly string[], timeoutS: number, signal?: AbortSignal): Promise<DockerReply> {
     return this.cli.call(args, { timeoutS, ...(signal ? { signal } : {}) });
   }
 
-  async status(signal?: AbortSignal): Promise<EtatBac> {
-    const [rc, out] = await this.call(
+  /** State of the container, absent when Docker cannot say; `exact`: throws then. */
+  async status(signal?: AbortSignal, exact = false): Promise<EtatBac> {
+    const [rc, out, err] = await this.call(
       ["container", "inspect", this.containerName, "--format", STATUS_FORMAT],
       10,
       signal,
     );
     const missing = sandboxState({ exists: false, running: false, container_name: this.containerName });
+    const said = decoderRemplace(err).trim();
+    if (rc !== 0 && exact && !/no such/iu.test(said))
+      throw new Error(`docker inspect: ${safeSlice(said, -400) || `code ${rc}`}`);
     if (rc !== 0) return missing;
     const line = decoderRemplace(out).trim();
     if (!line) return missing;
@@ -484,6 +450,8 @@ export class UserSandbox implements BacPourAgent {
       "",
       "",
     ];
+    if (cid !== this.checkedId) this.forgetChecks();
+    this.checkedId = cid;
     return sandboxState({
       exists: true,
       running: running.toLowerCase() === "true",
@@ -534,10 +502,25 @@ export class UserSandbox implements BacPourAgent {
     return path.posix.join(path.posix.dirname(this.sandboxPath), AGENT_RUN_DIR);
   }
 
+  /** `<S>/.elpis-net/<account id>`, mounted read-only on /run/elpis-net. */
+  private netFolder(): string {
+    const S = path.posix.dirname(path.posix.dirname(this.sandboxPath));
+    return path.posix.join(S, NET_DIR, String(this.userId));
+  }
+
+  /** Socket of a relay of this account, in a folder that is there and that its container can read. */
+  relaySocket(name: string): string {
+    const folder = this.netFolder();
+    mkdirSync(folder, { recursive: true });
+    chmodSync(folder, 0o755);
+    return path.posix.join(folder, name);
+  }
+
   /** Stopped container restartable as is: /work, agent folder and relay in place (nothing a docker start would create) and /work mounted on `sandboxPath` itself. */
   private async restartable(signal?: AbortSignal): Promise<boolean> {
-    if (mountRefusal(this.sandboxPath, String(config.SANDBOX_DIR), this.accountEntry())) return false;
-    return this.workMountMatches(signal, true);
+    const { sandboxPath } = this;
+    if (mountRefusal(sandboxPath, String(config.SANDBOX_DIR), this.accountEntry())) return false;
+    return existsSync(this.netFolder()) && this.workMountMatches(signal, true);
   }
 
   /** Numeric UID of the account's entries (`root`: 0); `null` for a user name of the image. */
@@ -572,14 +555,12 @@ export class UserSandbox implements BacPourAgent {
     return res;
   }
 
-  /** `_config_matches`: run options, image, agent, entry user and network config of the container up to date; when unsure, true except for a hardened container (read again later). */
+  /** `_config_matches`: run options, image, agent and entry user of the container up to date; when unsure, true except for a hardened container (read again later). */
   async configMatches(signal?: AbortSignal): Promise<boolean> {
-    const profile = this.networkProfile;
     this.inspectionUncertain = false;
     // Browser installed: its label must follow the mounts (otherwise nothing to compare).
     const browserPrint = browserFingerprint();
     const fields = [
-      labelTpl("netcfg"),
       labelTpl("spec"),
       "{{.Config.Image}}",
       labelTpl("agent"),
@@ -595,49 +576,14 @@ export class UserSandbox implements BacPourAgent {
     );
     if (rc !== 0) {
       this.inspectionUncertain = true;
-      return !this.hardened(profile);
+      return !this.hardened;
     }
-    const [
-      cur = "",
-      spec = "",
-      image = "",
-      agent = "",
-      entry = "",
-      hardenedLabel = "",
-      exec = "",
-      browserLabel = "",
-    ] = [...decoderRemplace(out).trim().split("|"), "", "", "", "", "", "", ""];
+    const [spec = "", image = "", agent = "", entry = "", hardenedLabel = "", exec = "", browserLabel = ""] =
+      [...decoderRemplace(out).trim().split("|"), "", "", "", "", "", ""];
     if (spec !== RUN_SPEC || (image && image !== this.cfg.image) || !["", agentFingerprint()].includes(agent))
       return false;
-    if (entry !== this.startFingerprint() || hardenedLabel !== (this.hardened(profile) ? "1" : "0"))
-      return false;
-    if (exec !== this.accountUser()) return false;
-    if (browserPrint && browserLabel !== browserPrint) return false;
-    if (!cur || cur === "<no value>") return !this.hardened(profile);
-    return cur === (await this.expectedNetcfg(profile)) || (await this.alreadyRefuses(profile, cur, signal));
-  }
-
-  /** Protected profile where only the machine's ranges changed: up to date while the container already refuses all the current ones (a vanished address does not recreate it). */
-  private async alreadyRefuses(profile: ProfilReseau, label: string, signal?: AbortSignal): Promise<boolean> {
-    if (protectionsDe(profile).length === 0 || !label.startsWith(`${netcfgHash(profile)}-`)) return false;
-    let wanted: string[];
-    try {
-      wanted = await this.profileRanges(profile);
-    } catch (e) {
-      warnThrottled("[sandbox] network ranges unreadable, container treated as outdated", e);
-      return false;
-    }
-    const [rc, out] = await this.call(
-      ["inspect", "--format", "{{range .Config.Env}}{{println .}}{{end}}", this.containerName],
-      5,
-      signal,
-    );
-    if (rc !== 0) return false;
-    const line = decoderRemplace(out)
-      .split("\n")
-      .find((l) => l.startsWith("ELPIS_BLOCKED="));
-    const applied = new Set((line ?? "").slice("ELPIS_BLOCKED=".length).split(" ").filter(Boolean));
-    return wanted.every((r) => applied.has(r));
+    if (entry !== this.startFingerprint() || hardenedLabel !== (this.hardened ? "1" : "0")) return false;
+    return exec === this.accountUser() && (!browserPrint || browserLabel === browserPrint);
   }
 
   /** Fingerprint of the start script; unreadable (incomplete installation): detail in the log, plain refusal. */
@@ -676,7 +622,7 @@ export class UserSandbox implements BacPourAgent {
   }
 
   private async reconcileConfig(st: EtatBac, signal?: AbortSignal): Promise<EtatBac> {
-    const expected = await this.expectedSettings();
+    const expected = this.expectedSettings();
     this.configVerified = true;
     this.verifiedFor = expected;
     try {
@@ -691,10 +637,7 @@ export class UserSandbox implements BacPourAgent {
       this.configVerified = false;
       throw e;
     }
-    journalDe("sandbox").info(
-      `[sandbox] ${this.containerName}: outdated launch options or network config (profile '${this.networkProfileId || "isolated"}') ` +
-        "→ created again",
-    );
+    journalDe("sandbox").info(`[sandbox] ${this.containerName}: outdated launch options → created again`);
     return sousVerrouDeCycle(
       this.userId,
       async () => {
@@ -773,12 +716,50 @@ export class UserSandbox implements BacPourAgent {
     return [false, decoderRemplace(err).trim().split("\n")[0] ?? ""];
   }
 
-  /** `ensure_running`: running, created or restarted; creation serialized per account (life-cycle lock). */
+  /** `ensure_running`: running, created or restarted, on the network of its account's profile. */
   async ensureRunning(signal?: AbortSignal): Promise<EtatBac> {
-    if (this.configVerified && this.verifiedFor !== (await this.expectedSettings())) this.forgetChecks();
+    if (this.configVerified && this.verifiedFor !== this.expectedSettings()) this.forgetChecks();
+    const known =
+      this.mountVerified && this.configVerified && getReadinessCache().confirmedRunning(this.containerName);
+    const st = known
+      ? sandboxState({ exists: true, running: true, container_name: this.containerName })
+      : await this.running(signal);
+    // Without its forwarder a container has no network: what needs none goes on.
+    await bestEffort(`[sandbox] ${this.containerName} without network`, () => this.connect(st, signal));
+    return st;
+  }
+
+  /** Network of a container already running opened again (host restarted, profile changed, forwarder gone), without starting it; false when it is stopped, throws when Docker does not say. */
+  async resumeNetwork(): Promise<boolean> {
+    const st = await this.status(undefined, true);
+    await bestEffort(`[sandbox] ${this.containerName} not put back on the network`, () => this.connect(st));
+    return st.running;
+  }
+
+  private async connect(st: EtatBac, signal?: AbortSignal): Promise<void> {
+    if (!st.running) return;
+    await connectNetwork(
+      this.userId,
+      this.relaySocket(EGRESS_SOCKET),
+      () => this.setUpNetwork(st.container_id ?? this.containerName, signal),
+      () => this.resumeNetwork(),
+    );
+  }
+
+  /** Route of the container to its forwarder, then the forwarder. */
+  private async setUpNetwork(id: string, signal?: AbortSignal): Promise<void> {
+    await this.requireEntry(FORWARDER_USER, signal);
+    for (const args of [routeArgs(id, this.cfg.image), forwarderArgs(id)]) {
+      const [rc, , err] = await this.call(args, 15, signal);
+      const said = safeSlice(decoderRemplace(err).trim(), -400);
+      if (rc !== 0) throw new Error(`${args[0]} ${args.at(-1)}: ${said || `code ${rc}`}`);
+      if (said !== "") journalDe("sandbox").info(`[sandbox] ${this.containerName}: network set up: ${said}`);
+    }
+  }
+
+  /** Container running, created or restarted; creation serialized per account (life-cycle lock). */
+  private async running(signal?: AbortSignal): Promise<EtatBac> {
     const cache = getReadinessCache();
-    if (this.mountVerified && this.configVerified && cache.confirmedRunning(this.containerName))
-      return sandboxState({ exists: true, running: true, container_name: this.containerName });
     let st = await this.status(signal);
     if (st.running) {
       if (!this.mountVerified) st = await this.reconcileWorkMount(st, signal);
@@ -865,62 +846,40 @@ export class UserSandbox implements BacPourAgent {
     return this.status(signal);
   }
 
-  /** Hardened container (no sudo, no writable root): when sudo is refused, and always for a filtered profile. */
-  hardened(profile: ProfilReseau): boolean {
-    return !this.cfg.allow_sudo || filteredProfile(profile);
+  /** Hardened container (no sudo, no writable root): when sudo is refused. */
+  get hardened(): boolean {
+    return !this.cfg.allow_sudo;
   }
 
   /** User of the account's entries: `exec_user`, never root in a hardened container. */
   accountUser(): string {
     const u = this.cfg.exec_user || IMAGE_USER;
-    return this.hardened(this.networkProfile) ? hardenedUser(u) : u;
+    return this.hardened ? hardenedUser(u) : u;
   }
 
-  /** Container checks forgotten (profile or settings changed): options read again, /work rights and entries checked again on next use. */
+  /** Container checks forgotten (settings changed, other container): mount and options read again, /work rights and entries checked again on next use. */
   forgetChecks(): void {
-    this.configVerified = false;
+    this.mountVerified = this.configVerified = false;
     this.configRetryAt = 0;
     this.modesVerified = false;
-    this.verifiedEntries.clear();
+    this.entry = null;
   }
 
-  /** What decides the container's options and entries: hardening, network (refused ranges read again), image, user. */
-  private async expectedSettings(): Promise<string> {
-    const profile = this.networkProfile;
-    const network = await this.expectedNetcfg(profile);
-    return [this.hardened(profile) ? "1" : "0", network, this.cfg.image, this.accountUser()].join("|");
+  /** What decides the container's options and entries: hardening, image, user. */
+  private expectedSettings(): string {
+    return [this.hardened ? "1" : "0", this.cfg.image, this.accountUser()].join("|");
   }
 
-  /** Ranges refused by the profile's protections, read now; error when the machine cannot be read. */
-  private profileRanges(profile: ProfilReseau): Promise<string[]> {
-    return plagesRefusees(protectionsDe(profile), this.readHost);
-  }
-
-  /** `elpis.netcfg` label a container created now would have; machine unreadable for a protected profile: `"!"` (never up to date). */
-  private async expectedNetcfg(profile: ProfilReseau): Promise<string> {
-    if (protectionsDe(profile).length === 0) return netcfgHash(profile);
-    try {
-      return etiquetteNetcfg(profile, await this.profileRanges(profile));
-    } catch (e) {
-      warnThrottled("[sandbox] machine unreadable for a protected profile, label never current", e);
-      return "!";
-    }
-  }
-
-  /** `_build_run_args`: `docker run` argv, pure (resolved domains and ranges refused by the protections come from the caller). */
-  buildRunArgs(
-    profile: ProfilReseau,
-    resolved: Readonly<Record<string, readonly string[]>> | null = null,
-    blocked: readonly string[] = [],
-  ): string[] {
-    const hardened = this.hardened(profile);
+  /** `_build_run_args`: `docker run` argv, pure; no network whatever the profile, the DNS server being the forwarder (`egress.ts`). */
+  buildRunArgs(): string[] {
+    const { hardened } = this;
     const args = [
       "run",
       "-d",
       "--init",
       "--no-healthcheck",
       "--entrypoint",
-      "/bin/sh",
+      "/usr/bin/env",
       "--name",
       this.containerName,
       "--label",
@@ -933,6 +892,10 @@ export class UserSandbox implements BacPourAgent {
       "ALL",
       ...(hardened ? HARDENED_CAPABILITIES : CAPABILITIES_SUDO).flatMap((cap) => ["--cap-add", cap]),
       ...(hardened ? hardenedRootOptions(this.cfg.memory_mb) : []),
+      "--network",
+      "none",
+      "--dns",
+      FORWARDER_DNS,
       "--tmpfs",
       "/run:rw,size=10m,mode=755",
       "--shm-size",
@@ -973,13 +936,13 @@ export class UserSandbox implements BacPourAgent {
       `${agentDir()}:${AGENT_MOUNT}:ro`,
       "-v",
       `${path.posix.join(path.posix.dirname(path.posix.dirname(this.sandboxPath)), RELAY_DIR)}:${RELAY_MOUNT}:ro`,
+      "-v",
+      `${this.netFolder()}:${NET_MOUNT}:ro`,
       "--workdir",
       "/work",
     ];
     if (this.cfg.runtime) args.splice(2, 0, "--runtime", this.cfg.runtime);
     args.push(
-      "--label",
-      label("netcfg", etiquetteNetcfg(profile, blocked)),
       "--label",
       label("spec", RUN_SPEC),
       "--label",
@@ -991,40 +954,11 @@ export class UserSandbox implements BacPourAgent {
       "--label",
       label("exec", this.accountUser()),
     );
-    if (profile.mode === "none") args.push("--network", "none");
-    else args.push("--network", RESEAU_BACS);
-    if (profile.mode === "allowlist_ip") {
-      args.push("--cap-add", "NET_ADMIN", "-e", "ELPIS_NET_MODE=allowlist");
-      const r = resolved ?? {};
-      const allowed: string[] = profile.ips.map((x) => x as string);
-      for (const domain of profile.domains) {
-        const ips = Object.hasOwn(r, domain) ? [...(r[domain] ?? [])] : [];
-        allowed.push(...ips);
-        if (ips.length > 0) args.push("--add-host", `${domain}:${ips[0]}`);
-      }
-      const seen = new Set<string>();
-      const unique = allowed.filter((x) => !seen.has(x) && seen.add(x) !== undefined);
-      args.push("-e", `ELPIS_ALLOWLIST=${unique.join(" ")}`);
-      if (profile.ports.length > 0) args.push("-e", `ELPIS_ALLOWLIST_PORTS=${profile.ports.join(",")}`);
-      if (profile.dns.length > 0) {
-        args.push("-e", `ELPIS_DNS=${profile.dns.join(" ")}`);
-        for (const ip of profile.dns) args.push("--dns", ip);
-      } else args.push("--dns", DNS_DE_GARDE);
-      if (profile.domains.length > 0) args.push("--label", label("resolved", etiquetteDomaines(r)));
-    } else if (protectionsDe(profile).length > 0)
-      args.push(
-        "--cap-add",
-        "NET_ADMIN",
-        "-e",
-        "ELPIS_NET_MODE=blocklist",
-        "-e",
-        `ELPIS_BLOCKED=${blocked.join(" ")}`,
-      );
     const browserPrint = browserMounts();
     if (browserPrint !== null)
       args.push(...browserPrint, "-v", BROWSER_DATA, "--label", label("browser", browserFingerprint()));
     for (const a of this.cfg.extra_run_args) args.push(a);
-    args.push(this.cfg.image, START_SCRIPT, "sleep", "infinity");
+    args.push(this.cfg.image, "-i", `PATH=${SYSTEM_PATH}`, "/bin/sh", START_SCRIPT, "sleep", "infinity");
     return args;
   }
 
@@ -1039,55 +973,6 @@ export class UserSandbox implements BacPourAgent {
       );
     if (st.status !== "loaded")
       throw new ExecError(`Image '${this.cfg.image}' unavailable. ${st.error || st.progress_msg}`);
-  }
-
-  /** Sandbox network present (created if needed, a race between processes tolerated) and read again after any creation; refused unless exactly Elpis's (bridge, no IPv6, no traffic between containers). */
-  private async ensureNetwork(signal?: AbortSignal): Promise<void> {
-    const readNetwork = async (): Promise<string | null> => {
-      const [rc, out] = await this.call(
-        ["network", "inspect", RESEAU_BACS, "--format", FORMAT_RESEAU],
-        10,
-        signal,
-      );
-      return rc === 0 ? decoderRemplace(out).trim() : null;
-    };
-    let seen = await readNetwork();
-    let error = "";
-    if (seen === null) {
-      const [, , err] = await this.call(argvCreationReseau(), 20, signal);
-      error = decoderRemplace(err).trim();
-      seen = await readNetwork();
-    }
-    if (seen === RESEAU_CONFORME) return;
-    const reason =
-      seen === null
-        ? `creation refused: ${safeSlice(error, 0, 300)}`
-        : `it exists in ${seen} instead of ${RESEAU_CONFORME} (docker network rm ${RESEAU_BACS} once the ` +
-          "sandboxes are stopped: it will be created again)";
-    journalDe("sandbox").warn(`[sandbox] Docker network ${RESEAU_BACS} unusable: ${reason}`);
-    throw new ExecError("The sandbox network is unavailable. Ask your administrator.");
-  }
-
-  /** Resolved addresses reduced to those the sandbox may pin (`adressesEpinglables`); the others are reported in the log. */
-  private async pinnable(
-    profile: ProfilReseau,
-    resolved: Record<string, string[]>,
-  ): Promise<Record<string, string[]>> {
-    const h = await this.readHost().catch((e: unknown) => {
-      warnThrottled("[sandbox] machine addresses unreadable, pinning without them", e);
-      return null;
-    });
-    const kept: Record<string, string[]> = {};
-    for (const [domain, ips] of Object.entries(resolved)) {
-      const { gardees: pinned, ecartees: dropped } = adressesEpinglables(ips, profile.ips, h);
-      if (dropped.length > 0)
-        journalDe("sandbox").warn(
-          `[sandbox] profile ${profile.id}: domain '${domain}': ${dropped.join(", ")} not pinned (${h === null ? "machine unreadable" : "local, machine or metadata address"}); ` +
-            "add to the profile's addresses to allow it",
-        );
-      if (pinned.length > 0) kept[domain] = pinned;
-    }
-    return kept;
   }
 
   /** Container removed with its volumes, then created again. */
@@ -1105,14 +990,14 @@ export class UserSandbox implements BacPourAgent {
     prepareAgentFolder(this.agentFolder());
     const relayFolder = path.posix.join(path.posix.dirname(path.posix.dirname(this.sandboxPath)), RELAY_DIR);
     try {
+      this.relaySocket(""); // its folder, before Docker makes one that this host cannot write in
       if (!existsSync(relayFolder) || !statSync(relayFolder).isDirectory()) {
         mkdirSync(relayFolder, { mode: 0o755 });
         chmodSync(relayFolder, 0o755);
       }
     } catch (e) {
       journalDe("sandbox").warn(
-        `[sandbox] Git relay folder ${relayFolder}: ${messageErreurOs(e, relayFolder)}: run sudo ./elpis ` +
-          "service install again",
+        `[sandbox] relay folders not ready: ${errorMessage(e)}: run sudo ./elpis service install again`,
       );
       throw new ExecError(CANNOT_START);
     }
@@ -1129,35 +1014,13 @@ export class UserSandbox implements BacPourAgent {
       );
       throw new ExecError(CANNOT_START);
     }
-    this.verifiedEntries.clear();
+    this.entry = null;
     await this.ensureImage(signal);
     this.prepareTree();
     if (pre.exists) await this.call(["rm", "-fv", this.containerName], 10, signal);
-    const profile = this.networkProfile;
-    let resolved: Record<string, string[]> = {};
-    if (profile.mode === "allowlist_ip" && profile.domains.length > 0) {
-      try {
-        resolved = await this.resolveDomains(profile);
-      } catch (e) {
-        journalDe("sandbox").warn(
-          `[sandbox] resolution of the domains of profile ${profile.id} failed: ${(e as Error).message}`,
-        );
-      }
-      resolved = await this.pinnable(profile, resolved);
-    }
-    if (profile.mode !== "none") await this.ensureNetwork(signal);
-    let blocked: string[];
-    try {
-      blocked = await this.profileRanges(profile);
-    } catch (e) {
-      journalDe("sandbox").warn(
-        `[sandbox] profile ${profile.id}: "host" protection cannot be applied (${(e as Error).message})`,
-      );
-      throw new ExecError("The sandbox cannot start. Ask your administrator.");
-    }
     this.requireMounts();
     clearAgentFolder(this.agentFolder(), this.execUid());
-    const launch = await checkMounts(this.buildRunArgs(profile, resolved, blocked));
+    const launch = await checkMounts(this.buildRunArgs());
     for (const r of launch.refused)
       journalDe("sandbox").warn(
         `[sandbox] ${this.containerName}: mount of executors.extra_run_args left out: ${r}`,
@@ -1197,21 +1060,20 @@ export class UserSandbox implements BacPourAgent {
       }
     }
     journalDe("sandbox").info(
-      `[sandbox] container created: ${this.containerName} for user_id=${this.userId} (profile=${profile.id}, ` +
-        `mode=${String(profile.mode)})`,
+      `[sandbox] container created: ${this.containerName} for user_id=${this.userId}`,
     );
   }
 
   /** Stop under the life-cycle lock; readiness cache forgotten. */
   async stop(): Promise<void> {
     await sousVerrouDeCycle(this.userId, () => this.call(["stop", "-t", "5", this.containerName], 15));
-    this.verifiedEntries.clear();
+    this.entry = null;
     getReadinessCache().recordStopped(this.containerName);
   }
 
   async destroy(): Promise<void> {
     await sousVerrouDeCycle(this.userId, () => this.call(["rm", "-fv", this.containerName], 20));
-    this.verifiedEntries.clear();
+    this.entry = null;
     getReadinessCache().recordStopped(this.containerName);
   }
 
@@ -1259,28 +1121,23 @@ export class UserSandbox implements BacPourAgent {
     return this.ensureRunning();
   }
 
-  /** Hardened container: a container whose recreation is deferred is never used nor restarted. */
+  /** A container whose recreation is deferred is never used nor restarted: its options, network included, are those of another time. */
   private refuseStale(): void {
-    if (this.deferredRecreation && this.hardened(this.networkProfile))
-      throw new ExecError(this.deferredRecreation);
+    if (this.deferredRecreation) throw new ExecError(this.deferredRecreation);
   }
 
-  /** Entry checked once per container and user (`null`: root step of the host, never in a container with stale options whose recreation is deferred); refused if the container would keep control of its network filter. */
+  /** Entry of a user (`null`: root step of the host) checked on the options of the container, read once since they never change. */
   private async requireEntry(execUser: string | null, signal?: AbortSignal): Promise<void> {
-    const key = execUser ?? "";
-    if (execUser === null && this.deferredRecreation) {
-      journalDe("sandbox").warn(
-        `[sandbox] ${this.containerName}: root step left out (outdated container options, user label ` +
-          "included, re-creation postponed)",
-      );
-      throw new ExecError(RESTART_SANDBOX);
+    this.refuseStale();
+    let { entry } = this;
+    if (entry === null) {
+      const [rc, out] = await this.call(["inspect", "--format", ENTRY_FORMAT, this.containerName], 5, signal);
+      entry = rc === 0 ? decoderRemplace(out) : "";
     }
-    if (this.verifiedEntries.has(key)) return;
-    const [rc, out] = await this.call(["inspect", "--format", ENTRY_FORMAT, this.containerName], 5, signal);
-    if (rc !== 0 || !isEntryAllowed(decoderRemplace(out), execUser, this.hardened(this.networkProfile))) {
+    if (!isEntryAllowed(entry, execUser, this.hardened)) {
       journalDe("sandbox").warn(
         `[sandbox] ${this.containerName}: entry refused (${
-          rc !== 0
+          entry === ""
             ? "inspection impossible"
             : "container from before the update, overridden security options, or root or non-numeric user in a " +
               "hardened container"
@@ -1288,7 +1145,7 @@ export class UserSandbox implements BacPourAgent {
       );
       throw new ExecError(RESTART_SANDBOX);
     }
-    this.verifiedEntries.add(key);
+    this.entry = entry;
   }
 
   /** Client of this sandbox's agent (factory set by the composition); without a factory: `agent_unavailable`. */
@@ -1303,7 +1160,6 @@ export class UserSandbox implements BacPourAgent {
 
   /** `start_agent`: agent started detached under `exec_user`, entered directly; `replace`: a frozen agent is killed first. */
   async startAgent(replace = false): Promise<void> {
-    if (this.deferredRecreation) throw new ExecError(this.deferredRecreation);
     const execUser = this.accountUser();
     await this.requireEntry(execUser);
     if (replace)
@@ -1341,7 +1197,6 @@ export class UserSandbox implements BacPourAgent {
 
   /** Browser service of the sandbox, started under its own account; its tokens go through standard input, hence in no environment nor argument. Returns the UID of that account on this host (rootless Docker and `userns-remap` shift it). */
   async startBrowser(idleSeconds: number, tokens: readonly string[]): Promise<number> {
-    if (this.deferredRecreation) throw new ExecError(this.deferredRecreation);
     await this.requireEntry(BROWSER_USER);
     // Only this host can remove a socket that another account left there.
     rmSync(path.posix.join(this.agentFolder(), BROWSER_HOST_NAMES.socket), { force: true });
@@ -1388,8 +1243,6 @@ export class UserSandbox implements BacPourAgent {
     const signal = options.signal;
     const st = await this.ensureRunning(signal);
     if (!st.running) throw new ExecError(`Container ${this.containerName} could not start`);
-    if (this.deferredRecreation && this.hardened(this.networkProfile))
-      throw new ExecError(this.deferredRecreation);
     const timeout = options.timeoutS || this.cfg.timeout_s;
     this.markActivity();
     const execUser = this.accountUser();

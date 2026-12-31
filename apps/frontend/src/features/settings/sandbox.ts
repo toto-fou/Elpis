@@ -302,16 +302,11 @@ export function createSandbox(vue: VueApi, ctx: SettingsContext) {
     );
     if (!ok) return;
     const steps: TransitionStep[] = [
-      { label: t("settings:sandbox.step.saving_network"), target: 12 },
-      { label: t("settings:sandbox.step.stopping"), target: 35 },
-      { label: t("settings:sandbox.step.creating"), target: 60 },
-      { label: t("settings:sandbox.state.starting"), target: 82 },
-      { label: t("settings:sandbox.step.configuring_network"), target: 95 },
+      { label: t("settings:sandbox.step.saving_network"), target: 95 },
       { label: t("settings:sandbox.step.ready"), target: 100 },
     ];
     try {
-      await runTransition(steps, async (advance) => {
-        advance(0);
+      await runTransition(steps, async () => {
         const r = await http.post(
           "/api/sandbox/me",
           { mode: "docker", network_profile_id: profileId },
@@ -319,15 +314,7 @@ export function createSandbox(vue: VueApi, ctx: SettingsContext) {
         );
         if (r.type !== "ok") throw new Error("POST /api/sandbox/me: " + r.type);
         applyBootstrap(readChoice(r.value));
-        advance(1);
-        await sleep(200);
-        advance(2);
         await loadSandboxState();
-        advance(3);
-        await waitFor(() => !!sandboxState.value.container?.running, 30000, 500);
-        advance(4);
-        await sleep(200);
-        advance(5);
       });
       showToast(t("settings:sandbox.network_switch.done", { name: next && profileName(next) }), "success");
     } catch {

@@ -1006,7 +1006,7 @@
     },
     "network_switch": {
       "title": "Passer au réseau « {{name}} » ?",
-      "message": "La sandbox redémarre avec ce réseau ; vos fichiers restent.",
+      "message": "Appliqué tout de suite ; les connexions que ce réseau refuse sont coupées.",
       "confirm": "Changer de réseau",
       "done": "Réseau : {{name}}"
     },

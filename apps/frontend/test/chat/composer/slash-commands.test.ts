@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/test/chat/composer/slash-commands.test.ts — what each "/" command lists, refuses and does. */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ref } from "vue";
+import { computed, nextTick, ref, watch } from "vue";
 
 import type { SlashContext } from "../../../src/features/chat/composer/slash-commands";
+import { createSandbox } from "../../../src/features/settings/sandbox";
+import { bacMoi, clientSurFetch, json, vider } from "../../aides";
 import { job, mountSlash, SECRETS, SKILLS, TEMPLATES } from "./slash-fixture";
 
 afterEach(() => {
@@ -304,6 +306,228 @@ describe("/agents", () => {
     const b = mountSlash({ agents: agents(false, false) });
     b.type("/");
     expect(b.rows()).not.toContain("/agents");
+  });
+});
+
+describe("/sandbox", () => {
+  const network = (id: string, name: string, mode: string, more = {}) => ({
+    ...{ id, name, mode, description: "", ips: [], domains: [], ports: [], dns: [] },
+    ...more,
+  });
+  const NETWORKS = [
+    network("isolated", "Isolé total", "none"),
+    network("work", "Chantier", "allowlist_ip", { domains: ["files.pythonhosted.org"], ports: [443] }),
+    network("web", "Navigation", "bridge"),
+  ];
+
+  /** The menu over the sandbox of Settings, itself over a server that answers `state`; `accepts`: the answer to the confirmation. */
+  function mountSandbox({ state = {}, role = "user", status = 200, accepts = true } = {}) {
+    const calls: string[] = [];
+    const openConfirm = vi.fn((_title: string, _text: string) => Promise.resolve(accepts));
+    const toasts: [string, string | undefined, string | undefined][] = [];
+    const answer = { ...bacMoi(), network_profiles: NETWORKS, ...state };
+    const server = { status, answer };
+    const sandbox = createSandbox(
+      { computed, nextTick, ref, watch },
+      {
+        showToast: (message, type, o) => void toasts.push([message, type, o?.key]),
+        http: clientSurFetch((url, init) => {
+          calls.push(
+            `${init?.method ?? "GET"} ${url}${typeof init?.body === "string" ? " " + init.body : ""}`,
+          );
+          if (init?.method !== "POST") return json(answer, server.status);
+          if (typeof init.body !== "string") return json({ ok: true, container: { running: true } });
+          answer.network_profile_id = (JSON.parse(init.body) as typeof answer).network_profile_id;
+          const { network_profile_id } = answer;
+          return json({ ok: true, mode: "docker", network_profile_id, bootstrap: { container: {} } });
+        }),
+        openConfirm,
+        openPrompt: () => Promise.resolve(null),
+      },
+      ref(false),
+    );
+    return { ...mountSlash({ sandbox, user: { role } }), calls, server, openConfirm, sandboxToasts: toasts };
+  }
+
+  it("reads the networks each time its list opens, and starts on the one in use", async () => {
+    const b = mountSandbox({ state: { network_profile_id: "work" } });
+    b.type("/sand");
+    expect(b.active()).toBe("/sandbox");
+    expect(b.calls).toEqual([]);
+    b.type("/sandbox ");
+    expect(b.menu.slashView.value).toMatchObject({ rows: [], message: "Chargement…" });
+    await vider();
+    expect(b.menu.slashView.value?.rows).toMatchObject([
+      { title: "Isolé total", detail: "Aucun accès à Internet", note: "isolé", current: false },
+      { title: "Chantier", detail: "1 site · HTTPS", note: "filtré", current: true },
+      { title: "Navigation", detail: "Tout Internet", note: "ouvert", current: false },
+      { title: "Redémarrer", refusal: "" },
+      { title: "Paramètres" },
+    ]);
+    expect(b.active()).toBe("Chantier");
+    b.type("");
+    b.type("/sandbox ");
+    expect(b.calls).toEqual(["GET /api/sandbox/me", "GET /api/sandbox/me"]);
+  });
+
+  it.each(["chant", "filtré", "work", "files.python", "pythonhosted", "1 site"])(
+    "%s finds its network",
+    async (typed) => {
+      const b = mountSandbox();
+      b.type("/sandbox ");
+      await vider();
+      b.type("/sandbox " + typed);
+      expect(b.rows()).toEqual(["Chantier"]);
+    },
+  );
+
+  it("changes the network once confirmed, says so and leaves nothing running behind", async () => {
+    const b = mountSandbox();
+    b.type("/sandbox ");
+    await vider();
+    b.type("/sandbox ouvert");
+    await b.press("Enter");
+    await vider();
+    expect(b.openConfirm.mock.calls[0]?.[0]).toBe("Passer au réseau « Navigation » ?");
+    expect(b.calls.slice(1)).toEqual([
+      'POST /api/sandbox/me {"mode":"docker","network_profile_id":"web"}',
+      "GET /api/sandbox/me",
+    ]);
+    expect(b.sandboxToasts).toEqual([
+      ["Enregistrement du réseau…", "info", "sandbox-transition"],
+      ["Réseau : Navigation", "success", "sandbox-transition"],
+    ]);
+    expect(b.inputMessage.value).toBe("");
+    b.type("/sandbox ");
+    expect(b.active()).toBe("Navigation");
+  });
+
+  it("changes nothing when the confirmation is refused, and only names the network in use, read again", async () => {
+    const b = mountSandbox({ accepts: false });
+    b.type("/sandbox ");
+    await vider();
+    b.type("/sandbox web");
+    await b.press("Enter");
+    await vider();
+    expect(b.openConfirm).toHaveBeenCalledTimes(1);
+    b.type("/sandbox isolé");
+    await b.press("Enter");
+    await vider();
+    expect(b.openConfirm).toHaveBeenCalledTimes(1);
+    expect(b.sandboxToasts).toEqual([["Réseau : Isolé total", "info", undefined]]);
+    // Its list opened twice, then the network read again.
+    expect(b.calls).toEqual(Array(3).fill("GET /api/sandbox/me"));
+  });
+
+  it("asks before going back to a network that another page has replaced", async () => {
+    const b = mountSandbox({ accepts: false });
+    b.type("/sandbox ");
+    await vider();
+    b.server.answer.network_profile_id = "web";
+    b.type("/sandbox isolé");
+    await b.press("Enter");
+    await vider();
+    expect(b.openConfirm.mock.calls[0]?.[0]).toBe("Passer au réseau « Isolé total » ?");
+    expect(b.sandboxToasts).toEqual([]);
+  });
+
+  it("refuses the networks it knew once the sandbox is unavailable, and names none of them", async () => {
+    const b = mountSandbox();
+    b.type("/sandbox ");
+    await vider();
+    b.server.status = 502;
+    b.type("/sandbox isolé");
+    await b.press("Enter");
+    await vider();
+    expect(b.sandboxToasts.map(([m]) => m)).toEqual([
+      "Échec. Réessayez, ou demandez à votre administrateur.",
+    ]);
+    b.type("/sandbox ");
+    expect(b.row("Navigation")?.refusal).toBe("Indisponible");
+  });
+
+  it("says that it failed when the choice was not kept", async () => {
+    const b = mountSandbox();
+    b.type("/sandbox ");
+    await vider();
+    Object.defineProperty(b.server.answer, "network_profile_id", {
+      get: () => "isolated",
+      set: () => undefined,
+      enumerable: true,
+    });
+    b.type("/sandbox web");
+    await b.press("Enter");
+    await vider();
+    expect(b.sandboxToasts.at(-1)).toEqual([
+      "Échec. Réessayez, ou demandez à votre administrateur.",
+      "error",
+      "sandbox-transition",
+    ]);
+  });
+
+  it("shows the networks but refuses them when the administrator has set one", async () => {
+    const b = mountSandbox({ state: { network_profile_locked: true } });
+    b.type("/sandbox ");
+    await vider();
+    expect(b.row("Navigation")?.refusal).toBe("Profil imposé par l'administrateur");
+    b.type("/sandbox web");
+    await b.press("Enter");
+    expect(b.openConfirm).not.toHaveBeenCalled();
+  });
+
+  it("restarts the sandbox once confirmed, and refuses while one is under way", async () => {
+    const b = mountSandbox();
+    b.type("/sandbox ");
+    await vider();
+    b.type("/sandbox restart");
+    expect(b.rows()).toEqual(["Redémarrer"]);
+    await b.press("Enter");
+    b.type("/sandbox ");
+    expect(b.row("Redémarrer")?.refusal).toBe("Redémarrage…");
+    expect(b.row("Navigation")?.refusal).toBe("Redémarrage…");
+    await vider();
+    expect(b.calls).toContain("POST /api/sandbox/me/restart");
+    expect(b.sandboxToasts.map(([m]) => m)).toEqual(["Redémarrage…", "Sandbox redémarrée."]);
+    expect(b.row("Redémarrer")?.refusal).toBe("");
+  });
+
+  it("says that the sandbox is unavailable, its settings still within reach", async () => {
+    const b = mountSandbox({ status: 502 });
+    b.type("/sandbox ");
+    await vider();
+    expect(b.rows()).toEqual(["Redémarrer", "Paramètres"]);
+    expect(b.row("Redémarrer")?.refusal).toBe("Indisponible");
+    b.type("/sandbox réglages");
+    await b.press("Enter");
+    expect(b.context.openSettingsTab).toHaveBeenCalledExactlyOnceWith("sandbox");
+  });
+
+  it.each([
+    ["admin", 1],
+    ["moderator", 0],
+    ["user", 0],
+  ])("offers the console page of the networks to %s: %i", async (role, count) => {
+    const b = mountSandbox({ role });
+    b.type("/sandbox ");
+    await vider();
+    b.type("/sandbox modifier");
+    if (count) await b.press("Enter");
+    expect(vi.mocked(b.context.goToAdmin).mock.calls).toEqual(Array(count).fill(["sandbox-network"]));
+    b.type("/sandbox ");
+    expect(b.rows()?.includes("Modifier les profils")).toBe(!!count);
+  });
+
+  it("stands for the page of Settings at the first level, and is absent without them", () => {
+    const b = mountSandbox();
+    b.type("/conteneur");
+    expect(b.rows()).toEqual(["/sandbox"]);
+    b.type("/sandbox");
+    expect(b.rows()).not.toContain("Sandbox");
+    b.type("/settings sandbox");
+    expect(b.active()).toBe("Sandbox");
+    const none = mountSlash();
+    none.type("/");
+    expect(none.rows()).not.toContain("/sandbox");
   });
 });
 

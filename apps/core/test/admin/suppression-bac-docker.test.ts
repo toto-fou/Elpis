@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/admin/suppression-bac-docker.test.ts — essai réel (ELPIS_INTEROP_DOCKER=1) : la console composée supprime le bac d'un compte dont /work appartient à l'UID du conteneur, et détruit le conteneur d'un profil réseau imposé. */
+/** apps/core/test/admin/suppression-bac-docker.test.ts — essai réel (ELPIS_INTEROP_DOCKER=1) : la console composée supprime le bac d'un compte dont /work appartient à l'UID du conteneur, et met en réseau le conteneur en marche d'un compte au profil réseau imposé. */
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -117,7 +117,7 @@ describe.skipIf(!ACTIF)("pilote du bac de la console (docker réel)", () => {
     expect(docker("inspect", `elpis-sb-${nom}`).status).not.toBe(0);
   }, 180_000);
 
-  it("profil réseau imposé : conteneur en marche détruit tout de suite", async () => {
+  it("profil réseau imposé : conteneur en marche mis en réseau tout de suite", async () => {
     const nom = noms[1] ?? "";
     await bacReel(nom);
     const r = await c.app.inject({
@@ -126,7 +126,7 @@ describe.skipIf(!ACTIF)("pilote du bac de la console (docker réel)", () => {
       headers: { ...c.entetes, "content-type": "application/json" },
       payload: JSON.stringify({ profile_id: "web" }),
     });
-    expect(r.json()).toMatchObject({ ok: true, network_profile_id: "web", container_destroyed: true });
-    expect(docker("inspect", `elpis-sb-${nom}`).status).not.toBe(0);
+    expect(r.json()).toMatchObject({ ok: true, network_profile_id: "web" });
+    expect(docker("exec", `elpis-sb-${nom}`, "pgrep", "-f", "egress.py serve").status).toBe(0);
   }, 180_000);
 });

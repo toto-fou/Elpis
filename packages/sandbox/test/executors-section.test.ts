@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/sandbox/test/executors-section.test.ts — the typed executors section as the sandbox reads it: no container created on an unreadable isolation setting, raw entry points of the console read like config.json, the fields consumers read, and 10,000 arbitrary Docker inspections that never break their readers. */
+/** packages/sandbox/test/executors-section.test.ts — the typed executors section as the sandbox reads it: no container created on an unreadable isolation setting, raw entry points of the console read like config.json, the fields consumers read, and 10,000 arbitrary Docker inspections that never break their reader. */
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
@@ -11,18 +11,16 @@ import {
   configBacDepuis,
   definirFabriqueAgent,
   DEFAUTS_DISQUE,
-  domainesEpingles,
   ExecError,
   sandboxSettings,
   mountSettings,
   browserMountSources,
-  sandboxAdminConfigFrom,
   UserSandbox,
 } from "../src/index";
 import { gitRuleFrom, networkProfileFrom } from "../src/profils";
 import type { EtatBac } from "../src/index";
 import { readEntry } from "../src/hardening";
-import { configuredImage, executorsSection, profilReseauDepuis } from "../src/test";
+import { configuredImage, executorsSection, profilReseauDepuis, sandboxConfigOf } from "../src/test";
 import { regleGitDepuis, seuilsDisqueDepuis } from "./raw-readers";
 import { dossierTemporaire, FauxCli } from "./aides";
 
@@ -39,7 +37,7 @@ describe("an isolation setting that cannot be read creates no container", () => 
     [dir, cleanup] = dossierTemporaire("elpis-sandbox-refusal-");
     mkdirSync(path.join(dir, "sb", "alice", "work"), { recursive: true });
     mkdirSync(path.join(dir, "agent"));
-    writeFileSync(path.join(dir, "agent", "demarrage.sh"), "#!/bin/sh\n");
+    for (const f of ["start.sh", "egress.py"]) writeFileSync(path.join(dir, "agent", f), "#!/bin/sh\n");
     mountSettings.agentDir = path.join(dir, "agent");
     browserMountSources.playwright = "/nonexistent/ms-playwright";
     restore = overrideConfig({ SANDBOX_DIR: path.join(dir, "sb") });
@@ -87,10 +85,10 @@ describe("an isolation setting that cannot be read creates no container", () => 
     ["extra_run_args", { extra_run_args: "--shm-size=1g" }, "executors.extra_run_args"],
     ["extra_run_args", { extra_run_args: ["--dns", null, "192.0.2.1"] }, "executors.extra_run_args"],
   ])("%s %j: start refused, the key named in the log and never the value", async (_key, executors, key) => {
-    const cfg = sandboxAdminConfigFrom(executorsSection(executors), mute);
+    const cfg = sandboxConfigOf(executors);
     expect(cfg.unreadableKeys).toEqual([key]);
     const cli = new FauxCli();
-    const sb = new UserSandbox(1, "alice", path.join(dir, "sb", "alice", "work"), cfg, "isolated", { cli });
+    const sb = new UserSandbox(1, "alice", path.join(dir, "sb", "alice", "work"), cfg, { cli });
     await expect(sb.ensureRunningLocked(absent)).rejects.toBeInstanceOf(ExecError);
     expect(cli.appels.some((a) => a[0] === "run")).toBe(false);
     expect(warnings.filter((w) => w.includes("not created"))).toEqual([
@@ -104,10 +102,10 @@ describe("an isolation setting that cannot be read creates no container", () => 
       { runtime: null, extra_run_args: null },
       { runtime: " runc ", extra_run_args: [] },
     ]) {
-      const cfg = sandboxAdminConfigFrom(executorsSection(executors), mute);
+      const cfg = sandboxConfigOf(executors);
       expect(cfg.unreadableKeys).toEqual([]);
       const cli = new FauxCli();
-      const sb = new UserSandbox(1, "alice", path.join(dir, "sb", "alice", "work"), cfg, "isolated", { cli });
+      const sb = new UserSandbox(1, "alice", path.join(dir, "sb", "alice", "work"), cfg, { cli });
       await sb.ensureRunningLocked(absent);
       expect(cli.appels.some((a) => a[0] === "run")).toBe(true);
     }
@@ -120,7 +118,7 @@ describe("profile entries kept or dropped", () => {
       executorsSection({
         network_profiles: [
           { id: "web", name: 5, mode: "bridge", git_access: "servers", git_servers: ["git.lan"] },
-          { id: "lan", name: " ", mode: "allowlist_ip", ips: ["10.0.0.0/24"] },
+          { id: "lan", name: " ", mode: "allowlist_ip", git_access: "all" },
           { id: 7, name: "Seven" },
           { id: "gone", name: 0, mode: "bridge" },
           { id: "empty", name: "", mode: "bridge" },
@@ -132,7 +130,7 @@ describe("profile entries kept or dropped", () => {
       ["isolated", "Fully isolated", "none", "all", []],
       ["web", "web", "bridge", "servers", ["git.lan"]],
       ["lan", "lan", "allowlist_ip", "all", []],
-      ["7", "Seven", "none", "all", []],
+      ["7", "Seven", "none", "servers", []],
     ]);
   });
 });
@@ -236,31 +234,24 @@ function generator(seed: number): () => number {
 const JSON_PIECES = [
   "null", "true", "false", "0", "1", '"NET_ADMIN"', '"ALL"', '"no-new-privileges"', '"no-new-privileges:true"',
   '["NET_ADMIN"]', '["no-new-privileges"]', '[1]', '[["x"]]', "{}", '{"a":["1.2.3.4"]}', '{"a":"1.2.3.4"}',
-  '{"__proto__":["1.2.3.4"]}', '{"constructor":[]}', "[", "NaN", '"', "", " ",
+  '{"__proto__":["1.2.3.4"]}', '{"constructor":[]}', "[", "NaN", '"', "", " ", '"none"', '"bridge"',
 ];
 
 describe("10,000 arbitrary Docker inspections", () => {
   beforeEach(() => brancherJournal(() => ({ debug: mute, info: mute, warn: mute, error: mute })));
   afterEach(() => brancherJournal(null));
 
-  it("the entry reader and the pinned-addresses reader give a value of their shape or null, and never throw", () => {
+  it("the entry reader gives a value of its shape or null, and never throws", () => {
     const next = generator(0x1d0c4e);
     const pick = (): string => JSON_PIECES[Math.floor(next() * JSON_PIECES.length)] ?? "";
     for (let i = 0; i < 10_000; i++) {
-      const lines = Array.from({ length: 1 + Math.floor(next() * 4) }, pick).join("\n");
+      const lines = Array.from({ length: 1 + Math.floor(next() * 5) }, pick).join("\n");
       const entry = readEntry(lines);
       if (entry !== null)
         expect([typeof entry.network, typeof entry.noNewPrivileges], `case ${i}`).toEqual([
           "boolean",
           "boolean",
         ]);
-      const pinned = domainesEpingles(pick());
-      if (pinned !== null)
-        for (const ips of Object.values(pinned))
-          expect(
-            ips.every((ip) => typeof ip === "string"),
-            `case ${i}`,
-          ).toBe(true);
     }
   });
 });

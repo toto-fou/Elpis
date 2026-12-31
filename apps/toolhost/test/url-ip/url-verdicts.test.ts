@@ -1,13 +1,16 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/test/url-ip/url-verdicts.test.ts — verdict or text of the host-side Git URL callers (`amont`, `repoGuard`, `montrer`) over the corpus shared with the core suite. */
 import { parseRepoUrl } from "@elpis/sandbox/shared";
-import { differences, GOLDEN, MACHINE, resolve } from "@elpis/security/test";
+import { networkProfile } from "@elpis/sandbox/test";
+import { differences, GOLDEN, MACHINE, resolveForSandbox } from "@elpis/security/test";
 import { describe, expect, it } from "vitest";
 
 import { repoGuard } from "../../src/files/git";
 import { displayUrl } from "../../src/files/git-relay";
 
-const PROTECTED = { local: true, machine: true, metadata: true, allowed: new Set(["git.corp.lan"]) };
+const OPEN = networkProfile();
+const PROTECTED = networkProfile({ block_metadata: true, block_lan: true, block_host: true });
+const sandbox = { machine: async () => MACHINE, resolve: resolveForSandbox };
 
 function relayRefusal(u: string): unknown {
   try {
@@ -20,8 +23,8 @@ function relayRefusal(u: string): unknown {
 
 const COLUMNS: Readonly<Record<string, (u: string) => unknown>> = {
   "fichiers.amont": relayRefusal,
-  "fichiers.gardeDepot": (u) => repoGuard(u, resolve, () => Promise.resolve(MACHINE)),
-  "fichiers.gardeDepot.protected": (u) => repoGuard(u, resolve, () => Promise.resolve(MACHINE), PROTECTED),
+  "fichiers.gardeDepot": (u) => repoGuard(u, OPEN, undefined, sandbox),
+  "fichiers.gardeDepot.protected": (u) => repoGuard(u, PROTECTED, undefined, sandbox),
   "fichiers.montrer": (u) => displayUrl(u, "https://git.example.com/"),
 };
 

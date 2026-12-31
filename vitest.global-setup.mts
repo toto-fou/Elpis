@@ -4,6 +4,9 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
+/** Tests that run on real containers, each opted in by its own variable set to 1. */
+const REAL_DOCKER = ["ELPIS_INTEROP_DOCKER", "ELPIS_TEST_SANDBOX_BROWSER", "ELPIS_TEST_SANDBOX_NETWORK"];
+
 export default function globalSetup(): () => void {
   const folder = mkdtempSync(path.join(tmpdir(), "elpis-vitest-tmp-"));
   process.env["VITEST_ELPIS_TMP"] = folder;
@@ -17,7 +20,7 @@ export default function globalSetup(): () => void {
   process.env["MAIN_INTERNAL_URL"] = "http://127.0.0.1:9";
   process.env["MAIN_PUBLIC_URL"] = "http://127.0.0.1:9";
   // No test reaches the host's Docker daemon (a fake docker first in PATH is not concerned); real-Docker tests opt in.
-  if (process.env["ELPIS_INTEROP_DOCKER"] !== "1" && process.env["ELPIS_TEST_SANDBOX_BROWSER"] !== "1")
+  if (!REAL_DOCKER.some((name) => process.env[name] === "1"))
     process.env["DOCKER_HOST"] = `unix://${path.join(folder, "no-docker.sock")}`;
   return () => {
     rmSync(folder, { recursive: true, force: true });

@@ -7,19 +7,17 @@ import { config, overrideConfig } from "@elpis/config";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import {
-  CAPABILITIES,
+  CAPABILITIES_SUDO,
   candidateTarPaths,
   CaptureBornee,
   DEFAULT_IMAGE,
   definirFabriqueAgent,
   ExecError,
-  netcfgHash,
   sandboxSettings,
   mountSettings,
   browserMountSources,
   resolveNetworkProfileIdFromSettings,
   RUN_SPEC,
-  sandboxAdminConfigFrom,
   UserSandbox,
   agentFingerprint,
 } from "../src/index";
@@ -27,18 +25,20 @@ import type { EtatBac, ImageLoadState, ImageLoadStatus } from "../src/index";
 import { racineDepot } from "@elpis/config";
 import { dossierTemporaire, FauxCli } from "./aides";
 import type { Regle } from "./aides";
-import { configuredImage, executorsSection, profilReseauDepuis } from "../src/test";
+import { configuredImage, sandboxConfigOf } from "../src/test";
 
-const { AGENT_VECTEURS, DEMARRAGE_FIGE } = vi.hoisted(() => ({
-  AGENT_VECTEURS: "/opt/app/shared_infra/sandbox/agent",
-  DEMARRAGE_FIGE: "#!/bin/sh\n# démarrage figé des vecteurs\n",
+const FIGES = vi.hoisted((): Readonly<Record<string, string>> => ({
+  "/opt/app/shared_infra/sandbox/agent/start.sh": "#!/bin/sh\n# frozen start of the vectors\n",
+  "/opt/app/shared_infra/sandbox/agent/egress.py": "# frozen forwarder of the vectors\n",
 }));
 
 vi.mock("node:fs", async (importOriginal) => {
   const reel = await importOriginal<Record<string, unknown>>();
   const original = reel["readFileSync"] as (...a: unknown[]) => unknown;
-  const lire = (p: unknown, ...r: unknown[]): unknown =>
-    String(p) === `${AGENT_VECTEURS}/demarrage.sh` ? Buffer.from(DEMARRAGE_FIGE) : original(p, ...r);
+  const lire = (p: unknown, ...r: unknown[]): unknown => {
+    const fige = FIGES[String(p)];
+    return fige === undefined ? original(p, ...r) : Buffer.from(fige);
+  };
   return { ...reel, default: { ...(reel["default"] as object), readFileSync: lire }, readFileSync: lire };
 });
 
@@ -46,8 +46,6 @@ interface Scenario {
   nom: string;
   methode: string;
   executors: Record<string, unknown>;
-  profil: string | null;
-  resolus: Record<string, string[]>;
   st: EtatBac | null;
   args: {
     cmd?: string[];
@@ -77,26 +75,20 @@ const V = JSON.parse(readFileSync(new URL("./vecteurs/bac.json", import.meta.url
   default_image: string;
   run_args: {
     executors: unknown;
-    profil: string | null;
-    resolus: Record<string, string[]> | null;
     uid: number;
     nom: string;
     chemin: string;
     conteneur: string;
-    profil_effectif: string;
     image: string;
     argv: string[];
     illisibles: string[];
   }[];
-  netcfg: { profil: Record<string, unknown>; hash: string }[];
   images: { valeur: unknown; image: string }[];
   archives: { image: string; chemins: string[] }[];
   captures: { cap: number; morceaux: string[]; valeur: string; omis: number }[];
   profil_reglages: { reglages: unknown; profil: string }[];
   scenarios: Scenario[];
 };
-
-const muet = (): void => undefined;
 
 /** Account settings as their reader hands them to the resolver: the two profile keys as text, any other form read as the empty text (D-5). */
 function asSettings(r: unknown): { forced_network_profile_id: string; network_profile_id: string } {
@@ -124,7 +116,7 @@ afterAll(() => {
 
 describe("constantes", () => {
   it("capacités, version des options, image livrée, empreinte de l'agent", () => {
-    expect([CAPABILITIES, RUN_SPEC, DEFAULT_IMAGE, agentFingerprint()]).toEqual([
+    expect([CAPABILITIES_SUDO, RUN_SPEC, DEFAULT_IMAGE, agentFingerprint()]).toEqual([
       V.capabilities,
       V.run_spec,
       V.default_image,
@@ -134,29 +126,16 @@ describe("constantes", () => {
 });
 
 describe("_build_run_args", () => {
-  it.each(V.run_args.map((c) => [`${c.nom || "(vide)"} ${c.profil ?? "-"}`, c] as const))(
-    "%s",
-    (_name, c) => {
-      const cfg = sandboxAdminConfigFrom(executorsSection(c.executors), muet);
-      const sb = new UserSandbox(c.uid, c.nom, c.chemin, cfg, c.profil, { cli: new FauxCli() });
-      expect([sb.containerName, sb.networkProfile.id, cfg.image]).toEqual([
-        c.conteneur,
-        c.profil_effectif,
-        c.image,
-      ]);
-      expect(sb.buildRunArgs(sb.networkProfile, c.resolus)).toEqual(c.argv);
-      expect(cfg.unreadableKeys).toEqual(c.illisibles);
-    },
-  );
+  it.each(V.run_args.map((c) => [c.nom || "(vide)", c] as const))("%s", (_name, c) => {
+    const cfg = sandboxConfigOf(c.executors);
+    const sb = new UserSandbox(c.uid, c.nom, c.chemin, cfg, { cli: new FauxCli() });
+    expect([sb.containerName, cfg.image]).toEqual([c.conteneur, c.image]);
+    expect(sb.buildRunArgs()).toEqual(c.argv);
+    expect(cfg.unreadableKeys).toEqual(c.illisibles);
+  });
 });
 
 describe("empreintes, images, archives, profil des réglages", () => {
-  it("netcfg_hash", () => {
-    for (const c of V.netcfg) {
-      const id = String(c.profil["id"]);
-      expect(netcfgHash(profilReseauDepuis(c.profil, muet)), id).toBe(c.hash);
-    }
-  });
   it("configured_image", () => {
     for (const c of V.images) {
       const key = JSON.stringify(c.valeur);
@@ -233,8 +212,6 @@ async function jouer(sc: Scenario, sb: UserSandbox, cli: FauxCli): Promise<unkno
       return sb.ensureRunning();
     case "status":
       return sb.status();
-    case "stats":
-      return sb.stats();
   }
   throw new Error(`méthode inconnue : ${sc.methode}`);
 }
@@ -244,7 +221,7 @@ describe("scénarios de cycle de vie (faux docker)", () => {
     const [tmp, nettoyer] = dossierTemporaire("elpis-bac-vecteurs-");
     const racine = path.join(tmp, "sb");
     const travail = path.join(racine, "alice", "work");
-    mkdirSync(travail, { recursive: true });
+    for (const d of [travail, path.join(racine, ".elpis-net", "1")]) mkdirSync(d, { recursive: true });
     if (sc.marqueur_avant)
       writeFileSync(path.join(racine, "alice", ".work-modes-v1"), sc.marqueur_avant, "utf-8");
     const restaurer = overrideConfig({ SANDBOX_DIR: racine });
@@ -262,30 +239,22 @@ describe("scénarios de cycle de vie (faux docker)", () => {
     try {
       const regles = JSON.parse(JSON.stringify(sc.regles).replaceAll("{racine}", racine)) as Regle[];
       const cli = new FauxCli(regles);
-      const sb = new UserSandbox(
-        1,
-        "alice",
-        travail,
-        sandboxAdminConfigFrom(executorsSection(sc.executors), muet),
-        sc.profil,
-        {
-          cli,
-          resolveDomains: async () => ({ ...sc.resolus }),
-          loadImage: async (image: string, o: { blocking?: boolean }): Promise<ImageLoadState> => {
-            cli.appels.push(["<charger>", image, o.blocking ?? false]);
-            const status = sc.chargement ?? "loaded";
-            return {
-              status,
-              image,
-              started_at: null,
-              finished_at: null,
-              archive_path: null,
-              error: status !== "loaded" ? "archive introuvable" : null,
-              progress_msg: status === "loading" ? "Loading the image (612 MB)…" : "x",
-            };
-          },
+      const sb = new UserSandbox(1, "alice", travail, sandboxConfigOf(sc.executors), {
+        cli,
+        loadImage: async (image: string, o: { blocking?: boolean }): Promise<ImageLoadState> => {
+          cli.appels.push(["<charger>", image, o.blocking ?? false]);
+          const status = sc.chargement ?? "loaded";
+          return {
+            status,
+            image,
+            started_at: null,
+            finished_at: null,
+            archive_path: null,
+            error: status !== "loaded" ? "archive introuvable" : null,
+            progress_msg: status === "loading" ? "Loading the image (612 MB)…" : "x",
+          };
         },
-      );
+      });
       let resultat: unknown;
       try {
         resultat = { valeur: (await jouer(sc, sb, cli)) ?? null };

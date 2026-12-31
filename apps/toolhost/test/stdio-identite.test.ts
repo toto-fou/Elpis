@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/test/stdio-identite.test.ts — identité d'un appel stdio (`servirStdio` en processus) : compte, id et profil du `_meta`, `is_admin` du seul rappel au core, jeton et revendications du `_meta` ignorés, comme `IdentityCapture` du stdio Python. */
-import { mkdtempSync, realpathSync, rmSync } from "node:fs";
+import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -11,6 +11,7 @@ import { PassThrough } from "node:stream";
 import type { Dict } from "@elpis/common";
 import { getUsername } from "@elpis/mcp-tools";
 import type { ContexteAppel } from "@elpis/mcp-tools";
+import { liveProfile } from "@elpis/sandbox";
 import { current } from "@elpis/security";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
@@ -118,6 +119,31 @@ async function identites(appUrl: string, metas: (Dict | undefined)[]): Promise<D
 }
 
 describe("identité d'un appel stdio (familles natives)", () => {
+  it("network profile of an account: the one the core gives, none once the session is over", async () => {
+    const executors = { network_profiles: [{ id: "lan", name: "LAN", mode: "bridge" }] };
+    writeFileSync(path.join(dossier, "config.json"), JSON.stringify({ executors }));
+    const input = new PassThrough();
+    const output = new PassThrough();
+    const over = serveStdio(
+      configTest({
+        families: ["todo"],
+        familles_natives: ["todo"],
+        db_path: path.join(dossier, "toolhost.db"),
+        sandbox_dir: path.join(dossier, "sb"),
+        app_url: urlCoeur,
+      }),
+      { journal: journalMuet, factories: { todo: familleIdentite }, input, output },
+    );
+    const client = new Client({ name: "network", version: "1" });
+    await client.connect(new StdioServerTransport(output, input));
+    expect((await liveProfile(42)).id).toBe("lan");
+    await client.close();
+    input.end();
+    await over;
+    rmSync(path.join(dossier, "config.json"));
+    expect((await liveProfile(42)).mode).toBe("none");
+  });
+
   it("avec rappel au core : id et profil par rappel, is_admin du rappel seul, `_meta` de confiance mais sans droits", async () => {
     demandes.length = 0;
     const vues = await identites(urlCoeur, [

@@ -23,6 +23,7 @@ import type { JournalDeTest } from "./aides-journal";
 const port: SandboxPort = {
   async removeContainer() {},
   async purgeWork() {},
+  async applyNetworkProfile() {},
   async destroyContainer() {},
 };
 

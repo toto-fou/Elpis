@@ -566,7 +566,8 @@ describe("droits (test_images_config_acces)", () => {
     expect(await readSettings(panne, comptes["alice"] ?? 0)).toBeNull();
     expect(await readSettings(t.base, comptes["alice"] ?? 0)).toEqual(parseStoredSettings({}).settings);
     await t.base.run("UPDATE users SET settings_json=? WHERE id=?", ["{corrompu", comptes["alice"] ?? 0]);
-    expect(await readSettings(t.base, comptes["alice"] ?? 0)).toEqual(parseStoredSettings({}).settings);
+    const damaged = await readSettings(t.base, comptes["alice"] ?? 0);
+    expect([enabledIn(damaged), toolEnabledIn(damaged)]).toEqual([false, false]);
   });
 
   it("préférences ramenées aux limites ; valeurs non finies", () => {

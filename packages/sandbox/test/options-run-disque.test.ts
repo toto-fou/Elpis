@@ -6,10 +6,10 @@ import path from "node:path";
 import { overrideConfig } from "@elpis/config";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { sandboxAdminConfigFrom, UserSandbox } from "../src/index";
+import { UserSandbox } from "../src/index";
 import { sourceSettings, checkMounts } from "../src/run-options";
 import { dossierTemporaire, FauxCli } from "./aides";
-import { executorsSection } from "../src/test";
+import { sandboxConfigOf } from "../src/test";
 
 interface Noeud {
   dossier: boolean;
@@ -152,20 +152,17 @@ describe("création du conteneur", () => {
   it("montage écarté absent de docker run ; montage vérifié et autres options passés", async () => {
     const [tmp, nettoyer] = dossierTemporaire("elpis-montages-");
     try {
-      const cfg = sandboxAdminConfigFrom(
-        executorsSection({
-          extra_run_args: [
-            "--shm-size=2g",
-            "--volume",
-            "/data/absent:/mnt/x:ro",
-            "--volume",
-            "/data/partage:/mnt/y:ro",
-          ],
-        }),
-        () => undefined,
-      );
+      const cfg = sandboxConfigOf({
+        extra_run_args: [
+          "--shm-size=2g",
+          "--volume",
+          "/data/absent:/mnt/x:ro",
+          "--volume",
+          "/data/partage:/mnt/y:ro",
+        ],
+      });
       const cli = new FauxCli([{ motif: ["container", "inspect"], rc: 1, fois: 1 }]);
-      const sb = new UserSandbox(1, "alice", path.join(tmp, "work"), cfg, null, { cli });
+      const sb = new UserSandbox(1, "alice", path.join(tmp, "work"), cfg, { cli });
       await Promise.allSettled([(sb as unknown as { create(): Promise<void> }).create()]);
       const run = cli.appels.find((a) => a[0] === "run") as string[] | undefined;
       expect(run).toBeDefined();

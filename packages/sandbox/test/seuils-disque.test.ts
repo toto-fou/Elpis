@@ -67,7 +67,7 @@ describe("seuils de remplissage du bac (harnais N-08)", () => {
     expect(seuilsDisque()).toEqual({ warn_pct: 50, refuse_pct: 60 });
     writeFileSync(fichier, JSON.stringify({ executors: { disk: { warn_pct: 40, refuse_pct: 95 }, x: 1 } }));
     expect(seuilsDisque()).toEqual({ warn_pct: 40, refuse_pct: 95 });
-    writeFileSync(fichier, "{illisible");
-    expect(seuilsDisque()).toEqual(DEFAUTS_DISQUE);
+    writeFileSync(fichier, "{unreadable");
+    expect(seuilsDisque()).toEqual({ warn_pct: 40, refuse_pct: 95 });
   });
 });

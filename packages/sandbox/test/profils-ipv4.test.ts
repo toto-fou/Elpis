@@ -2,7 +2,7 @@
 /** packages/sandbox/test/profils-ipv4.test.ts — profils réseau IPv4 seulement : formes canoniques, résolveurs, entrées invalides ignorées avec un avertissement, empreinte stable. */
 import { describe, expect, it } from "vitest";
 
-import { ipv4Canonique, netcfgHash, resolveurValide } from "../src/index";
+import { ipv4Canonique, resolveurValide } from "../src/index";
 import { profilReseauDepuis } from "../src/test";
 
 describe("ipv4Canonique", () => {
@@ -82,12 +82,11 @@ describe("profilReseauDepuis : entrées invalides", () => {
     ]);
   });
 
-  it("deux écritures du même réseau : même empreinte netcfg", () => {
-    const hash = (ips: string[]): string =>
-      netcfgHash(profilReseauDepuis({ id: "a", name: "A", mode: "allowlist_ip", ips }, () => undefined));
-    expect(hash(["10.0.0.7/24"])).toBe(hash(["10.0.0.0/24"]));
-    expect(hash(["10.0.0.0/255.255.255.0"])).toBe(hash(["10.0.0.0/24"]));
-    expect(hash(["1.2.3.4/32"])).toBe(hash(["1.2.3.4"]));
-    expect(hash(["1.2.3.4"])).not.toBe(hash(["1.2.3.5"]));
+  it("écritures d'un même réseau : une seule forme gardée", () => {
+    const lues = (ips: string[]): string[] =>
+      profilReseauDepuis({ id: "a", name: "A", mode: "allowlist_ip", ips }, () => undefined).ips;
+    expect(lues(["10.0.0.7/24"])).toEqual(["10.0.0.0/24"]);
+    expect(lues(["10.0.0.0/255.255.255.0"])).toEqual(["10.0.0.0/24"]);
+    expect(lues(["1.2.3.4/32"])).toEqual(lues(["1.2.3.4"]));
   });
 });

@@ -12,7 +12,6 @@ import {
   estMulticastIp,
   estNonSpecifieeIp,
   estPriveeIp,
-  estReserveeIp,
   ipv4Mappee,
   parseNetwork,
   texteIp,
@@ -40,7 +39,6 @@ const PREDICATES = [
   estLienLocalIp,
   estNonSpecifieeIp,
   estMulticastIp,
-  estReserveeIp,
 ];
 
 function prefixLength(mask: bigint): number {
@@ -59,7 +57,7 @@ function rowOf(s: string): Row {
     s,
     a === null ? null : [a.version, a.valeur.toString(16), a.zone],
     text === s ? "=" : text,
-    a === null ? null : PREDICATES.map((p, i) => (p(a) ? "PGLKUMR".charAt(i) : "-")).join(""),
+    a === null ? null : PREDICATES.map((p, i) => (p(a) ? "PGLKUM".charAt(i) : "-")).join(""),
     m === null ? null : texteIp(m),
     r === null ? null : [r.version, r.adresse.toString(16), prefixLength(r.masque)],
   ];

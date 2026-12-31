@@ -200,7 +200,7 @@ describe("storedSettingsFromText", () => {
     expect(warnings).toEqual([]);
   });
 
-  it("empty and missing texts give the defaults silently; corrupt text and JSON that is not an object give them and call back", () => {
+  it("empty and missing texts give the defaults silently; corrupt text and JSON that is not an object give the restrictive values and call back", () => {
     let corrupt = 0;
     const defaults = parseStoredSettings({}).settings;
     for (const text of [undefined, null, ""])
@@ -210,7 +210,16 @@ describe("storedSettingsFromText", () => {
       expect(
         storedSettingsFromText(text, 3, () => corrupt++),
         text,
-      ).toEqual(defaults);
+      ).toEqual({
+        ...defaults,
+        live_shell_enabled: false,
+        enable_mcp: false,
+        routine_tool_enabled: false,
+        image_enabled: false,
+        image_tool_enabled: false,
+        jobs_wake: false,
+        forced_network_profile_id: "isolated",
+      });
     expect(corrupt).toBe(5);
   });
 

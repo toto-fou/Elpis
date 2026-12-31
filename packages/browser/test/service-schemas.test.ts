@@ -33,7 +33,7 @@ import {
   unregisterPwSessionOwner,
 } from "../src/session";
 import { parseChatMessageText, parsePwToolResult, parseSessionId, parseVerb } from "../src/tool-call-schema";
-import { jugeRelaisBac } from "../src/url";
+import { browserJudge } from "../src/url";
 import { currentSessionUrl } from "../src/url-session";
 import "./index";
 
@@ -635,10 +635,10 @@ describe("what the readers do with odd input", () => {
   });
 
   it("a network profile whose mode is none of none, bridge, allowlist_ip is refused like none, with the same text", async () => {
-    const judge = (mode: unknown): ReturnType<typeof jugeRelaisBac> =>
-      jugeRelaisBac(() => ({ id: "web", mode, ips: [], domains: [], ports: [] }) as never, {
+    const judge = (mode: unknown): ReturnType<typeof browserJudge> =>
+      browserJudge(() => ({ mode, ips: [], domains: [], ports: [], dns: [] }) as never, {
         allowlist: [],
-        resoudre: async () => ["93.184.216.34"],
+        resolve: async () => ["93.184.216.34"],
       });
     const refusal = await judge("none")("example.org", 443);
     expect(refusal.ok).toBe(false);

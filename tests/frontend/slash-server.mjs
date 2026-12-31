@@ -3,10 +3,11 @@
 //   PERF_PORT=8944 node tests/frontend/slash-server.mjs
 // Every request that changes something is kept: `/__log` gives them, `/__reset` empties them. The chat "c1" exists (some commands
 // need an open chat); "c9" is the one created by the first message of a new chat. `/__unload` takes the model out of the engine: the
-// next message loads it, and its reply lasts 4 s.
+// next message loads it, and its reply lasts 4 s. `/__lock` sets the network of the sandbox for the account, or leaves it free again.
 import http from 'http';
 import fs from 'fs';
 import path from 'path';
+import * as bac from './aides-bac.mjs';
 import { appliquerEntrees } from './lib/entrees.mjs';
 
 const ROOT = decodeURIComponent(new URL('../../apps/frontend', import.meta.url).pathname);
@@ -37,6 +38,11 @@ const SECRETS = ['grafana', 'jira', 'wiki'].map((name, i) => ({
     state: 'active', version: 1, meta: {}, key_current: true, use_count: 0, last_used_at: null, rotated_at: null,
     policy: { subagents: true, routines: false, confirm_first_use: false, tls: 'strict' }, created_at: NOW, updated_at: NOW,
 }));
+const NETWORKS = [
+    bac.profil('isolated', 'Isolé total', 'none'),
+    bac.profil('work', 'Sites de travail', 'allowlist_ip', { domains: ['pypi.org', 'github.com'], ports: [443] }),
+    bac.profil('web', 'Navigation', 'bridge', { block_lan: true, block_host: true }),
+];
 const task = (id, chat, label) => ({
     id, chat_id: chat, chat_title: chat === 'c1' ? 'Conversation de test' : 'Serveur', label, command: label, state: 'running',
     wake_on: ['exit'], wake: true, pid: 41, exit_code: null, signal: null, created_at: NOW, started_at: NOW, ended_at: null,
@@ -52,10 +58,12 @@ const SETTINGS = {
     custom_agents: [], mcp_servers: [],
 };
 
-let log, plans, attached, tasks, isLoaded;
+let log, plans, attached, tasks, isLoaded, network, isLocked;
 function reset() {
     log = [];
     isLoaded = true;
+    network = 'isolated';
+    isLocked = false;
     plans = { c1: false, c9: false };
     attached = [];
     tasks = [task('j-00000001', 'c1', 'pytest'), task('j-00000002', 'c1', 'build'), task('j-00000003', 'c2', 'serveur')];
@@ -83,6 +91,10 @@ function write(url, body) {
         const stopped = tasks.filter((j) => (body.ids ? body.ids.includes(j.id) : j.chat_id === body.chat_id)).map((j) => j.id);
         tasks = tasks.filter((j) => !stopped.includes(j.id));
         return { ok: true, stopped, not_found: [] };
+    }
+    if (url === '/api/sandbox/me') {
+        network = body.network_profile_id;
+        return { ...bac.choix(), network_profile_id: network };
     }
     if (url === '/api/saved/chats/new') {
         plans.c9 = !!body.plan_mode;
@@ -119,11 +131,13 @@ const READS = {
         ? { model_id: 'm1', degraded: true, supports_reasoning_effort: null, reasoning_effort_values: [] }
         : { model_id: 'm1', supports_thinking: true, supports_reasoning_effort: true, reasoning_effort_values: ['low', 'high'] }),
     '/api/mcp/categories': () => ({ categories: [] }),
+    '/api/sandbox/me': () => bac.moi(undefined, { network_profiles: NETWORKS, network_profile_id: network, network_profile_locked: isLocked }),
     '/api/notifications/unread-count': () => ({ count: 0 }),
     '/api/notifications': () => ({ items: [], unread: 0 }),
     '/__log': () => ({ items: log }),
     '/__reset': () => (reset(), { ok: true }),
     '/__unload': () => ((isLoaded = false), { ok: true }),
+    '/__lock': () => ((isLocked = !isLocked), { ok: true }),
 };
 
 function json(res, value) {
@@ -167,7 +181,8 @@ function answer(req, res, url, query, body) {
     }
     if (url.startsWith('/api/') && req.method !== 'GET') {
         log.push({ method: req.method, url, body });
-        return json(res, write(url, body));
+        // A restart takes the time of a real one.
+        return void setTimeout(() => json(res, write(url, body)), url.endsWith('/restart') ? 1200 : 0);
     }
     if (READS[url]) return json(res, READS[url](query));
     if (url.startsWith('/api/')) return json(res, {});

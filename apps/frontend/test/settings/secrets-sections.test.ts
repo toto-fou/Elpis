@@ -169,7 +169,6 @@ describe("openSettingsTab", () => {
       cnxReset: vi.fn(),
       cancelMemoryEdit: vi.fn(),
       startNewTemplate: vi.fn(),
-      stopSandboxPolling: vi.fn(),
       resets: [],
       dirtyStates: [],
     };

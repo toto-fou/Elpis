@@ -189,7 +189,7 @@ describe.each(ENGINES)("Git rule of the network profile (%s)", (engine) => {
     ]);
   });
 
-  it("account rule: read from the chosen profile; unknown or missing profile: fallback 'isolated', all repos", async () => {
+  it("account rule: read from the chosen profile; unknown or missing profile: no repository", async () => {
     profiles([
       { id: "isolated", name: "I", mode: "none" },
       ruleOf("serveurs", "servers", ["forge.lan", "github.com/Acme"]),
@@ -214,14 +214,15 @@ describe.each(ENGINES)("Git rule of the network profile (%s)", (engine) => {
       scopes: [{ host: "autre-compte.lan", path: "", exact: false }],
     });
     expect(await profileServers(t.base, alice)).toBeNull();
-    for (const profile of ["libre", "inexistant"]) {
-      await choose(alice, profile);
-      expect(await accountGitRule(t.base, alice), profile).toEqual({ access: "all" });
-      expect(await profileServers(t.base, alice), profile).toBeNull();
-    }
+    await choose(alice, "libre");
+    expect(await accountGitRule(t.base, alice)).toEqual({ access: "all" });
+    expect(await profileServers(t.base, alice)).toBeNull();
+    await choose(alice, "inexistant");
+    expect(await accountGitRule(t.base, alice)).toEqual({ access: "servers", scopes: [] });
+    expect(await profileServers(t.base, alice)).toEqual([]);
   });
 
-  it("allowed server: always without a server rule; otherwise only the listed hosts, case ignored", async () => {
+  it("allowed server: always without a server rule; otherwise only the listed hosts, case ignored; none under an unknown profile", async () => {
     profiles([
       { id: "isolated", name: "I", mode: "none" },
       ruleOf("serveurs", "servers", ["forge.lan", "github.com/acme"]),
@@ -242,7 +243,7 @@ describe.each(ENGINES)("Git rule of the network profile (%s)", (engine) => {
     await choose(bob, "comptes");
     expect(await serverAllowed(t.base, bob, "n'importe.quoi")).toBe(true);
     await choose(bob, "inexistant");
-    expect(await serverAllowed(t.base, bob, "n'importe.quoi")).toBe(true);
+    expect(await serverAllowed(t.base, bob, "n'importe.quoi")).toBe(false);
   });
 
   it("internal hosts route: hosts and scopes of the signed account's accounts", async () => {
@@ -302,7 +303,7 @@ describe.each(ENGINES)("Git rule of the network profile (%s)", (engine) => {
       expect((await pr(bob, "bob", "https://inconnu.lan/o/r.git")).message).toBe("git_rule_refused");
     });
 
-    it("covered by the rule: the request goes on (no rule refusal)", async () => {
+    it("covered by the rule: the request goes on (no rule refusal); unknown profile: refused", async () => {
       await choose(bob, "serveurs");
       const r = await pr(bob, "bob", "https://permis.lan/acme/r.git");
       expect(r.message).not.toBe("git_rule_refused");
@@ -311,7 +312,7 @@ describe.each(ENGINES)("Git rule of the network profile (%s)", (engine) => {
       expect((await pr(bob, "bob", "https://gen.lan/Acme/Api.git")).message).not.toBe("git_rule_refused");
       expect((await pr(bob, "bob", "https://gen.lan/acme/api.git")).message).toBe("git_rule_refused");
       await choose(bob, "inexistant");
-      expect((await pr(bob, "bob", "https://n-importe-ou.lan/o/r.git")).message).not.toBe("git_rule_refused");
+      expect((await pr(bob, "bob", "https://n-importe-ou.lan/o/r.git")).message).toBe("git_rule_refused");
     });
   });
 

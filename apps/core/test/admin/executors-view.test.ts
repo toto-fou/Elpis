@@ -316,6 +316,32 @@ const ISOLATED = {
   dns: [],
 };
 
+/** What a profile shows for all that its entry does not say. */
+const EMPTY = {
+  id: "",
+  name: "",
+  mode: "none",
+  ips: [],
+  description: "",
+  domains: [],
+  ports: [],
+  dns: [],
+  block_metadata: true,
+  block_lan: true,
+  block_host: true,
+  git_access: "servers",
+  git_servers: [],
+};
+/** The built-in network of the isolated profile, under the name its entry gives. */
+const isolatedEntry = (name: string): object => ({
+  ...EMPTY,
+  id: "isolated",
+  name,
+  block_metadata: false,
+  block_lan: false,
+  block_host: false,
+});
+
 describe("executors view: what each stored form of a key shows", () => {
   for (const [key, rows] of Object.entries(ROWS)) {
     it(key, () => {
@@ -332,7 +358,7 @@ describe("executors view: what each stored form of a key shows", () => {
   }
 
   it("network_profiles: the typed entry, protections read as the sandbox reads them, Git rule as applied", () => {
-    const rows: [unknown, unknown][] = [
+    const rows: [unknown, object][] = [
       [
         {
           id: "a",
@@ -344,197 +370,38 @@ describe("executors view: what each stored form of a key shows", () => {
           git_access: "x",
           git_servers: ["Git.LAN:3000", 5, "bad host"],
         },
-        [
-          {
-            id: "a",
-            name: "A",
-            mode: "bridge",
-            ips: ["10.0.0.1"],
-            description: "",
-            domains: [],
-            ports: [80, 443, null, null, null],
-            dns: [],
-            block_metadata: false,
-            block_lan: false,
-            block_host: false,
-            git_access: "servers",
-            git_servers: ["git.lan:3000"],
-          },
-        ],
+        {
+          id: "a",
+          name: "A",
+          mode: "bridge",
+          ips: ["10.0.0.1"],
+          ports: [80, 443, null, null, null],
+          block_lan: false,
+          git_access: "servers",
+          git_servers: ["git.lan:3000"],
+        },
       ],
-      [
-        { id: "b" },
-        [
-          {
-            id: "b",
-            name: "",
-            mode: "none",
-            ips: [],
-            description: "",
-            domains: [],
-            ports: [],
-            dns: [],
-            block_metadata: false,
-            block_lan: false,
-            block_host: false,
-            git_access: "all",
-            git_servers: [],
-          },
-        ],
-      ],
+      [{ id: "b" }, { id: "b" }],
       [
         { id: " c ", name: 5, mode: 7, ips: "10.0.0.1", domains: [1, " "], dns: null, description: 5 },
-        [
-          {
-            id: "c",
-            name: "c",
-            mode: "none",
-            ips: [],
-            description: "",
-            domains: [],
-            ports: [],
-            dns: [],
-            block_metadata: false,
-            block_lan: false,
-            block_host: false,
-            git_access: "all",
-            git_servers: [],
-          },
-        ],
+        { id: "c", name: "c" },
       ],
-      [
-        { id: "isolated", name: "I", mode: "bridge", ips: ["1.1.1.1"], block_host: true },
-        [
-          {
-            id: "isolated",
-            name: "I",
-            mode: "none",
-            ips: [],
-            description: "",
-            domains: [],
-            ports: [],
-            dns: [],
-            block_metadata: false,
-            block_lan: false,
-            block_host: false,
-            git_access: "all",
-            git_servers: [],
-          },
-        ],
-      ],
+      [{ id: "isolated", name: "I", mode: "bridge", ips: ["1.1.1.1"], block_host: true }, isolatedEntry("I")],
       [
         { id: 5, name: ["x"], block_metadata: null, block_host: " " },
-        [
-          {
-            id: "5",
-            name: "5",
-            mode: "none",
-            ips: [],
-            description: "",
-            domains: [],
-            ports: [],
-            dns: [],
-            block_metadata: false,
-            block_lan: false,
-            block_host: true,
-            git_access: "all",
-            git_servers: [],
-          },
-        ],
+        { id: "5", name: "5" },
       ],
-      [
-        "x",
-        [
-          {
-            id: "",
-            name: "",
-            mode: "none",
-            ips: [],
-            description: "",
-            domains: [],
-            ports: [],
-            dns: [],
-            block_metadata: false,
-            block_lan: false,
-            block_host: false,
-            git_access: "all",
-            git_servers: [],
-          },
-        ],
-      ],
-      [
-        null,
-        [
-          {
-            id: "",
-            name: "",
-            mode: "none",
-            ips: [],
-            description: "",
-            domains: [],
-            ports: [],
-            dns: [],
-            block_metadata: false,
-            block_lan: false,
-            block_host: false,
-            git_access: "all",
-            git_servers: [],
-          },
-        ],
-      ],
-      [
-        {},
-        [
-          {
-            id: "",
-            name: "",
-            mode: "none",
-            ips: [],
-            description: "",
-            domains: [],
-            ports: [],
-            dns: [],
-            block_metadata: false,
-            block_lan: false,
-            block_host: false,
-            git_access: "all",
-            git_servers: [],
-          },
-        ],
-      ],
-      [
-        [],
-        [
-          {
-            id: "",
-            name: "",
-            mode: "none",
-            ips: [],
-            description: "",
-            domains: [],
-            ports: [],
-            dns: [],
-            block_metadata: false,
-            block_lan: false,
-            block_host: false,
-            git_access: "all",
-            git_servers: [],
-          },
-        ],
-      ],
+      ...["x", null, {}, []].map((form): [unknown, object] => [form, {}]),
     ];
     const shown = rows.map(([form]) => config({ network_profiles: [form] })["network_profiles"]);
-    expect(shown).toEqual(rows.map(([, expected]) => expected));
+    expect(shown).toEqual(rows.map(([, own]) => [{ ...EMPTY, ...own }]));
   });
 
-  it("network_profiles: none stored (absent, empty, null, empty object) shows the built-in isolated profile", () => {
-    const shown = [
-      {},
-      { network_profiles: [] },
-      { network_profiles: null },
-      { network_profiles: "x" },
-      { network_profiles: {} },
-    ].map((e) => config(e)["network_profiles"]);
-    expect(shown).toEqual([[ISOLATED], [ISOLATED], [ISOLATED], [ISOLATED], [ISOLATED]]);
+  it("network_profiles: none stored (absent, empty, null) shows the built-in isolated profile; a list that does not read, one that opens nothing", () => {
+    const shown = (e: Dict): unknown => config(e)["network_profiles"];
+    for (const none of [{}, { network_profiles: [] }, { network_profiles: null }])
+      expect(shown(none)).toEqual([ISOLATED]);
+    for (const unreadable of ["x", {}, 5, true])
+      expect(shown({ network_profiles: unreadable })).toEqual([isolatedEntry("isolated")]);
   });
 });

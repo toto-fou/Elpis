@@ -63,8 +63,8 @@ const GIT_TOUS =
 const RESEAU: [string, string][] = [
   [
     "alice",
-    "  • Network: full. The shell and the browser have open network access; the shell has no IPv6. The browser " +
-      "never reaches the host machine or its container networks, nor local-network hosts outside the browser " +
+    "  • Network: full. The shell and the browser have open network access; the shell has TCP over " +
+      "IPv4 only (no ping, no UDP), and every port looks open: a connection to a closed or refused one is accepted, then reset. The browser never reaches the host machine or its container networks, nor local-network hosts outside the browser " +
       `allowlist when the administrator set one.\n${GIT_TOUS}`,
   ],
   [

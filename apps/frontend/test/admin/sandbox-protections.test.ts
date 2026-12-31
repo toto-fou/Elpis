@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/test/admin/sandbox-protections.test.ts — console › Sandbox : protections d'un profil ouvert (cases, résumé, profil neuf) et état des domaines chargé en arrière-plan (réponse d'avant une sauvegarde ignorée). */
+/** apps/frontend/test/admin/sandbox-protections.test.ts — console › Sandbox : protections d'un profil ouvert (cases, résumé, profil neuf) et état chargé en arrière-plan (réponse d'avant une sauvegarde ignorée). */
 import * as Vue from "vue";
 import { ref } from "vue";
 import { describe, expect, it } from "vitest";
@@ -55,7 +55,7 @@ const CONFIG = {
   runtime: "",
   extra_run_args: [],
 };
-const STALE = { user_id: 3, username: "bob", container: "elpis-sb-bob", profile_id: "web" };
+const STALE = { user_id: 3, username: "bob", container: "elpis-sb-bob" };
 
 /** Console branchée sur de fausses routes ; les réponses de `/status` sont rendues à la main, dans l'ordre des demandes. */
 function mount() {
@@ -92,8 +92,8 @@ function mount() {
   };
   return { A, corps, demandesEtat, profil };
 }
-const state = (domains_status: unknown, stale_containers: unknown[] = []): Response =>
-  json({ ok: true, domains_status, stale_containers, accounts: [], machine: null, remote_toolhosts: false });
+const state = (stale_containers: unknown[] = []): Response =>
+  json({ ok: true, stale_containers, accounts: [], machine: null, remote_toolhosts: false });
 
 describe("console › Sandbox › protections d'un profil ouvert", () => {
   it("les trois cases : métadonnées du cloud, réseau local, machine hôte", () => {
@@ -141,55 +141,41 @@ describe("console › Sandbox › protections d'un profil ouvert", () => {
   });
 });
 
-describe("console › Sandbox › état des domaines", () => {
-  it("chargé en arrière-plan après la configuration : domaines sans adresse listés pour un profil en liste blanche", async () => {
-    const { A, demandesEtat, profil } = mount();
-    await A.loadExecConfig();
-    expect(A.domainStates.value).toEqual({});
-    await Vue.nextTick();
-    expect(demandesEtat).toHaveLength(1);
-    demandesEtat[0]?.(state({ web: { "a.example": ["198.51.100.1"], "b.example": [], "c.example": null } }));
-    await Vue.nextTick();
-    await new Promise((ok) => setTimeout(ok, 0));
-    expect(A.unresolvedDomains(profil("web"))).toEqual(["b.example", "c.example"]);
-    expect(A.unresolvedDomains(profil("libre"))).toEqual([]);
-  });
+describe("console › Sandbox › état chargé en arrière-plan", () => {
+  const rendu = (): Promise<void> => new Promise((ok) => setTimeout(ok, 0));
 
   it("conteneurs à recréer de l'état : listés ; liste vide : celle de la sauvegarde n'est pas effacée", async () => {
     const { A, demandesEtat } = mount();
     await A.loadExecConfig();
-    demandesEtat[0]?.(state({}, [STALE]));
-    await new Promise((ok) => setTimeout(ok, 0));
+    demandesEtat[0]?.(state([STALE]));
+    await rendu();
     expect(A.staleNetContainers.value).toEqual([STALE]);
     await A.loadExecConfig();
-    demandesEtat[1]?.(state({}, []));
-    await new Promise((ok) => setTimeout(ok, 0));
+    demandesEtat[1]?.(state([]));
+    await rendu();
     expect(A.staleNetContainers.value).toEqual([STALE]);
   });
 
   it("réponse reçue après une sauvegarde : ignorée ; celle demandée après la sauvegarde : gardée", async () => {
-    const { A, demandesEtat, profil } = mount();
+    const { A, demandesEtat } = mount();
     await A.loadExecConfig();
     expect(demandesEtat).toHaveLength(1);
-    const backup = A.saveExecConfig();
-    await backup;
-    await new Promise((ok) => setTimeout(ok, 0));
+    await A.saveExecConfig();
+    await rendu();
     expect(demandesEtat).toHaveLength(2);
-    demandesEtat[0]?.(state({ web: { "a.example": [] } }, [STALE]));
-    await new Promise((ok) => setTimeout(ok, 0));
-    expect(A.domainStates.value).toEqual({});
-    expect(A.staleNetContainers.value).toEqual([]);
-    demandesEtat[1]?.(state({ web: { "a.example": [], "b.example": ["198.51.100.2"] } }));
-    await new Promise((ok) => setTimeout(ok, 0));
-    expect(A.unresolvedDomains(profil("web"))).toEqual(["a.example"]);
+    demandesEtat[0]?.(state([STALE]));
+    await rendu();
+    expect([A.staleNetContainers.value, A.networkAccounts.value]).toEqual([[], null]);
+    demandesEtat[1]?.(state([STALE]));
+    await rendu();
+    expect([A.staleNetContainers.value, A.networkAccounts.value]).toEqual([[STALE], []]);
   });
 
   it("état illisible ou en erreur : la page reste utilisable", async () => {
-    const { A, demandesEtat, profil } = mount();
+    const { A, demandesEtat } = mount();
     await A.loadExecConfig();
     demandesEtat[0]?.(json({ pas: "un état" }));
-    await new Promise((ok) => setTimeout(ok, 0));
-    expect(A.domainStates.value).toEqual({});
-    expect(A.unresolvedDomains(profil("web"))).toEqual([]);
+    await rendu();
+    expect([A.networkContext.value.state, A.networkAccounts.value]).toEqual(["failed", null]);
   });
 });

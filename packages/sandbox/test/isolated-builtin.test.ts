@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/sandbox/test/isolated-builtin.test.ts — the network of the built-in isolated profile, every account's fallback, is the code's: an entry with its id keeps its name, description and Git rule, its network settings are not read (one warning by key path), the other entries are read, its hash stays the pinned one. */
+/** packages/sandbox/test/isolated-builtin.test.ts — the network of the built-in isolated profile is the code's: an entry with its id keeps its name, description and Git rule, its network settings are not read (one warning by key path), and the other entries are read; a profile that does not exist reaches nothing, repositories included. */
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -8,7 +8,7 @@ import { brancherJournal } from "@elpis/common";
 import { invalidateConfigCache, overrideConfig } from "@elpis/config";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { chargerConfigBac, netcfgHash, oublierSignalements, profilParId } from "../src/index";
+import { chargerConfigBac, oublierSignalements, profilParId } from "../src/index";
 import { profilReseauDepuis } from "../src/test";
 
 const OPEN_ISOLATED = {
@@ -41,6 +41,8 @@ const BUILT_IN = {
   git_access: "all",
   git_servers: [],
 };
+/** A profile that does not exist, or no longer. */
+const NO_ACCESS = { ...BUILT_IN, git_access: "servers" };
 /** The open entry once read: its own name, description and Git rule on the built-in network. */
 const READ = {
   ...CLOSED_NETWORK,
@@ -50,7 +52,7 @@ const READ = {
   git_servers: ["git.example.com"],
 };
 const WARNING =
-  "config.json › executors.network_profiles: the network of the built-in profile isolated is fixed (no network), these keys of its entry are not read: mode, ips, domains, ports, block_lan";
+  "config.json › executors.network_profiles: the network of the built-in profile isolated is fixed (no network), these keys of its entry are not read: mode, ips, domains, ports";
 
 let dir = "";
 let restore: () => void = () => undefined;
@@ -126,26 +128,21 @@ describe("the built-in isolated profile", () => {
     expect(warnings.filter((w) => w.includes("built-in"))).toEqual([]);
   });
 
-  it("every fallback ends on the closed network: an unknown id, no id, an entry written with spaces, no entry", () => {
+  it("an entry written with spaces is read; an unknown id or no id reaches nothing, repositories included", () => {
     writeProfiles([
       { ...OPEN_ISOLATED, id: " isolated " },
       { id: "lan", name: "LAN", mode: "allowlist_ip", ips: ["10.0.0.0/24"] },
     ]);
     const cfg = chargerConfigBac();
-    for (const id of ["isolated", "inconnu", ""]) expect(profilParId(cfg, id), id).toEqual(READ);
+    expect(profilParId(cfg, "isolated")).toEqual(READ);
+    for (const id of ["unknown", ""]) expect(profilParId(cfg, id), id).toEqual(NO_ACCESS);
     expect(profilParId(cfg, "lan").ips).toEqual(["10.0.0.0/24"]);
     writeProfiles([{ id: "lan", name: "LAN" }]);
-    expect(profilParId(chargerConfigBac(), "inconnu")).toEqual(BUILT_IN);
+    expect(profilParId(chargerConfigBac(), "isolated")).toEqual(BUILT_IN);
+    expect(profilParId(chargerConfigBac(), "unknown")).toEqual(NO_ACCESS);
   });
 
   it("the console's raw entry point reads the entry the same way", () => {
     expect(profilReseauDepuis(OPEN_ISOLATED, () => undefined)).toEqual(READ);
-  });
-
-  it("its hash is the pinned literal whatever the entry (name, description and Git rule are not hashed)", () => {
-    for (const profiles of [[OPEN_ISOLATED], [{ id: "isolated", name: "N", git_access: "servers" }], []]) {
-      writeProfiles(profiles);
-      expect(netcfgHash(profilParId(chargerConfigBac(), "isolated"))).toBe("6907f24f152c");
-    }
   });
 });

@@ -13,7 +13,13 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { getUserSandbox, sandboxSettings, resetUserSandboxCache, WORK_SUBDIR } from "@elpis/sandbox";
+import {
+  getUserSandbox,
+  sandboxSettings,
+  resetUserSandboxCache,
+  setProfileSource,
+  WORK_SUBDIR,
+} from "@elpis/sandbox";
 import { creerFauxDocker } from "@elpis/sandbox/test";
 import type { FauxDocker } from "@elpis/sandbox/test";
 import { invalidateConfigCache, overrideConfig } from "@elpis/config";
@@ -365,31 +371,43 @@ describe.each(MOTEURS)("suppression d'un compte avec son bac (%s)", (moteur) => 
   });
 
   describe("profil réseau imposé par la console", () => {
-    it("bac local : conteneur détruit tout de suite par l'hôte local (la restriction mord sans attendre la recréation)", async () => {
+    const imposer = async (): Promise<Awaited<ReturnType<typeof supprimer>>> =>
+      c.app.inject({
+        method: "POST",
+        url: `/api/admin/users/${compte}/network-profile`,
+        headers: { ...c.entetes, "content-type": "application/json" },
+        payload: JSON.stringify({ profile_id: "web" }),
+      });
+    const IMPOSE = { ok: true, forced_network_profile_id: "web", network_profile_id: "web" };
+
+    it("bac local : mis en réseau tout de suite par l'hôte local, conteneur gardé", async () => {
       await bacGarni();
       await hoteLocal();
-      const r = await c.app.inject({
-        method: "POST",
-        url: `/api/admin/users/${compte}/network-profile`,
-        headers: { ...c.entetes, "content-type": "application/json" },
-        payload: JSON.stringify({ profile_id: "web" }),
-      });
-      expect(r.json()).toMatchObject({ ok: true, network_profile_id: "web", container_destroyed: true });
-      expect(existsSync(join(docker.etat, "elpis-sb-pbacfaux.run"))).toBe(false);
+      // What the core answers the host, which has no core here.
+      setProfileSource(async () => "web");
+      const avant = docker.appels().length;
+      expect((await imposer()).json()).toEqual(IMPOSE);
+      expect(existsSync(join(docker.etat, "elpis-sb-pbacfaux.run"))).toBe(true);
+      const poses = docker
+        .appels()
+        .slice(avant)
+        .join("\n")
+        .matchAll(/egress\.py (\w+)/gu);
+      expect([...poses].map((m) => m[1])).toEqual(["route", "serve"]);
     });
 
-    it("bac d'un hôte distant : conteneur détruit par l'hôte (POST /api/internal/sandboxes/destroy)", async () => {
+    it("bac d'un hôte distant : changement annoncé à cet hôte", async () => {
       const hote = await hoteDistant();
-      const r = await c.app.inject({
-        method: "POST",
-        url: `/api/admin/users/${compte}/network-profile`,
-        headers: { ...c.entetes, "content-type": "application/json" },
-        payload: JSON.stringify({ profile_id: "web" }),
-      });
-      expect(r.json()).toMatchObject({ ok: true, container_destroyed: true });
+      expect((await imposer()).json()).toEqual(IMPOSE);
       expect(hote.requetes.map((q) => [q.methode, q.url, q.identite?.username])).toEqual([
-        ["POST", "/api/internal/sandboxes/destroy", "pbacfaux"],
+        ["POST", "/api/internal/sandbox/network", "pbacfaux"],
       ]);
+    });
+
+    it("hôte injoignable : profil enregistré quand même, l'hôte le lira de lui-même", async () => {
+      const hote = await hoteDistant();
+      await hote.arreter();
+      expect((await imposer()).json()).toEqual(IMPOSE);
     });
   });
 });

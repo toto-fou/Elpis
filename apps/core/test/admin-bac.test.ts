@@ -150,6 +150,7 @@ describe("un compte par service : bac de cette machine laissé à son hôte d'ou
         purgeWork: async () => {
           throw new Error("jamais par la console");
         },
+        applyNetworkProfile: async () => undefined,
         destroyContainer: async () => undefined,
       },
       appels,

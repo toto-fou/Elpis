@@ -15,7 +15,6 @@ export function printingSandbox(test: BacTest, stdout: Buffer): BacShell {
   return {
     containerName: "elpis-sb-test",
     sandboxPath: test.sandboxPath,
-    networkProfileId: null,
     agent: new AgentClient(test),
     exec: async (_cmd, o = {}) => {
       o.onChunk?.("stdout", stdout);

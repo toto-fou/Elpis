@@ -20,7 +20,17 @@ const profile = (git_access: string, git_servers: string[] = []): ProfilReseau =
   profilParId(
     configBacDepuis(
       executorsSection({
-        network_profiles: [{ id: "p", name: "P", mode: "bridge", git_access, git_servers }],
+        network_profiles: [
+          {
+            id: "p",
+            name: "P",
+            mode: "bridge",
+            block_lan: false,
+            block_host: false,
+            git_access,
+            git_servers,
+          },
+        ],
       }),
     ),
     "p",
@@ -39,9 +49,7 @@ function fake(): Fake {
   const f = { prs: [], scopeLists: [], scopes: [], scopeCalls: 0 } as unknown as Fake;
   const host = (url: string): string => url.replace(/^https?:\/\//u, "").split("/")[0] ?? "";
   const callback: GitCallback = {
-    enabled: true,
-    identityForUsername: (u) =>
-      Promise.resolve(u === "alice" ? { user_id: 7, network_profile_id: "isolated" } : null),
+    identityForUsername: (u) => Promise.resolve(u === "alice" ? { user_id: 7 } : null),
     gitCredential: (_account, url) =>
       Promise.resolve(
         h.upstream && host(url) === host(h.upstream.url)
@@ -78,7 +86,7 @@ describe.skipIf(!PYTHON || !LAN_ADDRESS)("profile Git rule in the git tools", ()
 
   it("git_clone outside the chosen servers: git_rule_refused, English text without SSRF advice, no request", async () => {
     h.upstream = await demarrerAmont(h.root, true, LAN_ADDRESS ?? "");
-    h.sandbox.networkProfile = profile("servers", ["autre.lan"]);
+    h.sandbox.profile = profile("servers", ["autre.lan"]);
     const { c, close } = await client(fake().callback);
     try {
       const r = await callTool(c, "git_clone", { url: h.upstream.url, into_path: "copie" });
@@ -93,7 +101,7 @@ describe.skipIf(!PYTHON || !LAN_ADDRESS)("profile Git rule in the git tools", ()
 
   it("git_action clone: same refusal; init and local repos are not concerned", async () => {
     h.upstream = await demarrerAmont(h.root, true, LAN_ADDRESS ?? "");
-    h.sandbox.networkProfile = profile("servers", []);
+    h.sandbox.profile = profile("servers", []);
     const { c, close } = await client(fake().callback);
     try {
       const r = await callTool(c, "git_action", { repo: "copie", action: "clone", target: h.upstream.url });
@@ -109,7 +117,7 @@ describe.skipIf(!PYTHON || !LAN_ADDRESS)("profile Git rule in the git tools", ()
 
   it("Git accounts: with no covering account, refusal with the advice to add one; scopes requested from the core for the signed account", async () => {
     h.upstream = await demarrerAmont(h.root, true, LAN_ADDRESS ?? "");
-    h.sandbox.networkProfile = profile("accounts");
+    h.sandbox.profile = profile("accounts");
     const f = fake();
     const { c, close } = await client(f.callback);
     try {
@@ -125,7 +133,7 @@ describe.skipIf(!PYTHON || !LAN_ADDRESS)("profile Git rule in the git tools", ()
 
   it("Git accounts: an account covering the repo allows the clone", async () => {
     h.upstream = await demarrerAmont(h.root, true, LAN_ADDRESS ?? "");
-    h.sandbox.networkProfile = profile("accounts");
+    h.sandbox.profile = profile("accounts");
     const f = fake();
     f.scopes = [{ host: host(), path: "depot", exact: false }];
     const { c, close } = await client(f.callback);
@@ -140,7 +148,7 @@ describe.skipIf(!PYTHON || !LAN_ADDRESS)("profile Git rule in the git tools", ()
 
   it("chosen servers: the listed server allows the clone; pushing a cloned repo is refused when the rule changes, the PR is not requested", async () => {
     h.upstream = await demarrerAmont(h.root, true, LAN_ADDRESS ?? "");
-    h.sandbox.networkProfile = profile("servers", [host()]);
+    h.sandbox.profile = profile("servers", [host()]);
     const f = fake();
     const { c, close } = await client(f.callback);
     try {
@@ -152,7 +160,7 @@ describe.skipIf(!PYTHON || !LAN_ADDRESS)("profile Git rule in the git tools", ()
       expect(await callTool(c, "git_commit", { repo: "copie", message: "fix: b" })).toMatchObject({
         ok: true,
       });
-      h.sandbox.networkProfile = profile("servers", ["autre.lan"]);
+      h.sandbox.profile = profile("servers", ["autre.lan"]);
       const s = await callTool(c, "git_submit", { repo: "copie", title: "Corrige b" });
       expect(s).toMatchObject({ ok: false, error: "git_rule_refused" });
       expect(String(s["message"])).toContain(SERVERS_REFUSAL);

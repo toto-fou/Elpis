@@ -145,7 +145,7 @@ describe("porte de l'API", () => {
     expect(fabrique).not.toBeNull();
     const bac = {
       sandboxPath: "/srv/sb/alice",
-      networkProfile: profilParId(configBacDepuis(executorsSection({})), "isolated"),
+      networkProfile: async () => profilParId(configBacDepuis(executorsSection({})), "isolated"),
       status: vi.fn(),
       ensureRunning: vi.fn(),
       startAgent: vi.fn(),

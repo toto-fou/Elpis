@@ -1,16 +1,10 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/test/espace.test.ts — espace d'un compte et relevé des changements d'une commande contre le vrai agent Python (sans conteneur) : files_changed, historique de session, jumeau Unicode ; profil réseau partagé par les familles. */
+/** apps/toolhost/test/espace.test.ts — espace d'un compte et relevé des changements d'une commande contre le vrai agent Python (sans conteneur) : files_changed, historique de session, jumeau Unicode ; bac partagé par les familles. */
 import { execFileSync } from "node:child_process";
 import { mkdirSync, renameSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-import {
-  definirFabriqueAgent,
-  getUserSandbox,
-  profilDuBac,
-  profilReseauEffectif,
-  resetUserSandboxCache,
-} from "@elpis/sandbox";
+import { bacDuCompte, definirFabriqueAgent, resetUserSandboxCache } from "@elpis/sandbox";
 import { overrideConfig } from "@elpis/config";
 import { AgentClient, fileEntry } from "../src/files";
 import { avecIdentite, creerIdentite } from "@elpis/security";
@@ -25,7 +19,7 @@ import {
   WorkChanges,
 } from "../src/mcp/changes";
 import { countDiff } from "../src/mcp/fs/texte";
-import { setProfileCallback, Space, installSpaceFactory } from "../src/mcp/space";
+import { Space, installSpaceFactory } from "../src/mcp/space";
 import { BacTest, dossierTemporaire, PYTHON } from "./files/aides";
 
 let racine: string;
@@ -41,7 +35,6 @@ beforeEach(() => {
 
 afterEach(async () => {
   installSpaceFactory(null);
-  setProfileCallback(null);
   vi.unstubAllEnvs();
   await bac.arreter();
   nettoyer();
@@ -206,61 +199,21 @@ describe.skipIf(!PYTHON)("relevé d'une commande (agent réel)", () => {
   });
 });
 
-describe("profil réseau partagé (fs, shell, git) : même bac, pas de recréation", () => {
-  const rappel = (profil: string | null, actif = true) => ({
-    enabled: actif,
-    appels: [] as string[],
-    async identityForUsername(u: string) {
-      this.appels.push(u);
-      if (profil === "panne") throw new Error("injoignable");
-      return profil === null ? null : { network_profile_id: profil };
-    },
-  });
-
-  it("imposition de l'enveloppe, profil de l'identité, main par rappel, puis « isolated »", async () => {
-    const r = rappel("open");
-    const id = (champs: Partial<Parameters<typeof creerIdentite>[0]>) =>
-      creerIdentite({ user_id: 9, username: "zoe", ...champs });
-    expect(
-      await avecIdentite(id({ forced_network_profile_id: "lan", network_profile_id: "web" }), () =>
-        profilReseauEffectif(9, "zoe", r),
-      ),
-    ).toBe("lan");
-    expect(
-      await avecIdentite(id({ forced_network_profile_id: "", network_profile_id: "web" }), () =>
-        profilReseauEffectif(9, "zoe", r),
-      ),
-    ).toBe("web");
-    expect(r.appels).toEqual([]);
-    expect(await avecIdentite(id({ username: "Zoé.raw" }), () => profilReseauEffectif(9, "zoe", r))).toBe(
-      "open",
-    );
-    expect(r.appels).toEqual(["Zoé.raw"]);
-    expect(await profilReseauEffectif(1234567, "x", rappel(null))).toBe("isolated");
-    expect(await profilReseauEffectif(1234567, "x", rappel("panne"))).toBe("isolated");
-    expect(await profilReseauEffectif(1234567, "x", rappel("open", false))).toBe("isolated");
-  });
-
-  it("l'espace fs par défaut et le bac d'une autre famille : même instance, même profil, conteneur non revérifié", async () => {
+describe("bac partagé (fs, shell, git)", () => {
+  it("l'espace fs par défaut et le bac d'une autre famille : même instance, conteneur non revérifié", async () => {
     const restaurer = overrideConfig({ SANDBOX_DIR: path.join(racine, "sb") });
     definirFabriqueAgent((b) => new AgentClient(b));
     installSpaceFactory(null);
-    const r = rappel("web");
-    setProfileCallback(r);
     try {
-      const ident = creerIdentite({ user_id: 41, username: "bob", forced_network_profile_id: "" });
+      const ident = creerIdentite({ user_id: 41, username: "bob" });
       const esp = await avecIdentite(ident, () => Space.forUser("bob"));
       expect(esp.uid).toBe(41);
       expect(esp.racine).toBe(path.join(racine, "sb", "bob", "work"));
-      const sb = getUserSandbox(41, "bob", esp.racine);
-      expect(sb.networkProfileId).toBe("web");
+      const sb = await bacDuCompte(41, "bob");
+      expect([sb.sandboxPath, sb.agent]).toEqual([esp.racine, esp.agent]);
       sb.configVerified = true;
-      const autre = await avecIdentite(ident, async () =>
-        getUserSandbox(41, "bob", esp.racine, await profilDuBac(41, "bob", r)),
-      );
-      expect(autre).toBe(sb);
-      expect(autre.configVerified).toBe(true);
       await avecIdentite(ident, () => Space.forUser("bob"));
+      expect(await bacDuCompte(41, "bob")).toBe(sb);
       expect(sb.configVerified).toBe(true);
     } finally {
       resetUserSandboxCache(41);

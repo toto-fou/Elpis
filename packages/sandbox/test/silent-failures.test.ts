@@ -6,14 +6,11 @@ import path from "node:path";
 
 import { brancherJournal, journalStderr } from "@elpis/common";
 import { overrideConfig } from "@elpis/config";
-import { avecIdentite, creerIdentite } from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { warnUnlessAbsent } from "../src/absence";
 import { isEntryAllowed, readEntry } from "../src/hardening";
 import { checkMounts } from "../src/run-options";
-import { domainesEpingles } from "../src/profils";
-import { profilReseauEffectif } from "../src/registre";
 import { seuilsDisque, DEFAUTS_DISQUE } from "../src/seuils-disque";
 import { mettreBacDeCote, supprimerDossierBac } from "../src/suppression";
 import { readMarker } from "../src/work";
@@ -50,21 +47,12 @@ describe("hardening inspection", () => {
   it("an unreadable inspection is traced at debug without its content and never counts as hardened", () => {
     const debug: string[] = [];
     brancherJournal((d) => ({ ...journalStderr(d), debug: (...a: unknown[]) => debug.push(a.join(" ")) }));
-    expect(readEntry("secret-looking\nnot json\n{")).toBeNull();
+    expect(readEntry("secret-looking\nnot json\n{\n[")).toBeNull();
     expect(readEntry("one line")).toBeNull();
-    expect(readEntry("1\n2\n3")).toBeNull();
+    expect(readEntry("1\n2\n3\n4")).toBeNull();
     expect(debug).toHaveLength(3);
     expect(debug.join("\n")).not.toContain("secret-looking");
-    expect(isEntryAllowed("secret-looking\nnot json\n{", "10001:10001")).toBe(false);
-  });
-});
-
-describe("pinned addresses label", () => {
-  it("a corrupt label warns and yields null; an absent label is not an error", () => {
-    expect(domainesEpingles("")).toBeNull();
-    expect(warnings).toEqual([]);
-    expect(domainesEpingles("{not json")).toBeNull();
-    expect(warnings).toHaveLength(1);
+    expect(isEntryAllowed("secret-looking\nnot json\n{\n[", "10001:10001")).toBe(false);
   });
 });
 
@@ -153,25 +141,5 @@ describe.skipIf(process.getuid?.() === 0)("mount source verification", () => {
     } finally {
       chmodSync(path.join(tmp, "locked"), 0o700);
     }
-  });
-});
-
-describe("effective network profile", () => {
-  const echec = { enabled: true, identityForUsername: () => Promise.reject(new Error("core unreachable")) };
-
-  it("a failed identity lookup never widens the network: isolated, and logged", async () => {
-    expect(await profilReseauEffectif(4242, "alice", echec)).toBe("isolated");
-    expect(warnings).toHaveLength(1);
-  });
-
-  it("when the envelope says no imposition, the user's own profile is kept", async () => {
-    const identite = creerIdentite({
-      user_id: 4243,
-      username: "bob",
-      network_profile_id: "open",
-      forced_network_profile_id: "",
-    });
-    const profil = await avecIdentite(identite, () => profilReseauEffectif(4243, "bob", echec));
-    expect(profil).toBe("open");
   });
 });

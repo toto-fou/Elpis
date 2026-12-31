@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/test/console-host.ts — the console's container reports on the fake docker of the suite, with scripted `ps` and `inspect` output: no container is started. */
+/** apps/toolhost/test/console-host.ts — the console's list of containers on the fake docker of the suite, with scripted `ps` and `inspect` output: no container is started. */
 import { chmodSync, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -13,11 +13,11 @@ import { vi } from "vitest";
 import { entetes } from "./aides";
 import type { HoteTest } from "./aides";
 
-/** Over the fake docker: `ps`, `ps -a` and the label `inspect` read their output from `<state>/<key>.out`. */
+/** Over the fake docker: `ps -a` and the label `inspect` read their output from `<state>/<key>.out`. */
 const OVERLAY = `#!/bin/sh
 d="$FAUX_DOCKER"
 case "$1" in
-  ps) case "$*" in *" -a "*) k=ps-a ;; *netcfg*) k=ps-netcfg ;; *) k=ps-noms ;; esac ;;
+  ps) k=ps-a ;;
   inspect) for a; do n="$a"; done
            case "$*" in *user_id*) k="inspect-$n" ;; *username*) k="inspect-nom-$n" ;; *) exec "$(dirname "$0")/docker-base" "$@" ;; esac ;;
   *) exec "$(dirname "$0")/docker-base" "$@" ;;
@@ -31,8 +31,7 @@ exit 0
 
 export interface ConsoleSpec {
   name: string;
-  route: "running" | "containers";
-  /** Output of the matching `ps`. */
+  /** Output of `docker ps -a`. */
   ps: string;
   /** Output of `docker inspect` of the labels, by container name. */
   labels?: Record<string, string>;
@@ -53,13 +52,13 @@ export async function playConsole(
   forgetAuditConfiguration();
   mkdirSync(path.join(tmp, "sb"), { recursive: true });
   const restore = overrideConfig({ SANDBOX_DIR: path.join(tmp, "sb") });
-  writeFileSync(path.join(docker.etat, spec.route === "running" ? "ps-netcfg.out" : "ps-a.out"), spec.ps);
+  writeFileSync(path.join(docker.etat, "ps-a.out"), spec.ps);
   for (const [name, text] of Object.entries(spec.labels ?? {}))
     writeFileSync(path.join(docker.etat, `inspect-${name}.out`), text);
   try {
     const r = await host.app.inject({
       method: "GET",
-      url: `/api/internal/sandboxes/${spec.route}`,
+      url: "/api/internal/sandboxes/containers",
       headers: entetes(),
     });
     return { status: r.statusCode, body: r.statusCode === 500 ? r.body : r.json() };

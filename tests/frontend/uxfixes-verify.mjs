@@ -768,9 +768,7 @@ try {
     .catch(() => {});
   await page.waitForTimeout(400);
 
-  // ── Container ACTIF : l'état le plus fréquent, et celui qui porte le
-  //    plus d'interface (consommation live + Redémarrer/Détruire). Il
-  //    n'avait aucune couverture avant la refonte 2026-08-30.
+  // ── Container running: the usual state.
   await page.evaluate(() => fetch("/mock/sandbox-running"));
   await relireSandbox();
   ok(
@@ -780,19 +778,6 @@ try {
       .first()
       .isVisible()
       .catch(() => false),
-  );
-  ok(
-    "sandbox actif : plus de consommation CPU/RAM/PIDs",
-    !(await dlg
-      .getByText("186 Mo")
-      .first()
-      .isVisible()
-      .catch(() => false)) &&
-      !(await dlg
-        .getByText("2,4 %")
-        .first()
-        .isVisible()
-        .catch(() => false)),
   );
   ok(
     "sandbox actif : Redémarrer actif, plus de Détruire",

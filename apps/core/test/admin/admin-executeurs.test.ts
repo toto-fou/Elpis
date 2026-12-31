@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/admin/admin-executeurs.test.ts — `/api/admin` des exécuteurs et des hôtes d'outils rejoué sur les enregistrements (faux docker, faux hôtes) sur SQLite et PostgreSQL ; empreintes netcfg, images, verrou de cycle de vie, délais Docker, migration sans affectation. */
+/** apps/core/test/admin/admin-executeurs.test.ts — `/api/admin` des exécuteurs et des hôtes d'outils rejoué sur les enregistrements (faux docker, faux hôtes) sur SQLite et PostgreSQL ; images, verrou de cycle de vie, délais Docker, migration sans affectation. */
 import {
   chmodSync,
   existsSync,
@@ -16,16 +16,9 @@ import type { ServerResponse } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { parseStoredSettings, signerSession } from "@elpis/auth";
+import { signerSession } from "@elpis/auth";
 import type { DependancesAuth, DependancesJetons } from "@elpis/auth";
-import {
-  DEFAUTS_DISQUE,
-  DOMAIN_RE,
-  etiquetteNetcfg,
-  netcfgHash,
-  plagesRefusees,
-  RUN_SPEC,
-} from "@elpis/sandbox";
+import { DEFAUTS_DISQUE, DOMAIN_RE, RUN_SPEC } from "@elpis/sandbox";
 import { adresseIpOuNul } from "@elpis/common";
 import type { AdresseIp } from "@elpis/common";
 import { DEFAUTS_REGLAGES_JOBS, DEFAUTS_SEUILS_DISQUE } from "@elpis/contracts";
@@ -35,7 +28,7 @@ import type { Base } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { forgetAuditConfiguration } from "@elpis/security";
-import type { HoteMachine } from "@elpis/security";
+import type { MachineAddresses } from "@elpis/security";
 import { avecVerrou } from "@elpis/locks";
 import type { FastifyInstance, LightMyRequestResponse } from "fastify";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -43,7 +36,6 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vites
 import {
   conteneursPerimes,
   configAssainie,
-  oublierEtatDomaines,
   profilsAssainis,
   vueExecuteurs,
 } from "../../src/admin/executeurs";
@@ -55,7 +47,7 @@ import { defaultConfig, dockerTimeouts, consoleRoutes } from "@elpis/toolhost/te
 import { appTest, journalMuet, lignesAuditRecentes } from "../aides";
 import { FauxServeur } from "../llm/faux-serveur";
 import type { RequeteRecue } from "../llm/faux-serveur";
-import { configuredImage, executorsSection, profilReseauDepuis } from "@elpis/sandbox/test";
+import { configuredImage, executorsSection } from "@elpis/sandbox/test";
 import { forgetManifest } from "@elpis/mcp";
 
 type Dict = Record<string, unknown>;
@@ -123,13 +115,9 @@ function cookie(uid: number): string {
 }
 
 describe("exécuteurs : fonctions pures (vecteurs)", () => {
-  it("netcfg_hash de profils variés (relus par NetworkProfile.from_dict) et configured_image", () => {
-    const profils = V.fonctions.profils.map(([profil]) => [
-      profil,
-      netcfgHash(profilReseauDepuis(profil, () => undefined)),
-    ]);
+  it("configured_image", () => {
     const images = V.fonctions.images.map(([valeur]) => [valeur, configuredImage(valeur)]);
-    expect({ profils, images }).toEqual(V.fonctions);
+    expect({ images }).toEqual(V.fonctions);
   });
 
   it("exec_user et domaines : chiffres et lettres ASCII seulement, chaîne entière (676e766, 8f8d5c6)", () => {
@@ -194,8 +182,8 @@ describe.each(MOTEURS)("famille /api/admin des exécuteurs et hôtes d'outils (%
   let d: string;
   let restaurer: () => void;
   let miroirs: number[];
-  /** Relevé de la machine servi à la famille : boucle, adresses de documentation, IPv6 et diffusions. */
-  let releve: () => Promise<HoteMachine>;
+  /** Relevé de la machine servi à la famille : boucle, adresses de documentation et IPv6. */
+  let releve: () => Promise<MachineAddresses>;
 
   async function monter(mode: "main" | "admin"): Promise<FastifyInstance> {
     const dep: DependancesAuth & DependancesJetons = {
@@ -236,6 +224,10 @@ describe.each(MOTEURS)("famille /api/admin des exécuteurs et hôtes d'outils (%
     return app.inject({ method: method as "GET", url, headers: entetes, ...(payload ? { payload } : {}) });
   }
 
+  /** Output of `docker ps` for these containers of this instance: name, account, labels. */
+  const runningHere = (...containers: string[]): string =>
+    containers.map((c) => `{root}/x/work\t${c}\n`).join("");
+
   /** Préparations rejouées comme le script Python : config.json, état du faux docker, dates d'activité, manifeste. */
   function preparer(methode: string, corps: unknown): void {
     if (methode === "CONFIG") writeFileSync(path.join(d, "config.json"), JSON.stringify(corps, null, 2));
@@ -245,7 +237,12 @@ describe.each(MOTEURS)("famille /api/admin des exécuteurs et hôtes d'outils (%
         if (contenu === null) {
           if (existsSync(p)) unlinkSync(p);
         } else if (contenu.startsWith("hex:")) writeFileSync(p, Buffer.from(contenu.slice(4), "hex"));
-        else writeFileSync(p, contenu.replaceAll("{spec}", RUN_SPEC), "utf8");
+        else
+          writeFileSync(
+            p,
+            contenu.replaceAll("{spec}", RUN_SPEC).replaceAll("{root}", path.join(d, "sb")),
+            "utf8",
+          );
       }
     } else if (methode === "MTIME") {
       const dates = Object.entries(corps as Record<string, number>);
@@ -335,9 +332,9 @@ describe.each(MOTEURS)("famille /api/admin des exécuteurs et hôtes d'outils (%
     };
     releve = () =>
       Promise.resolve({
-        adresses: ["127.0.0.1", "198.51.100.7", "192.0.2.10", "::1"].map(ip),
-        reseaux: [],
-        diffusions: ["127.255.255.255", "192.0.2.255"].map(ip),
+        addresses: ["127.0.0.1", "198.51.100.7", "192.0.2.10", "::1"].map(ip),
+        containerNetworks: [],
+        networks: [],
       });
     app = await monter("admin");
   });
@@ -656,125 +653,25 @@ describe.each(MOTEURS)("famille /api/admin des exécuteurs et hôtes d'outils (%
     expect(vue({})).toBe(true);
   });
 
-  describe("conteneurs périmés selon allow_sudo", () => {
-    const profils: Dict[] = [
-      { id: "isolated", name: "Isolé", mode: "none" },
-      { id: "web", name: "Web", mode: "allowlist_ip", ips: ["192.0.2.0/24"] },
-    ];
-    const hashWeb = (): string => netcfgHash(profilReseauDepuis(profils[1] as Dict));
-    const perimes = async (sudo: boolean, lignes: string[]): Promise<string[]> => {
-      preparer("DOCKER", { "ps-netcfg.out": `${lignes.join("\n")}\n` });
-      const r = await conteneursPerimes(
-        ACTEUR,
-        profils.map((p) => profilReseauDepuis(p)),
-        async (uid) => parseStoredSettings({ network_profile_id: uid === 2 ? "web" : "isolated" }).settings,
-        (reglages) => reglages.network_profile_id,
-        sudo,
-      );
-      return r.map((c) => String(c["container"]));
-    };
-
-    it("sudo permis : à jour s'il est non durci (profil sans filtre) ; périmé s'il est durci ou d'une autre version", async () => {
-      expect(
-        await perimes(true, [
-          `elpis-sb-a\t1\ta\t\t${RUN_SPEC}\t0`,
-          `elpis-sb-b\t2\tb\t${hashWeb()}\t${RUN_SPEC}\t1`,
-          `elpis-sb-c\t1\tc\t\t${RUN_SPEC}\t1`,
-          `elpis-sb-d\t1\td\t\t1\t0`,
-          `elpis-sb-e\t1\te\t\t${RUN_SPEC}\t`,
-        ]),
-      ).toEqual(["elpis-sb-c", "elpis-sb-d", "elpis-sb-e"]);
+  it("conteneurs à recréer : options d'une autre version, ou sudo qui ne suit plus le réglage ; le réseau n'y est pour rien", async () => {
+    preparer("DOCKER", {
+      "ps-running.out": runningHere(
+        `elpis-sb-libre\t1\ta\t${RUN_SPEC}\t0`,
+        `elpis-sb-durci\t2\tb\t${RUN_SPEC}\t1`,
+        "elpis-sb-ancien\t3\tc\t1\t0",
+        `elpis-sb-sans\t1\t\t${RUN_SPEC}\t`,
+        "elpis-sb-autre\tx\td\t1\t0",
+      ),
     });
-
-    it("sudo refusé : tout conteneur non durci est périmé, un durci à jour ne l'est pas", async () => {
-      expect(
-        await perimes(false, [
-          `elpis-sb-a\t1\ta\t\t${RUN_SPEC}\t0`,
-          `elpis-sb-b\t2\tb\t${hashWeb()}\t${RUN_SPEC}\t1`,
-          `elpis-sb-c\t1\tc\t\t${RUN_SPEC}\t1`,
-        ]),
-      ).toEqual(["elpis-sb-a"]);
+    const ligne = (user_id: number, username: string | null, container: string): Dict => ({
+      user_id,
+      username,
+      container,
     });
-  });
-
-  describe("conteneurs périmés selon les protections et les domaines", () => {
-    const profils: Dict[] = [
-      { id: "isolated", name: "Isolé", mode: "none" },
-      { id: "web", name: "Web", mode: "allowlist_ip", ips: ["192.0.2.0/24"], domains: ["a.example"] },
-      { id: "garde", name: "Gardé", mode: "bridge", block_metadata: true, block_lan: true },
-      { id: "libre", name: "Libre", mode: "bridge" },
-    ];
-    const profil = (id: string) => profilReseauDepuis(profils.find((p) => p["id"] === id) as Dict);
-    const chez: Record<number, string> = { 1: "web", 2: "garde", 3: "libre" };
-    const perimesDe = async (
-      lignes: string[],
-      domaines: Record<string, Record<string, string[] | null>> = {},
-      sudo = true,
-    ): Promise<string[]> => {
-      preparer("DOCKER", { "ps-netcfg.out": `${lignes.join("\n")}\n` });
-      const r = await conteneursPerimes(
-        ACTEUR,
-        profils.map((p) => profilReseauDepuis(p)),
-        async (uid) => parseStoredSettings({ network_profile_id: chez[uid] ?? "isolated" }).settings,
-        (reglages) => reglages.network_profile_id,
-        sudo,
-        domaines,
-      );
-      return r.map((c) => String(c["container"]));
-    };
-    const protege = async (): Promise<string> =>
-      etiquetteNetcfg(profil("garde"), await plagesRefusees(["metadata", "lan"]));
-    const web = (resolu: string, durci = "1"): string =>
-      `elpis-sb-web\t1\tw\t${netcfgHash(profil("web"))}\t${RUN_SPEC}\t${durci}\t${resolu}`;
-
-    it("profil ouvert protégé : à jour avec l'empreinte du profil suivie de celle de ses plages (la sandbox relit la machine) ; périmé avec l'empreinte seule, sans étiquette ou non durci", async () => {
-      expect(
-        await perimesDe([
-          `elpis-sb-g\t2\tg\t${await protege()}\t${RUN_SPEC}\t1\t`,
-          `elpis-sb-autre\t2\tb\t${netcfgHash(profil("garde"))}-000000000000\t${RUN_SPEC}\t1\t`,
-        ]),
-      ).toEqual([]);
-      expect(
-        await perimesDe([
-          `elpis-sb-ancien\t2\ta\t${netcfgHash(profil("garde"))}\t${RUN_SPEC}\t1\t`,
-          `elpis-sb-vide\t2\tc\t\t${RUN_SPEC}\t1\t`,
-          `elpis-sb-clair\t2\td\t${await protege()}\t${RUN_SPEC}\t0\t`,
-        ]),
-      ).toEqual(["elpis-sb-ancien", "elpis-sb-vide", "elpis-sb-clair"]);
-    });
-
-    it("profil ouvert sans protection : étiquette absente ou égale à l'empreinte, à jour ; non durci", async () => {
-      expect(
-        await perimesDe([
-          `elpis-sb-l1\t3\tl\t\t${RUN_SPEC}\t0\t`,
-          `elpis-sb-l2\t3\tl\t${netcfgHash(profil("libre"))}\t${RUN_SPEC}\t0\t`,
-        ]),
-      ).toEqual([]);
-    });
-
-    it("domaines : à jour si une adresse épinglée est encore rendue, périmé sinon ou si le domaine n'était pas épinglé", async () => {
-      const epingle = '{"a.example":["198.51.100.1"]}';
-      const cas = async (resolu: string, actuels: string[] | null | undefined): Promise<string[]> =>
-        perimesDe([web(resolu)], actuels === undefined ? {} : { web: { "a.example": actuels } });
-      expect(await cas(epingle, ["198.51.100.1", "198.51.100.2"])).toEqual([]);
-      expect(await cas(epingle, ["198.51.100.9"])).toEqual(["elpis-sb-web"]);
-      expect(await cas(epingle, null)).toEqual([]);
-      expect(await cas(epingle, [])).toEqual([]);
-      expect(await cas(epingle, undefined)).toEqual([]);
-      expect(await cas("{}", ["198.51.100.9"])).toEqual(["elpis-sb-web"]);
-      expect(await cas("", ["198.51.100.9"])).toEqual(["elpis-sb-web"]);
-      expect(await cas("<no value>", ["198.51.100.9"])).toEqual(["elpis-sb-web"]);
-      expect(await cas("{}", [])).toEqual([]);
-    });
-
-    it("l'état des domaines d'un autre profil, ou d'un profil non filtré, est sans effet", async () => {
-      expect(
-        await perimesDe([web('{"a.example":["198.51.100.1"]}'), `elpis-sb-l\t3\tl\t\t${RUN_SPEC}\t0\t`], {
-          libre: { "a.example": ["198.51.100.9"] },
-          autre: { "a.example": ["198.51.100.9"] },
-        }),
-      ).toEqual([]);
-    });
+    const [libre, durci] = [ligne(1, "a", "elpis-sb-libre"), ligne(2, "b", "elpis-sb-durci")];
+    const autres = [ligne(3, "c", "elpis-sb-ancien"), ligne(1, null, "elpis-sb-sans")];
+    expect(await conteneursPerimes(ACTEUR, true)).toEqual([durci, ...autres]);
+    expect(await conteneursPerimes(ACTEUR, false)).toEqual([libre, ...autres]);
   });
 
   describe("GET /api/admin/executors/status", () => {
@@ -795,55 +692,19 @@ describe.each(MOTEURS)("famille /api/admin des exécuteurs et hôtes d'outils (%
           ],
         },
       });
-    const hashWeb = (): string =>
-      netcfgHash(
-        profilReseauDepuis({
-          id: "web",
-          name: "Web",
-          mode: "allowlist_ip",
-          ips: ["192.0.2.0/24"],
-          domains: ["web.example"],
-        }),
-      );
-
-    beforeEach(() => {
-      noms.table = { "web.example": ["198.51.100.1"] };
-    });
-    afterEach(() => {
-      noms.table = {};
-      oublierEtatDomaines();
-    });
-
-    it("adresses du moment des domaines et conteneurs à recréer ; vide sans conteneur", async () => {
+    it("conteneurs à recréer et relevés du moment ; vide sans conteneur", async () => {
       config();
-      preparer("DOCKER", { "ps-netcfg.out": "" });
+      preparer("DOCKER", { "ps-running.out": "" });
       const r = await etat();
       expect(r.statut).toBe(200);
-      expect([r.corps["ok"], r.corps["domains_status"], r.corps["stale_containers"]]).toEqual([
-        true,
-        { web: { "web.example": ["198.51.100.1"] } },
-        [],
-      ]);
+      expect([r.corps["ok"], r.corps["stale_containers"]]).toEqual([true, []]);
       expect(Object.keys(r.corps).sort()).toEqual([
         "accounts",
-        "domains_status",
         "machine",
         "ok",
         "remote_toolhosts",
         "stale_containers",
       ]);
-    });
-
-    it("conteneur dont les adresses épinglées ne sont plus rendues : listé ; encore rendues : absent", async () => {
-      config();
-      const ligne = (resolu: string): string =>
-        `elpis-sb-bob\t3\tbob\t${hashWeb()}\t${RUN_SPEC}\t1\t${resolu}`;
-      preparer("DOCKER", { "ps-netcfg.out": `${ligne('{"web.example":["10.9.9.9"]}')}\n` });
-      expect((await etat()).corps["stale_containers"]).toEqual([
-        { user_id: 3, username: "bob", container: "elpis-sb-bob", profile_id: "web" },
-      ]);
-      preparer("DOCKER", { "ps-netcfg.out": `${ligne('{"web.example":["198.51.100.1"]}')}\n` });
-      expect((await etat()).corps["stale_containers"]).toEqual([]);
     });
 
     it("sudo refusé dans la config : les conteneurs non durcis sont listés aussi", async () => {
@@ -853,18 +714,17 @@ describe.each(MOTEURS)("famille /api/admin des exécuteurs et hôtes d'outils (%
           executors: { allow_sudo: false, network_profiles: [{ id: "isolated", name: "I", mode: "none" }] },
         }),
       );
-      preparer("DOCKER", { "ps-netcfg.out": `elpis-sb-bob\t3\tbob\t\t${RUN_SPEC}\t0\t\n` });
-      const r = await etat();
-      expect(r.corps["domains_status"]).toEqual({});
-      expect((r.corps["stale_containers"] as Dict[]).map((c) => c["container"])).toEqual(["elpis-sb-bob"]);
+      preparer("DOCKER", { "ps-running.out": runningHere(`elpis-sb-bob\t3\tbob\t${RUN_SPEC}\t0`) });
+      expect((await etat()).corps["stale_containers"]).toEqual([
+        { user_id: 3, username: "bob", container: "elpis-sb-bob" },
+      ]);
     });
 
     it("relevé de la machine : IPv4 hors boucle, triées ; relevé en échec : null", async () => {
       config();
-      preparer("DOCKER", { "ps-netcfg.out": "" });
+      preparer("DOCKER", { "ps-running.out": "" });
       expect((await etat()).corps["machine"]).toEqual({
         addresses: ["192.0.2.10", "198.51.100.7"],
-        broadcasts: ["192.0.2.255"],
       });
       releve = () => Promise.reject(new Error("interfaces illisibles"));
       const r = await etat();
@@ -873,7 +733,7 @@ describe.each(MOTEURS)("famille /api/admin des exécuteurs et hôtes d'outils (%
 
     it("hôtes d'outils : distant s'il n'est ni en boucle locale ni sur une adresse relevée de la machine", async () => {
       config();
-      preparer("DOCKER", { "ps-netcfg.out": "" });
+      preparer("DOCKER", { "ps-running.out": "" });
       expect((await etat()).corps["remote_toolhosts"]).toBe(false);
       const declarer = (hotesOutils: Dict): void => {
         preparer("MCP", { toolHosts: hotesOutils, mcpServers: {} });

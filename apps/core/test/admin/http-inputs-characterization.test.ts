@@ -180,7 +180,7 @@ beforeAll(async () => {
         base: db.base,
         journal: journalMuet,
         synchroniserMiroir: async () => undefined,
-        machine: async () => ({ adresses: [], reseaux: [] }),
+        machine: async () => ({ addresses: [], containerNetworks: [], networks: [] }),
       }),
       creerFamilleSauvegarde({ base: db.base, journal: journalMuet, env: {} }),
       createAdminOverviewFamily({

@@ -309,13 +309,6 @@ describe("keys that guard a protection fail closed", () => {
     (f: File) => unknown,
   ])[] = [
     [
-      "executors.network_profiles",
-      false,
-      true,
-      (v) => ({ executors: { network_profiles: [{ id: "web", name: "W", block_lan: v }] } }),
-      (f) => f.executors.network_profiles[0]?.block_lan,
-    ],
-    [
       "executors.allow_sudo",
       true,
       false,
@@ -695,7 +688,7 @@ describe("executors: the sandbox section", () => {
   });
 
   it("an unset section reads as the shipped defaults", () => {
-    for (const section of [undefined, null, {}, "x", 5, [1]]) {
+    for (const section of [undefined, null, {}]) {
       const { file } = executors(section);
       expect(file.executors).toMatchObject({
         image: "",
@@ -707,11 +700,45 @@ describe("executors: the sandbox section", () => {
         force_user_docker: false,
         allow_sudo: true,
         network_profiles: [],
-        network_mode: "",
-        network_allowlist: [],
         disk: { warn_pct: 85, refuse_pct: 97 },
       });
     }
+  });
+
+  it("a section that does not read starts no sandbox and closes those that run: no network, no repository, no sudo, traced", () => {
+    for (const section of ["x", 5, 0, false, [1], []]) {
+      const { file, fallbacks } = executors(section);
+      expect([section, file.executors.runtime, file.executors.allow_sudo]).toEqual([
+        section,
+        UNREADABLE,
+        false,
+      ]);
+      expect(file.executors.network_profiles).toEqual([
+        expect.objectContaining({ id: "isolated", mode: "none", git_access: "servers", git_servers: [] }),
+      ]);
+      expect(fallbacks.map((f) => [f.path, f.restrictive])).toEqual([["executors", true]]);
+    }
+  });
+
+  it("a list of profiles that does not read is the isolated one alone, without a repository, traced", () => {
+    for (const list of ["web", 5, { id: "web", name: "Web", mode: "bridge" }]) {
+      const { file, fallbacks } = executors({ network_profiles: list });
+      expect(file.executors.network_profiles).toEqual([
+        expect.objectContaining({ id: "isolated", mode: "none", git_access: "servers", git_servers: [] }),
+      ]);
+      expect(fallbacks.map((f) => [f.path, f.restrictive])).toEqual([["executors.network_profiles", true]]);
+    }
+  });
+
+  it("a key unknown to a profile closes it, whatever it was to restrict; one that starts with _ is a comment", () => {
+    const web = { id: "web", name: "Web", mode: "bridge", git_access: "all" };
+    const read = (extra: object) => {
+      const { mode, git_access } = profile({ ...web, ...extra }).file.executors.network_profiles[0]!;
+      return [mode, git_access];
+    };
+    expect(read({})).toEqual(["bridge", "all"]);
+    expect(read({ _note: "the team" })).toEqual(["bridge", "all"]);
+    expect(read({ block_lann: true })).toEqual(["unknown key block_lann", "servers"]);
   });
 
   it("ports: integers or integer text read, any other element kept in place as null; a value that is not a list is one unread port", () => {
@@ -764,7 +791,8 @@ describe("executors: the sandbox section", () => {
       [true, true],
       ["false", false],
       [0, false],
-      [null, false],
+      [null, true],
+      [undefined, true],
       ["oui", true],
     ] as const) {
       const p = blocks(v).file.executors.network_profiles[0];
@@ -793,7 +821,7 @@ describe("executors: the sandbox section", () => {
       p({})?.git_access,
       p({ git_access: null })?.git_access,
       p({ git_access: "" })?.git_access,
-    ]).toEqual(["all", "all", ""]);
+    ]).toEqual(["servers", "servers", ""]);
     expect([p({ git_access: " ALL" })?.git_access, p({ git_access: 5 })?.git_access]).toEqual([
       " ALL",
       "servers",
@@ -817,7 +845,7 @@ describe("executors: the sandbox section", () => {
     ]; // prettier-ignore
     const SECTION_KEYS = [
       "image", "runtime", "extra_run_args", "exec_user", "limits", "idle_kill_hours", "force_user_docker",
-      "allow_sudo", "network_mode", "network_allowlist", "disk", "__proto__",
+      "allow_sudo", "disk", "__proto__",
     ]; // prettier-ignore
     const entry = (): unknown => {
       if (next() < 0.1) return value(1);

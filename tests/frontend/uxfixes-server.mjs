@@ -77,9 +77,7 @@ const USER_SKILLS = [
 const BASE_SKILLS = USER_SKILLS.map(s => ({ ...s }));   // snapshot pour /__reset
 let lastSettingsPut = null;
 let netProfileLocked = false;   // profil réseau imposé par l'admin (bascule /mock/lock-profile)
-let sandboxRunning  = false;    // container actif (bascule /mock/sandbox-running) — l'état
-                                // le plus vu et, jusqu'ici, le SEUL sans couverture front :
-                                // c'est lui qui porte les stats live et les deux actions.
+let sandboxRunning  = false;    // container running (switched by /mock/sandbox-running): the usual state
 
 // Ajoute un skill importé à l'inventaire mock (la sélection auto du front le
 // retrouve au loadAllSkills post-import).
@@ -266,7 +264,6 @@ http.createServer(async (req, res) => {
             { exists: true, running: sandboxRunning, container_name: 'elpis-sb-alice' },
             {
                 image: 'elpis/sandbox:1.5.0',
-                ...(sandboxRunning ? { stats: { cpu: '2,4 %', mem: '186 Mo', pids: '12' } } : {}),
                 network_profiles: [
                     bac.profil('isolated', 'Isolé', 'none', { description: 'Aucun accès réseau sortant.' }),
                     bac.profil('open', 'Ouvert', 'bridge'),

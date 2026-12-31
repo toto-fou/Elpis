@@ -154,7 +154,6 @@ function bacDuScenario(sc: Brut, journal: unknown[]): BacShell {
   return {
     containerName: "elpis-sb-alice",
     sandboxPath: "/sb/alice/work",
-    networkProfileId: (sc["profil"] as string | undefined) ?? null,
     agent,
     async exec(cmd: readonly string[], o: ExecOptions = {}): Promise<ExecResult> {
       journal.push([

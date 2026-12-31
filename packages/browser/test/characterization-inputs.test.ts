@@ -1,14 +1,12 @@
 // SPDX-License-Identifier: MIT
-/** packages/browser/test/characterization-inputs.test.ts — how the package reads the replies of the browser service, tool calls and results, chat messages, AX rows and network profiles today; each field is tried in the same forms and the outcomes are grouped (one expected value per outcome). */
+/** packages/browser/test/characterization-inputs.test.ts — how the package reads the replies of the browser service, tool calls and results, chat messages and AX rows today; each field is tried in the same forms and the outcomes are grouped (one expected value per outcome). */
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { adresseIpOuNul, brancherJournal, journalStderr } from "@elpis/common";
-import type { AdresseIp } from "@elpis/common";
-import { parseConfigFile } from "@elpis/config";
+import { brancherJournal, journalStderr } from "@elpis/common";
 import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
@@ -39,8 +37,6 @@ import {
   trackPwSessionOwnership,
   unregisterPwSessionOwner,
 } from "../src/session";
-import { jugeRelaisBac } from "../src/url";
-import type { HoteNavigateur } from "../src/url";
 import { currentSessionUrl } from "../src/url-session";
 import "./index";
 
@@ -633,121 +629,6 @@ describe("detectSessionUrl and AX rows", () => {
   });
 });
 
-// ── 6. Network policy (security): verdicts per destination, profile mode and allowlist ──
-
-describe("browser destination verdicts", () => {
-  const host: HoteNavigateur = {
-    adresses: ["192.168.50.5", "2001:db8::5"]
-      .map((a) => adresseIpOuNul(a))
-      .filter((a): a is AdresseIp => a !== null),
-    reseaux: [{ version: 4, adresse: 0xac110000n, masque: 0xffff0000n }],
-  };
-  const TABLE: Record<string, string[]> = {
-    "example.org": ["93.184.216.34"],
-    "lan.example": ["10.0.0.7"],
-    "intranet.lan": ["10.0.0.8"],
-    "piege.example": ["93.184.216.34", "127.0.0.1"],
-    "meta.example": ["169.254.169.254"],
-    "prive.example": ["10.1.2.3"],
-    "double.example": ["93.184.216.34", "2001:db8::50"],
-  };
-  const resolveHost = async (name: string): Promise<string[]> => {
-    const a = TABLE[name];
-    if (a === undefined) throw new Error(`getaddrinfo ENOTFOUND ${name}`);
-    return a;
-  };
-  const verdict = async (
-    profile: Record<string, unknown>,
-    name: string,
-    port = 443,
-    allowlist: unknown = [],
-  ): Promise<unknown> => {
-    const v = await jugeRelaisBac(
-      () => ({ id: "web", mode: "bridge", ips: [], domains: [], ports: [], ...profile }) as never,
-      {
-        allowlist: parseConfigFile({ browser: { url_allowlist: allowlist } }).file.browser.url_allowlist,
-        hote: host,
-        resoudre: resolveHost,
-      },
-    )(name, port);
-    return v.ok ? { ok: true, adresses: v.adresses } : { ok: false, motif: v.motif };
-  };
-  const HOSTS = [
-    "127.0.0.1",
-    "::1",
-    "169.254.169.254",
-    "0.0.0.0",
-    "192.168.50.5",
-    "172.17.0.3",
-    "piege.example",
-    "meta.example",
-    "lan.example",
-    "prive.example",
-    "example.org",
-    "double.example",
-    "introuvable.example",
-  ];
-  it("every destination under every mode and every plain allowlist", async () => {
-    const modes: [string, unknown][] = [
-      ["bridge", "bridge"],
-      ["none", "none"],
-      ["allowlist_ip", "allowlist_ip"],
-      ["upper", "BRIDGE"],
-      ["number", 5],
-      ["null", null],
-      ["undefined", undefined],
-      ["array", ["bridge"]],
-    ];
-    for (const [label, mode] of modes)
-      for (const h of HOSTS)
-        await pin(`mode-${h}/${label}`, () =>
-          verdict({ mode, ips: ["93.184.216.0/24"], domains: ["lan.example"], ports: [443] }, h),
-        );
-    const lists: [string, unknown][] = [
-      ["array", ["intranet.lan"]],
-      ["text-comma", "intranet.lan, 10.0.0.0/8"],
-      ["star", "*.lan"],
-      ["dot", ".example"],
-      ["empty-text", ""],
-      ["empty-array", []],
-      ["network", ["10.0.0.0/24"]],
-      ["case", ["LAN.EXAMPLE ", " Intranet.LAN"]],
-    ];
-    for (const [label, list] of lists)
-      for (const h of HOSTS) await pin(`allowlist-${h}/${label}`, () => verdict({}, h, 443, list));
-  });
-  it("profile protections and ports", async () => {
-    const base = {
-      mode: "allowlist_ip",
-      ips: ["93.184.216.0/24"],
-      domains: ["lan.example"],
-      ports: [443],
-      block_metadata: true,
-      block_lan: true,
-      block_host: true,
-    };
-    for (const key of ["block_metadata", "block_lan", "block_host"])
-      for (const [label, value] of [
-        ["true", true],
-        ["false", false],
-        ["absent", ABSENT],
-      ] as const)
-        for (const h of ["example.org", "lan.example", "prive.example", "meta.example", "127.0.0.1"])
-          await pin(`protection-${key}-${h}/${label}`, () =>
-            verdict({ ...base, mode: "bridge", ...withField({}, key, value) }, h),
-          );
-    for (const port of [443, 80, 0, 65535])
-      await pin(`port/${port}`, () => verdict(base, "example.org", port));
-    for (const [label, ips] of [
-      ["strings", ["93.184.216.0/24"]],
-      ["mixed", [5, null, "93.184.216.0/24", ["x"], "bad"]],
-      ["none", []],
-    ] as const)
-      for (const h of ["example.org", "lan.example", "prive.example"])
-        await pin(`ips-${h}/${label}`, () => verdict({ ...base, ips, domains: [] }, h));
-  });
-});
-
 // EXPECTED: recorded with PROBE_OUT=<file>, never edited by hand: per group, the usual outcome, then the outcomes of the labels that differ.
 // BEGIN EXPECTED
 // prettier-ignore
@@ -1120,93 +1001,6 @@ const EXPECTED: Record<string, [string, Record<string, string[]>]> = {
   "rows-findPath-action_stale": ["{\"found\":false,\"steps\":0}", {
     "{\"found\":true,\"steps\":1}": ["0"],
   }],
-  "mode-127.0.0.1": ["{\"ok\":false,\"motif\":\"the sandbox network is none: only sites served inside the sandbox (localhost) are reachable\"}", {
-    "{\"ok\":false,\"motif\":\"address reserved to the host or its local network (127.0.0.1)\"}": ["bridge", "allowlist_ip"],
-  }],
-  "mode-::1": ["{\"ok\":false,\"motif\":\"the sandbox network is none: only sites served inside the sandbox (localhost) are reachable\"}", {
-    "{\"ok\":false,\"motif\":\"address reserved to the host or its local network (::1)\"}": ["bridge", "allowlist_ip"],
-  }],
-  "mode-169.254.169.254": ["{\"ok\":false,\"motif\":\"the sandbox network is none: only sites served inside the sandbox (localhost) are reachable\"}", {
-    "{\"ok\":false,\"motif\":\"address reserved to the host or its local network (169.254.169.254)\"}": ["bridge", "allowlist_ip"],
-  }],
-  "mode-0.0.0.0": ["{\"ok\":false,\"motif\":\"the sandbox network is none: only sites served inside the sandbox (localhost) are reachable\"}", {
-    "{\"ok\":false,\"motif\":\"address reserved to the host or its local network (0.0.0.0)\"}": ["bridge", "allowlist_ip"],
-  }],
-  "mode-192.168.50.5": ["{\"ok\":false,\"motif\":\"the sandbox network is none: only sites served inside the sandbox (localhost) are reachable\"}", {
-    "{\"ok\":false,\"motif\":\"address of the machine hosting Elpis (192.168.50.5)\"}": ["bridge", "allowlist_ip"],
-  }],
-  "mode-172.17.0.3": ["{\"ok\":false,\"motif\":\"the sandbox network is none: only sites served inside the sandbox (localhost) are reachable\"}", {
-    "{\"ok\":false,\"motif\":\"internal network of the machine hosting Elpis (172.17.0.3)\"}": ["bridge", "allowlist_ip"],
-  }],
-  "mode-piege.example": ["{\"ok\":false,\"motif\":\"the sandbox network is none: only sites served inside the sandbox (localhost) are reachable\"}", {
-    "{\"ok\":false,\"motif\":\"address reserved to the host or its local network (127.0.0.1)\"}": ["bridge", "allowlist_ip"],
-  }],
-  "mode-meta.example": ["{\"ok\":false,\"motif\":\"the sandbox network is none: only sites served inside the sandbox (localhost) are reachable\"}", {
-    "{\"ok\":false,\"motif\":\"address reserved to the host or its local network (169.254.169.254)\"}": ["bridge", "allowlist_ip"],
-  }],
-  "mode-lan.example": ["{\"ok\":false,\"motif\":\"the sandbox network is none: only sites served inside the sandbox (localhost) are reachable\"}", {
-    "{\"ok\":true,\"adresses\":[\"10.0.0.7\"]}": ["bridge", "allowlist_ip"],
-  }],
-  "mode-prive.example": ["{\"ok\":false,\"motif\":\"the sandbox network is none: only sites served inside the sandbox (localhost) are reachable\"}", {
-    "{\"ok\":true,\"adresses\":[\"10.1.2.3\"]}": ["bridge"],
-    "{\"ok\":false,\"motif\":\"prive.example is not in the sandbox's allowed destinations\"}": ["allowlist_ip"],
-  }],
-  "mode-example.org": ["{\"ok\":false,\"motif\":\"the sandbox network is none: only sites served inside the sandbox (localhost) are reachable\"}", {
-    "{\"ok\":true,\"adresses\":[\"93.184.216.34\"]}": ["bridge", "allowlist_ip"],
-  }],
-  "mode-double.example": ["{\"ok\":false,\"motif\":\"the sandbox network is none: only sites served inside the sandbox (localhost) are reachable\"}", {
-    "{\"ok\":true,\"adresses\":[\"93.184.216.34\",\"2001:db8::50\"]}": ["bridge"],
-    "{\"ok\":false,\"motif\":\"double.example is not in the sandbox's allowed destinations\"}": ["allowlist_ip"],
-  }],
-  "mode-introuvable.example": ["{\"ok\":false,\"motif\":\"the sandbox network is none: only sites served inside the sandbox (localhost) are reachable\"}", {
-    "{\"ok\":false,\"motif\":\"name not found (introuvable.example)\"}": ["bridge", "allowlist_ip"],
-  }],
-  "allowlist-127.0.0.1": ["{\"ok\":false,\"motif\":\"address reserved to the host or its local network (127.0.0.1)\"}", {}],
-  "allowlist-::1": ["{\"ok\":false,\"motif\":\"address reserved to the host or its local network (::1)\"}", {}],
-  "allowlist-169.254.169.254": ["{\"ok\":false,\"motif\":\"address reserved to the host or its local network (169.254.169.254)\"}", {}],
-  "allowlist-0.0.0.0": ["{\"ok\":false,\"motif\":\"address reserved to the host or its local network (0.0.0.0)\"}", {}],
-  "allowlist-192.168.50.5": ["{\"ok\":false,\"motif\":\"address of the machine hosting Elpis (192.168.50.5)\"}", {}],
-  "allowlist-172.17.0.3": ["{\"ok\":false,\"motif\":\"internal network of the machine hosting Elpis (172.17.0.3)\"}", {}],
-  "allowlist-piege.example": ["{\"ok\":false,\"motif\":\"address reserved to the host or its local network (127.0.0.1)\"}", {}],
-  "allowlist-meta.example": ["{\"ok\":false,\"motif\":\"address reserved to the host or its local network (169.254.169.254)\"}", {}],
-  "allowlist-lan.example": ["{\"ok\":true,\"adresses\":[\"10.0.0.7\"]}", {
-    "{\"ok\":false,\"motif\":\"local network host not in the allowlist (lan.example)\"}": ["array", "star"],
-  }],
-  "allowlist-prive.example": ["{\"ok\":false,\"motif\":\"local network host not in the allowlist (prive.example)\"}", {
-    "{\"ok\":true,\"adresses\":[\"10.1.2.3\"]}": ["text-comma", "dot", "empty-text", "empty-array"],
-  }],
-  "allowlist-example.org": ["{\"ok\":true,\"adresses\":[\"93.184.216.34\"]}", {}],
-  "allowlist-double.example": ["{\"ok\":true,\"adresses\":[\"93.184.216.34\",\"2001:db8::50\"]}", {}],
-  "allowlist-introuvable.example": ["{\"ok\":false,\"motif\":\"name not found (introuvable.example)\"}", {}],
-  "protection-block_metadata-example.org": ["{\"ok\":true,\"adresses\":[\"93.184.216.34\"]}", {}],
-  "protection-block_metadata-lan.example": ["{\"ok\":false,\"motif\":\"lan.example is on the local network, refused by the sandbox network\"}", {}],
-  "protection-block_metadata-prive.example": ["{\"ok\":false,\"motif\":\"prive.example is on the local network, refused by the sandbox network\"}", {}],
-  "protection-block_metadata-meta.example": ["{\"ok\":false,\"motif\":\"address reserved to the host or its local network (169.254.169.254)\"}", {}],
-  "protection-block_metadata-127.0.0.1": ["{\"ok\":false,\"motif\":\"address reserved to the host or its local network (127.0.0.1)\"}", {}],
-  "protection-block_lan-example.org": ["{\"ok\":true,\"adresses\":[\"93.184.216.34\"]}", {}],
-  "protection-block_lan-lan.example": ["{\"ok\":false,\"motif\":\"lan.example is on the local network, refused by the sandbox network\"}", {
-    "{\"ok\":true,\"adresses\":[\"10.0.0.7\"]}": ["false"],
-  }],
-  "protection-block_lan-prive.example": ["{\"ok\":false,\"motif\":\"prive.example is on the local network, refused by the sandbox network\"}", {
-    "{\"ok\":true,\"adresses\":[\"10.1.2.3\"]}": ["false"],
-  }],
-  "protection-block_lan-meta.example": ["{\"ok\":false,\"motif\":\"address reserved to the host or its local network (169.254.169.254)\"}", {}],
-  "protection-block_lan-127.0.0.1": ["{\"ok\":false,\"motif\":\"address reserved to the host or its local network (127.0.0.1)\"}", {}],
-  "protection-block_host-example.org": ["{\"ok\":true,\"adresses\":[\"93.184.216.34\"]}", {}],
-  "protection-block_host-lan.example": ["{\"ok\":false,\"motif\":\"lan.example is on the local network, refused by the sandbox network\"}", {}],
-  "protection-block_host-prive.example": ["{\"ok\":false,\"motif\":\"prive.example is on the local network, refused by the sandbox network\"}", {}],
-  "protection-block_host-meta.example": ["{\"ok\":false,\"motif\":\"address reserved to the host or its local network (169.254.169.254)\"}", {}],
-  "protection-block_host-127.0.0.1": ["{\"ok\":false,\"motif\":\"address reserved to the host or its local network (127.0.0.1)\"}", {}],
-  "port": ["{\"ok\":true,\"adresses\":[\"93.184.216.34\"]}", {
-    "{\"ok\":false,\"motif\":\"port 80 is not one of the sandbox's allowed ports\"}": ["80"],
-    "{\"ok\":false,\"motif\":\"port 0 is not one of the sandbox's allowed ports\"}": ["0"],
-    "{\"ok\":false,\"motif\":\"port 65535 is not one of the sandbox's allowed ports\"}": ["65535"],
-  }],
-  "ips-example.org": ["{\"ok\":true,\"adresses\":[\"93.184.216.34\"]}", {
-    "{\"ok\":false,\"motif\":\"example.org is not in the sandbox's allowed destinations\"}": ["none"],
-  }],
-  "ips-lan.example": ["{\"ok\":false,\"motif\":\"lan.example is not in the sandbox's allowed destinations\"}", {}],
-  "ips-prive.example": ["{\"ok\":false,\"motif\":\"prive.example is not in the sandbox's allowed destinations\"}", {}],
 };
 // END EXPECTED
 

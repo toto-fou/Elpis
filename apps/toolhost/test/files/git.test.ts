@@ -6,18 +6,15 @@ import { X509Certificate } from "node:crypto";
 import { createServer as httpServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { connect } from "node:net";
+import type { Socket } from "node:net";
 import path from "node:path";
 
-import { adresseIpOuNul, parseNetwork } from "@elpis/common";
-import type { AdresseIp, Reseau } from "@elpis/common";
-import type { HoteMachine } from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AgentClient } from "../../src/files/agent";
 import {
   credential,
   findRepos,
-  repoGuard,
   importLegacyCredentials,
   IMPORT_KEPT,
   forgetLegacySeen,
@@ -31,8 +28,10 @@ import {
   activeRequests,
   stopRelays,
   gitAuthorities,
+  reviewTickets,
   withTicket,
   relaySettings,
+  RECEIVE,
   UPLOAD,
 } from "../../src/files/git-relay";
 import { parseRepoUrl as upstreamOf, RelayRefused } from "@elpis/sandbox/shared";
@@ -41,7 +40,7 @@ import { BacTest, dossierTemporaire, PYTHON } from "./aides";
 import { BASIC, demarrerAmont, git, JETON } from "./amont-git";
 import type { Amont } from "./amont-git";
 
-const openGuard = async (): Promise<{ motif: null; adresses: null }> => ({ motif: null, adresses: null });
+const openGuard = async () => ({ ok: true, addresses: ["127.0.0.1"] }) as const;
 const noConnector: GitSource = {
   gitCredential: async () => null,
   connectorScopes: async () => [],
@@ -106,6 +105,10 @@ async function waitFor(cond: () => boolean, delayMs = 5_000): Promise<void> {
     await new Promise((ok) => setTimeout(ok, 10));
   }
 }
+
+/** Repository of the ticket under way allowed, else what its judge says. */
+let allowed = true;
+const withdrawn = { ok: false, rule: "none", reason: "withdrawn" } as const;
 
 describe.skipIf(!PYTHON)("network through the relay", () => {
   it("clone, pull, push: credentials typed after the 401, ticket refs only, never a deletion", async () => {
@@ -271,62 +274,29 @@ describe.skipIf(!PYTHON)("network through the relay", () => {
     }
   });
 
-  it("default guard: loopback refused even for a registered connector host (stricter deviation)", async () => {
-    expect((await repoGuard(upstream.url)).motif).toBe("blocked_ip (127.0.0.1)");
-    const resolve = async (): Promise<string[]> => ["10.1.2.3"];
-    expect(await repoGuard("http://git.lan:3000/o/r.git", resolve)).toEqual({
-      motif: null,
-      adresses: ["10.1.2.3"],
-    });
-    expect((await repoGuard("http://git.lan:3000/o/r.git", async () => ["127.0.0.2"])).motif).toBe(
-      "resolves_to_blocked (127.0.0.2)",
-    );
-    expect((await repoGuard("https://h.example/x.git", async () => ["169.254.169.254"])).motif).toBe(
-      "resolves_to_blocked (169.254.169.254)",
-    );
-  });
-
-  it("guard: container networks of the machine refused, encapsulated IPv4 included; its other addresses allowed", async () => {
-    const parseIp = (t: string): AdresseIp => adresseIpOuNul(t) as AdresseIp;
-    const net = (t: string): Reseau => parseNetwork(t) as Reseau;
-    const machine = async (): Promise<HoteMachine> => ({
-      adresses: [parseIp("10.20.0.5"), parseIp("172.18.0.1")],
-      reseaux: [net("172.18.0.0/16"), net("172.17.0.0/16")],
-    });
-    const blockReason = async (url: string, adresses: string[] = []): Promise<string | null> =>
-      (await repoGuard(url, async () => adresses, machine)).motif;
-    expect(await blockReason("http://172.18.0.3:8080/x.git")).toMatch(/^blocked_ip /);
-    expect(await blockReason("http://[::ffff:172.18.0.3]:8080/x.git")).toMatch(/^blocked_ip /);
-    expect(await blockReason("http://[::ffff:ac12:3]:8080/x.git")).toMatch(/^blocked_ip /);
-    expect(await blockReason("http://172.18.0.1:3000/o/r.git")).toMatch(/^blocked_ip /);
-    expect(await blockReason("http://git.lan/o/r.git", ["::ffff:172.17.0.5"])).toMatch(
-      /^resolves_to_blocked /,
-    );
-    expect(await blockReason("http://10.20.0.5:3000/o/r.git")).toBeNull();
-    expect(await blockReason("http://git.lan/o/r.git", ["10.20.0.5"])).toBeNull();
-    expect(await blockReason("http://git.lan/o/r.git", ["192.168.1.50"])).toBeNull();
-    expect(await blockReason("http://192.168.1.50/o/r.git")).toBeNull();
-  });
-
   it("the relay is tied to the ticket; revoked at the end of the operation; socket 0666", async () => {
     let name = "";
     let token = "";
-    await withTicket(sandbox.relais, { url: upstream.url, service: UPLOAD, auth: BASIC }, async (relay) => {
-      name = relay.socket;
-      token = relay.ticket;
-      expect(JSON.stringify(relay)).not.toContain(JETON);
-      expect(
-        await rawRequest(name, token, "GET /depot.git/info/refs?service=git-upload-pack HTTP/1.1"),
-      ).toMatch(/^HTTP\/1\.1 200/u);
-      for (const line of [
-        "GET /autre.git/info/refs?service=git-upload-pack HTTP/1.1",
-        "GET /depot.git/info/refs?service=git-receive-pack HTTP/1.1",
-        "GET /depot.git/HEAD HTTP/1.1",
-        "POST /depot.git/git-upload-pack?x=1 HTTP/1.1",
-      ])
-        expect(await rawRequest(name, token, line), line).toMatch(/^HTTP\/1\.1 403/u);
-      expect(await rawRequest(name, "x".repeat(43), "GET /depot.git/info/refs HTTP/1.1")).toBe("");
-    });
+    await withTicket(
+      sandbox.relais,
+      { url: upstream.url, service: UPLOAD, auth: BASIC, guard: openGuard },
+      async (relay) => {
+        name = relay.socket;
+        token = relay.ticket;
+        expect(JSON.stringify(relay)).not.toContain(JETON);
+        expect(
+          await rawRequest(name, token, "GET /depot.git/info/refs?service=git-upload-pack HTTP/1.1"),
+        ).toMatch(/^HTTP\/1\.1 200/u);
+        for (const line of [
+          "GET /autre.git/info/refs?service=git-upload-pack HTTP/1.1",
+          "GET /depot.git/info/refs?service=git-receive-pack HTTP/1.1",
+          "GET /depot.git/HEAD HTTP/1.1",
+          "POST /depot.git/git-upload-pack?x=1 HTTP/1.1",
+        ])
+          expect(await rawRequest(name, token, line), line).toMatch(/^HTTP\/1\.1 403/u);
+        expect(await rawRequest(name, "x".repeat(43), "GET /depot.git/info/refs HTTP/1.1")).toBe("");
+      },
+    );
     expect(await rawRequest(name, token, "GET /depot.git/info/refs?service=git-upload-pack HTTP/1.1")).toBe(
       "",
     );
@@ -336,103 +306,169 @@ describe.skipIf(!PYTHON)("network through the relay", () => {
 
   it("connections bounded per ticket and for the whole relay; preamble bounded in time", async () => {
     const line = "GET /depot.git/info/refs?service=git-upload-pack HTTP/1.1";
-    await withTicket(sandbox.relais, { url: upstream.url, service: UPLOAD, auth: BASIC }, async (relay) => {
-      const active = (): number | null => activeRequests(relay.ticket);
-      const silent = Array.from({ length: relaySettings.maxTicketConnections }, () => {
-        const s = connect(path.join(sandbox.relais, relay.socket));
-        s.on("error", () => undefined);
-        s.write(`ELPIS-RELAY/1 ${relay.ticket}\r\n`);
-        return s;
-      });
-      await waitFor(() => active() === relaySettings.maxTicketConnections);
-      expect(await rawRequest(relay.socket, relay.ticket, line)).toBe("");
-      for (const s of silent) s.destroy();
-      await waitFor(() => active() === 0);
-      expect(await rawRequest(relay.socket, relay.ticket, line)).toMatch(/^HTTP\/1\.1 200/u);
+    await withTicket(
+      sandbox.relais,
+      { url: upstream.url, service: UPLOAD, auth: BASIC, guard: openGuard },
+      async (relay) => {
+        const active = (): number | null => activeRequests(relay.ticket);
+        const silent = Array.from({ length: relaySettings.maxTicketConnections }, () => {
+          const s = connect(path.join(sandbox.relais, relay.socket));
+          s.on("error", () => undefined);
+          s.write(`ELPIS-RELAY/1 ${relay.ticket}\r\n`);
+          return s;
+        });
+        await waitFor(() => active() === relaySettings.maxTicketConnections);
+        expect(await rawRequest(relay.socket, relay.ticket, line)).toBe("");
+        for (const s of silent) s.destroy();
+        await waitFor(() => active() === 0);
+        expect(await rawRequest(relay.socket, relay.ticket, line)).toMatch(/^HTTP\/1\.1 200/u);
 
-      relaySettings.preambleS = 0.3;
-      const start = performance.now();
-      const silentSocket = connect(path.join(sandbox.relais, relay.socket));
-      await new Promise((done) => silentSocket.on("close", done));
-      expect(performance.now() - start).toBeLessThan(3_000);
-      relaySettings.preambleS = 5;
-      relaySettings.maxConnections = 3;
-      const opened = Array.from({ length: 3 }, () => {
-        const s = connect(path.join(sandbox.relais, relay.socket));
-        s.on("error", () => undefined);
-        return s;
-      });
-      await Promise.all(opened.map((s) => new Promise((ok) => s.once("connect", ok))));
-      await new Promise((ok) => setTimeout(ok, 100));
-      const overflow = connect(path.join(sandbox.relais, relay.socket));
-      overflow.on("error", () => undefined);
-      let received = "";
-      overflow.on("data", (b) => (received += String(b)));
-      await new Promise((done) => overflow.on("close", done));
-      expect(received).toBe("");
-      for (const s of opened) s.destroy();
-      relaySettings.maxConnections = 64;
-      await new Promise((ok) => setTimeout(ok, 100));
-      expect(await rawRequest(relay.socket, relay.ticket, line)).toMatch(/^HTTP\/1\.1 200/u);
-    });
+        relaySettings.preambleS = 0.3;
+        const start = performance.now();
+        const silentSocket = connect(path.join(sandbox.relais, relay.socket));
+        await new Promise((done) => silentSocket.on("close", done));
+        expect(performance.now() - start).toBeLessThan(3_000);
+        relaySettings.preambleS = 5;
+        relaySettings.maxConnections = 3;
+        const opened = Array.from({ length: 3 }, () => {
+          const s = connect(path.join(sandbox.relais, relay.socket));
+          s.on("error", () => undefined);
+          return s;
+        });
+        await Promise.all(opened.map((s) => new Promise((ok) => s.once("connect", ok))));
+        await new Promise((ok) => setTimeout(ok, 100));
+        const overflow = connect(path.join(sandbox.relais, relay.socket));
+        overflow.on("error", () => undefined);
+        let received = "";
+        overflow.on("data", (b) => (received += String(b)));
+        await new Promise((done) => overflow.on("close", done));
+        expect(received).toBe("");
+        for (const s of opened) s.destroy();
+        relaySettings.maxConnections = 64;
+        await new Promise((ok) => setTimeout(ok, 100));
+        expect(await rawRequest(relay.socket, relay.ticket, line)).toMatch(/^HTTP\/1\.1 200/u);
+      },
+    );
   }, 30_000);
 
   it("one request per connection: chained requests do not reach the upstream", async () => {
     const line = "GET /depot.git/info/refs?service=git-upload-pack HTTP/1.1\r\nHost: x\r\n\r\n";
-    await withTicket(sandbox.relais, { url: upstream.url, service: UPLOAD, auth: BASIC }, async (relay) => {
-      const received = await new Promise<string>((done) => {
-        const s = connect(path.join(sandbox.relais, relay.socket));
-        let r = "";
-        s.on("data", (b) => (r += b.toString("latin1")));
-        s.on("error", () => done(r));
-        s.on("close", () => done(r));
-        s.write(`ELPIS-RELAY/1 ${relay.ticket}\r\n` + line.repeat(20));
-      });
-      expect(received).toMatch(/^HTTP\/1\.1 200/u);
-      expect(upstream.vus).toHaveLength(1);
-    });
+    await withTicket(
+      sandbox.relais,
+      { url: upstream.url, service: UPLOAD, auth: BASIC, guard: openGuard },
+      async (relay) => {
+        const received = await new Promise<string>((done) => {
+          const s = connect(path.join(sandbox.relais, relay.socket));
+          let r = "";
+          s.on("data", (b) => (r += b.toString("latin1")));
+          s.on("error", () => done(r));
+          s.on("close", () => done(r));
+          s.write(`ELPIS-RELAY/1 ${relay.ticket}\r\n` + line.repeat(20));
+        });
+        expect(received).toMatch(/^HTTP\/1\.1 200/u);
+        expect(upstream.vus).toHaveLength(1);
+      },
+    );
   }, 30_000);
 
-  it("git gone mid-reply: the upstream request is closed, no refusal recorded", async () => {
-    let closed = false;
-    let written = 0;
-    const big = httpServer((_req, res) => {
-      res.writeHead(200, { "Content-Type": "application/x-git-upload-pack-advertisement" });
-      const block = Buffer.alloc(1 << 16, 0x61);
-      const pump = (): void => {
-        while (!closed && written < 512 << 20) {
-          written += block.length;
-          if (!res.write(block)) return void res.once("drain", pump);
-        }
-      };
-      res.on("close", () => (closed = true));
-      pump();
-    });
-    await new Promise<void>((ok) => big.listen(0, "127.0.0.1", ok));
-    const url = `http://127.0.0.1:${(big.address() as AddressInfo).port}/depot.git`;
-    try {
-      await withTicket(sandbox.relais, { url, service: UPLOAD }, async (relay, refusals) => {
-        const s = connect(path.join(sandbox.relais, relay.socket));
-        s.on("error", () => undefined);
-        await new Promise<void>((ok) => {
-          s.once("data", () => ok());
-          s.write(
-            `ELPIS-RELAY/1 ${relay.ticket}\r\nGET /depot.git/info/refs?service=git-upload-pack HTTP/1.1\r\nHost: x\r\n\r\n`,
-          );
-        });
-        s.pause();
-        await new Promise((ok) => setTimeout(ok, 200));
-        s.destroy();
-        await waitFor(() => closed, 10_000);
-        await waitFor(() => activeRequests(relay.ticket) === 0);
-        expect(refusals).toEqual([]);
-        expect(written).toBeLessThan(512 << 20);
+  it.each([
+    ["git gone", (s: Socket): unknown => s.destroy(), []],
+    [
+      "repository no longer allowed",
+      (): unknown => ((allowed = false), reviewTickets()),
+      ["Git relay: repository refused (withdrawn)"],
+    ],
+  ])(
+    "%s mid-reply: the upstream request is closed",
+    async (_what, end, told) => {
+      allowed = true;
+      let closed = false;
+      let written = 0;
+      const big = httpServer((_req, res) => {
+        res.writeHead(200, { "Content-Type": "application/x-git-upload-pack-advertisement" });
+        const block = Buffer.alloc(1 << 16, 0x61);
+        const pump = (): void => {
+          while (!closed && written < 512 << 20) {
+            written += block.length;
+            if (!res.write(block)) return void res.once("drain", pump);
+          }
+        };
+        res.on("close", () => (closed = true));
+        pump();
       });
-    } finally {
-      big.closeAllConnections();
-      await new Promise((ok) => big.close(ok));
-    }
-  }, 30_000);
+      await new Promise<void>((ok) => big.listen(0, "127.0.0.1", ok));
+      const url = `http://127.0.0.1:${(big.address() as AddressInfo).port}/depot.git`;
+      try {
+        let silent = false;
+        const guard = async () => {
+          if (silent) throw new Error("the core does not answer about the Git accounts");
+          return allowed ? openGuard() : withdrawn;
+        };
+        await withTicket(sandbox.relais, { url, service: UPLOAD, guard }, async (relay, refusals) => {
+          const s = connect(path.join(sandbox.relais, relay.socket));
+          s.on("error", () => undefined);
+          await new Promise<void>((ok) => {
+            s.once("data", () => ok());
+            s.write(
+              `ELPIS-RELAY/1 ${relay.ticket}\r\nGET /depot.git/info/refs?service=git-upload-pack HTTP/1.1\r\nHost: x\r\n\r\n`,
+            );
+          });
+          s.pause();
+          await new Promise((ok) => setTimeout(ok, 200));
+          for (silent of [true, false]) {
+            await reviewTickets();
+            expect(closed).toBe(false);
+          }
+          await end(s);
+          await waitFor(() => closed, 10_000);
+          s.resume();
+          await waitFor(() => activeRequests(relay.ticket) === 0);
+          expect(refusals).toEqual(told);
+          expect(written).toBeLessThan(512 << 20);
+        });
+      } finally {
+        big.closeAllConnections();
+        await new Promise((ok) => big.close(ok));
+      }
+    },
+    30_000,
+  );
+
+  it.each([
+    ["its repository is no longer allowed", true, ["Git relay: repository refused (withdrawn)"]],
+    ["its command is over", false, []],
+  ])("push whose body comes once %s: it never leaves", async (_what, during, told) => {
+    allowed = true;
+    let asked = 0;
+    const guard = async () => (asked++, allowed ? openGuard() : withdrawn);
+    const command = `${"0".repeat(40)} ${"1".repeat(40)} refs/heads/main`;
+    const body = `${(command.length + 4).toString(16).padStart(4, "0")}${command}0000`;
+    let s!: Socket;
+    let reply = "";
+    const sendBody = async (): Promise<void> => {
+      const closed = new Promise((ok) => s.once("close", ok));
+      s.write(`${body.length.toString(16)}\r\n${body}\r\n0\r\n\r\n`);
+      await closed;
+    };
+    const push = { url: upstream.url, service: RECEIVE, refs: ["refs/heads/main"], auth: BASIC, guard };
+    const refusals = await withTicket(sandbox.relais, push, async (relay, said) => {
+      s = connect(path.join(sandbox.relais, relay.socket)).on("error", () => undefined);
+      s.on("data", (d) => (reply += d.toString()));
+      s.write(
+        `ELPIS-RELAY/1 ${relay.ticket}\r\nPOST /depot.git/${RECEIVE} HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\n\r\n`,
+      );
+      await waitFor(() => asked === 1);
+      if (during) {
+        allowed = false;
+        await reviewTickets();
+        await sendBody();
+      }
+      return [...said];
+    });
+    if (!during) await sendBody();
+    expect(reply).toMatch(/^HTTP\/1\.1 403/u);
+    expect([refusals, upstream.vus]).toEqual([told, []]);
+  });
 
   it("host that WHATWG would read differently (disguised IP): refused before any transfer", () => {
     for (const url of ["http://127.0.0.%31/x.git", "http://0x7f.1/x.git", "http://h%2e/x.git"])
@@ -574,6 +610,5 @@ describe.skipIf(!PYTHON)("repos, local pull, legacy credentials", () => {
       },
     };
     expect(await credential(broken, BOB, upstream.url)).toEqual(["", ""]);
-    expect((await repoGuard("http://10.0.0.1/x.git")).motif).toBeNull();
   });
 });

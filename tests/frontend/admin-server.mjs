@@ -508,7 +508,7 @@ http.createServer((req, res) => {
                 try { pid = JSON.parse(body).profile_id || ''; } catch (_) {}
                 LLM_ACCESS_LOG.push({ url, body: { profile_id: pid || null } });
                 json(res, { ok: true, forced_network_profile_id: pid,
-                            network_profile_id: pid || 'isolated', container_destroyed: !!pid });
+                            network_profile_id: pid || 'isolated' });
             });
             return;
         }

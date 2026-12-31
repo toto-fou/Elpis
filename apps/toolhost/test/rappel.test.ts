@@ -98,7 +98,10 @@ describe("callback client", () => {
         200,
         '{"ok":true,"credential":{"username":"ci","token":"ghp_secret","host":"github.com"}}',
       ],
-      "/api/internal/git/connector-hosts": [200, '{"ok":true,"scopes":[{"host":"github.com"}]}'],
+      "/api/internal/git/connector-hosts": [
+        200,
+        '{"ok":true,"scopes":[{"host":"github.com","path":"","exact":false}]}',
+      ],
     });
     const c = new CallbackClient({ appUrl: c0.url, jeton: SVC, journal: journalMuet });
     expect(await c.introspectToken("ept_abc")).toEqual({
@@ -154,8 +157,11 @@ describe("callback client", () => {
           hosts: ["github.com"],
           scopes: [
             { host: "github.com", path: "acme", exact: true },
-            { host: "git.lan:3000", path: "" },
-            { host: "sans-chemin.lan", exact: "oui" }, // a flag that is not a boolean: the scope is left out
+            { host: "git.lan:3000", path: "", exact: false },
+            // Without its path or its case, a scope would cover more than the account: left out.
+            { host: "sans-chemin.lan", exact: false },
+            { host: "sans-casse.lan", path: "p" },
+            { host: "casse-illisible.lan", path: "p", exact: "oui" },
             { host: "", path: "x" },
             { path: "y" },
             "pas un objet",

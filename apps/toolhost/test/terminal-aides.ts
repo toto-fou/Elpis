@@ -16,7 +16,7 @@ export interface FauxDockerTerminal {
   /** argv reçus par les `docker exec -it` (un par PTY lancé). */
   argvPty(): string[][];
   poser(drapeau: "arrete" | "garde-ko" | "lent", actif?: boolean): void;
-  /** Réponse de l'inspection de la garde (trois lignes JSON : Privileged, CapAdd, SecurityOpt) ; `null` : conteneur sans capacité ajoutée. */
+  /** Reply to the entry inspection (five lines of JSON: Privileged, CapAdd, SecurityOpt, NetworkMode, Networks); `null`: container without an added capability. */
   poserGarde(reponse: string | null): void;
 }
 
@@ -33,7 +33,7 @@ case "$1" in
   inspect)
     case "$*" in *HostConfig.Privileged*)
       [ -f "$d/garde-ko" ] && exit 1
-      if [ -f "$d/garde" ]; then cat "$d/garde"; else printf 'false\\nnull\\n["seccomp=unconfined"]\\n'; fi; exit 0 ;; esac
+      if [ -f "$d/garde" ]; then cat "$d/garde"; else printf 'false\\nnull\\n["seccomp=unconfined"]\\n"none"\\n{"none":{}}\\n'; fi; exit 0 ;; esac
     [ -f "$d/lent" ] && sleep 1; if [ -f "$d/arrete" ]; then echo false; else echo true; fi; exit 0 ;;
   exec)
     if [ "$2" = "-it" ]; then

@@ -1,17 +1,7 @@
 // SPDX-License-Identifier: MIT
-/** packages/browser/test/relais.test.ts — relais des secrets du navigateur du bac : substitution seulement dans la fenêtre et vers l'origine du secret, purge des réponses, Basic et Digest résolus par le relais, TLS terminé avec l'autorité de l'instance pour les seules origines d'un secret, tunnel intact ailleurs, refus du juge et du jeton ; juge des destinations d'un bac. */
+/** packages/browser/test/relais.test.ts — relais des secrets du navigateur du bac : substitution seulement dans la fenêtre et vers l'origine du secret, purge des réponses, Basic et Digest résolus par le relais, TLS terminé avec l'autorité de l'instance pour les seules origines d'un secret, tunnel intact ailleurs, refus du juge et du jeton ; connexions bornées, coupées quand le réseau change. */
 import { X509Certificate } from "node:crypto";
-import {
-  chmodSync,
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  readlinkSync,
-  rmSync,
-  statSync,
-  symlinkSync,
-  writeFileSync,
-} from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, symlinkSync } from "node:fs";
 import { createServer } from "node:http";
 import type { IncomingMessage, Server, ServerResponse } from "node:http";
 import { createServer as createServerHttps } from "node:https";
@@ -23,16 +13,14 @@ import path from "node:path";
 import { connect as connexionTls } from "node:tls";
 import { gzipSync } from "node:zlib";
 
-import { brancherJournal, isErrno, journalStderr } from "@elpis/common";
-import { secretForms } from "@elpis/security";
+import { brancherJournal, journalStderr } from "@elpis/common";
+import { relaySettings, secretForms } from "@elpis/security";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { loadAuthority, LeafCertificates } from "../src/authority";
 import type { Authority } from "../src/authority";
 import {
   authChallenges,
-  connectAddresses,
-  openSocketToAll,
   Purger,
   browserRelaySettings,
   BrowserRelay,
@@ -40,8 +28,7 @@ import {
   digestResponse,
   valueForBody,
 } from "../src/relay";
-import type { RelayBinding } from "../src/relay";
-import { jugeRelaisBac, reglagesJugeBac } from "../src/url";
+import type { RelayBinding, RelayJudge } from "../src/relay";
 
 const SECRET = "p@ss w&rd=1";
 const SUB = "Ep.0123456789abcdef-X";
@@ -194,10 +181,10 @@ function site(req: IncomingMessage, res: ServerResponse): void {
   });
 }
 
-const juge = async (h: string): Promise<{ ok: true; adresse: string } | { ok: false; motif: string }> =>
+const juge: RelayJudge = async (h) =>
   h.endsWith(".test") || h === "127.0.0.1"
-    ? { ok: true, adresse: "127.0.0.1" }
-    : { ok: false, motif: `${h} is not allowed` };
+    ? { ok: true, addresses: ["127.0.0.1"] }
+    : { ok: false, rule: "list", reason: `${h} is not allowed` };
 
 function liaison(o: Partial<RelayBinding> & { id: string; origins: string[] }): RelayBinding {
   return {
@@ -300,7 +287,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await relais.close();
+  relais.close();
   for (const srv of [http, https, echo]) srv.close();
   rmSync(dossier, { recursive: true, force: true });
 });
@@ -689,67 +676,18 @@ describe("relais des secrets (socket unix réel)", () => {
     }
   });
 
-  it("droits du socket posés sans suivre de lien : un lien du bac vers un fichier de l'hôte refusé, le fichier intact", async () => {
-    const hote = path.join(dossier, "cle-hote");
-    writeFileSync(hote, "x", { mode: 0o600 });
-    const lien = path.join(dossier, "lien.sock");
-    symlinkSync(hote, lien);
-    expect(() => openSocketToAll(lien)).toThrow(/not a socket/u);
-    expect(statSync(hote).mode & 0o777).toBe(0o600);
-    expect(statSync(path.join(dossier, "relais.sock")).mode & 0o777).toBe(0o666);
-  });
-
-  it("dossier du socket : un descripteur gardé ouvert pendant l'écoute, un seul après réouverture", async () => {
-    const ouverts = (): number =>
-      readdirSync("/proc/self/fd").filter((n) => {
-        try {
-          return readlinkSync(path.join("/proc/self/fd", n)) === dossier;
-        } catch (e) {
-          if (!isErrno(e, "ENOENT")) throw e;
-          return false;
-        }
-      }).length;
-    expect(ouverts()).toBe(1);
-    await relais.reopen();
-    expect(ouverts()).toBe(1);
-  });
-
-  it("dossier du socket refermé avec le serveur : aucun descripteur laissé", async () => {
-    const sous = path.join(dossier, "autre");
-    mkdirSync(sous);
-    const autre = new BrowserRelay({
-      socket: path.join(sous, "r.sock"),
-      token: JETON,
-      judge: juge,
-      authority: ac,
-      upstreamCa: [acAmont.certPem],
-    });
-    const compte = (): number =>
-      readdirSync("/proc/self/fd").filter((n) => {
-        try {
-          return readlinkSync(path.join("/proc/self/fd", n)) === sous;
-        } catch (e) {
-          if (!isErrno(e, "ENOENT")) throw e;
-          return false;
-        }
-      }).length;
-    await autre.open();
-    expect(compte()).toBe(1);
-    await autre.close();
-    expect(compte()).toBe(0);
-  });
-
-  it("refus d'une règle du profil : son motif dans la page et la réponse du tunnel (lues par le modèle), le texte qui nomme le profil au journal seul, WebSocket comprise", async () => {
+  it("refus d'une règle du profil : son motif dans la page, la réponse du tunnel et au journal, WebSocket comprise", async () => {
     const sous = path.join(dossier, "motifs");
     mkdirSync(sous);
     const lignes: string[] = [];
+    const asked: unknown[] = [];
     const MOTIF =
       "the sandbox network is none: only sites served inside the sandbox (localhost) are reachable";
-    const JOURNAL = "the sandbox network profile 'profil_2' has no network access";
     const autre = new BrowserRelay({
       socket: path.join(sous, "r.sock"),
       token: JETON,
-      judge: async () => ({ ok: false, motif: MOTIF, journal: JOURNAL }),
+      judge: async () => ({ ok: false, rule: "list", reason: MOTIF }),
+      report: (host, destination, v) => void asked.push([host, destination, v.ok]),
       authority: ac,
       journal: (m) => void lignes.push(m),
     });
@@ -774,13 +712,16 @@ describe("relais des secrets (socket unix réel)", () => {
       for (const r of [page, refusTunnel])
         expect([r.statut, r.corps]).toEqual([403, `Blocked by the Elpis browser relay: ${MOTIF}.`]);
       expect([refusWs.statut, refusWs.corps]).toEqual([0, ""]);
+      // A page of another site gets an error, never this text taken for an answer.
+      expect(page.entetes["cross-origin-resource-policy"]).toBe("same-origin");
+      expect(asked).toEqual([80, 443, 80].map((destination) => ["x.example", destination, false]));
       expect(lignes).toEqual([
-        `refused http://x.example: ${JOURNAL}`,
-        `refused tunnel x.example:443: ${JOURNAL}`,
-        `refused websocket http://x.example: ${JOURNAL}`,
+        `refused http://x.example: ${MOTIF}`,
+        `refused tunnel x.example:443: ${MOTIF}`,
+        `refused websocket http://x.example: ${MOTIF}`,
       ]);
     } finally {
-      await autre.close();
+      autre.close();
     }
   });
 
@@ -788,116 +729,71 @@ describe("relais des secrets (socket unix réel)", () => {
     relais.bind(liaison({ id: "k1", origins: ["http://k.test"] }));
     rmSync(path.join(dossier, "relais.sock"));
     expect(relais.listening()).toBe(false);
-    await relais.reopen();
+    await relais.open();
     expect(relais.listening()).toBe(true);
     expect(relais.ids()).toContain("k1");
     expect((await viaRelais(`http://ok.test:${port(http)}/`)).statut).toBe(200);
     relais.forget("k1");
   });
-});
 
-describe("juge des destinations d'un bac", () => {
-  const hote = { adresses: [], reseaux: [] };
-  const resoudre = async (n: string): Promise<string[]> =>
-    n === "nas.lan" ? ["192.168.50.10"] : ["93.184.216.34"];
-
-  it("profil sans réseau : tout refusé avec un message clair, le profil nommé au journal seul", async () => {
-    const j = jugeRelaisBac(() => ({ id: "isolated", mode: "none", ips: [], domains: [], ports: [] }), {
-      hote,
-      resoudre,
-      allowlist: [],
-    });
-    const v = await j("example.org", 443);
-    expect(v).toEqual({
-      ok: false,
-      motif: "the sandbox network is none: only sites served inside the sandbox (localhost) are reachable",
-      journal: expect.stringContaining("'isolated' has no network access"),
-    });
+  it("tunnel the browser has left: let go once its destination is silent", async () => {
+    const { abandonedMs } = relaySettings;
+    relaySettings.abandonedMs = 60;
+    const silent = createServerNet({ allowHalfOpen: true }, (s) => void s.unref());
+    await new Promise<void>((ok) => silent.listen(0, "127.0.0.1", () => ok()));
+    const { s } = await tunnel(`a.test:${port(silent)}`);
+    await new Promise((ok) => s.once("close", ok).end());
+    relaySettings.abandonedMs = abandonedMs;
+    silent.close();
   });
 
-  it("profil ouvert : machine d'Elpis et boucle refusées, le reste joint à l'adresse jugée", async () => {
-    const h = { adresses: [], reseaux: [] };
-    const j = jugeRelaisBac(() => ({ id: "web", mode: "bridge", ips: [], domains: [], ports: [] }), {
-      hote: h,
-      resoudre,
-      allowlist: [],
-    });
-    expect(await j("example.org", 443)).toEqual({
-      ok: true,
-      adresse: "93.184.216.34",
-      adresses: ["93.184.216.34"],
-    });
-    expect(await j("127.0.0.1", 80)).toMatchObject({ ok: false });
-    expect(await j("169.254.169.254", 80)).toMatchObject({ ok: false });
-  });
-
-  it("verdicts gardés comme ceux du service central : une résolution par nom (appels simultanés compris), refus gardé moins longtemps", async () => {
-    const vus: string[] = [];
-    const lent = async (n: string): Promise<string[]> => {
-      vus.push(n);
-      await new Promise((ok) => setTimeout(ok, 20));
-      if (n === "absent.example") throw new Error("ENOTFOUND");
-      return ["93.184.216.34", "2606:2800:220:1:248:1893:25c8:1946"];
-    };
-    const avant = { ...reglagesJugeBac };
-    reglagesJugeBac.cacheNegatifMs = 50;
-    try {
-      const j = jugeRelaisBac(() => ({ id: "web", mode: "bridge", ips: [], domains: [], ports: [] }), {
-        hote,
-        resoudre: lent,
-        allowlist: [],
-      });
-      const v = await Promise.all([j("example.org", 443), j("example.org", 443), j("EXAMPLE.org", 80)]);
-      expect(v[0]).toEqual({
-        ok: true,
-        adresse: "93.184.216.34",
-        adresses: ["93.184.216.34", "2606:2800:220:1:248:1893:25c8:1946"],
-      });
-      expect(await j("example.org", 8443)).toEqual(v[0]);
-      expect(vus).toEqual(["example.org"]);
-      expect(await j("absent.example", 443)).toMatchObject({ ok: false });
-      expect(await j("absent.example", 443)).toMatchObject({ ok: false });
-      expect(vus.filter((n) => n === "absent.example")).toHaveLength(1);
-      await new Promise((ok) => setTimeout(ok, 80));
-      await j("absent.example", 443);
-      expect(vus.filter((n) => n === "absent.example")).toHaveLength(2);
-    } finally {
-      Object.assign(reglagesJugeBac, avant);
-    }
-  });
-
-  it("connexion à l'amont : adresse suivante si la première traîne ou échoue, délai total borné", async () => {
-    const srv = createServerNet((s) => s.end());
-    await new Promise<void>((ok) => srv.listen(0, "127.0.0.1", () => ok()));
-    const p = (srv.address() as AddressInfo).port;
-    const avant = { ...browserRelaySettings };
-    try {
-      browserRelaySettings.nextAttemptMs = 100;
-      browserRelaySettings.connectMs = 1500;
-      // 192.0.2.1 (TEST-NET-1) ne répond jamais, ::1 sur ce port refuse : 127.0.0.1 est jointe vite.
-      const t0 = performance.now();
-      const s = await connectAddresses(["192.0.2.1", "::1", "127.0.0.1"], p);
-      expect(s.remoteAddress).toBe("127.0.0.1");
-      expect(performance.now() - t0).toBeLessThan(1000);
-      s.destroy();
-      browserRelaySettings.connectMs = 300;
-      await expect(connectAddresses(["192.0.2.1"], p)).rejects.toThrow();
-    } finally {
-      Object.assign(browserRelaySettings, avant);
-      srv.close();
-    }
-  });
-
-  it("liste blanche IP du profil : adresses, domaines et ports", async () => {
-    const j = jugeRelaisBac(
-      () => ({ id: "lan", mode: "allowlist_ip", ips: ["192.168.50.0/24"], domains: [], ports: [443] }),
-      { hote, resoudre, allowlist: [] },
+  it("requests sent without waiting for the replies: the connection is dropped, the origin is not flooded", async () => {
+    const before = recus.length;
+    const s = connexionNet(path.join(dossier, "relais.sock")).on("error", () => undefined);
+    s.write(
+      `GET http://a.test:${port(http)}/ HTTP/1.1\r\nHost: a.test\r\nProxy-Authorization: Bearer ${JETON}\r\n\r\n`.repeat(
+        50,
+      ),
     );
-    expect(await j("nas.lan", 443)).toMatchObject({ ok: true, adresse: "192.168.50.10" });
-    expect(await j("nas.lan", 80)).toMatchObject({ ok: false, motif: expect.stringContaining("port 80") });
-    expect(await j("example.org", 443)).toMatchObject({
-      ok: false,
-      motif: "example.org is not in the sandbox's allowed destinations",
+    await new Promise((ok) => s.resume().once("close", ok));
+    expect(recus.length - before).toBeLessThanOrEqual(1);
+  });
+
+  it("client gone while its destination is judged: nothing is opened for it", async () => {
+    const folder = path.join(dossier, "gone");
+    mkdirSync(folder);
+    const judged: (() => void)[] = [];
+    const slow = new BrowserRelay({
+      socket: path.join(folder, "r.sock"),
+      token: JETON,
+      judge: (h) => new Promise((ok) => judged.push(() => ok({ ok: true, addresses: [h] }))),
+      authority: ac,
     });
+    await slow.open();
+    let opened = 0;
+    const count = (): void => void (opened += 1);
+    http.on("connection", count);
+    const s = connexionNet(path.join(folder, "r.sock")).on("error", () => undefined);
+    s.write(
+      `GET http://127.0.0.1:${port(http)}/ HTTP/1.1\r\nHost: a.test\r\nProxy-Authorization: Bearer ${JETON}\r\n\r\n`,
+    );
+    await expect.poll(() => judged.length).toBe(1);
+    s.destroy();
+    await new Promise((ok) => setTimeout(ok, 50));
+    judged[0]!();
+    await new Promise((ok) => setTimeout(ok, 150));
+    http.off("connection", count);
+    slow.close();
+    expect(opened).toBe(0);
+  });
+
+  it("connexions coupées au changement de réseau, liaisons gardées", async () => {
+    relais.bind(liaison({ id: "b1", origins: ["http://k.test"] }));
+    const { s } = await tunnel(`a.test:${port(echo)}`);
+    const fermee = new Promise((ok) => s.once("close", ok));
+    relais.cut();
+    await fermee;
+    expect([relais.listening(), relais.ids().includes("b1")]).toEqual([true, true]);
+    relais.forget("b1");
   });
 });

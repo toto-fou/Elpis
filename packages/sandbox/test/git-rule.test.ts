@@ -79,14 +79,17 @@ describe("regleGitDepuis : lecture d'un profil", () => {
     return { regle: regleGitDepuis(d, "web", avertir), avis };
   };
 
-  it("absente ou null : tous les dépôts, sans avertissement", () => {
+  it("absent or null: no repository, without a warning", () => {
     for (const d of [
       {},
       { git_access: null },
       { git_servers: null },
       { git_access: null, git_servers: null },
     ])
-      expect(lire(d), JSON.stringify(d)).toEqual({ regle: { git_access: "all", git_servers: [] }, avis: [] });
+      expect(lire(d), JSON.stringify(d)).toEqual({
+        regle: { git_access: "servers", git_servers: [] },
+        avis: [],
+      });
   });
 
   it.each([["all"], ["servers"], ["accounts"]])("%s : lue telle quelle", (acces) => {
@@ -153,13 +156,14 @@ describe("regleGitDepuis : lecture d'un profil", () => {
 });
 
 describe("profils lus depuis config.json", () => {
-  it("chaque profil porte sa règle, tous les dépôts par défaut, quel que soit le mode", () => {
+  it("each profile has its own rule, no repository when it has none, whatever its mode", () => {
     const cfg = configBacDepuis(
       executorsSection({
         network_profiles: [
           { id: "isolated", name: "I", mode: "none" },
           { id: "libre", name: "L", mode: "bridge" },
-          { id: "liste", name: "W", mode: "allowlist_ip", ips: ["192.0.2.1"], git_access: "accounts" },
+          { id: "ouvert", name: "O", mode: "bridge", git_access: "all" },
+          { id: "liste", name: "W", mode: "allowlist_ip", git_access: "accounts" },
           {
             id: "serveurs",
             name: "S",
@@ -174,8 +178,9 @@ describe("profils lus depuis config.json", () => {
       const p = profilParId(cfg, id);
       return [p.git_access, p.git_servers];
     };
-    expect(regle("isolated")).toEqual(["all", []]);
-    expect(regle("libre")).toEqual(["all", []]);
+    expect(regle("isolated")).toEqual(["servers", []]);
+    expect(regle("libre")).toEqual(["servers", []]);
+    expect(regle("ouvert")).toEqual(["all", []]);
     expect(regle("liste")).toEqual(["accounts", []]);
     expect(regle("serveurs")).toEqual(["servers", ["github.com/Acme"]]);
   });

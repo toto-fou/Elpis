@@ -23,7 +23,6 @@ import {
   signClaims,
   userIdFor,
   usernameFor,
-  userNetworkProfileId,
   verify,
   verifyClaims,
 } from "../src/identite";
@@ -313,12 +312,12 @@ describe("account known by its identity only, without a database", () => {
     });
   });
 
-  it("userNetworkProfileId: profile of the identity, else isolated", async () => {
-    expect(await userNetworkProfileId(9)).toBe("isolated");
-    remember(creerIdentite({ user_id: 9, username: "n" }));
-    expect(await userNetworkProfileId(9)).toBe("isolated");
-    remember(creerIdentite({ user_id: 9, username: "n", network_profile_id: "host" }));
-    expect(await userNetworkProfileId(9)).toBe("host");
+  it("userIdFor: the account of the call under the name of its sandbox, before a namesake", async () => {
+    remember(creerIdentite({ user_id: 6, username: "jeandupont" }));
+    await avecIdentite(creerIdentite({ user_id: 5, username: "jean.dupont" }), async () => {
+      expect(await userIdFor("jeandupont")).toBe(5);
+    });
+    expect(await userIdFor("jeandupont")).toBe(6);
   });
 });
 

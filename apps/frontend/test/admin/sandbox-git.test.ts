@@ -47,7 +47,6 @@ function mount() {
     if (url === "/api/admin/executors/status")
       return json({
         ok: true,
-        domains_status: {},
         stale_containers: [],
         accounts: [],
         machine: null,

@@ -1,18 +1,18 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/test/files/git-rule.test.ts — Git rule of a network profile: scopes, coverage of a URL, relay protections (local network, machine), refusal before any transfer and allowed clone end to end. */
+/** apps/toolhost/test/files/git-rule.test.ts — Git rule of a network profile: scopes, coverage of a URL, where the relay may go (local network, this machine, never metadata nor containers), refusal before any transfer and allowed clone end to end. */
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
 import { configBacDepuis, profilParId } from "@elpis/sandbox";
 import type { ProfilReseau } from "@elpis/sandbox";
-import { executorsSection } from "@elpis/sandbox/test";
+import { executorsSection, networkProfile } from "@elpis/sandbox/test";
 import { adresseIpOuNul, parseNetwork } from "@elpis/common";
 import type { AdresseIp, Reseau } from "@elpis/common";
-import type { HoteMachine } from "@elpis/security";
+import type { MachineAddresses } from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AgentClient } from "../../src/files/agent";
-import { repoGuard, profileProtections, runNetwork } from "../../src/files/git";
+import { repoGuard, runNetwork } from "../../src/files/git";
 import type { GitSource } from "../../src/files/git";
 import { stopRelays } from "../../src/files/git-relay";
 import { ruleCovers, profileGitRule, RelayRefused } from "@elpis/sandbox/shared";
@@ -208,155 +208,135 @@ describe("ruleCovers", () => {
   });
 });
 
-describe("repoGuard: profile protections", () => {
-  const parseIp = (t: string): AdresseIp => adresseIpOuNul(t) as AdresseIp;
+describe("repoGuard: the rule of the sandbox, applied to the server of a repository", () => {
+  const ip = (t: string): AdresseIp => adresseIpOuNul(t) as AdresseIp;
   const net = (t: string): Reseau => parseNetwork(t) as Reseau;
-  const machine = async (): Promise<HoteMachine> => ({
-    adresses: [parseIp("192.0.2.7"), parseIp("172.18.0.1")],
-    reseaux: [net("172.18.0.0/16")],
+  const machine = async (): Promise<MachineAddresses> => ({
+    addresses: [ip("192.0.2.7"), ip("172.18.0.1")],
+    containerNetworks: [net("172.18.0.0/16")],
+    networks: [net("192.0.2.0/24")],
   });
-  const guardReason = async (
-    url: string,
-    protections: { local?: boolean; machine?: boolean; metadata?: boolean; allowed?: string[] } | undefined,
-    adresses: string[] = [],
-  ): Promise<string | null> =>
-    (
-      await repoGuard(
-        url,
-        async () => adresses,
-        machine,
-        protections && {
-          local: false,
-          machine: false,
-          metadata: false,
-          ...protections,
-          allowed: new Set(protections.allowed ?? []),
-        },
-      )
-    ).motif;
+  const PROTECTIONS = ["block_metadata", "block_lan", "block_host"] as const;
+  /** Open profile with these protections only. */
+  const open = (...on: (typeof PROTECTIONS)[number][]): ProfilReseau =>
+    networkProfile(Object.fromEntries(on.map((p) => [p, true])));
+  /** What refuses the server of `url`, `null` when it is joined; `at`: addresses of its name. */
+  const refusal = async (p: ProfilReseau, url: string, at: string[] = []): Promise<string | null> => {
+    const v = await repoGuard(url, p, undefined, { resolve: async () => at, machine });
+    return v.ok ? null : v.rule;
+  };
 
-  it("no protection: the machine address and the local network are allowed", async () => {
-    expect(await guardReason("http://192.0.2.7:3000/o/r.git", undefined)).toBeNull();
-    expect(await guardReason("http://10.1.2.3/o/r.git", undefined)).toBeNull();
-    expect(
-      await guardReason("http://git.lan/o/r.git", { local: false, machine: false }, ["10.1.2.3"]),
-    ).toBeNull();
+  it("no protection: this machine, the local network, IPv6 are joined", async () => {
+    for (const url of ["http://192.0.2.7:3000/o/r.git", "http://10.1.2.3/o/r.git", "http://[2620:fe::9]/r"])
+      expect(await refusal(open(), url), url).toBeNull();
+    for (const at of ["192.0.2.7", "10.1.2.3", "2620:fe::9"])
+      expect(await refusal(open(), "http://git.lan/o/r.git", [at]), at).toBeNull();
   });
 
-  it("machine: the machine address is refused only when the protection is checked", async () => {
-    expect(await guardReason("http://192.0.2.7:3000/o/r.git", { machine: true })).toMatch(/^blocked_ip /);
-    expect(await guardReason("http://git.lan/o/r.git", { machine: true }, ["192.0.2.7"])).toMatch(
-      /^resolves_to_blocked /,
-    );
-    expect(await guardReason("http://[::ffff:192.0.2.7]/o/r.git", { machine: true })).toMatch(/^blocked_ip /);
-    expect(await guardReason("http://192.0.2.7:3000/o/r.git", { local: true })).toBeNull();
-    expect(await guardReason("http://192.0.2.50/o/r.git", { machine: true })).toBeNull();
-  });
+  it.each([
+    ["block_host", "host", ["192.0.2.7"], ["192.0.2.50", "10.1.2.3"]],
+    [
+      "block_lan",
+      "lan",
+      ["10.1.2.3", "172.16.5.5", "192.168.200.1", "100.64.0.9", "192.0.2.50"],
+      ["9.9.9.9"],
+    ],
+  ] as const)(
+    "%s: refused by address, by name and as an IPv6 that carries it",
+    async (protection, rule, refused, joined) => {
+      const p = open(protection);
+      for (const at of refused) {
+        expect(await refusal(p, `http://${at}:3000/o/r.git`), at).toBe(rule);
+        expect(await refusal(p, `http://[::ffff:${at}]/o/r.git`), at).toBe(rule);
+        expect(await refusal(p, "http://git.lan/o/r.git", [`::ffff:${at}`]), at).toBe(rule);
+        expect(await refusal(p, "http://git.lan/o/r.git", ["9.9.9.9", at]), at).toBe(rule);
+      }
+      for (const at of joined) expect(await refusal(p, `http://${at}/o/r.git`), at).toBeNull();
+    },
+  );
 
-  it("local network: private, shared and link-local refused only when the protection is checked", async () => {
-    for (const ip of ["10.1.2.3", "172.16.5.5", "192.168.200.1", "100.64.0.9"]) {
-      expect(await guardReason(`http://${ip}/o/r.git`, { local: true }), ip).toMatch(/^blocked_ip /);
-      expect(await guardReason(`http://${ip}/o/r.git`, { machine: true }), ip).toBeNull();
-      expect(await guardReason("http://git.lan/o/r.git", { local: true }, [ip]), ip).toMatch(
-        /^resolves_to_blocked /,
-      );
-    }
-    expect(await guardReason("http://[::ffff:10.1.2.3]/o/r.git", { local: true })).toMatch(/^blocked_ip /);
-    expect(await guardReason("http://git.lan/o/r.git", { local: true }, ["::ffff:10.1.2.3"])).toMatch(
-      /^resolves_to_blocked /,
-    );
-    expect(await guardReason("http://198.51.100.9/o/r.git", { local: true })).toBeNull();
-  });
-
-  it("host of `allowed`: escapes both protections, with its port as reached", async () => {
-    const allowed = ["10.1.2.3:3000", "git.lan", "192.0.2.7:8080"];
-    const both = { local: true, machine: true, allowed };
-    expect(await guardReason("http://10.1.2.3:3000/o/r.git", both)).toBeNull();
-    expect(await guardReason("http://10.1.2.3:3001/o/r.git", both)).toMatch(/^blocked_ip /);
-    expect(await guardReason("http://10.1.2.3/o/r.git", both)).toMatch(/^blocked_ip /);
-    expect(await guardReason("http://GIT.lan/o/r.git", both, ["10.9.9.9"])).toBeNull();
-    expect(await guardReason("http://git.lan:3000/o/r.git", both, ["10.9.9.9"])).toMatch(
-      /^resolves_to_blocked /,
-    );
-    expect(await guardReason("http://192.0.2.7:8080/o/r.git", both)).toBeNull();
-    expect(await guardReason("http://192.0.2.7:8081/o/r.git", both)).toMatch(/^blocked_ip /);
-    expect(await guardReason("http://autre.lan/o/r.git", both, ["10.9.9.9"])).toMatch(
-      /^resolves_to_blocked /,
-    );
-    expect(await guardReason("http://git.lan:80/o/r.git", both, ["10.9.9.9"])).toBeNull();
-    const https = { local: true, machine: true, allowed: ["git.lan:443"] };
-    expect(await guardReason("https://git.lan/o/r.git", https, ["10.9.9.9"])).toBeNull();
-    expect(await guardReason("http://git.lan/o/r.git", https, ["10.9.9.9"])).toMatch(/^resolves_to_blocked /);
-  });
-
-  it("cloud metadata: refused when the protection is checked, even for an allowed host", async () => {
-    for (const ip of ["100.100.100.200", "168.63.129.16"]) {
-      expect(await guardReason(`http://${ip}/o/r.git`, undefined), ip).toBeNull();
-      expect(await guardReason(`http://${ip}/o/r.git`, { metadata: true, allowed: [ip] }), ip).toMatch(
-        /^blocked_ip /,
-      );
-      expect(await guardReason("http://git.lan/o/r.git", { metadata: true }, [ip]), ip).toMatch(
-        /^resolves_to_blocked /,
-      );
+  it("any protection: IPv6 is refused, only the IPv4 addresses of a name are kept", async () => {
+    for (const p of PROTECTIONS.map((name) => open(name))) {
+      expect(await refusal(p, "http://[2620:fe::9]/o/r.git")).toBe("ipv6");
+      expect(await refusal(p, "http://git.lan/o/r.git", ["2620:fe::9"])).toBe("ipv6");
+      const resolve = async (): Promise<string[]> => ["2620:fe::9", "9.9.9.9"];
+      expect(await repoGuard("http://git.lan/r", p, undefined, { resolve, machine })).toEqual({
+        ok: true,
+        addresses: ["9.9.9.9"],
+      });
     }
   });
 
-  it("protected profile: IPv6 refused, a name with only IPv6 refused, only its IPv4 addresses kept", async () => {
-    for (const p of [{ local: true }, { machine: true }, { metadata: true }]) {
-      expect(await guardReason("http://[2001:db8::5]/o/r.git", p), JSON.stringify(p)).toMatch(/^blocked_ip /);
-      expect(await guardReason("http://git.lan/o/r.git", p, ["2001:db8::5"])).toBe("ipv6_only");
-    }
-    const r = await repoGuard(
-      "http://git.lan/o/r.git",
-      async () => ["2001:db8::5", "198.51.100.9"],
-      machine,
-      { local: true, machine: false, metadata: false, allowed: new Set() },
-    );
-    expect(r).toEqual({ motif: null, adresses: ["198.51.100.9"] });
-    expect(await guardReason("http://git.lan/o/r.git", undefined, ["2001:db8::5"])).toBeNull();
+  it("servers chosen by the administrator: on the local network and on this machine too, IPv4 only", async () => {
+    const p: ProfilReseau = { ...open(...PROTECTIONS), git_access: "servers" };
+    for (const at of ["10.1.2.3", "192.0.2.7"])
+      expect(await refusal(p, `http://${at}/o/r.git`), at).toBeNull();
+    expect(await refusal(p, "http://git.lan/o/r.git", ["2620:fe::9"])).toBe("ipv6");
   });
 
-  it("profileProtections: open profile only; only chosen servers escape, never Git accounts", () => {
-    const openProfile = { mode: "bridge", block_metadata: true, block_lan: true, block_host: false } as const;
-    expect(profileProtections({ ...openProfile, mode: "allowlist_ip" }, { access: "all" })).toEqual({
-      local: false,
-      machine: false,
-      metadata: false,
-      allowed: new Set(),
-    });
-    expect(
-      profileProtections(openProfile, {
-        access: "servers",
-        scopes: [{ host: "git.lan:3000", path: "acme" }],
-      }),
-    ).toEqual({ local: true, machine: false, metadata: true, allowed: new Set(["git.lan:3000"]) });
-    expect(
-      profileProtections(openProfile, { access: "accounts", scopes: [{ host: "git.lan", path: "" }] }),
-    ).toEqual({
-      local: true,
-      machine: false,
-      metadata: true,
-      allowed: new Set(),
+  it("what the profile lists: a site or a network but for this machine, or its very address", async () => {
+    const p: ProfilReseau = { ...open(...PROTECTIONS), domains: ["git.lan"], ips: ["10.9.0.0/16"] };
+    expect(await refusal(p, "http://git.lan:3000/o/r.git", ["10.1.2.3"])).toBeNull();
+    expect(await refusal(p, "http://other.lan/o/r.git", ["10.1.2.3"])).toBe("lan");
+    expect(await refusal(p, "http://other.lan/o/r.git", ["10.9.2.3"])).toBeNull();
+    expect(await refusal(p, "http://10.9.2.3/o/r.git")).toBeNull();
+    expect(await refusal(p, "http://git.lan/o/r.git", ["192.0.2.7"])).toBe("host");
+    expect(await refusal({ ...p, ips: ["0.0.0.0/0"] }, "http://git.lan/o/r.git", ["192.0.2.7"])).toBe("host");
+    expect(await refusal({ ...p, ips: ["192.0.2.7"] }, "http://git.lan/o/r.git", ["192.0.2.7"])).toBeNull();
+  });
+
+  it("without network or with a list, which is for the shell: any server but this machine, unless it is written", async () => {
+    for (const mode of ["none", "allowlist_ip"] as const) {
+      const p: ProfilReseau = { ...open(...PROTECTIONS), mode };
+      for (const at of ["9.9.9.9", "10.1.2.3"])
+        expect(await refusal(p, `http://${at}/o/r.git`), at).toBeNull();
+      expect(await refusal(p, "http://192.0.2.7/o/r.git")).toBe("host");
+      expect(await refusal(p, "http://git.lan/o/r.git", ["192.0.2.7"])).toBe("host");
+      for (const written of [{ git_access: "servers" as const }, { ips: ["192.0.2.7"] }])
+        expect(await refusal({ ...p, ...written }, "http://git.lan/o/r.git", ["192.0.2.7"])).toBeNull();
+    }
+  });
+
+  it("never, whatever the profile: loopback, metadata of the clouds, containers of this machine", async () => {
+    const everything = ["0.0.0.0/0", "127.0.0.1", "169.254.169.254", "172.18.0.5"];
+    const profiles: ProfilReseau[] = [
+      open(),
+      { ...open(), mode: "none" },
+      { ...open(...PROTECTIONS), git_access: "servers", ips: everything, domains: ["git.lan"] },
+    ];
+    const never = [
+      "127.0.0.1",
+      "0.0.0.0",
+      "169.254.169.254",
+      "100.100.100.200",
+      "168.63.129.16",
+      "172.18.0.5",
+    ];
+    for (const p of profiles)
+      for (const at of [...never, "172.18.0.1"]) {
+        expect(await refusal(p, `http://${at}:8080/o/r.git`), at).toBe("never");
+        expect(await refusal(p, `http://[::ffff:${at}]/o/r.git`), at).toBe("never");
+        expect(await refusal(p, "http://git.lan/o/r.git", ["9.9.9.9", at]), at).toBe("never");
+      }
+  });
+
+  it("nothing it can read: refused", async () => {
+    for (const url of ["", "not a url", "ssh://git@git.lan/o/r.git", "https://u:p@git.lan/o/r.git"])
+      expect(await refusal(open(), url, ["9.9.9.9"]), url).toBe("unknown");
+    expect(await refusal(open(), "https://git.lan/o/r.git")).toBe("unknown");
+    const resolve = (): Promise<string[]> => Promise.reject(new Error("timeout"));
+    expect(await repoGuard("https://git.lan/r", open(), undefined, { resolve, machine })).toMatchObject({
+      rule: "dns",
     });
   });
 
-  it("container networks of the machine and critical addresses: refused even for an allowed host", async () => {
-    const both = {
-      local: true,
-      machine: true,
-      allowed: ["172.18.0.5", "127.0.0.1", "169.254.169.254", "git.lan", "git.lan:3000"],
-    };
-    expect(await guardReason("http://172.18.0.5/o/r.git", both)).toMatch(/^blocked_ip /);
-    expect(await guardReason("http://127.0.0.1/o/r.git", both)).toMatch(/^blocked_ip /);
-    expect(await guardReason("http://169.254.169.254/o/r.git", both)).toMatch(/^blocked_ip /);
-    expect(await guardReason("http://git.lan/o/r.git", both, ["172.18.0.7"])).toMatch(
-      /^resolves_to_blocked /,
-    );
-    expect(await guardReason("http://git.lan/o/r.git", both, ["127.0.0.2"])).toMatch(/^resolves_to_blocked /);
-    expect(await guardReason("http://git.lan/o/r.git", both, ["169.254.169.254"])).toMatch(
-      /^resolves_to_blocked /,
-    );
-    expect(await guardReason("http://git.lan/o/r.git", {}, ["172.18.0.7"])).toMatch(/^resolves_to_blocked /);
+  it("already joined: judged on the addresses of the connection, no name lookup", async () => {
+    const resolve = vi.fn(async () => ["9.9.9.9"]);
+    const again = (at: string) =>
+      repoGuard("https://git.lan/r", open("block_lan"), [at], { resolve, machine });
+    expect(await again("9.9.9.10")).toEqual({ ok: true, addresses: ["9.9.9.10"] });
+    expect(await again("10.1.2.3")).toMatchObject({ rule: "lan" });
+    expect(resolve).not.toHaveBeenCalled();
   });
 });
 
@@ -388,7 +368,7 @@ describe.skipIf(!PYTHON)("runNetwork: profile Git rule", () => {
       url,
       source: src,
       auth: { user: "u", token: JETON, origin: new URL(url).origin },
-      guard: async () => ({ motif: null, adresses: null }),
+      guard: async () => ({ ok: true, addresses: ["127.0.0.1"] }),
       ...extra,
     });
   const refusal = async (p: Promise<unknown>): Promise<RelayRefused> => {
@@ -401,19 +381,19 @@ describe.skipIf(!PYTHON)("runNetwork: profile Git rule", () => {
   };
 
   it("all repos: the clone goes through, as without a rule", async () => {
-    sandbox.networkProfile = gitProfile("all");
+    sandbox.profile = gitProfile("all");
     const r = await clone(source());
     expect(r.ok, r.stderr).toBe(true);
     expect(readFileSync(path.join(sandbox.sandboxPath, "copie", "a.txt"), "utf-8")).toBe("a\n");
   }, 30_000);
 
   it("chosen servers: the repo of a listed server goes through; each relay request is judged by the guard", async () => {
-    sandbox.networkProfile = gitProfile("servers", [host()]);
+    sandbox.profile = gitProfile("servers", [host()]);
     const seen: string[] = [];
     const r = await clone(source(), {
       guard: async (u: string) => {
         seen.push(u);
-        return { motif: null, adresses: null };
+        return { ok: true, addresses: ["127.0.0.1"] };
       },
     });
     expect(r.ok, r.stderr).toBe(true);
@@ -421,9 +401,18 @@ describe.skipIf(!PYTHON)("runNetwork: profile Git rule", () => {
     expect(seen.every((u) => u.startsWith(upstream.url.slice(0, -"/depot.git".length)))).toBe(true);
   }, 30_000);
 
+  it("rule changed while the command runs: its next request is refused, and says why", async () => {
+    let asked = 0;
+    sandbox.networkProfile = async () => gitProfile("servers", ++asked > 3 ? [] : [host()]);
+    const r = await clone(source());
+    expect(r.ok).toBe(false);
+    expect(r.stderr).toContain("this repository is not allowed for this sandbox");
+    expect(upstream.vus.map(([method]) => method)).not.toContain("POST");
+  }, 30_000);
+
   it("chosen servers: another server is refused (git_rule) before the guard, without a request to the upstream", async () => {
-    sandbox.networkProfile = gitProfile("servers", ["autre.lan"]);
-    const guardSpy = vi.fn(async () => ({ motif: null, adresses: null }));
+    sandbox.profile = gitProfile("servers", ["autre.lan"]);
+    const guardSpy = vi.fn(async () => ({ ok: true, addresses: ["127.0.0.1"] }) as const);
     const e = await refusal(clone(source(), { guard: guardSpy }));
     expect([e.code, e.message]).toEqual([
       "git_rule",
@@ -434,12 +423,12 @@ describe.skipIf(!PYTHON)("runNetwork: profile Git rule", () => {
   });
 
   it("no server listed: everything is refused", async () => {
-    sandbox.networkProfile = gitProfile("servers", []);
+    sandbox.profile = gitProfile("servers", []);
     expect((await refusal(clone(source()))).code).toBe("git_rule");
   });
 
   it("Git accounts: an account covering the repo allows it; otherwise refusal with the advice to add one", async () => {
-    sandbox.networkProfile = gitProfile("accounts");
+    sandbox.profile = gitProfile("accounts");
     const r = await clone(source([{ host: host(), path: "depot", exact: false }]));
     expect(r.ok, r.stderr).toBe(true);
     for (const scopes of [[], [{ host: host(), path: "autre" }], [{ host: "autre.lan", path: "" }]]) {
@@ -452,7 +441,7 @@ describe.skipIf(!PYTHON)("runNetwork: profile Git rule", () => {
   }, 30_000);
 
   it("Git accounts: the core being down lets nothing through, and says so", async () => {
-    sandbox.networkProfile = gitProfile("accounts");
+    sandbox.profile = gitProfile("accounts");
     const e = await refusal(clone(source(new Error("core injoignable"))));
     expect([e.code, e.message]).toEqual([
       "git_accounts_unavailable",
@@ -462,7 +451,7 @@ describe.skipIf(!PYTHON)("runNetwork: profile Git rule", () => {
   });
 
   it("malformed URL: refused as such before the rule", async () => {
-    sandbox.networkProfile = gitProfile("servers", []);
+    sandbox.profile = gitProfile("servers", []);
     for (const url of [
       "https://u:p@h.lan/x.git",
       "https://h.lan/a/../b.git",
@@ -476,7 +465,7 @@ describe.skipIf(!PYTHON)("runNetwork: profile Git rule", () => {
   });
 
   it("default guard: profile protections applied to the allowed repo", async () => {
-    sandbox.networkProfile = profilParId(
+    sandbox.profile = profilParId(
       configBacDepuis(
         executorsSection({
           network_profiles: [

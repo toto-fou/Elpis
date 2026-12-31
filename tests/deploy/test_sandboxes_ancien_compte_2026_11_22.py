@@ -108,7 +108,7 @@ def _bacs(depot: Path) -> Path:
     _etat(depot)
     sb = depot / "user_sandboxes"
     for d in ("alice/memory/scopes/abc", "bob/work", "bob/.memory", "work/work", "_snapshots/alice", "_snapshots/work",
-              ".elpis-relay/.elpis-agent", ".write_locks/work", f".office-cache/u/alice/{CLE}", ".supprime-3-1/memory",
+              ".elpis-relay/.elpis-agent", ".elpis-net/1", ".write_locks/work", f".office-cache/u/alice/{CLE}", ".supprime-3-1/memory",
               "../user_db/file_history/1", "../user_db/run/charts/alice", "../user_db/run/office_locks", "dan/skills/s"):
         (sb / d).mkdir(parents=True, exist_ok=True)
     for f in ("alice/memory/USER.md", "alice/memory/scopes/abc/MEMORY.md", "alice/.work-modes-v1", "alice/.work-migrated",
@@ -118,7 +118,7 @@ def _bacs(depot: Path) -> Path:
               "../user_db/run/charts/alice/abc.json", "../user_db/run/office_locks/key-a.lock", "dan/skills/s/SKILL.md"):
         (sb / f).write_text("x", encoding="utf-8")
         (sb / f).chmod(0o660)
-    for d in (".elpis-relay/.elpis-agent", ".write_locks/work", "../user_db/run/charts", "../user_db/run/charts/alice"):
+    for d in (".elpis-relay/.elpis-agent", ".elpis-net", ".elpis-net/1", ".write_locks/work", "../user_db/run/charts", "../user_db/run/charts/alice"):
         (sb / d).chmod(0o2770)
     (sb / ".elpis-relay").chmod(0o2775)
     (sb / "alice/.elpis-agent/browser-ca.crt").chmod(0o644)
@@ -183,7 +183,7 @@ def test_sandboxes_d_un_ancien_compte_donnees_a_l_hote_d_outils(depot):
                 "alice/.work-migrated": ("root", "root"), "alice/skills": (hote, donnees), "alice/skills/s.md": (hote, donnees),
                 "bob": (hote, donnees), "work": (hote, donnees), "work/.work-migrated": (hote, donnees),
                 "_snapshots": (hote, donnees), "_snapshots/alice/1.tar.zst": (hote, donnees),
-                "_snapshots/work/1.tar.zst": (hote, donnees), ".elpis-relay": (hote, donnees), ".supprime-3-1": (hote, donnees),
+                "_snapshots/work/1.tar.zst": (hote, donnees), ".elpis-relay": (hote, donnees), ".elpis-net/1": (hote, donnees), ".supprime-3-1": (hote, donnees),
                 f".office-cache/u/alice/{CLE}/manifest.json": (hote, donnees),
                 "alice/work": (str(SANDBOX_UID), str(SANDBOX_UID)), "alice/work/projet/f": (str(SANDBOX_UID), str(SANDBOX_UID)),
                 "bob/work/w": (str(SANDBOX_UID), str(SANDBOX_UID)), "work/work/w": (str(SANDBOX_UID), str(SANDBOX_UID)),
@@ -193,7 +193,7 @@ def test_sandboxes_d_un_ancien_compte_donnees_a_l_hote_d_outils(depot):
              "alice/.work-modes-v1": "640", "alice/skills/s.md": "640", "work": "2750", "_snapshots": "2750",
              "_snapshots/work": "2750", "_snapshots/work/1.tar.zst": "640", ".elpis-relay": "755", ".office-cache": "700",
              f".office-cache/u/alice/{CLE}": "700", f".office-cache/u/alice/{CLE}/manifest.json": "600",
-             ".elpis-relay/.elpis-agent": "755", ".write_locks/work": "2750", ".write_locks/work/f": "640"}
+             ".elpis-relay/.elpis-agent": "755", ".elpis-net": "755", ".elpis-net/1": "755", ".write_locks/work": "2750", ".write_locks/work/f": "640"}
     assert {p: _mode(sb / p) for p in modes} == modes
     db = depot / "user_db"
     assert {p: (_mode(db / p), _proprio(depot, db / p)[0]) for p in ("file_history", "file_history/1", "file_history/1/index.json")} == {

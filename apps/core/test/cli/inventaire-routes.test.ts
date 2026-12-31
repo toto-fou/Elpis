@@ -229,6 +229,7 @@ const AJOUTEES_HOTE: Readonly<Record<string, { acces: string; ecart: string }>> 
   "POST /api/internal/sandbox/restore": { acces: "enveloppe", ecart: "bac gardé à la suppression" },
   "POST /api/internal/sandbox/discard": { acces: "enveloppe", ecart: "bac gardé à la suppression" },
   "POST /api/internal/sandbox/purge-work": { acces: "enveloppe", ecart: "bac par l'hôte" },
+  "POST /api/internal/sandbox/network": { acces: "enveloppe", ecart: "réseau du bac par l'hôte" },
   "POST /api/internal/sandbox/erase-attachments": { acces: "enveloppe", ecart: "files of a deleted chat" },
   "POST /api/internal/account/purge": { acces: "enveloppe", ecart: "purge du compte" },
   "GET /api/internal/sandboxes/health": { acces: "enveloppe", ecart: "console Docker" },

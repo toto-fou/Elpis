@@ -84,7 +84,7 @@ export class FauxNavigateur {
   /** Hôte d'outils branché sur ce service comme sur celui du bac de chaque compte (ni bac ni relais démarrés), toute destination admise. */
   brancher(): void {
     browserOverrides.service = () => this.service;
-    browserOverrides.judge = () => async () => ({ ok: true, adresse: "" });
+    browserOverrides.judge = () => async () => ({ ok: true, addresses: [] });
   }
 
   /** Hôte d'outils rendu à ses bacs. */

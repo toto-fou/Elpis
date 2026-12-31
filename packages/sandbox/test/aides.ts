@@ -5,7 +5,6 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { PassThrough, Readable } from "node:stream";
 
-import { RESEAU_CONFORME } from "../src/reseau";
 import type { DockerClient, CallOptions, DockerProcess, DockerReply } from "../src/index";
 
 export interface Regle {
@@ -40,16 +39,14 @@ export class FauxCli implements DockerClient {
   }
 
   /** Réponse de l'inspection de l'entrée (`FORMAT_ENTREE`) quand aucune règle ne la donne : conteneur ordinaire. */
-  entree: DockerReply = [0, Buffer.from('false\nnull\n["no-new-privileges:false"]\n'), Buffer.alloc(0)];
+  entree: DockerReply = [
+    0,
+    Buffer.from('false\nnull\n["no-new-privileges:false"]\n"none"\n{"none":{}}\n'),
+    Buffer.alloc(0),
+  ];
 
   repondre(args: readonly string[]): DockerReply {
     const joint = args.join(" ");
-    if (
-      args[0] === "network" &&
-      args[1] === "inspect" &&
-      !this.regles.some((r) => r.motif.includes("network"))
-    )
-      return [0, Buffer.from(`${RESEAU_CONFORME}\n`), Buffer.alloc(0)];
     if (joint.includes("HostConfig.Privileged")) {
       const regle = this.regles.find((r) => r.motif.some((m) => m.includes("HostConfig.Privileged")));
       if (regle === undefined) return this.entree;

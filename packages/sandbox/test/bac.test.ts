@@ -27,14 +27,11 @@ import {
   getImageLoadState,
   getUserSandbox,
   imageStateDict,
-  profilRetenu,
   ReadinessCache,
   loadSettings,
   reglagesCycle,
   resetImageLoadState,
   resetUserSandboxCache,
-  retenirChoixProfil,
-  sandboxAdminConfigFrom,
   sousVerrouDeCycle,
   UserSandbox,
   WORK_MARKER,
@@ -42,7 +39,7 @@ import {
 } from "../src/index";
 import type { DockerClient, DockerProcess } from "../src/index";
 import { dossierTemporaire, FauxCli } from "./aides";
-import { executorsSection } from "../src/test";
+import { sandboxConfigOf } from "../src/test";
 
 let tmp = "";
 let nettoyer: () => void = () => undefined;
@@ -121,21 +118,26 @@ describe("ReadinessCache (test_readiness_cache.py)", () => {
     expect(c.confirmedRunning("x")).toBe(false);
   });
 
-  it("événements : start/unpause/restart en marche, die/stop/kill/pause/destroy/oom arrêtés, le reste ignoré", () => {
+  it("événements : démarrage et arrêt font relire l'état (un conteneur redémarré a perdu son réseau), le reste ignoré", () => {
     vi.stubEnv("SANDBOX_READINESS_CACHE", "1");
     const c = new ReadinessCache(10, horloge().f);
     c.setEventsHealthy(true);
-    for (const [action, attendu] of [
-      ["start", true],
-      ["die", false],
-      ["unpause", true],
-      ["kill", false],
-      ["restart", true],
-      ["exec_create", true],
-      [" OOM ", false],
-    ] as const) {
+    for (const action of [
+      "start",
+      "unpause",
+      "restart",
+      "die",
+      "stop",
+      "kill",
+      "pause",
+      "destroy",
+      " OOM ",
+    ]) {
+      c.recordRunning("x");
+      c.applyEvent("x", "exec_create");
+      expect(c.confirmedRunning("x")).toBe(true);
       c.applyEvent("x", action);
-      expect(c.confirmedRunning("x"), action).toBe(attendu);
+      expect(c.confirmedRunning("x"), action).toBe(false);
     }
   });
 });
@@ -150,31 +152,12 @@ describe("registre (get_user_sandbox)", () => {
     const ailleurs = getUserSandbox(0, "alice", path.join(tmp, "x"));
     expect([ailleurs === a, ailleurs.sandboxPath]).toEqual([false, path.join(tmp, "x")]);
     expect(getUserSandbox(0, "alice", path.join(tmp, "x"))).toBe(ailleurs);
-    const c = getUserSandbox(2, "carol", "/c", "web");
-    expect(getUserSandbox(2, "carol", "/c").networkProfileId).toBe("web");
-    expect(getUserSandbox(2, "carol", "/c", "lan").networkProfileId).toBe("lan");
+    const c = getUserSandbox(2, "carol", "/c");
     resetUserSandboxCache(0);
     expect(getUserSandbox(0, "alice", "/autre")).not.toBe(a);
     expect(getUserSandbox(2, "carol", "/c")).toBe(c);
     resetUserSandboxCache();
     expect(getUserSandbox(2, "carol", "/c")).not.toBe(c);
-  });
-
-  it("profil changé sur l'instance : options du conteneur revérifiées au prochain ensureRunning", () => {
-    const a = getUserSandbox(4, "eve", "/e", "web");
-    a.configVerified = true;
-    getUserSandbox(4, "eve", "/e", "web");
-    expect(a.configVerified).toBe(true);
-    getUserSandbox(4, "eve", "/e", "isolated");
-    expect([a.networkProfileId, a.configVerified, a.configRetryAt]).toEqual(["isolated", false, 0]);
-  });
-
-  it("choix de profil retenu tant que l'enveloppe ne le porte pas ; enveloppe à jour ou expiration : oublié", () => {
-    expect(profilRetenu(11, "isolated")).toBe("isolated");
-    retenirChoixProfil(11, "web");
-    expect(profilRetenu(11, "isolated")).toBe("web");
-    expect(profilRetenu(11, "web")).toBe("web");
-    expect(profilRetenu(11, "isolated")).toBe("isolated");
   });
 
   it("configuration relue à chaque appel (console admin)", () => {
@@ -359,16 +342,8 @@ class CliLocale extends FauxCli implements DockerClient {
 function bacLocal(
   cli: DockerClient = new CliLocale([{ motif: ["container", "inspect"], out: "cid|/elpis-sb-t|true|i|d" }]),
 ) {
-  const sb = new UserSandbox(
-    1,
-    "t",
-    path.join(tmp, "t", "work"),
-    sandboxAdminConfigFrom(executorsSection({})),
-    null,
-    {
-      cli,
-    },
-  );
+  const cfg = sandboxConfigOf({});
+  const sb = new UserSandbox(1, "t", path.join(tmp, "t", "work"), cfg, { cli });
   sb.mountVerified = sb.configVerified = sb.modesVerified = true;
   return sb;
 }
@@ -564,6 +539,15 @@ describe("CLI Docker", () => {
     await expect(appel).rejects.toThrow("annulé");
     const r = await callDocker(["dort"], 100, { binary: path.join(bin, "docker") });
     expect([r.timedOut, r.code]).toEqual([true, null]);
+  });
+
+  it("reply without end: process killed, what is kept is bounded, the call fails", async () => {
+    const endless = path.join(tmp, "endless");
+    writeFileSync(endless, "#!/bin/sh\nexec yes\n");
+    chmodSync(endless, 0o755);
+    const [rc, out] = await new DockerCli(endless).call(["exec"]);
+    expect([rc, out.length < 16 * 2 ** 20]).toEqual([-9, true]);
+    expect(avertis.join("\n")).toContain("docker exec killed: Error: reply too long");
   });
 
   it("binaire absent : erreur de lancement au texte d'OSError", async () => {

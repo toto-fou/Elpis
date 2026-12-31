@@ -9,6 +9,7 @@ const profile = (mode: string, extra: Partial<NetworkProfile> = {}): NetworkProf
   id: "p",
   name: "P",
   mode,
+  ...{ description: "", ips: [], domains: [], ports: [], dns: [] },
   ...extra,
 });
 

@@ -33,9 +33,8 @@ describe("balayerPartsOrphelines (docker simulé)", () => {
   it("un find -delete par conteneur de sandbox en marche DE CETTE INSTANCE (/work sous ses bacs), lignes comptées, conteneur en échec ignoré, celui d'une autre instance jamais touché", async () => {
     const bacs = join(dossier, "bacs");
     const appels = fauxDocker(`case "$1" in
-  ps) echo "elpis-sb-a elpis-sb-b"; echo elpis-sb-c; echo elpis-sb-autre ;;
-  inspect) echo "/elpis-sb-a|${bacs}/a/work"; echo "/elpis-sb-b|${bacs}/b/work"; echo "/elpis-sb-c|${bacs}/c/work"
-    echo "/elpis-sb-autre|/srv/autre-instance/bacs/a/work"; echo "/elpis-sb-x|${bacs}x/a/work" ;;
+  ps) for n in a b c; do printf '/opt/agent,${bacs}/%s/work\telpis-sb-%s\n' $n $n; done
+    printf '/srv/autre-instance/bacs/a/work\telpis-sb-autre\n${bacs}x/a/work\telpis-sb-x\n' ;;
   exec) case "$8" in
     elpis-sb-a) echo /work/x.elpis-upload.part; echo; echo /work/d/y.elpis-upload.part ;;
     elpis-sb-b) exit 1 ;;
@@ -45,20 +44,16 @@ esac`);
     expect(await balayerPartsOrphelines(undefined, bacs)).toBe(3);
     const lignes = readFileSync(appels, "utf8").trim().split("\n");
     expect(lignes[0]).toBe(
-      `ps --filter label=elpis.user_id --filter label=elpis.spec=${RUN_SPEC} --format {{.Names}}`,
+      `ps --no-trunc --filter label=elpis.spec=${RUN_SPEC} --format {{.Mounts}}\t{{.Names}}`,
     );
-    expect(lignes[1]).toMatch(/^inspect --format .* elpis-sb-a elpis-sb-b elpis-sb-c elpis-sb-autre$/u);
-    expect(lignes[2]).toBe(
+    expect(lignes[1]).toBe(
       "exec -u 0:0 -e PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin -w / elpis-sb-a find /work -xdev -type f -name *.elpis-upload.part -mmin +1440 -print -delete",
     );
-    expect(lignes).toHaveLength(5);
-    expect(lignes.some((l) => l.includes("elpis-sb-autre") && l.startsWith("exec"))).toBe(false);
+    expect(lignes).toHaveLength(4);
   });
 
-  it("âge en minutes d'au moins 1 ; sans dossier de bacs, inspection en échec, docker absent ou en panne : rien", async () => {
-    const appels = fauxDocker(
-      `case "$1" in ps) echo c ;; inspect) echo "/c|${join(dossier, "bacs")}/c/work" ;; esac`,
-    );
+  it("âge en minutes d'au moins 1 ; sans dossier de bacs, docker absent ou en panne : rien", async () => {
+    const appels = fauxDocker(`case "$1" in ps) printf '${join(dossier, "bacs")}/c/work\tc\n' ;; esac`);
     await balayerPartsOrphelines(30, join(dossier, "bacs"));
     expect(readFileSync(appels, "utf8")).toContain("-mmin +1 ");
     expect(await balayerPartsOrphelines(30, "")).toBe(0);

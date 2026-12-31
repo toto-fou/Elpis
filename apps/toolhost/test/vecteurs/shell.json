@@ -3771,7 +3771,6 @@
     "-c",
     "curl x"
    ],
-   "profil": "web",
    "morceaux": [],
    "resultat": {
     "rc": 0,

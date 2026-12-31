@@ -15,24 +15,19 @@ import {
   browserMounts,
   browserMountSources,
 } from "../src/browser";
-import { agentDir, sandboxAdminConfigFrom, UserSandbox } from "../src/index";
+import { agentDir, UserSandbox } from "../src/index";
 import { ROOT_ENTRY, SYSTEM_PATH, RUN_SPEC, IMAGE_USER } from "../src/hardening";
 import { startScriptFingerprint } from "../src/montages";
 import { dossierTemporaire, FauxCli } from "./aides";
-import { executorsSection } from "../src/test";
+import { sandboxConfigOf } from "../src/test";
 
 const [tmp, cleanup] = dossierTemporaire("bac-nav-");
 
 /** Sandbox of the account `alice` on a scripted docker. */
 const sandbox = (cli = new FauxCli()): UserSandbox =>
-  new UserSandbox(
-    1,
-    "alice",
-    path.join(tmp, "a", "work"),
-    sandboxAdminConfigFrom(executorsSection({})),
-    null,
-    { cli },
-  );
+  new UserSandbox(1, "alice", path.join(tmp, "a", "work"), sandboxConfigOf({}), {
+    cli,
+  });
 
 beforeAll(() => {
   for (const d of [
@@ -72,7 +67,7 @@ afterAll(() => {
 describe("sandbox container", () => {
   it("read-only mounts and the elpis.browser label", () => {
     const sb = sandbox();
-    const runArgs = sb.buildRunArgs(sb.networkProfile);
+    const runArgs = sb.buildRunArgs();
     for (const dst of [
       BROWSER_MOUNTS.bundle,
       BROWSER_MOUNTS.modules,
@@ -82,12 +77,7 @@ describe("sandbox container", () => {
       expect(runArgs).toContain(runArgs.find((x) => x.endsWith(`:${dst}:ro`)));
     expect(runArgs).toContain(`elpis.browser=${browserFingerprint()}`);
     expect(browserFingerprint()).toMatch(/^[0-9a-f]{12}$/u);
-    expect(runArgs.slice(-4)).toEqual([
-      "elpis/sandbox:1.8.1",
-      "/opt/elpis/agent/demarrage.sh",
-      "sleep",
-      "infinity",
-    ]);
+    expect(runArgs[runArgs.indexOf("elpis/sandbox:1.8.1") + 1]).toBe("-i");
   });
 
   it("only the service bundle is mounted: not its sources, data, tokens or other folders; a replaced bundle changes the fingerprint", () => {
@@ -111,7 +101,7 @@ describe("sandbox container", () => {
       expect(browserMounts()).toBeNull();
       expect(browserFingerprint()).toBe("");
       const sb = sandbox();
-      expect(sb.buildRunArgs(sb.networkProfile).join(" ")).not.toMatch(
+      expect(sb.buildRunArgs().join(" ")).not.toMatch(
         /\/opt\/elpis\/(browser-service|node|ms-playwright)|elpis\.browser/u,
       );
     } finally {
@@ -124,11 +114,11 @@ describe("sandbox container", () => {
       new FauxCli([
         {
           motif: ["inspect", "~elpis.browser"],
-          out: `|${RUN_SPEC}|elpis/sandbox:1.8.1||${startScriptFingerprint()}|0|${IMAGE_USER}|${browserLabel}\n`,
+          out: `${RUN_SPEC}|elpis/sandbox:1.8.1||${startScriptFingerprint()}|0|${IMAGE_USER}|${browserLabel}\n`,
         },
         {
           motif: ["inspect"],
-          out: `|${RUN_SPEC}|elpis/sandbox:1.8.1||${startScriptFingerprint()}|0|${IMAGE_USER}\n`,
+          out: `${RUN_SPEC}|elpis/sandbox:1.8.1||${startScriptFingerprint()}|0|${IMAGE_USER}\n`,
         },
       ]);
     const sb = (browserLabel: string): UserSandbox => sandbox(cli(browserLabel));
@@ -173,11 +163,11 @@ describe("sandbox container", () => {
 
   it("its working folder: a volume of the container that the start script gives to its account alone", () => {
     const sb = sandbox();
-    const argv = sb.buildRunArgs(sb.networkProfile);
+    const argv = sb.buildRunArgs();
     expect(argv[argv.indexOf(BROWSER_DATA) - 1]).toBe("-v");
     expect(BROWSER_START_SCRIPT).toContain(`cd ${BROWSER_DATA} `);
     expect(BROWSER_START_SCRIPT).not.toContain("/work");
-    const start = readFileSync(path.join(agentDir(), "demarrage.sh"), "utf8");
+    const start = readFileSync(path.join(agentDir(), "start.sh"), "utf8");
     expect(start).toContain(`chown ${BROWSER_USER} ${BROWSER_DATA}\n    chmod 0700 ${BROWSER_DATA}\n`);
   });
 

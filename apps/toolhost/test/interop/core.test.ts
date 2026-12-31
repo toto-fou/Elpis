@@ -66,7 +66,7 @@ describe("core TS → hôte TS", () => {
       JSON.stringify({
         executors: {
           network_profiles: [
-            { id: "isolated", name: "Isolé", mode: "none" },
+            { id: "isolated", name: "Isolé", mode: "none", git_access: "all" },
             { id: "web", name: "Web", mode: "bridge" },
           ],
         },
@@ -221,7 +221,7 @@ describe("core TS → hôte TS", () => {
       docker
         .appels()
         .some((a) =>
-          a.startsWith("run -d --init --no-healthcheck --entrypoint /bin/sh --name elpis-sb-alice"),
+          a.startsWith("run -d --init --no-healthcheck --entrypoint /usr/bin/env --name elpis-sb-alice"),
         ),
     ).toBe(true);
   }, 30_000);
@@ -236,7 +236,7 @@ describe("core TS → hôte TS", () => {
       const agent = new AgentClient(bac);
       const rappel = new CallbackClient({ appUrl: core, jeton: SVC, journal: journalMuet });
       const hote = url.slice("http://".length, url.indexOf("/", "http://".length));
-      const libre = async (): Promise<{ motif: null; adresses: null }> => ({ motif: null, adresses: null });
+      const libre = async () => ({ ok: true, addresses: ["127.0.0.1"] }) as const;
       try {
         const acteur = { userId: uid, username: "alice" };
         await createConnector(

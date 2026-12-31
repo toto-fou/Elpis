@@ -29,11 +29,12 @@ def test_config_lue_sous_root_dans_l_unite_de_la_console(depot):
 # Sans démon joignable, `docker info --format` rend 0 et des valeurs vides (version) ou nulles (SwapLimit) : les contrôles tirés de Docker s'arrêtent, sans fausse alerte ; joignable sans options de sécurité, ils ont lieu.
 def test_isolation_sans_docker_joignable(depot):
     (depot / "services/sandbox-agent").mkdir(parents=True)
-    (depot / "services/sandbox-agent/demarrage.sh").write_text("", encoding="utf-8")
+    for name in ("start.sh", "egress.py"):
+        (depot / "services/sandbox-agent" / name).write_text("", encoding="utf-8")
     corps = ('bad=0; docker() { case " $* " in *ServerVersion*|*SecurityOptions*) echo; return 0 ;; *" --format "*) echo false; return 0 ;; *) return 1 ;; esac; }\n'
              'doctor_sandbox_isolation; echo "bad=$bad"')
     r = _harnais(depot, corps)
-    assert "swap" not in r.stderr and "does not conform" not in r.stderr and "bad=0" in r.stdout, r.stdout + r.stderr
+    assert "swap" not in r.stderr and "bad=0" in r.stdout, r.stdout + r.stderr
     r = _harnais(depot, corps.replace("*ServerVersion*|*SecurityOptions*) echo;", "*ServerVersion*) echo 27.1.1; return 0 ;; *SecurityOptions*) echo;"))
     assert "kernel without container swap limit" in r.stderr, r.stdout + r.stderr
 

@@ -23,7 +23,6 @@ import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { remplacerBase } from "@elpis/core/test";
-import { setProfileCallback } from "../../src/mcp/space";
 import { configTest, hoteTest, SVC } from "../aides";
 import type { HoteTest } from "../aides";
 import { portLibre, PYTHON } from "./aides-python";
@@ -134,7 +133,6 @@ describe.skipIf(!ACTIF)(
         await h?.fermer();
       } finally {
         for (const nom of COMPTES) supprimerConteneur(nom);
-        setProfileCallback(null);
         resetUserSandboxCache();
         resetImageLoadState();
         forgetAuditConfiguration();

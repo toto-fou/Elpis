@@ -2,7 +2,7 @@
 /** apps/toolhost/test/browser-sandbox-e2e.test.ts — end to end of the browser in the sandbox: real container elpis/sandbox:1.8.1, service launched inside, host's secret relay, real core (vault); site served in the sandbox driven by pw_*, download in /work, outside URL refused by the no-network profile, web-login over http and https (strict TLS, instance authority), Basic and Digest; the value reaches neither the model nor the sandbox. Opt-in: ELPIS_TEST_SANDBOX_BROWSER=1 (Docker, image 1.8.0, headless shell). */
 import { execFile, execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { IncomingMessage, Server, ServerResponse } from "node:http";
 import { createServer as createServerHttps } from "node:https";
@@ -13,6 +13,7 @@ import { promisify } from "node:util";
 
 import { creerGardes, dependancesParDefaut, installerAuth } from "@elpis/auth";
 import { definirFabriqueAgent, browserMountSources } from "@elpis/sandbox";
+import { networkProfile } from "@elpis/sandbox/test";
 import type { Dict } from "@elpis/common";
 import { overrideConfig } from "@elpis/config";
 import { initDb } from "@elpis/db";
@@ -20,12 +21,12 @@ import { AgentClient } from "../src/files";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import {
+  browserJudge,
   sandboxBrowserPaths,
   loadAuthority,
   authChallenges,
   extractPwScreenshotUrl,
   LeafCertificates,
-  jugeRelaisBac,
   digestResponse,
 } from "@elpis/browser";
 import { ouvrirEnMemoire, ServeurOutils } from "@elpis/mcp-tools";
@@ -170,15 +171,9 @@ beforeAll(async () => {
   browserMountSources.service = process.env["ELPIS_TEST_BROWSER_SERVICE_DIR"] || null;
   definirFabriqueAgent((sandbox) => new AgentClient(sandbox));
   // Relay judge: the test sites (*.test) are the host's; the rest follows the sandbox's real profile (isolated: nothing).
-  const isolatedJudge = jugeRelaisBac(() => ({
-    id: "isolated",
-    mode: "none",
-    ips: [],
-    domains: [],
-    ports: [],
-  }));
+  const isolatedJudge = browserJudge(() => networkProfile({ mode: "none" }));
   browserOverrides.judge = () => async (h, p) =>
-    h.endsWith(".test") ? { ok: true, adresse: "127.0.0.1" } : isolatedJudge(h, p);
+    h.endsWith(".test") ? { ok: true, addresses: ["127.0.0.1"] } : isolatedJudge(h, p);
   browserOverrides.upstreamCa = [upstreamAuthority.certPem];
   t = ouvrirBaseDeTest("sqlite");
   await initDb(t.base);
@@ -283,6 +278,14 @@ async function callTool(name: string, args: Dict, meta: Dict = {}): Promise<Dict
   );
 }
 
+/** Destinations in the security journal: action, account, host, port. */
+const exits = (): unknown[] =>
+  readdirSync(path.join(tmpDir, "journal"))
+    .flatMap((f) => readFileSync(path.join(tmpDir, "journal", f), "utf8").split("\n"))
+    .filter((l) => l.includes('"sandbox.egress'))
+    .map((l) => JSON.parse(l) as { action: string; username: string; details: Dict })
+    .map((l) => [l.action, l.username, l.details["host"], l.details["port"]]);
+
 describe.skipIf(!ENABLED)("browser in the sandbox, end to end (Docker, relay, core)", () => {
   it("site served in the sandbox driven by pw_*, download in /work/downloads", async () => {
     expect(await callTool("pw_session", { action: "health" })).toMatchObject({ ok: true });
@@ -370,7 +373,7 @@ describe.skipIf(!ENABLED)("browser in the sandbox, end to end (Docker, relay, co
     ).toBe("kept");
   }, 60_000);
 
-  it("while the host is down, the agent's shell that takes the place of its relay receives nothing from the browser", async () => {
+  it("while the host is down, the agent's shell cannot take the place of its relay, and the browser sends nothing", async () => {
     const s = await callTool("pw_session", {
       action: "start",
       url: "http://localhost:8080/",
@@ -387,24 +390,20 @@ describe.skipIf(!ENABLED)("browser in the sandbox, end to end (Docker, relay, co
     });
     // The page does go through the relay of the host before it goes down.
     await vi.waitFor(() => expect(beats).toBeGreaterThan(1), { timeout: 10_000 });
-    await relayOf(ACCOUNT)?.close();
+    relayOf(ACCOUNT)?.close();
     const before = beats;
     const { stdout } = await dockerAsync("docker", [
       ...["exec", "-u", "10001:10001", CONTAINER, "python3", "-c"],
-      `import os, socket
-s = socket.socket(socket.AF_UNIX)
-s.bind("/run/elpis/browser-relay.sock")
-os.chmod("/run/elpis/browser-relay.sock", 0o777)
-s.listen()
-s.settimeout(4)
+      `import errno, socket, time
 try:
-    s.accept()
-    print("reached")
-except TimeoutError:
-    print("alone")`,
+    socket.socket(socket.AF_UNIX).bind("/run/elpis-net/browser-relay.sock")
+    print("bound")
+except OSError as e:
+    print(errno.errorcode[e.errno])
+time.sleep(4)`,
     ]);
     http.off("request", count);
-    expect([stdout.trim(), beats]).toEqual(["alone", before]);
+    expect([stdout.trim(), beats]).toEqual(["EROFS", before]);
     await callTool("pw_session", { action: "stop", session_id });
   }, 60_000);
 
@@ -525,6 +524,7 @@ except TimeoutError:
     const r = await callTool("pw_session", { action: "start", url: "https://example.org/" });
     expect(r).toMatchObject({ ok: false, error: "url_blocked" });
     expect(String(r["message"])).toContain("the sandbox network is none");
+    expect(exits()).toContainEqual(["sandbox.egress.denied", ACCOUNT, "example.org", 443]);
   }, 60_000);
 
   it("web-login on an http origin, then https with strict TLS: login succeeds through the relay", async () => {
@@ -539,6 +539,8 @@ except TimeoutError:
       expect(l).toMatchObject({ ok: true, status: "submitted" });
       expect(received.at(-1)).toBe(SECRET);
       await callTool("pw_session", { action: "stop", session_id: sid });
+      const { hostname, port } = new URL(origin);
+      expect(exits()).toContainEqual(["sandbox.egress", ACCOUNT, hostname, Number(port)]);
     }
   }, 180_000);
 
@@ -564,7 +566,7 @@ except TimeoutError:
         CONTAINER,
         "python3",
         "-c",
-        "import socket,sys;s=socket.socket(socket.AF_UNIX);s.connect('/run/elpis/browser-relay.sock');" +
+        "import socket,sys;s=socket.socket(socket.AF_UNIX);s.connect('/run/elpis-net/browser-relay.sock');" +
           "s.sendall(('GET '+sys.argv[1]+' HTTP/1.1\\r\\nHost: x\\r\\nProxy-Authorization: Bearer '+sys.argv[2]+'\\r\\nConnection: close\\r\\n\\r\\n').encode());" +
           "print(s.recv(64).decode().split('\\r\\n')[0])",
         target,

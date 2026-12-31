@@ -2,6 +2,7 @@
 """tests/sandbox/test_agent_ports.py — servers of the sandbox seen by the agent: raw tunnel to localhost only, list of the listening ports."""
 from __future__ import annotations
 
+import os
 import socket
 import threading
 
@@ -69,7 +70,16 @@ def test_tunnel_never_leaves_localhost(agent, target):
     assert status.startswith(b"4")
 
 
+def _listed(path: str) -> dict:
+    with httpx.Client(transport=httpx.HTTPTransport(uds=path), base_url="http://agent", timeout=30) as c:
+        return {p["port"]: p["name"] for p in c.get("/v1/ports").json()["ports"]}
+
+
 def test_listening_ports(agent, echo):
-    with httpx.Client(transport=httpx.HTTPTransport(uds=agent), base_url="http://agent", timeout=30) as c:
-        found = {p["port"]: p["name"] for p in c.get("/v1/ports").json()["ports"]}
+    found = _listed(agent)
     assert "python" in found[echo] or "pytest" in found[echo]
+
+
+def test_listening_ports_leave_out_the_network_forwarder(agent, echo, monkeypatch):
+    monkeypatch.setattr(S, "_FORWARDER_UID", str(os.getuid()))
+    assert echo not in _listed(agent)

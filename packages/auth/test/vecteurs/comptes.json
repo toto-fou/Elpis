@@ -205,11 +205,27 @@
       },
       {
         "settings_json": "[1]",
-        "reglages": {}
+        "reglages": {
+          "live_shell_enabled": false,
+          "enable_mcp": false,
+          "routine_tool_enabled": false,
+          "image_enabled": false,
+          "image_tool_enabled": false,
+          "jobs_wake": false,
+          "forced_network_profile_id": "isolated"
+        }
       },
       {
         "settings_json": "null",
-        "reglages": {}
+        "reglages": {
+          "live_shell_enabled": false,
+          "enable_mcp": false,
+          "routine_tool_enabled": false,
+          "image_enabled": false,
+          "image_tool_enabled": false,
+          "jobs_wake": false,
+          "forced_network_profile_id": "isolated"
+        }
       },
       {
         "settings_json": "",
@@ -221,11 +237,27 @@
       },
       {
         "settings_json": "pas du json",
-        "reglages": {}
+        "reglages": {
+          "live_shell_enabled": false,
+          "enable_mcp": false,
+          "routine_tool_enabled": false,
+          "image_enabled": false,
+          "image_tool_enabled": false,
+          "jobs_wake": false,
+          "forced_network_profile_id": "isolated"
+        }
       },
       {
         "settings_json": "\"texte\"",
-        "reglages": {}
+        "reglages": {
+          "live_shell_enabled": false,
+          "enable_mcp": false,
+          "routine_tool_enabled": false,
+          "image_enabled": false,
+          "image_tool_enabled": false,
+          "jobs_wake": false,
+          "forced_network_profile_id": "isolated"
+        }
       },
       {
         "settings_json": "{\"b\": {\"c\": [1, 2]}}",

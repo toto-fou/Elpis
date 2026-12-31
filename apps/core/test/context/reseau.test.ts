@@ -13,14 +13,16 @@ const AUCUN =
   "  • Network: none. The shell and the browser reach nothing outside the sandbox (localhost only): every " +
   "outbound connection fails (expected, not a bug).";
 const OUVERT = "  • Network: full. The shell and the browser have open network access";
+const SORTIE =
+  "; the shell has TCP over IPv4 only (no ping, no UDP), and every port looks open: a connection to a closed " +
+  "or refused one is accepted, then reset.";
 const NAVIGATEUR =
   " The browser never reaches the host machine or its container networks, nor local-network hosts outside " +
   "the browser allowlist when the administrator set one.";
-const REFUS = `: a connection there, or over IPv6, is refused (expected, not a bug).${NAVIGATEUR}`;
+const REFUS = `: a connection there is refused (expected, not a bug)${SORTIE}${NAVIGATEUR}`;
 const REFUS_GIT = " The relay refuses what the sandbox network refuses";
 const LISTE = "  • Network: limited. ";
 const RESTE = ` A connection to anything else is refused (expected, not a bug).${NAVIGATEUR}`;
-const SANS_IPV6 = "; the shell has no IPv6.";
 
 const texte = (p: ProfilEffectif): string => texteReseau(capaciteReseau(p));
 
@@ -37,7 +39,6 @@ describe("capacité réseau du profil appliqué", () => {
       expect(capaciteReseau(p), JSON.stringify(p)).toEqual({
         niveau: "none",
         git: { acces: "all" },
-        filtre: false,
       });
   });
 
@@ -57,7 +58,6 @@ describe("capacité réseau du profil appliqué", () => {
       ports: [],
       dns: 2,
       git: { acces: "all" },
-      filtre: true,
     });
   });
 
@@ -69,7 +69,6 @@ describe("capacité réseau du profil appliqué", () => {
       ports: [80, 443, 8443],
       dns: 0,
       git: { acces: "all" },
-      filtre: true,
     });
     expect(capaciteReseau({ mode: "allowlist_ip" })).toMatchObject({
       domaines: [],
@@ -79,12 +78,11 @@ describe("capacité réseau du profil appliqué", () => {
     });
   });
 
-  it("ouvert : chaque protection cochée refusée (métadonnées, réseau local, hôte, dans cet ordre), filtré dès une protection", () => {
+  it("ouvert : chaque protection cochée refusée (métadonnées, réseau local, hôte, dans cet ordre)", () => {
     expect(capaciteReseau({ mode: "bridge", ips: ["10.0.0.1"], ports: [443] })).toEqual({
       niveau: "full",
       refus: [],
       git: { acces: "all" },
-      filtre: false,
     });
     for (const [coche, refus] of [
       ["block_metadata", "metadata"],
@@ -93,11 +91,10 @@ describe("capacité réseau du profil appliqué", () => {
     ] as const)
       expect(capaciteReseau({ mode: "bridge", [coche]: true })).toMatchObject({
         refus: [refus],
-        filtre: true,
       });
     expect(
       capaciteReseau({ mode: "bridge", block_host: true, block_lan: true, block_metadata: true }),
-    ).toMatchObject({ refus: ["metadata", "lan", "host"], filtre: true });
+    ).toMatchObject({ refus: ["metadata", "lan", "host"] });
   });
 
   it("règle Git, quel que soit le mode : tous, serveurs choisis (triés, sans doublon ; aucun : refus), comptes Git vérifiés", () => {
@@ -123,7 +120,7 @@ describe("texte vu par le modèle", () => {
     expect(texte({ mode: "none" })).toBe(`${AUCUN}\n${GIT_TOUS}`);
   });
 
-  it("liste blanche : domaines nommés, plages d'adresses et résolveurs du shell comptés, ports (aucun : tous), pas d'IPv6 pour le shell, refus propres au navigateur", () => {
+  it("liste blanche : domaines nommés, plages d'adresses et résolveurs comptés, ports (aucun : tous), ce que porte la sortie du shell, refus propres au navigateur", () => {
     expect(
       texte({
         mode: "allowlist_ip",
@@ -134,31 +131,31 @@ describe("texte vu par le modèle", () => {
       }),
     ).toBe(
       `${LISTE}The shell and the browser reach only the domains files.pythonhosted.org, pypi.org and 2 address ` +
-        `ranges set by the administrator, on TCP ports 80, 443${SANS_IPV6} DNS for the shell: 1 resolver set by the ` +
-        `administrator.${RESTE}\n${GIT_TOUS}`,
+        `ranges set by the administrator, on TCP ports 80, 443${SORTIE} Other names are looked up by the ` +
+        `resolver set by the administrator.${RESTE}\n${GIT_TOUS}`,
     );
     expect(texte({ mode: "allowlist_ip", domains: ["pypi.org"] })).toBe(
-      `${LISTE}The shell and the browser reach only the domain pypi.org, on every port${SANS_IPV6} No DNS resolver for the ` +
-        `shell: only the listed domains resolve.${RESTE}\n${GIT_TOUS}`,
+      `${LISTE}The shell and the browser reach only the domain pypi.org, on every port${SORTIE} ` +
+        `Only the listed domains resolve.${RESTE}\n${GIT_TOUS}`,
     );
     expect(
       texte({ mode: "allowlist_ip", ips: ["10.0.0.1"], ports: [443], dns: ["10.0.0.54", "10.0.0.53"] }),
     ).toBe(
-      `${LISTE}The shell and the browser reach only 1 address range set by the administrator, on TCP port 443${SANS_IPV6} ` +
-        `DNS for the shell: 2 resolvers set by the administrator.${RESTE}\n${GIT_TOUS}`,
+      `${LISTE}The shell and the browser reach only 1 address range set by the administrator, on TCP port 443${SORTIE} ` +
+        `Other names are looked up by the resolvers set by the administrator.${RESTE}\n${GIT_TOUS}`,
     );
     expect(texte({ mode: "allowlist_ip", ips: ["10.0.0.1"] })).toBe(
-      `${LISTE}The shell and the browser reach only 1 address range set by the administrator, on every port${SANS_IPV6} No ` +
-        `DNS resolver for the shell.${RESTE}\n${GIT_TOUS}`,
+      `${LISTE}The shell and the browser reach only 1 address range set by the administrator, on every port${SORTIE} No ` +
+        `name resolves.${RESTE}\n${GIT_TOUS}`,
     );
     expect(texte({ mode: "allowlist_ip", ports: [443] })).toBe(
-      `${LISTE}No destination is listed. No DNS resolver for the shell.${RESTE}\n${GIT_TOUS}`,
+      `${LISTE}No destination is listed. No name resolves.${RESTE}\n${GIT_TOUS}`,
     );
   });
 
-  it("ouvert : sans protection (pas d'IPv6 pour le shell, refus propres au navigateur), puis chaque protection cochée (IPv6 refusé, refus partagés par le relais Git), puis toutes", () => {
+  it("ouvert : sans protection (ce que porte la sortie du shell, refus propres au navigateur), puis chaque protection cochée (refus partagés par le relais Git), puis toutes", () => {
     const gitProtege = `${GIT}the relay allows every repository.${REFUS_GIT}${SHELL}`;
-    expect(texte({ mode: "bridge" })).toBe(`${OUVERT}${SANS_IPV6}${NAVIGATEUR}\n${GIT_TOUS}`);
+    expect(texte({ mode: "bridge" })).toBe(`${OUVERT}${SORTIE}${NAVIGATEUR}\n${GIT_TOUS}`);
     expect(texte({ mode: "bridge", block_metadata: true })).toBe(
       `${OUVERT}, except to cloud metadata${REFUS}\n${gitProtege}`,
     );
@@ -208,7 +205,7 @@ describe("texte vu par le modèle", () => {
   it("règle du relais Git dite à chaque niveau : tous, serveurs choisis (un, plusieurs, aucun), comptes Git vérifiés", () => {
     for (const [mode, debut] of [
       ["none", AUCUN],
-      ["bridge", `${OUVERT}${SANS_IPV6}${NAVIGATEUR}`],
+      ["bridge", `${OUVERT}${SORTIE}${NAVIGATEUR}`],
     ] as const) {
       expect(texte({ mode, git_access: "servers", git_servers: ["github.com/acme"] })).toBe(
         `${debut}\n${GIT}the relay allows only this server: github.com/acme${SHELL}`,

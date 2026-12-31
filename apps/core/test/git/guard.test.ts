@@ -129,8 +129,9 @@ describe("gitGuard", () => {
   it("the machine's container networks (the sandboxes) refused even for a registered host, wrapped IPv4 included; the machine's own addresses allowed", async () => {
     const previous = gitGuardSettings.machine;
     gitGuardSettings.machine = async () => ({
-      adresses: [adresseIpOuNul("10.20.0.5") as AdresseIp],
-      reseaux: [parseNetwork("172.18.0.0/16") as Reseau],
+      addresses: [adresseIpOuNul("10.20.0.5") as AdresseIp],
+      containerNetworks: [parseNetwork("172.18.0.0/16") as Reseau],
+      networks: [],
     });
     try {
       const guard = (url: string, host: string, addresses: string[] = []) =>

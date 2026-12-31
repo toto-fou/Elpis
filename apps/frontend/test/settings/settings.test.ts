@@ -200,7 +200,6 @@ const FORMER_SURFACE_KEYS = [
   "startInboxPolling",
   "stopInboxPolling",
   "sandboxState",
-  "sandboxBusy",
   "sandboxStatus",
   "sandboxDot",
   "sandboxSpace",

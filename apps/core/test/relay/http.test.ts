@@ -135,10 +135,10 @@ describe("relais HTTP : identité et en-têtes", () => {
     expect(r.entetes["x-content-type-options"]).toBe("nosniff");
   });
 
-  it("enveloppe : nom exact, admin plein seulement, profil forcé et son imposition, réglages illisibles → isolated", async () => {
+  it("enveloppe : nom exact, admin plein seulement, profil forcé et son imposition, réglages illisibles → isolated imposé", async () => {
     const attendus = [
       [3, { nom: "chef", admin: true, profil: "lan", impose: "lan" }],
-      [5, { nom: "modo", admin: false, profil: "isolated", impose: "" }],
+      [5, { nom: "modo", admin: false, profil: "isolated", impose: "isolated" }],
       [2, { nom: "bob", admin: false, profil: "isolated", impose: "" }],
       [1, { nom: "alice", admin: false, profil: "bridge", impose: "" }],
     ] as const;
@@ -881,7 +881,7 @@ describe("relais HTTP : choix du bac à sable enregistré par main", () => {
     expect(await reglages(1)).toEqual({ network_profile_id: "bridge" });
   });
 
-  it("profil imposé par l'administrateur : garde la main, sauf s'il n'existe plus dans la configuration", async () => {
+  it("profil imposé par l'administrateur : garde la main, même s'il n'existe plus dans la configuration", async () => {
     const chef = await banc.connecter(3);
     reponseHote = { statut: 200, corps: { ok: true, mode: "docker", network_profile_id: "bridge" } };
     await poster("/api/sandbox/me", chef);
@@ -891,11 +891,7 @@ describe("relais HTTP : choix du bac à sable enregistré par main", () => {
       '{"forced_network_profile_id": "disparu", "network_profile_id": "lan"}',
     ]);
     await poster("/api/sandbox/me", chef);
-    expect(await reglages(3)).toEqual({
-      forced_network_profile_id: "disparu",
-      network_profile_id: "bridge",
-      sandbox_mode: "docker",
-    });
+    expect(await reglages(3)).toEqual({ forced_network_profile_id: "disparu", network_profile_id: "lan" });
   });
 
   it("réponse compressée, autre chemin ou autre méthode : rien n'est enregistré", async () => {
@@ -970,10 +966,20 @@ describe("relais HTTP : choix du bac à sable enregistré par main", () => {
     expect(JSON.parse(suivante.corps.toString())).toMatchObject({ profil: "lan" });
   });
 
-  it("réglages illisibles : remplacés par le choix, comme merge_user_settings", async () => {
+  it("réglages illisibles : profil « isolated » imposé, un autre choix n'est pas enregistré", async () => {
+    const stored = (): Promise<unknown> =>
+      banc.base.base.get("SELECT settings_json AS s FROM users WHERE id = 5");
+    const before = await stored();
     reponseHote = { statut: 200, corps: { ok: true, mode: "docker", network_profile_id: "lan" } };
     await poster("/api/sandbox/me", await banc.connecter(5));
-    expect(await reglages(5)).toEqual({ sandbox_mode: "docker", network_profile_id: "lan" });
+    expect(await stored()).toEqual(before);
+    reponseHote = { statut: 200, corps: { ok: true, mode: "docker", network_profile_id: "isolated" } };
+    await poster("/api/sandbox/me", await banc.connecter(5));
+    expect(await reglages(5)).toMatchObject({
+      forced_network_profile_id: "isolated",
+      network_profile_id: "isolated",
+      sandbox_mode: "docker",
+    });
   });
 
   it("réponse autre que 200 et navigateur parti : la requête vers l'hôte est coupée", async () => {

@@ -24,12 +24,10 @@ import { prepareAgentFolder, requireSafeMounts, ExecError, clearAgentFolder } fr
 import {
   agentFingerprint,
   definirFabriqueAgent,
-  netcfgHash,
   sandboxSettings,
   mountSettings,
   browserMountSources,
   RUN_SPEC,
-  sandboxAdminConfigFrom,
   UserSandbox,
 } from "../src/index";
 import type { EtatBac } from "../src/index";
@@ -37,7 +35,7 @@ import { startScriptFingerprint } from "../src/montages";
 import { writeMarker, readMarker } from "../src/work";
 import { dossierTemporaire, FauxCli } from "./aides";
 import type { Regle } from "./aides";
-import { executorsSection } from "../src/test";
+import { sandboxConfigOf } from "../src/test";
 
 const espions = vi.hoisted(() => ({ chmod: vi.fn(), refus: { actif: false }, etrangers: new Set<string>() }));
 
@@ -189,8 +187,8 @@ describe("exigerMontagesSurs", () => {
   beforeEach(() => {
     S = path.join(tmp, "bacs");
     P = path.join(S, "alice");
-    for (const d of [path.join(P, "work"), path.join(P, ".elpis-agent"), path.join(S, ".elpis-relay")])
-      mkdirSync(d, { recursive: true });
+    for (const d of ["alice/work", "alice/.elpis-agent", ".elpis-relay", ".elpis-net/1"])
+      mkdirSync(path.join(S, d), { recursive: true });
     for (const d of [S, P]) chmodSync(d, 0o2750);
     vi.stubEnv("ELPIS_GROUPE_DONNEES", String(process.getgid?.() ?? 0));
   });
@@ -226,7 +224,8 @@ describe("exigerMontagesSurs", () => {
   it("lien à la place du dossier du compte, de /work, du dossier de l'agent ou du relais : refusé", () => {
     const ailleurs = path.join(tmp, "ailleurs");
     mkdirSync(ailleurs);
-    for (const d of [path.join(P, "work"), path.join(P, ".elpis-agent"), path.join(S, ".elpis-relay"), P]) {
+    for (const n of ["alice/work", "alice/.elpis-agent", ".elpis-relay", ".elpis-net", "alice"]) {
+      const d = path.join(S, n);
       const garde = `${d}.garde`;
       renameSync(d, garde);
       symlinkSync(ailleurs, d);
@@ -265,7 +264,6 @@ describe("exigerMontagesSurs", () => {
 });
 
 describe("conteneur d'un compte, un compte par service", () => {
-  const PROFILS = [{ id: "isolated", name: "Isolé", mode: "none", ips: [] }];
   const ARRETE = { exists: true, running: false, container_name: "elpis-sb-alice" } as EtatBac;
   const ABSENT = { exists: false, running: false, container_name: "elpis-sb-alice" } as EtatBac;
   let S = "";
@@ -276,12 +274,13 @@ describe("conteneur d'un compte, un compte par service", () => {
   beforeEach(() => {
     S = path.join(tmp, "sb");
     travail = path.join(S, "alice", "work");
-    for (const d of ["alice/work", "alice/.elpis-agent", "bob/work", "bob/.elpis-agent", ".elpis-relay"])
+    for (const d of ["alice/work", "alice/.elpis-agent", "bob/work", "bob/.elpis-agent"])
       mkdirSync(path.join(S, d), { recursive: true });
+    for (const d of [".elpis-relay", ".elpis-net/1"]) mkdirSync(path.join(S, d), { recursive: true });
     for (const d of [S, path.join(S, "alice"), path.join(S, "bob")]) chmodSync(d, 0o2750);
     for (const d of ["alice/.elpis-agent", "bob/.elpis-agent"]) chmodSync(path.join(S, d), 0o1707);
     mkdirSync(path.join(tmp, "agent"));
-    writeFileSync(path.join(tmp, "agent", "demarrage.sh"), "#!/bin/sh\n");
+    for (const f of ["start.sh", "egress.py"]) writeFileSync(path.join(tmp, "agent", f), "#!/bin/sh\n");
     mountSettings.agentDir = path.join(tmp, "agent");
     browserMountSources.playwright = "/nonexistent/ms-playwright";
     restaurer = overrideConfig({ SANDBOX_DIR: S });
@@ -312,19 +311,16 @@ describe("conteneur d'un compte, un compte par service", () => {
     autres: Regle[] = [],
     exec?: string,
   ) {
-    const cfg = sandboxAdminConfigFrom(executorsSection({ network_profiles: PROFILS }), () => undefined);
-    const temoin = new UserSandbox(uid, nom, chemin, cfg, "isolated", { cli: new FauxCli() });
-    const netcfg = `${netcfgHash(temoin.networkProfile)}|${RUN_SPEC}|${cfg.image}|${agentFingerprint()}|${startScriptFingerprint()}|0|${exec ?? temoin.accountUser()}\n`;
+    const cfg = sandboxConfigOf({});
+    const temoin = new UserSandbox(uid, nom, chemin, cfg, { cli: new FauxCli() });
+    const options = `${RUN_SPEC}|${cfg.image}|${agentFingerprint()}|${startScriptFingerprint()}|0|${exec ?? temoin.accountUser()}\n`;
     const cli = new FauxCli([
       ...autres,
       { motif: ["~ExitCode"], out: "143|false" },
-      { motif: ["~elpis.netcfg"], out: netcfg },
+      { motif: ["~elpis.spec"], out: options },
       { motif: ["~.Mounts"], out: `${source}\n` },
     ]);
-    return {
-      sb: new UserSandbox(uid, nom, chemin, cfg, "isolated", { cli, resolveDomains: async () => ({}) }),
-      cli,
-    };
+    return { sb: new UserSandbox(uid, nom, chemin, cfg, { cli }), cli };
   }
   const appels = (cli: FauxCli, verbe: string): unknown[][] => cli.appels.filter((a) => a[0] === verbe);
 
@@ -376,19 +372,18 @@ describe("conteneur d'un compte, un compte par service", () => {
     expect([appels(cli, "rm"), appels(cli, "run")]).toEqual([[], []]);
   });
 
-  it("options périmées (étiquette d'utilisateur absente), recréation reportée faute d'image : aucune étape root dans le conteneur", async () => {
-    const cfg = sandboxAdminConfigFrom(executorsSection({ network_profiles: PROFILS }), () => undefined);
-    const temoin = new UserSandbox(1, "alice", travail, cfg, "isolated", { cli: new FauxCli() });
+  it("options périmées (étiquette d'utilisateur absente), recréation reportée faute d'image : refus, aucune étape dans le conteneur", async () => {
+    const cfg = sandboxConfigOf({});
     const cli = new FauxCli([
       { motif: ["container", "inspect"], out: "abc|/elpis-sb-alice|true|elpis/sandbox:1.8.1|x\n" },
       { motif: ["~.Mounts"], out: `${travail}\n` },
       {
-        motif: ["~elpis.netcfg"],
-        out: `${netcfgHash(temoin.networkProfile)}|${RUN_SPEC}|${cfg.image}|${agentFingerprint()}|${startScriptFingerprint()}|0|\n`,
+        motif: ["~elpis.spec"],
+        out: `${RUN_SPEC}|${cfg.image}|${agentFingerprint()}|${startScriptFingerprint()}|0|\n`,
       },
       { motif: ["image", "inspect"], rc: 1 },
     ]);
-    const sb = new UserSandbox(1, "alice", travail, cfg, "isolated", {
+    const sb = new UserSandbox(1, "alice", travail, cfg, {
       cli,
       loadImage: async (image: string) => ({
         status: "not_found",
@@ -400,10 +395,9 @@ describe("conteneur d'un compte, un compte par service", () => {
         progress_msg: "x",
       }),
     });
-    await sb.ensureRunning();
+    await expect(sb.ensureRunning()).rejects.toThrow("missing");
     expect(sb.deferredRecreation).not.toBe("");
-    expect(cli.appels.filter((a) => a[0] === "exec" && a.includes("0:0"))).toEqual([]);
-    expect(avertis.join("\n")).toContain("root step left out");
+    expect(cli.appels.filter((a) => a[0] === "exec")).toEqual([]);
   });
 
   it("conteneur arrêté : verrou et sockets d'un autre UID retirés avant docker start", async () => {
@@ -426,7 +420,7 @@ describe("conteneur d'un compte, un compte par service", () => {
 
   it("utilisateur des entrées en étiquette : changé (ou étiquette absente), le conteneur arrêté est recréé, jamais redémarré", async () => {
     const { sb } = bac(travail);
-    expect(sb.buildRunArgs(sb.networkProfile, {})).toContain(`elpis.exec=${sb.accountUser()}`);
+    expect(sb.buildRunArgs()).toContain(`elpis.exec=${sb.accountUser()}`);
     expect(await sb.configMatches()).toBe(true);
     for (const exec of ["0:0", ""]) {
       const autre = bac(travail, "alice", travail, 1, [], exec);

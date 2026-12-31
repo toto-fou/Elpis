@@ -27,7 +27,7 @@ import type { HoteTest } from "./aides";
 const SURCOUCHE = `#!/bin/sh
 d="$FAUX_DOCKER"
 case "$1" in
-  ps) case "$*" in *" -a "*) k=ps-a ;; *netcfg*) k=ps-netcfg ;; *) k=ps-noms ;; esac ;;
+  ps) case "$*" in *" -a "*) k=ps-a ;; *durci*) k=ps-running ;; *) k=ps-noms ;; esac ;;
   inspect) for a; do n="$a"; done
            case "$*" in *user_id*) k="inspect-$n" ;; *username*) k="inspect-nom-$n" ;; *) exec "$(dirname "$0")/docker-base" "$@" ;; esac ;;
   *) exec "$(dirname "$0")/docker-base" "$@" ;;
@@ -122,16 +122,20 @@ describe("santé et relevés", () => {
     expect((await appeler("GET", "/api/internal/sandboxes/health")).statusCode).toBe(422);
   });
 
-  it("en marche : lignes brutes complétées à sept champs, lignes trop courtes ignorées, erreur de docker : aucune", async () => {
-    etat("ps-netcfg.out", "elpis-sb-a\t1\ta\tnet\tspec\t1\tres\nmal\tformée\nelpis-sb-b\t2\tb\t\tspec\n");
+  it("en marche : nom et étiquettes des conteneurs de cette instance, erreur de docker : aucun", async () => {
+    const work = path.join(tmp, "sb", "a", "work");
+    etat(
+      "ps-running.out",
+      `${work}\telpis-sb-a\t1\ta\tspec\t1\n/other/a/work\telpis-sb-a\t9\ta\tspec\t1\n${work}\telpis-sb-b\t2\tb\tspec\t\n`,
+    );
     const r = await appeler("GET", "/api/internal/sandboxes/running");
     expect(r.json()).toEqual({
       containers: [
-        ["elpis-sb-a", "1", "a", "net", "spec", "1", "res"],
-        ["elpis-sb-b", "2", "b", "", "spec", "", ""],
+        ["elpis-sb-a", "1", "a", "spec", "1"],
+        ["elpis-sb-b", "2", "b", "spec", ""],
       ],
     });
-    etat("ps-netcfg.rc", "1");
+    etat("ps-running.rc", "1");
     expect((await appeler("GET", "/api/internal/sandboxes/running")).json()).toEqual({ containers: [] });
   });
 

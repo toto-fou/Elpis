@@ -104,10 +104,10 @@ describe.each(MOTEURS)("console : comptes, groupes, clients OAuth (%s)", (moteur
       rendreDroits(travail);
       rmSync(travail, { recursive: true });
     },
-    async destroyContainer(uid, username, travail, profil) {
-      appels.push(["detruire", uid, username, relative(bac, travail), profil]);
-      if (username === "eve") throw new Error("docker absent");
+    async applyNetworkProfile(uid) {
+      appels.push(["profil", uid]);
     },
+    async destroyContainer() {},
   };
 
   beforeAll(async () => {

@@ -7,7 +7,7 @@ import path from "node:path";
 import { Journal } from "@elpis/http";
 import { afterAll, describe, expect, it, vi } from "vitest";
 
-import { arreterPerimesAuDemarrage, BALAYAGES, boucleBalayage } from "../src/files/entretien";
+import { BALAYAGES, boucleBalayage } from "../src/files/entretien";
 import { quotaMb } from "../src/files/quota";
 import { arreterFilsCalcul, avecFilCalcul, DelaiCalcul, SessionCalcul } from "../src/files/calcul-execution";
 import { NO_CALLBACK } from "./no-callback";
@@ -147,21 +147,5 @@ describe("balayage des envois abandonnés", () => {
       "outdated write locks",
       "entries of the Office preview cache",
     ]);
-  });
-});
-
-describe("arrêt des bacs à relancer au démarrage", () => {
-  it("noms journalisés ; rien à dire : silence ; échec avalé", async () => {
-    const lignes: string[] = [];
-    const journal = new Journal({ niveau: "debug", sortie: (l) => lignes.push(l) });
-    await arreterPerimesAuDemarrage(journal, async () => ["elpis-sb-a", "elpis-sb-b"]);
-    expect(lignes.join("\n")).toContain("2 sandbox(es) to restart stopped: elpis-sb-a, elpis-sb-b");
-    lignes.length = 0;
-    await arreterPerimesAuDemarrage(journal, async () => []);
-    expect(lignes).toEqual([]);
-    await expect(
-      arreterPerimesAuDemarrage(journal, () => Promise.reject(new Error("docker absent"))),
-    ).resolves.toBeUndefined();
-    expect(lignes.join("\n")).toContain("stop of the sandboxes to restart failed: docker absent");
   });
 });

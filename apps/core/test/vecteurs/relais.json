@@ -3235,24 +3235,26 @@
     "network_profiles": [
      {
       "id": "isolated",
-      "name": "Fully isolated",
+      "name": "isolated",
       "mode": "none",
       "ips": [],
-      "description": "No network access. Highest security.",
+      "description": "",
       "domains": [],
       "ports": [],
       "dns": [],
       "block_metadata": false,
       "block_lan": false,
       "block_host": false,
-      "git_access": "all",
+      "git_access": "servers",
       "git_servers": []
      }
     ],
     "runtime": "",
     "extra_run_args": [],
-    "allow_sudo": true,
-    "unreadableKeys": []
+    "allow_sudo": false,
+    "unreadableKeys": [
+     "executors.runtime"
+    ]
    },
    "profils": [
     [
@@ -3315,24 +3317,26 @@
     "network_profiles": [
      {
       "id": "isolated",
-      "name": "Fully isolated",
+      "name": "isolated",
       "mode": "none",
       "ips": [],
-      "description": "No network access. Highest security.",
+      "description": "",
       "domains": [],
       "ports": [],
       "dns": [],
       "block_metadata": false,
       "block_lan": false,
       "block_host": false,
-      "git_access": "all",
+      "git_access": "servers",
       "git_servers": []
      }
     ],
     "runtime": "",
     "extra_run_args": [],
-    "allow_sudo": true,
-    "unreadableKeys": []
+    "allow_sudo": false,
+    "unreadableKeys": [
+     "executors.runtime"
+    ]
    },
    "profils": [
     [
@@ -3475,24 +3479,26 @@
     "network_profiles": [
      {
       "id": "isolated",
-      "name": "Fully isolated",
+      "name": "isolated",
       "mode": "none",
       "ips": [],
-      "description": "No network access. Highest security.",
+      "description": "",
       "domains": [],
       "ports": [],
       "dns": [],
       "block_metadata": false,
       "block_lan": false,
       "block_host": false,
-      "git_access": "all",
+      "git_access": "servers",
       "git_servers": []
      }
     ],
     "runtime": "",
     "extra_run_args": [],
-    "allow_sudo": true,
-    "unreadableKeys": []
+    "allow_sudo": false,
+    "unreadableKeys": [
+     "executors.runtime"
+    ]
    }
   },
   {
@@ -3509,24 +3515,26 @@
     "network_profiles": [
      {
       "id": "isolated",
-      "name": "Fully isolated",
+      "name": "isolated",
       "mode": "none",
       "ips": [],
-      "description": "No network access. Highest security.",
+      "description": "",
       "domains": [],
       "ports": [],
       "dns": [],
       "block_metadata": false,
       "block_lan": false,
       "block_host": false,
-      "git_access": "all",
+      "git_access": "servers",
       "git_servers": []
      }
     ],
     "runtime": "",
     "extra_run_args": [],
-    "allow_sudo": true,
-    "unreadableKeys": []
+    "allow_sudo": false,
+    "unreadableKeys": [
+     "executors.runtime"
+    ]
    }
   },
   {
@@ -3543,24 +3551,26 @@
     "network_profiles": [
      {
       "id": "isolated",
-      "name": "Fully isolated",
+      "name": "isolated",
       "mode": "none",
       "ips": [],
-      "description": "No network access. Highest security.",
+      "description": "",
       "domains": [],
       "ports": [],
       "dns": [],
       "block_metadata": false,
       "block_lan": false,
       "block_host": false,
-      "git_access": "all",
+      "git_access": "servers",
       "git_servers": []
      }
     ],
     "runtime": "",
     "extra_run_args": [],
-    "allow_sudo": true,
-    "unreadableKeys": []
+    "allow_sudo": false,
+    "unreadableKeys": [
+     "executors.runtime"
+    ]
    }
   },
   {
@@ -4273,10 +4283,10 @@
       "dns": [
        "10.0.0.1"
       ],
-      "block_metadata": false,
-      "block_lan": false,
-      "block_host": false,
-      "git_access": "all",
+      "block_metadata": true,
+      "block_lan": true,
+      "block_host": true,
+      "git_access": "servers",
       "git_servers": []
      }
     ],
@@ -4335,7 +4345,7 @@
   {
    "texte": "{\"network_profiles\": [{\"id\": \"a\", \"name\": \"A\", \"ports\": [Infinity]}]}",
    "avertissements": [
-    "[sandbox] network profile \"a\": no valid port, no destination kept"
+    "[sandbox] network profile \"a\": no valid port, no network"
    ],
    "config": {
     "memory_mb": 2048,
@@ -4370,10 +4380,10 @@
       "domains": [],
       "ports": [],
       "dns": [],
-      "block_metadata": false,
-      "block_lan": false,
-      "block_host": false,
-      "git_access": "all",
+      "block_metadata": true,
+      "block_lan": true,
+      "block_host": true,
+      "git_access": "servers",
       "git_servers": []
      }
     ],
@@ -4386,7 +4396,7 @@
   {
    "texte": "{\"network_profiles\": [{\"id\": \"a\", \"name\": \"A\", \"ports\": \"443\", \"ips\": \"10.1\", \"dns\": {\"x\": 1}}]}",
    "avertissements": [
-    "[sandbox] network profile \"a\": no valid port, no destination kept"
+    "[sandbox] network profile \"a\": no valid port, no network"
    ],
    "config": {
     "memory_mb": 2048,
@@ -4421,10 +4431,10 @@
       "domains": [],
       "ports": [],
       "dns": [],
-      "block_metadata": false,
-      "block_lan": false,
-      "block_host": false,
-      "git_access": "all",
+      "block_metadata": true,
+      "block_lan": true,
+      "block_host": true,
+      "git_access": "servers",
       "git_servers": []
      }
     ],
@@ -4483,7 +4493,7 @@
   {
    "texte": "{\"network_profiles\": [{\"id\": \"a\", \"name\": \"A\", \"ports\": 5}]}",
    "avertissements": [
-    "[sandbox] network profile \"a\": no valid port, no destination kept"
+    "[sandbox] network profile \"a\": no valid port, no network"
    ],
    "config": {
     "memory_mb": 2048,
@@ -4518,10 +4528,10 @@
       "domains": [],
       "ports": [],
       "dns": [],
-      "block_metadata": false,
-      "block_lan": false,
-      "block_host": false,
-      "git_access": "all",
+      "block_metadata": true,
+      "block_lan": true,
+      "block_host": true,
+      "git_access": "servers",
       "git_servers": []
      }
     ],
@@ -4567,10 +4577,10 @@
       "domains": [],
       "ports": [],
       "dns": [],
-      "block_metadata": false,
-      "block_lan": false,
-      "block_host": false,
-      "git_access": "all",
+      "block_metadata": true,
+      "block_lan": true,
+      "block_host": true,
+      "git_access": "servers",
       "git_servers": []
      }
     ],
@@ -4616,10 +4626,10 @@
       "domains": [],
       "ports": [],
       "dns": [],
-      "block_metadata": false,
-      "block_lan": false,
-      "block_host": false,
-      "git_access": "all",
+      "block_metadata": true,
+      "block_lan": true,
+      "block_host": true,
+      "git_access": "servers",
       "git_servers": []
      }
     ],
@@ -4711,10 +4721,10 @@
       "domains": [],
       "ports": [],
       "dns": [],
-      "block_metadata": false,
-      "block_lan": false,
-      "block_host": false,
-      "git_access": "all",
+      "block_metadata": true,
+      "block_lan": true,
+      "block_host": true,
+      "git_access": "servers",
       "git_servers": []
      }
     ],
@@ -4767,10 +4777,10 @@
       "domains": [],
       "ports": [],
       "dns": [],
-      "block_metadata": false,
-      "block_lan": false,
-      "block_host": false,
-      "git_access": "all",
+      "block_metadata": true,
+      "block_lan": true,
+      "block_host": true,
+      "git_access": "servers",
       "git_servers": []
      },
      {
@@ -4782,10 +4792,10 @@
       "domains": [],
       "ports": [],
       "dns": [],
-      "block_metadata": false,
-      "block_lan": false,
-      "block_host": false,
-      "git_access": "all",
+      "block_metadata": true,
+      "block_lan": true,
+      "block_host": true,
+      "git_access": "servers",
       "git_servers": []
      },
      {
@@ -4797,10 +4807,10 @@
       "domains": [],
       "ports": [],
       "dns": [],
-      "block_metadata": false,
-      "block_lan": false,
-      "block_host": false,
-      "git_access": "all",
+      "block_metadata": true,
+      "block_lan": true,
+      "block_host": true,
+      "git_access": "servers",
       "git_servers": []
      },
      {
@@ -4812,10 +4822,10 @@
       "domains": [],
       "ports": [],
       "dns": [],
-      "block_metadata": false,
-      "block_lan": false,
-      "block_host": false,
-      "git_access": "all",
+      "block_metadata": true,
+      "block_lan": true,
+      "block_host": true,
+      "git_access": "servers",
       "git_servers": []
      },
      {
@@ -4827,10 +4837,10 @@
       "domains": [],
       "ports": [],
       "dns": [],
-      "block_metadata": false,
-      "block_lan": false,
-      "block_host": false,
-      "git_access": "all",
+      "block_metadata": true,
+      "block_lan": true,
+      "block_host": true,
+      "git_access": "servers",
       "git_servers": []
      },
      {
@@ -4842,10 +4852,10 @@
       "domains": [],
       "ports": [],
       "dns": [],
-      "block_metadata": false,
-      "block_lan": false,
-      "block_host": false,
-      "git_access": "all",
+      "block_metadata": true,
+      "block_lan": true,
+      "block_host": true,
+      "git_access": "servers",
       "git_servers": []
      }
     ],
@@ -4861,7 +4871,7 @@
     ],
     [
      "lan",
-     "lan"
+     "isolated"
     ],
     [
      "Lan",
@@ -4927,7 +4937,7 @@
       "block_metadata": false,
       "block_lan": false,
       "block_host": false,
-      "git_access": "all",
+      "git_access": "servers",
       "git_servers": []
      },
      {
@@ -4939,10 +4949,10 @@
       "domains": [],
       "ports": [],
       "dns": [],
-      "block_metadata": false,
-      "block_lan": false,
-      "block_host": false,
-      "git_access": "all",
+      "block_metadata": true,
+      "block_lan": true,
+      "block_host": true,
+      "git_access": "servers",
       "git_servers": []
      }
     ],
@@ -5012,17 +5022,17 @@
     "network_profiles": [
      {
       "id": "isolated",
-      "name": "Fully isolated",
+      "name": "isolated",
       "mode": "none",
       "ips": [],
-      "description": "No network access. Highest security.",
+      "description": "",
       "domains": [],
       "ports": [],
       "dns": [],
       "block_metadata": false,
       "block_lan": false,
       "block_host": false,
-      "git_access": "all",
+      "git_access": "servers",
       "git_servers": []
      }
     ],
@@ -5092,17 +5102,17 @@
     "network_profiles": [
      {
       "id": "isolated",
-      "name": "Fully isolated",
+      "name": "isolated",
       "mode": "none",
       "ips": [],
-      "description": "No network access. Highest security.",
+      "description": "",
       "domains": [],
       "ports": [],
       "dns": [],
       "block_metadata": false,
       "block_lan": false,
       "block_host": false,
-      "git_access": "all",
+      "git_access": "servers",
       "git_servers": []
      }
     ],
@@ -5172,17 +5182,17 @@
     "network_profiles": [
      {
       "id": "isolated",
-      "name": "Fully isolated",
+      "name": "isolated",
       "mode": "none",
       "ips": [],
-      "description": "No network access. Highest security.",
+      "description": "",
       "domains": [],
       "ports": [],
       "dns": [],
       "block_metadata": false,
       "block_lan": false,
       "block_host": false,
-      "git_access": "all",
+      "git_access": "servers",
       "git_servers": []
      }
     ],
@@ -5218,23 +5228,6 @@
       "block_host": false,
       "git_access": "all",
       "git_servers": []
-     },
-     {
-      "id": "legacy",
-      "name": "Migrated profile (legacy)",
-      "mode": "bridge",
-      "ips": [
-       "1.2.3.4"
-      ],
-      "description": "Migrated from the former configuration.",
-      "domains": [],
-      "ports": [],
-      "dns": [],
-      "block_metadata": false,
-      "block_lan": false,
-      "block_host": false,
-      "git_access": "all",
-      "git_servers": []
      }
     ],
     "runtime": "",
@@ -5261,7 +5254,7 @@
     ],
     [
      "legacy",
-     "legacy"
+     "isolated"
     ],
     [
      "",
@@ -5371,9 +5364,7 @@
   },
   {
    "texte": "{\"network_mode\": null, \"network_allowlist\": [\"x\"]}",
-   "avertissements": [
-    "[sandbox] network profile \"legacy\": ips \"x\" ignored (IPv4 expected)"
-   ],
+   "avertissements": [],
    "config": {
     "memory_mb": 2048,
     "cpu_quota_pct": 100,
@@ -5389,21 +5380,6 @@
       "mode": "none",
       "ips": [],
       "description": "No network access. Highest security.",
-      "domains": [],
-      "ports": [],
-      "dns": [],
-      "block_metadata": false,
-      "block_lan": false,
-      "block_host": false,
-      "git_access": "all",
-      "git_servers": []
-     },
-     {
-      "id": "legacy",
-      "name": "Migrated profile (legacy)",
-      "mode": "none",
-      "ips": [],
-      "description": "Migrated from the former configuration.",
       "domains": [],
       "ports": [],
       "dns": [],
@@ -5438,7 +5414,7 @@
     ],
     [
      "legacy",
-     "legacy"
+     "isolated"
     ],
     [
      "",
@@ -5688,21 +5664,6 @@
       "block_host": false,
       "git_access": "all",
       "git_servers": []
-     },
-     {
-      "id": "legacy",
-      "name": "Migrated profile (legacy)",
-      "mode": "none",
-      "ips": [],
-      "description": "Migrated from the former configuration.",
-      "domains": [],
-      "ports": [],
-      "dns": [],
-      "block_metadata": false,
-      "block_lan": false,
-      "block_host": false,
-      "git_access": "all",
-      "git_servers": []
      }
     ],
     "runtime": "",
@@ -5729,7 +5690,7 @@
     ],
     [
      "legacy",
-     "legacy"
+     "isolated"
     ],
     [
      "",
@@ -5793,10 +5754,10 @@
       "domains": [],
       "ports": [],
       "dns": [],
-      "block_metadata": false,
-      "block_lan": false,
-      "block_host": false,
-      "git_access": "all",
+      "block_metadata": true,
+      "block_lan": true,
+      "block_host": true,
+      "git_access": "servers",
       "git_servers": []
      }
     ],
@@ -5873,10 +5834,10 @@
       "domains": [],
       "ports": [],
       "dns": [],
-      "block_metadata": false,
-      "block_lan": false,
-      "block_host": false,
-      "git_access": "all",
+      "block_metadata": true,
+      "block_lan": true,
+      "block_host": true,
+      "git_access": "servers",
       "git_servers": []
      },
      {
@@ -5891,7 +5852,7 @@
       "block_metadata": false,
       "block_lan": false,
       "block_host": false,
-      "git_access": "all",
+      "git_access": "servers",
       "git_servers": []
      },
      {
@@ -5903,10 +5864,10 @@
       "domains": [],
       "ports": [],
       "dns": [],
-      "block_metadata": false,
-      "block_lan": false,
-      "block_host": false,
-      "git_access": "all",
+      "block_metadata": true,
+      "block_lan": true,
+      "block_host": true,
+      "git_access": "servers",
       "git_servers": []
      }
     ],

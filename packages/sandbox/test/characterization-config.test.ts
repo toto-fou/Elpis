@@ -1,19 +1,19 @@
 // SPDX-License-Identifier: MIT
-/** packages/sandbox/test/characterization-config.test.ts — today's reading of the executors section of config.json (limits, sudo, image, run options, disk, network profiles and their K10 hash), of the capture variable and of what Docker prints (entry inspection, exit code), pinned as literals before the section goes through the config schema. */
+/** packages/sandbox/test/characterization-config.test.ts — today's reading of the executors section of config.json (limits, sudo, image, run options, disk, network profiles and their K10 hash), of the capture variable and of what Docker prints (entry inspection, exit code), pinned as literals: what does not read never opens anything. */
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import { brancherJournal } from "@elpis/common";
-import { invalidateConfigCache, overrideConfig } from "@elpis/config";
+import { configFile, invalidateConfigCache, overrideConfig } from "@elpis/config";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   agentFingerprint,
-  chargerConfigBac,
+  configBacDepuis,
   definirFabriqueAgent,
   execCaptureMaxBytes,
   loadAdminConfig,
-  netcfgHash,
+  protectionsDe,
   sandboxSettings,
   mountSettings,
   browserMountSources,
@@ -85,7 +85,7 @@ function outcome(read: () => unknown): unknown {
 
 function sandboxConfig(executors: unknown): ConfigBac {
   writeExecutors(executors);
-  return chargerConfigBac(mute);
+  return configBacDepuis(configFile().executors, mute);
 }
 
 type Inputs<T = unknown> = readonly (readonly [label: string, value: T])[];
@@ -308,7 +308,7 @@ describe("network profiles", () => {
     check("mode", inputs, (v) => field({ ...PROFILE, mode: v }, (p) => p.mode));
   });
 
-  it("ports: the list and its elements, and whether the profile is closed (no address kept)", () => {
+  it("ports: the list and its elements, and whether the profile is closed (no network)", () => {
     // prettier-ignore
     const inputs: Inputs = [
       ["absent", ABSENT], ["null", null], ['""', ""], ['" "', " "], ['"443"', "443"], ["443", 443], ["true", true],
@@ -324,7 +324,7 @@ describe("network profiles", () => {
       ['[443,"x"]', [443, "x"]], ["[443,null]", [443, null]],
     ];
     check("ports", inputs, (v) =>
-      field({ ...PROFILE, ports: v }, (p) => [p.ports, p.ips.length === 0 ? "closed" : "open"]),
+      field({ ...PROFILE, ports: v }, (p) => [p.ports, p.mode === "none" ? "closed" : "open"]),
     );
   });
 
@@ -396,34 +396,9 @@ describe("network profiles", () => {
       field({ ...OPEN, git_access: "servers", git_servers: v }, (p) => p.git_servers),
     );
   });
-
-  it("legacy section without profiles: network_mode, then network_allowlist with mode allowlist_ip", () => {
-    // prettier-ignore
-    const modes: Inputs = [
-      ["absent", ABSENT], ["null", null], ['""', ""], ['" "', " "], ['"bridge"', "bridge"], ['"allowlist_ip"', "allowlist_ip"],
-      ['"none"', "none"], ['"x"', "x"], ["7", 7], ["true", true], ["[]", []], ['["bridge"]', ["bridge"]], ['{"a":1}', { a: 1 }],
-    ];
-    check("network_mode", modes, (v) =>
-      outcome(() =>
-        sandboxConfig({ network_mode: v }).network_profiles.map((p) => `${p.id}:${String(p.mode)}`),
-      ),
-    );
-    // prettier-ignore
-    const allowlists: Inputs = [
-      ["absent", ABSENT], ["null", null], ['""', ""], ['"10.0.0.1"', "10.0.0.1"], ["5", 5], ["{}", {}],
-      ['{"10.0.0.1":1}', { "10.0.0.1": 1 }], ["[]", []], ['["10.0.0.1"]', ["10.0.0.1"]],
-      ['["10.0.0.9/24",5,null]', ["10.0.0.9/24", 5, null]], ["[true]", [true]],
-    ];
-    check("network_allowlist", allowlists, (v) =>
-      outcome(() => {
-        const c = sandboxConfig({ network_mode: "allowlist_ip", network_allowlist: v });
-        return c.network_profiles.find((p) => p.id === "legacy")?.ips ?? "no legacy profile";
-      }),
-    );
-  });
 });
 
-describe("K10: netcfg hash of profiles written in each real form", () => {
+describe("K10: profiles written in each real form", () => {
   const CANONICAL = {
     id: "web",
     name: "Web",
@@ -435,7 +410,11 @@ describe("K10: netcfg hash of profiles written in each real form", () => {
   };
   const WITH = (over: Record<string, unknown>): Record<string, unknown> => ({ ...CANONICAL, ...over });
 
-  it("hash literals", () => {
+  it("values read", () => {
+    const read = (p: ProfilReseau): string =>
+      [p.mode, p.ips, p.domains, p.ports, p.dns, protectionsDe(p)]
+        .map((v) => [v].flat().join(" "))
+        .join(" | ");
     // prettier-ignore
     const inputs: Inputs = [
       ["canonical", CANONICAL],
@@ -468,14 +447,9 @@ describe("K10: netcfg hash of profiles written in each real form", () => {
       ["none with protections", { id: "web", name: "Web", mode: "none", block_lan: true }],
       ["unknown mode", { id: "web", name: "Web", mode: "Bridge" }],
     ];
-    check("netcfg", inputs, (v) => field(v, netcfgHash));
-    check(
-      "netcfg_defaults",
-      [
-        ["isolated (no profiles)", {}],
-        ["legacy bridge", { network_mode: "bridge" }],
-      ],
-      (v) => outcome(() => sandboxConfig(v).network_profiles.map((p) => `${p.id}:${netcfgHash(p)}`)),
+    check("profile", inputs, (v) => field(v, read));
+    check("profile_defaults", [["isolated (no profiles)", {}]], (v) =>
+      outcome(() => sandboxConfig(v).network_profiles.map((p) => `${p.id}: ${read(p)}`)),
     );
   });
 });
@@ -497,14 +471,17 @@ describe("environment and Docker output", () => {
   it("entry inspection: allowed for a user, a user of a hardened container, the root step", () => {
     // prettier-ignore
     const inputs: Inputs<string> = [
-      ["plain", 'false\nnull\n["no-new-privileges:false"]'], ["no-new-privileges", 'false\nnull\n["no-new-privileges"]'],
-      ["NET_ADMIN, no-new-privileges", 'false\n["NET_ADMIN"]\n["no-new-privileges"]'], ["NET_ADMIN alone", 'false\n["NET_ADMIN"]\nnull'],
-      ["privileged", 'true\nnull\n["no-new-privileges"]'], ["privileged as text", '"false"\nnull\nnull'],
-      ["capabilities as text", 'false\n"NET_ADMIN"\n["no-new-privileges"]'], ["capability not text", 'false\n[1]\n["no-new-privileges"]'],
-      ["capability nested", 'false\n[["NET_ADMIN"]]\nnull'], ["options as text", 'false\nnull\n"no-new-privileges"'],
-      ["option not text", "false\nnull\n[true]"], ["two lines", "false\nnull"], ["not JSON", "false\n[NET_ADMIN]\nnull"],
-      ["ALL, no-new-privileges=true", 'false\n["ALL"]\n["no-new-privileges=true"]'],
-      ["no-new-privileges then :false", 'false\nnull\n["no-new-privileges","no-new-privileges:false"]'],
+      ["plain", 'false\nnull\n["no-new-privileges:false"]\n"none"\n{"none":{}}'], ["no-new-privileges", 'false\nnull\n["no-new-privileges"]\n"none"\n{"none":{}}'],
+      ["NET_ADMIN, no-new-privileges", 'false\n["NET_ADMIN"]\n["no-new-privileges"]\n"none"\n{"none":{}}'], ["NET_ADMIN alone", 'false\n["NET_ADMIN"]\nnull\n"none"\n{"none":{}}'],
+      ["privileged", 'true\nnull\n["no-new-privileges"]\n"none"\n{"none":{}}'], ["privileged as text", '"false"\nnull\nnull\n"none"\n{"none":{}}'],
+      ["capabilities as text", 'false\n"NET_ADMIN"\n["no-new-privileges"]\n"none"\n{"none":{}}'], ["capability not text", 'false\n[1]\n["no-new-privileges"]\n"none"\n{"none":{}}'],
+      ["capability nested", 'false\n[["NET_ADMIN"]]\nnull\n"none"\n{"none":{}}'], ["options as text", 'false\nnull\n"no-new-privileges"\n"none"\n{"none":{}}'],
+      ["option not text", 'false\nnull\n[true]\n"none"\n{"none":{}}'], ["two lines", "false\nnull"], ["not JSON", 'false\n[NET_ADMIN]\nnull\n"none"\n{"none":{}}'],
+      ["ALL, no-new-privileges=true", 'false\n["ALL"]\n["no-new-privileges=true"]\n"none"\n{"none":{}}'],
+      ["network of its own", 'false\nnull\n["no-new-privileges"]\n"bridge"\n{"bridge":{}}'], ["network not told", 'false\nnull\nnull\nnull\n{"none":{}}'],
+      ["on a network since", 'false\nnull\n["no-new-privileges"]\n"none"\n{"none":{},"lan":{}}'], ["networks not told", 'false\nnull\nnull\n"none"\nnull'],
+      ["networks missing", 'false\nnull\nnull\n"none"'],
+      ["no-new-privileges then :false", 'false\nnull\n["no-new-privileges","no-new-privileges:false"]\n"none"\n{"none":{}}'],
     ];
     check("entry", inputs, (text) => [
       isEntryAllowed(text, "10001:10001"),
@@ -521,9 +498,9 @@ describe("stopped container: exit code read from docker inspect", () => {
 
   beforeEach(() => {
     travail = path.join(dir, "sb", "alice", "work");
-    mkdirSync(travail, { recursive: true });
+    for (const d of [travail, path.join(dir, "sb", ".elpis-net", "1")]) mkdirSync(d, { recursive: true });
     mkdirSync(path.join(dir, "agent"));
-    writeFileSync(path.join(dir, "agent", "demarrage.sh"), "#!/bin/sh\n");
+    for (const f of ["start.sh", "egress.py"]) writeFileSync(path.join(dir, "agent", f), "#!/bin/sh\n");
     mountSettings.agentDir = path.join(dir, "agent");
     browserMountSources.playwright = "/nonexistent/ms-playwright";
     restoreDirs = overrideConfig({ SANDBOX_DIR: path.join(dir, "sb") });
@@ -557,9 +534,8 @@ describe("stopped container: exit code read from docker inspect", () => {
       ["0|FALSE", [0, "0|FALSE"]], ["rc 1", [1, "0|false"]],
     ];
     await checkAsync("exit_code", inputs, async ([rc, text]) => {
-      const probe = new UserSandbox(1, "alice", travail, null, "isolated", { cli: new FauxCli() });
+      const probe = new UserSandbox(1, "alice", travail, null, { cli: new FauxCli() });
       const labels = [
-        netcfgHash(probe.networkProfile),
         RUN_SPEC,
         probe.cfg.image,
         agentFingerprint(),
@@ -570,12 +546,9 @@ describe("stopped container: exit code read from docker inspect", () => {
       const cli = new FauxCli([
         { motif: ["~ExitCode"], rc, out: text },
         { motif: ["~.Mounts"], out: `${travail}\n` },
-        { motif: ["~elpis.netcfg"], out: `${labels}\n` },
+        { motif: ["~elpis.spec"], out: `${labels}\n` },
       ]);
-      const sb = new UserSandbox(1, "alice", travail, null, "isolated", {
-        cli,
-        resolveDomains: async () => ({}),
-      });
+      const sb = new UserSandbox(1, "alice", travail, null, { cli });
       const stopped: EtatBac = {
         exists: true,
         running: false,
@@ -596,10 +569,10 @@ describe("stopped container: exit code read from docker inspect", () => {
 // prettier-ignore
 const EXPECTED: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
   "section": {
-    "0": [["isolated"],true,2048], "5": [["isolated"],true,2048], "no executors key": [["isolated"],true,2048],
-    "null": [["isolated"],true,2048], "{}": [["isolated"],true,2048], "[]": [["isolated"],true,2048],
-    "\"\"": [["isolated"],true,2048], "\"x\"": [["isolated"],true,2048], "true": [["isolated"],true,2048],
-    "false": [["isolated"],true,2048], "[1]": [["isolated"],true,2048], "limits []": [["isolated"],true,2048],
+    "0": [["isolated"],false,2048], "5": [["isolated"],false,2048], "no executors key": [["isolated"],true,2048],
+    "null": [["isolated"],true,2048], "{}": [["isolated"],true,2048], "[]": [["isolated"],false,2048],
+    "\"\"": [["isolated"],true,2048], "\"x\"": [["isolated"],false,2048], "true": [["isolated"],false,2048],
+    "false": [["isolated"],false,2048], "[1]": [["isolated"],false,2048], "limits []": [["isolated"],true,2048],
     "limits [1]": [["isolated"],true,2048], "limits \"x\"": [["isolated"],true,2048],
     "limits null": [["isolated"],true,2048], "limits {}": [["isolated"],true,2048],
     "own __proto__": [["isolated"],true,2048],
@@ -747,14 +720,14 @@ const EXPECTED: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
     "[null]": [], "[9]": [], "[\"\"]": [],
   },
   "protections": {
-    "0": [false,false,false], "1": [true,true,true], "2": [true,true,true], "absent": [false,false,false],
+    "0": [false,false,false], "1": [true,true,true], "2": [true,true,true], "absent": [true,true,true],
     "true": [true,true,true], "false": [false,false,false], "\"\"": [true,true,true], "\" \"": [true,true,true],
     "\"false\"": [false,false,false], "\"0\"": [false,false,false], "\"true\"": [true,true,true],
-    "\"no\"": [false,false,false], "null": [false,false,false], "[]": [true,true,true], "{}": [true,true,true],
+    "\"no\"": [false,false,false], "null": [true,true,true], "[]": [true,true,true], "{}": [true,true,true],
     "[0]": [true,true,true], "{\"a\":1}": [true,true,true], "NaN": [true,true,true],
   },
   "git_access": {
-    "1": "servers", "absent": "all", "null": "all", "\"all\"": "all", "\"servers\"": "servers",
+    "1": "servers", "absent": "servers", "null": "servers", "\"all\"": "all", "\"servers\"": "servers",
     "\"accounts\"": "accounts", "\"\"": "servers", "\" all\"": "servers", "\"ALL\"": "servers", "true": "servers",
     "[]": "servers", "{}": "servers",
   },
@@ -764,35 +737,39 @@ const EXPECTED: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
     "[\"https://Git.Example.com/org.git\"]": ["git.example.com/org"], "[null]": [], "[5]": [], "[true]": [],
     "[\"bad host!\"]": [], "[\"\"]": [], "[[\"git.example.com\"]]": [],
   },
-  "network_mode": {
-    "7": ["isolated:none"], "absent": ["isolated:none"], "null": ["isolated:none"], "\"\"": ["isolated:none"],
-    "\" \"": ["isolated:none"], "\"bridge\"": ["isolated:none","legacy:bridge"],
-    "\"allowlist_ip\"": ["isolated:none","legacy:allowlist_ip"], "\"none\"": ["isolated:none","legacy:none"],
-    "\"x\"": ["isolated:none","legacy:none"], "true": ["isolated:none"], "[]": ["isolated:none"],
-    "[\"bridge\"]": ["isolated:none"], "{\"a\":1}": ["isolated:none"],
+  "profile": {
+    "canonical": "allowlist_ip | 10.0.0.0/24 192.0.2.1 | example.com pypi.org | 80 443 | 1.1.1.1 9.9.9.9 | ",
+    "dns unsorted": "allowlist_ip | 10.0.0.0/24 192.0.2.1 | example.com pypi.org | 80 443 | 9.9.9.9 1.1.1.1 | ",
+    "dns with spaces": "allowlist_ip | 10.0.0.0/24 192.0.2.1 | example.com pypi.org | 80 443 | 1.1.1.1 9.9.9.9 | ",
+    "domains mixed case, trailing dots": "allowlist_ip | 10.0.0.0/24 192.0.2.1 | pypi.org example.com | 80 443 | 1.1.1.1 9.9.9.9 | ",
+    "domains unsorted, duplicated": "allowlist_ip | 10.0.0.0/24 192.0.2.1 | pypi.org example.com pypi.org | 80 443 | 1.1.1.1 9.9.9.9 | ",
+    "ips duplicated": "allowlist_ip | 10.0.0.0/24 192.0.2.1 192.0.2.1 | example.com pypi.org | 80 443 | 1.1.1.1 9.9.9.9 | ",
+    "ips not canonical": "allowlist_ip | 192.0.2.1 10.0.0.0/24 | example.com pypi.org | 80 443 | 1.1.1.1 9.9.9.9 | ",
+    "no ports (all ports)": "allowlist_ip | 10.0.0.0/24 192.0.2.1 | example.com pypi.org |  | 1.1.1.1 9.9.9.9 | ",
+    "none": "none |  |  |  |  | ",
+    "none with protections": "none |  |  |  |  | ",
+    "open": "bridge |  |  |  |  | metadata lan host",
+    "open with ports": "bridge |  |  | 443 |  | metadata lan host",
+    "open, block_lan \"false\"": "bridge |  |  |  |  | metadata host",
+    "open, protections 1": "bridge |  |  |  |  | metadata lan host",
+    "open, protections []": "bridge |  |  |  |  | metadata lan host",
+    "open, protections false": "bridge |  |  |  |  | ",
+    "open, protections true": "bridge |  |  |  |  | metadata lan host",
+    "ports as floats": "none | 10.0.0.0/24 192.0.2.1 | example.com pypi.org |  | 1.1.1.1 9.9.9.9 | ",
+    "ports as numeric text": "allowlist_ip | 10.0.0.0/24 192.0.2.1 | example.com pypi.org | 80 443 | 1.1.1.1 9.9.9.9 | ",
+    "ports as one text": "none | 10.0.0.0/24 192.0.2.1 | example.com pypi.org |  | 1.1.1.1 9.9.9.9 | ",
+    "ports as text with spaces and a sign": "allowlist_ip | 10.0.0.0/24 192.0.2.1 | example.com pypi.org | 80 443 | 1.1.1.1 9.9.9.9 | ",
+    "ports duplicated": "allowlist_ip | 10.0.0.0/24 192.0.2.1 | example.com pypi.org | 443 80 443 | 1.1.1.1 9.9.9.9 | ",
+    "ports none valid (closed)": "none | 10.0.0.0/24 192.0.2.1 | example.com pypi.org |  | 1.1.1.1 9.9.9.9 | ",
+    "ports unsorted": "allowlist_ip | 10.0.0.0/24 192.0.2.1 | example.com pypi.org | 443 80 | 1.1.1.1 9.9.9.9 | ",
+    "ports with 4_43": "allowlist_ip | 10.0.0.0/24 192.0.2.1 | example.com pypi.org | 80 | 1.1.1.1 9.9.9.9 | ",
+    "ports with a boolean": "allowlist_ip | 10.0.0.0/24 192.0.2.1 | example.com pypi.org | 80 443 | 1.1.1.1 9.9.9.9 | ",
+    "ports with an unreadable element": "allowlist_ip | 10.0.0.0/24 192.0.2.1 | example.com pypi.org | 80 443 | 1.1.1.1 9.9.9.9 | ",
+    "ports written 443.0": "allowlist_ip | 10.0.0.0/24 192.0.2.1 | example.com pypi.org | 80 443 | 1.1.1.1 9.9.9.9 | ",
+    "unknown mode": "none |  |  |  |  | ",
   },
-  "network_allowlist": {
-    "5": [], "absent": [], "null": [], "\"\"": [], "\"10.0.0.1\"": [], "{}": [], "{\"10.0.0.1\":1}": [], "[]": [],
-    "[\"10.0.0.1\"]": ["10.0.0.1"], "[\"10.0.0.9/24\",5,null]": ["10.0.0.0/24"], "[true]": [],
-  },
-  "netcfg": {
-    "canonical": "aab3313cd8a5", "ports as numeric text": "aab3313cd8a5",
-    "ports as text with spaces and a sign": "aab3313cd8a5", "ports as floats": "08e22f623b7c",
-    "ports written 443.0": "aab3313cd8a5", "ports unsorted": "aab3313cd8a5", "ports duplicated": "e811ea63e87e",
-    "ports with a boolean": "aab3313cd8a5", "ports with 4_43": "10c32b59dd0b",
-    "ports with an unreadable element": "aab3313cd8a5", "ports as one text": "08e22f623b7c",
-    "ports none valid (closed)": "08e22f623b7c", "no ports (all ports)": "16097d15ae04",
-    "domains mixed case, trailing dots": "aab3313cd8a5", "domains unsorted, duplicated": "84f7403af8dd",
-    "ips not canonical": "aab3313cd8a5", "ips duplicated": "422f573c2f90", "dns unsorted": "aab3313cd8a5",
-    "dns with spaces": "aab3313cd8a5", "open": "c6e3b2679567", "open with ports": "9d23459232e8",
-    "open, protections true": "bba2864309ab", "open, protections 1": "bba2864309ab",
-    "open, block_lan \"false\"": "c6e3b2679567", "open, protections false": "c6e3b2679567",
-    "open, protections []": "bba2864309ab", "none": "6907f24f152c", "none with protections": "6907f24f152c",
-    "unknown mode": "6907f24f152c",
-  },
-  "netcfg_defaults": {
-    "isolated (no profiles)": ["isolated:6907f24f152c"],
-    "legacy bridge": ["isolated:6907f24f152c","legacy:c6e3b2679567"],
+  "profile_defaults": {
+    "isolated (no profiles)": ["isolated: none |  |  |  |  | "],
   },
   "capture": {
     "unset": 33554432, "\"\"": 33554432, "\" \"": 33554432, "\"65536\"": 65536, "\"1000\"": 65536,
@@ -802,12 +779,15 @@ const EXPECTED: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
   },
   "entry": {
     "plain": [true,false,true], "no-new-privileges": [true,true,true],
-    "NET_ADMIN, no-new-privileges": [true,true,true], "NET_ADMIN alone": [false,false,false],
-    "privileged": [true,true,true], "privileged as text": [false,false,false],
+    "NET_ADMIN, no-new-privileges": [false,false,false], "NET_ADMIN alone": [false,false,false],
+    "privileged": [false,false,false], "privileged as text": [false,false,false],
     "capabilities as text": [false,false,false], "capability not text": [false,false,false],
     "capability nested": [false,false,false], "options as text": [false,false,false],
     "option not text": [false,false,false], "two lines": [false,false,false], "not JSON": [false,false,false],
-    "ALL, no-new-privileges=true": [true,true,true], "no-new-privileges then :false": [true,false,true],
+    "ALL, no-new-privileges=true": [false,false,false], "no-new-privileges then :false": [true,false,true],
+    "network of its own": [false,false,false], "network not told": [false,false,false],
+    "on a network since": [false,false,false], "networks not told": [false,false,false],
+    "networks missing": [false,false,false],
   },
   "exit_code": {
     "0": "restarted", "0|false": "restarted", "137|false": "restarted", "143|false": "restarted",

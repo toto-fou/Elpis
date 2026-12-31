@@ -8,7 +8,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { afterEach, beforeEach, vi } from "vitest";
 
 import { AgentClient, stopRelays } from "../src/files";
-import { setProfileCallback, Space, installSpaceFactory } from "../src/mcp/space";
+import { Space, installSpaceFactory } from "../src/mcp/space";
 import { gitFamily } from "../src/mcp/git/family";
 import type { GitCallback } from "../src/mcp/git/family";
 import { BacTest, dossierTemporaire } from "./files/aides";
@@ -36,7 +36,6 @@ export function toolsHost(): ToolsHost {
   });
   afterEach(async () => {
     installSpaceFactory(null);
-    setProfileCallback(null);
     vi.unstubAllEnvs();
     await h.upstream?.fermer();
     h.upstream = null;

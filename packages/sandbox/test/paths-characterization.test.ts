@@ -70,7 +70,7 @@ describe("motifMontages: sandbox path, root, missing entries allowed → verdict
   /** `<S>` = {T}/bacs and `<P>` = <S>/alice as the installation leaves them, `<S>/x` an ordinary folder, `lienS` a link to `<S>`. */
   beforeAll(() => {
     const S = path.join(T, "bacs");
-    for (const d of ["alice/work", "alice/.elpis-agent", ".elpis-relay", "x"])
+    for (const d of ["alice/work", "alice/.elpis-agent", ".elpis-relay", ".elpis-net", "x"])
       mkdirSync(path.join(S, d), { recursive: true });
     for (const d of [S, path.join(S, "alice")]) chmodSync(d, 0o2750);
     symlinkSync(S, path.join(T, "lienS"));
@@ -196,9 +196,8 @@ describe("balayerPartsOrphelines: sandboxes root → containers of this instance
       `#!/bin/sh
 echo "$*" >> "${path.join(T, "sweep", "calls")}"
 case "$1" in
-  ps) echo "c1 c2 c3 c4 c5 c6" ;;
-  inspect) echo "/c1|${bacs}/a/work"; echo "/c2|${T}/sweep/bl/b/work"; echo "/c3|${bacs}x/c/work"
-    echo "/c4|/${bacs}/d/work"; echo "/c5|${bacs}/../bacs/e/work"; echo "/c6|${T}/other/f/work" ;;
+  ps) printf '%s\t%s\n' "${bacs}/a/work" c1 "${T}/sweep/bl/b/work" c2 "${bacs}x/c/work" c3 \
+    "/${bacs}/d/work" c4 "${bacs}/../bacs/e/work" c5 "${T}/other/f/work" c6 ;;
   exec) echo "/work/$8.elpis-upload.part" ;;
 esac
 `,

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/test/git-real-host.ts — the Git routes on a real sandbox agent and a real git, without a container; and an upstream repository they reach through the relay. */
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { networkInterfaces } from "node:os";
 import path from "node:path";
 
 import type { Dict } from "@elpis/common";
@@ -18,9 +17,11 @@ import { gitActionArgumentsSchema, gitQueryArgumentsSchema } from "../src/mcp/gi
 import type { GitActionArguments, GitQueryArguments } from "../src/mcp/git/git-arguments-schema";
 import { gitQuery } from "../src/mcp/git/query";
 import { configTest, entetes, journalMuet } from "./aides";
-import { BacTest, dossierTemporaire } from "./files/aides";
+import { BacTest, dossierTemporaire, LAN_ADDRESS } from "./files/aides";
 import { demarrerAmont, git } from "./files/amont-git";
 import { NO_CALLBACK } from "./no-callback";
+
+export { LAN_ADDRESS };
 
 export interface RealHost {
   /** Folder of the test; the sandbox root (/work) is inside. */
@@ -118,17 +119,6 @@ export function commitFiles(repo: string, files: Record<string, string | null>, 
   git(repo, "commit", "-q", "-m", message);
   return headOf(repo);
 }
-
-/** Private address of the machine: the relay refuses the loopback, the local network is allowed. */
-export const LAN_ADDRESS: string | null =
-  Object.values(networkInterfaces())
-    .flatMap((list) => list ?? [])
-    .find(
-      (a) =>
-        a.family === "IPv4" &&
-        !a.internal &&
-        /^(?:10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.)/u.test(a.address),
-    )?.address ?? null;
 
 export interface Upstream {
   /** Public repository over HTTP, one commit on `main`; another bare repository put next to it is served too. */

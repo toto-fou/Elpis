@@ -41,7 +41,8 @@ describe("profile fields: form -> outcome", () => {
       const p = saved({ mode: "bridge", block_metadata: v });
       return typeof p === "string" ? p : (p as Dict)["block_metadata"];
     };
-    expect([true, false, null, 0, 1].map(flags)).toEqual([true, false, false, false, true]);
+    // Off only when the console says so.
+    expect([true, false, null, 0, 1].map(flags)).toEqual([true, false, true, false, true]);
     // Blank text is not a form the console writes: it reads as ticked, never wider than the box.
     expect(flags("")).toBe(true);
   });

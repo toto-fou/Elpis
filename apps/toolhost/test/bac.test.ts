@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/test/bac.test.ts — routes du cycle de vie du bac sur l'hôte TS (faux docker, faux agent) : /api/sandbox/me (imposition de l'enveloppe), redémarrage, destruction, instantanés en NDJSON. */
+import { once } from "node:events";
 import {
   chmodSync,
   existsSync,
@@ -11,6 +12,7 @@ import {
   unlinkSync,
   writeFileSync,
 } from "node:fs";
+import { connect } from "node:net";
 import path from "node:path";
 
 import {
@@ -20,6 +22,7 @@ import {
   sandboxSettings,
   resetImageLoadState,
   resetUserSandboxCache,
+  setProfileSource,
 } from "@elpis/sandbox";
 import type {
   AgentBac,
@@ -158,7 +161,7 @@ async function requete(
 }
 
 describe("/api/sandbox/me", () => {
-  it("GET : profils, image chargée à la volée puis conteneur créé, statistiques", async () => {
+  it("GET : profils, image chargée à la volée puis conteneur créé", async () => {
     const r1 = await requete("GET", "/api/sandbox/me");
     expect(r1.statusCode).toBe(200);
     expect(r1.headers["content-type"]).toBe("application/json; charset=utf-8");
@@ -185,14 +188,13 @@ describe("/api/sandbox/me", () => {
       image: "elpis/sandbox:1.8.1",
       started_at: "2026-10-10T00:00:00Z",
     });
-    expect(c1.stats).toEqual({ cpu: "0.50%", mem: "12MiB / 2GiB", mem_pct: "0.59%", pids: "4" });
     const run = readFileSync(path.join(docker.etat, "elpis-sb-hugo.run"), "utf-8").split("\n");
     expect(run).toContain("elpis.user_id=7");
     expect(run).toContain(`${path.join(tmp, "sb", "hugo", "work")}:/work:rw`);
     expect(existsSync(path.join(tmp, "sb", "hugo", ".work-migrated"))).toBe(true);
   });
 
-  it("GET : imposition portée par l'enveloppe (verrouillée), imposition d'un profil disparu ignorée, démon injoignable", async () => {
+  it("GET : imposition portée par l'enveloppe (verrouillée), imposition d'un profil supprimé toujours verrouillée, démon injoignable", async () => {
     docker.poser("demon-ko");
     const r = (
       await requete("GET", "/api/sandbox/me", undefined, entetesId({ forced: "lan", profil: "lan" }))
@@ -207,7 +209,7 @@ describe("/api/sandbox/me", () => {
     const r2 = (
       await requete("GET", "/api/sandbox/me", undefined, entetesId({ forced: "disparu", profil: "disparu" }))
     ).json();
-    expect([r2.network_profile_id, r2.network_profile_locked]).toEqual(["isolated", false]);
+    expect([r2.network_profile_id, r2.network_profile_locked]).toEqual(["isolated", true]);
   });
 
   it("POST: the envelope's imposition rules (403), an unknown profile (400), a mode of another type (422), an unreadable body (400)", async () => {
@@ -218,6 +220,22 @@ describe("/api/sandbox/me", () => {
       {
         detail: 'Your network profile is set by the administrator ("isolated") and cannot be changed here.',
       },
+    ]);
+    // The imposed profile was deleted: the account stays without network until the administrator gives it another one.
+    const gone = entetesId({ forced: "disparu" });
+    expect((await requete("POST", "/api/sandbox/me", { network_profile_id: "web" }, gone)).statusCode).toBe(
+      403,
+    );
+    // Started from the terminal or the settings, without a profile in the request: closed, not refused.
+    const start = await requete(
+      "POST",
+      "/api/sandbox/me",
+      { mode: "docker" },
+      entetesId({ profil: "disparu" }),
+    );
+    expect([start.statusCode, start.json()]).toMatchObject([
+      200,
+      { ok: true, network_profile_id: "disparu", bootstrap: { container: { running: true } } },
     ]);
     const r400 = await requete("POST", "/api/sandbox/me", { network_profile_id: "zzz" });
     expect([r400.statusCode, r400.json()]).toEqual([
@@ -240,7 +258,7 @@ describe("/api/sandbox/me", () => {
     expect((await requete("POST", "/api/sandbox/me", [1])).statusCode).toBe(422);
   });
 
-  it("POST : imposition non transmise → changement refusé (503), même profil accepté ; choix retenu jusqu'à l'enveloppe à jour", async () => {
+  it("POST : imposition non transmise → changement refusé (503), même profil accepté ; profil montré : celui de l'enveloppe", async () => {
     const sans = entetesId({ forced: null });
     const r503 = await requete("POST", "/api/sandbox/me", { network_profile_id: "web" }, sans);
     expect([r503.statusCode, r503.json()]).toEqual([
@@ -251,19 +269,15 @@ describe("/api/sandbox/me", () => {
       (await requete("POST", "/api/sandbox/me", { network_profile_id: "isolated" }, sans)).statusCode,
     ).toBe(200);
     expect((await requete("POST", "/api/sandbox/me", { network_profile_id: "web" })).statusCode).toBe(200);
-    const perime = (await requete("GET", "/api/sandbox/me")).json();
-    expect(perime.network_profile_id).toBe("web");
-    const runs = () => docker.appels().filter((a) => a.startsWith("run ")).length;
-    const avant = runs();
-    await requete("GET", "/api/sandbox/me");
-    expect(runs()).toBe(avant);
+    const choisi = (await requete("GET", "/api/sandbox/me", undefined, entetesId({ profil: "web" }))).json();
+    expect([choisi.network_profile_id, choisi.network_profile_locked]).toEqual(["web", false]);
     const impose = (
       await requete("GET", "/api/sandbox/me", undefined, entetesId({ forced: "lan", profil: "lan" }))
     ).json();
     expect([impose.network_profile_id, impose.network_profile_locked]).toEqual(["lan", true]);
   });
 
-  it("POST : profil changé → ancien conteneur détruit, nouveau démarré sur le profil choisi, audit écrit", async () => {
+  it("POST : profil changé → conteneur gardé et sans réseau propre, audit écrit", async () => {
     await requete("GET", "/api/sandbox/me");
     const r = await requete("POST", "/api/sandbox/me", { mode: "folder", network_profile_id: "web" });
     expect(r.statusCode).toBe(200);
@@ -281,9 +295,9 @@ describe("/api/sandbox/me", () => {
         container: { running: true, container_name: "elpis-sb-hugo", profile_id: "web" },
       },
     });
-    expect(docker.appels()).toContain("rm -fv elpis-sb-hugo");
+    expect(docker.appels().filter((a) => a.startsWith("rm "))).toEqual([]);
     const run = readFileSync(path.join(docker.etat, "elpis-sb-hugo.run"), "utf-8").split("\n");
-    expect(run).not.toContain("none");
+    expect(run[run.indexOf("--network") + 1]).toBe("none");
     const audit = readdirSync(path.join(tmp, "audit")).map((f) =>
       readFileSync(path.join(tmp, "audit", f), "utf-8"),
     );
@@ -326,6 +340,52 @@ describe("/api/sandbox/me", () => {
     const sup = await requete("DELETE", "/api/sandbox/me");
     expect([sup.statusCode, sup.json()]).toEqual([200, { ok: true }]);
     expect(existsSync(path.join(docker.etat, "elpis-sb-hugo.run"))).toBe(false);
+  });
+});
+
+describe("/api/internal/sandbox/network (profil réseau changé)", () => {
+  /** Profile the core gives for the account. */
+  let given = "isolated";
+  beforeEach(() => setProfileSource(async () => given));
+  afterEach(() => setProfileSource(async () => null));
+  const appliquer = (profil: string) => {
+    given = profil;
+    return requete("POST", "/api/internal/sandbox/network");
+  };
+  const relay = (): string => path.join(tmp, "sb", ".elpis-net", "7", "egress.sock");
+  /** Étapes de mise en réseau jouées depuis le début, et relais du compte ouvert. */
+  const reseau = (): [string[], boolean] => [
+    [
+      ...docker
+        .appels()
+        .join("\n")
+        .matchAll(/egress\.py (\w+)/gu),
+    ].map((m) => m[1] ?? ""),
+    existsSync(relay()),
+  ];
+
+  it("bac en marche : mis en réseau une seule fois, conteneur gardé ; bac absent : rien n'est créé ; sans enveloppe : 401", async () => {
+    const lancement = path.join(docker.etat, "elpis-sb-hugo.run");
+    expect((await appliquer("isolated")).json()).toEqual({ ok: true });
+    expect([existsSync(lancement), ...reseau()]).toEqual([false, [], false]);
+    await requete("GET", "/api/sandbox/me");
+    const options = readFileSync(lancement, "utf-8");
+    expect(reseau()).toEqual([[], false]);
+    await appliquer("web");
+    // The forwarder of the container, which this docker does not run, holds a connection to the relay.
+    const forwarder = connect(relay(), () => forwarder.write("S\n"));
+    await once(forwarder, "data");
+    await appliquer("web");
+    expect(reseau()).toEqual([["route", "serve"], true]);
+    expect((await appliquer("isolated")).json()).toEqual({ ok: true });
+    expect(reseau()).toEqual([["route", "serve"], true]);
+    expect(readFileSync(lancement, "utf-8")).toBe(options);
+    const sans = await h.app.inject({
+      method: "POST",
+      url: "/api/internal/sandbox/network",
+      headers: { authorization: `Bearer ${SVC}` },
+    });
+    expect(sans.statusCode).toBe(401);
   });
 });
 

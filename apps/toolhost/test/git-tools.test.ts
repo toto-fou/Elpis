@@ -41,9 +41,7 @@ function fake(
   const f = { prs, recorded, issue: o.issue } as Fake;
   const host = (url: string): string => url.replace(/^https?:\/\//u, "").split("/")[0] ?? "";
   const callback: GitCallback = {
-    enabled: true,
-    identityForUsername: (u) =>
-      Promise.resolve(u === "alice" ? { user_id: 7, network_profile_id: "isolated" } : null),
+    identityForUsername: (u) => Promise.resolve(u === "alice" ? { user_id: 7 } : null),
     gitCredential: (account, url) => {
       recorded.push([account, url]);
       return Promise.resolve(

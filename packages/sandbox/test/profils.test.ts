@@ -55,6 +55,15 @@ describe("chargerConfigBac (load_admin_config)", () => {
     expect([profilParId(cfg, "lan").mode, profilParId(cfg, "Lan").id]).toEqual(["bridge", "isolated"]);
   });
 
+  it("same result until config.json is read again, which nobody can change in place", () => {
+    ecrireConfig({ network_profiles: [{ id: "lan", name: "LAN", mode: "bridge" }] });
+    const cfg = chargerConfigBac();
+    expect(chargerConfigBac()).toBe(cfg);
+    expect(() => cfg.network_profiles.pop()).toThrow(TypeError);
+    ecrireConfig({ allow_sudo: false });
+    expect(chargerConfigBac().allow_sudo).toBe(false);
+  });
+
   it("config.json absent ou sans section executors : le seul profil isolé", () => {
     expect(chargerConfigBac().network_profiles.map((p) => p.id)).toEqual(["isolated"]);
     writeFileSync(join(dossier, "config.json"), "{}", "utf-8");

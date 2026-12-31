@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { credential, repoGuard } from "../../src/files/git";
 import { relayServer } from "../../src/files/git-relay";
 import { ruleCovers } from "@elpis/sandbox/shared";
+import { networkProfile } from "@elpis/sandbox/test";
 import { warnNameOnly, warnUnlessMissing } from "@elpis/common";
 import { locksBase } from "../../src/files/verrou-ecriture";
 
@@ -72,14 +73,11 @@ describe("write locks base", () => {
 
 describe("repository guard", () => {
   it("a name that does not resolve is refused, and the log carries no URL", async () => {
-    const v = await repoGuard(
-      "https://gone.example/r.git",
-      async () => {
-        throw new Error("ENOTFOUND gone.example");
-      },
-      async () => ({ adresses: [], reseaux: [] }),
-    );
-    expect(v.motif).toBe("unresolvable_host");
+    const v = await repoGuard("https://gone.example/r.git", networkProfile(), undefined, {
+      resolve: () => Promise.reject(new Error("no server answers")),
+    });
+    expect(v).toMatchObject({ ok: false, rule: "dns" });
+    expect(warnings.join("\n")).not.toContain("https://");
   });
 
   it("a connector failure logs the repository without its credentials", async () => {

@@ -65,6 +65,7 @@ describe.each(MOTEURS)("administrateur local (%s)", (moteur) => {
           bac: {
             removeContainer: async () => undefined,
             purgeWork: async () => undefined,
+            applyNetworkProfile: async () => undefined,
             destroyContainer: async () => undefined,
           },
         }),

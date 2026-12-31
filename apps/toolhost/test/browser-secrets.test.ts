@@ -115,7 +115,7 @@ beforeEach(() => {
   relais = new BrowserRelay({
     socket: path.join(dossier, "relais.sock"),
     token: "j",
-    judge: async () => ({ ok: false, motif: "non" }),
+    judge: async () => ({ ok: false, rule: "list", reason: "non" }),
     authority: autorite,
   });
   setRelayForTests("alice", relais, Date.now());

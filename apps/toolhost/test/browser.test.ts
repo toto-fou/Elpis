@@ -5,9 +5,10 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import type { Dict } from "@elpis/common";
+import { networkProfile } from "@elpis/sandbox/test";
 import { overrideConfig } from "@elpis/config";
 import { compilerSchema, meilleureErreur } from "@elpis/mcp";
-import { getPwSessionOwner, jugeRelaisBac, pwOwner } from "@elpis/browser";
+import { browserJudge, getPwSessionOwner, pwOwner } from "@elpis/browser";
 import { ouvrirEnMemoire, ServeurOutils } from "@elpis/mcp-tools";
 import type { ConnexionEnMemoire } from "@elpis/mcp-tools";
 import { lireGolden } from "@elpis/mcp-tools/test";
@@ -303,10 +304,9 @@ describe("famille browser servie par l'hôte", () => {
     expect(await clic()).toMatchObject({ ok: false, message: "locator.click: Timeout 10000ms exceeded." });
   });
 
-  it("adresse refusée par le profil du bac : le modèle lit ce que refuse le réseau, jamais l'identifiant du profil", async () => {
+  it("adresse refusée par le profil du bac : le modèle lit ce que refuse le réseau", async () => {
     const b = await client();
-    browserOverrides.judge = () =>
-      jugeRelaisBac(() => ({ id: "profil_2", mode: "none", ips: [], domains: [], ports: [] }));
+    browserOverrides.judge = () => browserJudge(() => networkProfile({ mode: "none" }));
     const r = await b.appeler(
       "pw_session",
       { action: "start", url: "https://example.org/" },
@@ -319,7 +319,6 @@ describe("famille browser servie par l'hôte", () => {
         "Address refused by the browser policy: the sandbox network is none: only sites served inside the " +
         "sandbox (localhost) are reachable. URL: https://example.org/.",
     });
-    expect(texte(r)).not.toMatch(/profil_2|profile '/u);
     expect(faux.vues).toEqual([]);
   });
 

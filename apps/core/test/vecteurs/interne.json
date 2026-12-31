@@ -524,12 +524,12 @@
   },
   {
    "statut": 400,
-   "corps": "{\"detail\":\"username required\"}",
+   "corps": "{\"detail\":\"username or user_id required\"}",
    "www": null
   },
   {
    "statut": 400,
-   "corps": "{\"detail\":\"username required\"}",
+   "corps": "{\"detail\":\"username or user_id required\"}",
    "www": null
   },
   {

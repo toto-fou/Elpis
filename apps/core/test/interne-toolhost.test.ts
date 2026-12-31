@@ -119,6 +119,22 @@ describe.each(ENGINES)("tool host internal API (%s)", (engine) => {
     }
   });
 
+  it("settings unreadable: an error, never the default network profile, so that the host keeps the one it knows", async () => {
+    token = V.svc;
+    const get = t.base.get.bind(t.base);
+    vi.spyOn(t.base, "get").mockImplementation((sql, params) =>
+      sql.startsWith("SELECT settings_json") ? Promise.reject(new Error("locked")) : get(sql, params),
+    );
+    const ask = () =>
+      app.inject({
+        url: `/api/internal/identity?user_id=${V.ids["bob"]}`,
+        headers: { authorization: `Bearer ${V.svc}` },
+      });
+    expect((await ask()).statusCode).toBe(500);
+    vi.restoreAllMocks();
+    expect((await ask()).json()).toMatchObject({ ok: true, username: "bob" });
+  });
+
   it("desktop anchors: the signed envelope's account only, bounded sizes", async () => {
     const restore = overrideConfig({ LOCAL_MCP_TOKEN: V.svc });
     token = V.svc;

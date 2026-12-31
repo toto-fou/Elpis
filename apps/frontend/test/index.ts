@@ -1,36 +1,4 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/test/index.ts — the `@elpis/web/test` entry: the console network view, for the core tests that check it against the server. */
-export {
-  METADATA_RANGES,
-  LOCAL_RANGES,
-  HOST_BROADCASTS,
-  SANDBOX_NETWORK,
-  FALLBACK_DNS,
-  PORTS_PER_RULE,
-  IPV4,
-  VERDICTS,
-  VERDICT_LABELS,
-  VERDICT_ICONS,
-  viewProtections,
-  isFilteredProfile,
-  isHardenedProfile,
-  canonicalIpv4,
-  domainsWithoutAddress,
-  containerResolvers,
-  pinnedHosts,
-  refusedRanges,
-  appliedRules,
-  judgeAddress,
-  viewDestinations,
-  sourceView,
-} from "../src/features/admin/network-view";
-export type {
-  ProtectionKey,
-  Verdict,
-  ServerState,
-  ProfileView,
-  MachineView,
-  ViewContext,
-  RulesView,
-  ViewRow,
-} from "../src/features/admin/network-view";
+export { LOCAL_RANGES, METADATA_RANGES, viewDestinations } from "../src/features/admin/network-view";
+export type { ProfileView, ViewContext, ViewRow } from "../src/features/admin/network-view";

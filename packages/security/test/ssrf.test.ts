@@ -10,7 +10,6 @@ import {
   estMulticastIp,
   estNonSpecifieeIp,
   estPriveeIp,
-  estReserveeIp,
   ipv4Mappee,
   texteIp,
 } from "@elpis/common";
@@ -76,7 +75,6 @@ describe("IP addresses (recorded vectors)", () => {
           is_link_local: estLienLocalIp(a),
           is_unspecified: estNonSpecifieeIp(a),
           is_multicast: estMulticastIp(a),
-          is_reserved: estReserveeIp(a),
           ipv4_mapped: m === null ? null : texteIp(m),
         },
         c.texte,

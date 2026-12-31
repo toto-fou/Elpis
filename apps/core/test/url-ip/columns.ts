@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/url-ip/columns.ts — every caller that reads a URL or an address, as one outcome text per input: access verdicts with a fixed resolver and machine, display and rebuilt texts. */
 import { analyserMandataires, cleAdresse, cleAdresseExacte, estMandataireDeConfiance } from "@elpis/auth";
-import { jugeRelaisBac, normalizeUrl } from "@elpis/browser";
-import type { ProfilRelais } from "@elpis/browser";
+import { browserJudge, normalizeUrl } from "@elpis/browser";
 import { isLocalServer } from "@elpis/common/repo-url";
 import { stripMcpPath } from "@elpis/mcp";
-import { adressesEpinglables, ipv4Canonique } from "@elpis/sandbox";
+import { ipv4Canonique } from "@elpis/sandbox";
+import type { ProfilReseau } from "@elpis/sandbox/shared";
+import { networkProfile } from "@elpis/sandbox/test";
 import { blockRemoteUrlReason, cibleNonAmbigue } from "@elpis/security";
-import { MACHINE, resolve } from "@elpis/security/test";
+import { MACHINE, resolve, resolveForSandbox } from "@elpis/security/test";
 
 import { court } from "../../src/admin/vue";
 import { gitGuard } from "../../src/git/guard";
@@ -96,39 +97,28 @@ export const URL_COLUMNS: Readonly<Record<string, (u: string) => unknown>> = {
   "browser.normalizeUrl": (u) => normalizeUrl(u),
 };
 
-const BRIDGE: ProfilRelais = { id: "p1", mode: "bridge", ips: [], domains: [], ports: [] };
-const GUARDED: ProfilRelais = {
-  ...BRIDGE,
-  id: "p2",
-  block_metadata: true,
-  block_lan: true,
-  block_host: true,
-};
-const LISTED: ProfilRelais = {
-  id: "p3",
+const OPEN = networkProfile();
+const GUARDED = networkProfile({ block_metadata: true, block_lan: true, block_host: true });
+const LISTED = networkProfile({
   mode: "allowlist_ip",
   ips: ["93.184.216.0/24", "10.0.0.5"],
   domains: ["example.com"],
-  ports: [],
-};
+});
 
-/** Callers given a host or an address, each judge created fresh (they keep a verdict cache). */
+/** Callers given a host or an address. */
 export function hostColumns(): Readonly<Record<string, (h: string) => unknown>> {
-  const open = jugeRelaisBac(() => BRIDGE, { allowlist: [], hote: MACHINE, resoudre: resolve });
-  const closed = jugeRelaisBac(() => GUARDED, {
-    allowlist: ["10.0.0.0/8", "*.corp.lan"],
-    hote: MACHINE,
-    resoudre: resolve,
-  });
-  const listed = jugeRelaisBac(() => LISTED, { allowlist: [], hote: MACHINE, resoudre: resolve });
+  const judge = (profile: ProfilReseau, allowlist: string[]): ((h: string) => unknown) => {
+    const o = { allowlist, machine: async () => MACHINE, resolve: resolveForSandbox };
+    const verdict = browserJudge(() => profile, o);
+    // The rule of a refusal words it in the console: what is recorded is its reason.
+    return async (h) => ({ ...(await verdict(h, 443)), rule: undefined });
+  };
   const outbound = outboundHostJudge(resolve);
   const proxies = analyserMandataires("127.0.0.0/8,::1,10.0.0.0/8,fd00::/8");
   return {
-    "browser.jugeRelaisBac.bridge": (h) => open(h, 443),
-    "browser.jugeRelaisBac.protected": (h) => closed(h, 443),
-    "browser.jugeRelaisBac.allowlist_ip": (h) => listed(h, 443),
-    "sandbox.adressesEpinglables": (h) =>
-      adressesEpinglables([h], ["10.0.0.0/8", "93.184.216.0/24"], MACHINE).gardees.length,
+    "browser.browserJudge.open": judge(OPEN, []),
+    "browser.browserJudge.protected": judge(GUARDED, ["10.0.0.0/8", "*.corp.lan"]),
+    "browser.browserJudge.allowlist_ip": judge(LISTED, []),
     "sandbox.ipv4Canonique": (h) => ipv4Canonique(h),
     "auth.cleAdresse": (h) => cleAdresse(h),
     "auth.cleAdresseExacte": (h) => cleAdresseExacte(h),

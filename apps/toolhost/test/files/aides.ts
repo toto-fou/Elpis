@@ -3,7 +3,7 @@
 import { spawn } from "node:child_process";
 import type { ChildProcess } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { networkInterfaces, tmpdir } from "node:os";
 import path from "node:path";
 
 import { configBacDepuis, profilParId } from "@elpis/sandbox";
@@ -35,14 +35,28 @@ export function etat(running: boolean): EtatBac {
   };
 }
 
+/** Private address of this machine, where the Git servers of the tests listen: the relay never goes to the loopback. */
+export const LAN_ADDRESS: string | null =
+  Object.values(networkInterfaces())
+    .flatMap((list) => list ?? [])
+    .find(
+      (a) =>
+        a.family === "IPv4" &&
+        !a.internal &&
+        /^(?:10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.)/u.test(a.address),
+    )?.address ?? null;
+
 /** Bac de test : `P = <racine>/sb/<nom>`, `startAgent` lance le vrai agent Python (`server.py`) sur `P/work`, sans conteneur. */
 export class BacTest implements BacPourAgent {
   readonly sandboxPath: string;
   readonly P: string;
   readonly socket: string;
   readonly relais: string;
-  /** Profil « isolated » par défaut : règle Git « tous les dépôts ». */
-  networkProfile: ProfilReseau = profilParId(configBacDepuis(executorsSection({})), "isolated");
+  /** The « isolated » profile by default: every repository, and this machine by its address, which a closed profile leaves out. */
+  profile: ProfilReseau = {
+    ...profilParId(configBacDepuis(executorsSection({})), "isolated"),
+    ips: LAN_ADDRESS === null ? [] : [LAN_ADDRESS],
+  };
   running = true;
   demarrages = 0;
   remplacements = 0;
@@ -63,6 +77,10 @@ export class BacTest implements BacPourAgent {
 
   async ensureRunning(): Promise<EtatBac> {
     return etat(this.running);
+  }
+
+  async networkProfile(): Promise<ProfilReseau> {
+    return this.profile;
   }
 
   async startAgent(replace: boolean): Promise<void> {

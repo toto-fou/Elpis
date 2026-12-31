@@ -119,7 +119,7 @@ describe.each(MOTEURS)("ports du contexte branchés (%s)", (moteur) => {
     }
   });
 
-  it("ligne « pas de root » : seulement quand sudo est refusé ou le profil filtré, réglage relu à chaque appel", async () => {
+  it("ligne « pas de root » : seulement quand sudo est refusé, réglage relu à chaque appel", async () => {
     const SANS_ROOT = "No root in this container";
     ecrireConfig({ executors: { allow_sudo: true } });
     expect(await networkStatusLine("inconnu")).not.toContain(SANS_ROOT);
@@ -133,19 +133,22 @@ describe.each(MOTEURS)("ports du contexte branchés (%s)", (moteur) => {
     expect(await networkStatusLine("inconnu")).not.toContain(SANS_ROOT);
   });
 
-  it("ligne « pas de root » : un profil filtré (liste blanche ou protection) l'ajoute même si sudo est permis", async () => {
+  it("ligne « pas de root » : le profil réseau n'y change rien", async () => {
     const SANS_ROOT = "No root in this container";
-    ecrireConfig({ executors: { allow_sudo: true } });
     const ligne = async (profil: ProfilEffectif): Promise<string> => {
       installerProfilReseau({ profilReseau: async () => profil });
       return networkStatusLine("inconnu");
     };
     try {
-      expect(await ligne({ mode: "bridge" })).not.toContain(SANS_ROOT);
-      for (const coche of ["block_metadata", "block_lan", "block_host"] as const)
-        expect(await ligne({ mode: "bridge", [coche]: true }), coche).toContain(SANS_ROOT);
-      expect(await ligne({ mode: "allowlist_ip" })).toContain(SANS_ROOT);
-      expect(await ligne({ mode: "none", block_lan: true })).not.toContain(SANS_ROOT);
+      for (const sudo of [true, false]) {
+        ecrireConfig({ executors: { allow_sudo: sudo } });
+        for (const profil of [
+          { mode: "bridge", block_lan: true },
+          { mode: "allowlist_ip" },
+          { mode: "none" },
+        ] as const)
+          expect((await ligne(profil)).includes(SANS_ROOT), `${profil.mode}, sudo ${sudo}`).toBe(!sudo);
+      }
     } finally {
       brancherContexte(t.base);
     }
@@ -162,7 +165,7 @@ describe.each(MOTEURS)("ports du contexte branchés (%s)", (moteur) => {
     }
   }
 
-  it("profil du process : le profil appliqué entier (liste, protections, règle Git), « isolated » pour un profil inconnu", async () => {
+  it("profil du process : le profil appliqué entier (liste, protections, règle Git) ; profil inconnu : aucun réseau, aucun dépôt", async () => {
     ecrireConfig({
       executors: {
         network_profiles: [
@@ -189,8 +192,8 @@ describe.each(MOTEURS)("ports du contexte branchés (%s)", (moteur) => {
       });
     expect(rendus).toEqual([
       ["garde", "bridge", true, [], [], "accounts", []],
-      ["liste", "allowlist_ip", false, ["192.0.2.1"], [443], "servers", ["git.example.org/acme"]],
-      ["isolated", "none", false, [], [], "all", []],
+      ["liste", "allowlist_ip", true, ["192.0.2.1"], [443], "servers", ["git.example.org/acme"]],
+      ["isolated", "none", false, [], [], "servers", []],
     ]);
   });
 
@@ -236,8 +239,9 @@ describe.each(MOTEURS)("ports du contexte branchés (%s)", (moteur) => {
       const limite = await tete("carol", tour1);
       expect(limite).toContain(
         "  • Network: limited. The shell and the browser reach only the domains files.pythonhosted.org, pypi.org " +
-          "and 2 address ranges set by the administrator, on TCP ports 80, 443; the shell has no IPv6. DNS for the " +
-          "shell: 1 resolver set by the administrator.",
+          "and 2 address ranges set by the administrator, on TCP ports 80, 443; the shell has TCP over IPv4 " +
+          "only (no ping, no UDP), and every port looks open: a connection to a closed or refused one is accepted, " +
+          "then reset. Other names are looked up by the resolver set by the administrator.",
       );
       expect(limite).not.toMatch(/10\.0\.0\.|192\.0\.2\./u);
       expect(await tete("carol", tour2)).toBe(limite);

@@ -1,29 +1,30 @@
 // SPDX-License-Identifier: MIT
-/** packages/sandbox/test/durcissement.test.ts — durcissement du bac : PATH du conteneur et des étapes root, entrée directe du compte, profil filtré, aucun retrait de privilèges par `setpriv`. */
-import { createHash } from "node:crypto";
-import { chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+/** packages/sandbox/test/durcissement.test.ts — durcissement du bac : PATH du conteneur et des étapes root, entrée directe du compte, sudo refusé, aucun retrait de privilèges par `setpriv`. */
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { Readable } from "node:stream";
 
+import { brancherJournal, journalStderr } from "@elpis/common";
 import { parseConfigFile, overrideConfig } from "@elpis/config";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   agentFingerprint,
-  CAPABILITIES,
-  arreterBacsPerimes,
-  balayerPartsOrphelines,
+  CAPABILITIES_SUDO,
+  closeNetwork,
+  networkInPlace,
+  runningAccounts,
+  stopOutdated,
+  setProfileSource,
   definirFabriqueAgent,
   ExecError,
   BROWSER_MOUNTS,
-  netcfgHash,
   configBacDepuis,
   ACCOUNT_PATH,
   sandboxSettings,
   mountSettings,
   browserMountSources,
   RUN_SPEC,
-  sandboxAdminConfigFrom,
   UserSandbox,
 } from "../src/index";
 import {
@@ -32,20 +33,20 @@ import {
   ENTRY_FORMAT,
   readEntry,
   SYSTEM_PATH,
-  filteredProfile,
   hardenedUser,
 } from "../src/hardening";
 import { startScriptFingerprint, START_SCRIPT } from "../src/montages";
 import { dossierTemporaire, FauxCli } from "./aides";
 import type { Regle } from "./aides";
 import type { EtatBac, ImageLoadState } from "../src/index";
-import { executorsSection, profilReseauDepuis } from "../src/test";
+import { executorsSection, profilReseauDepuis, sandboxConfigOf } from "../src/test";
 
 const PROFILS = [
-  { id: "isolated", name: "Isolé", mode: "none", ips: [] },
   { id: "open", name: "Ouvert", mode: "bridge" },
-  { id: "lan", name: "LAN", mode: "allowlist_ip", ips: ["10.0.0.0/24"] },
+  { id: "lan", name: "LAN", mode: "allowlist_ip", ips: ["10.0.0.0/24"], dns: ["9.9.9.9"] },
 ];
+/** Réglages d'un bac durci : `sudo` refusé. */
+const SANS_SUDO = { allow_sudo: false };
 const SYSTEME = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin";
 const ROOT = ["-u", "0:0", "-e", `PATH=${SYSTEME}`, "-w", "/"];
 const CONTENEUR = "elpis-sb-alice";
@@ -70,7 +71,7 @@ beforeEach(() => {
   travail = path.join(tmp, "sb", "alice", "work");
   mkdirSync(travail, { recursive: true });
   mkdirSync(path.join(tmp, "agent"));
-  writeFileSync(path.join(tmp, "agent", "demarrage.sh"), "#!/bin/sh\n");
+  for (const f of ["start.sh", "egress.py"]) writeFileSync(path.join(tmp, "agent", f), "#!/bin/sh\n");
   mountSettings.agentDir = path.join(tmp, "agent");
   restaurer = overrideConfig({ SANDBOX_DIR: path.join(tmp, "sb") });
   vi.stubEnv("SANDBOX_READINESS_CACHE", "0");
@@ -91,33 +92,29 @@ afterEach(() => {
   nettoyer();
 });
 
-function bacDe(profil: string | null, executors: Record<string, unknown> = {}, regles: Regle[] = []) {
+function bacDe(executors: Record<string, unknown> = {}, regles: Regle[] = []) {
   const cli = new FauxCli(regles);
-  const cfg = sandboxAdminConfigFrom(
-    executorsSection({ network_profiles: PROFILS, ...executors }),
-    () => undefined,
-  );
-  const sb = new UserSandbox(1, "alice", travail, cfg, profil, { cli, resolveDomains: async () => ({}) });
+  const cfg = sandboxConfigOf(executors);
+  const sb = new UserSandbox(1, "alice", travail, cfg, { cli });
   return { sb, cli };
 }
 
-/** Règles d'un conteneur en marche, monté sur `travail`, à jour pour le profil de `sb`. */
+/** Règles d'un conteneur en marche, monté sur `travail`, à jour pour les réglages de `sb`. */
 function reglesAJour(sb: UserSandbox, extra: Regle[] = []): Regle[] {
-  const netcfg = `${netcfgHash(sb.networkProfile)}|${RUN_SPEC}|${sb.cfg.image}|${agentFingerprint()}|${startScriptFingerprint()}|${sb.hardened(sb.networkProfile) ? "1" : "0"}|${sb.accountUser()}\n`;
+  const options = `${RUN_SPEC}|${sb.cfg.image}|${agentFingerprint()}|${startScriptFingerprint()}|${sb.hardened ? "1" : "0"}|${sb.accountUser()}\n`;
   return [
     {
       motif: ["container", "inspect"],
       out: `abc123|/${CONTENEUR}|true|${sb.cfg.image}|2026-10-10T00:00:00Z\n`,
     },
     { motif: ["~.Mounts"], out: `${travail}\n` },
-    { motif: ["~elpis.netcfg"], out: netcfg },
+    { motif: ["~elpis.spec"], out: options },
     ...extra,
   ];
 }
 
-function bacEnMarche(profil: string | null, executors: Record<string, unknown> = {}, extra: Regle[] = []) {
-  const sansRegle = bacDe(profil, executors);
-  return bacDe(profil, executors, reglesAJour(sansRegle.sb, extra));
+function bacEnMarche(executors: Record<string, unknown> = {}, extra: Regle[] = []) {
+  return bacDe(executors, reglesAJour(bacDe(executors).sb, extra));
 }
 
 const pos = (a: readonly unknown[], v: string): number => a.indexOf(v);
@@ -130,81 +127,61 @@ describe("constantes", () => {
     expect(SYSTEM_PATH).not.toContain("/work");
   });
 
-  it("profil filtré : liste blanche, ou profil ouvert avec une protection cochée", () => {
-    const p = (mode: string, coche = false) => ({
-      mode: mode as never,
-      block_metadata: false,
-      block_lan: coche,
-      block_host: false,
-    });
-    expect(
-      [p("none"), p("bridge"), p("allowlist_ip"), p("bridge", true), p("none", true)].map(filteredProfile),
-    ).toEqual([false, false, true, true, false]);
-  });
-
   it("plus d'export privdrop", async () => {
     expect("privdrop" in (await import("../src/index"))).toBe(false);
   });
 
-  it("version des options de lancement : 14", () => {
-    expect(RUN_SPEC).toBe("14");
+  it("version of the run options: 16", () => {
+    expect(RUN_SPEC).toBe("16");
   });
 });
 
 describe("docker run", () => {
-  it.each(["isolated", "open", "lan"])(
-    "profil %s : --no-healthcheck, PATH du système, jamais /work",
-    (profil) => {
-      const { sb } = bacDe(profil);
-      const argv = sb.buildRunArgs(sb.networkProfile, {});
-      expect(argv[pos(argv, "--init") + 1]).toBe("--no-healthcheck");
-      const i = argv.findIndex((a, k) => a === "-e" && argv[k + 1]?.startsWith("PATH="));
-      expect(argv[i + 1]).toBe(`PATH=${SYSTEME}`);
-      expect(argv[i + 2]).toBe("-e");
-      expect(argv[i + 3]).toBe("HOME=/work");
-      expect(argv.filter((a) => a.startsWith("PATH="))).toEqual([`PATH=${SYSTEME}`]);
-      expect(argv.find((a) => a.startsWith("PATH="))).not.toContain("/work");
-      expect(argv).toContain(`elpis.spec=${RUN_SPEC}`);
+  it.each([true, false])("sudo %s : --no-healthcheck, PATH du système, jamais /work", (allow_sudo) => {
+    const argv = bacDe({ allow_sudo }).sb.buildRunArgs();
+    expect(argv[pos(argv, "--init") + 1]).toBe("--no-healthcheck");
+    const i = argv.findIndex((a, k) => a === "-e" && argv[k + 1]?.startsWith("PATH="));
+    expect(argv[i + 1]).toBe(`PATH=${SYSTEME}`);
+    expect(argv[i + 2]).toBe("-e");
+    expect(argv[i + 3]).toBe("HOME=/work");
+    expect(new Set(argv.filter((a) => a.startsWith("PATH=")))).toEqual(new Set([`PATH=${SYSTEME}`]));
+    expect(argv).toContain(`elpis.spec=${RUN_SPEC}`);
+  });
+
+  it.each([true, false])(
+    "sudo %s : aucun réseau, DNS du relais, jamais NET_ADMIN ni règle du profil",
+    (allow_sudo) => {
+      const argv = bacDe({ allow_sudo, network_profiles: PROFILS }).sb.buildRunArgs();
+      const apres = (option: string): string[] => argv.filter((_, i) => argv[i - 1] === option);
+      expect(apres("--network")).toEqual(["none"]);
+      expect(apres("--dns")).toEqual(["198.18.0.1"]);
+      expect(argv).not.toContain("NET_ADMIN");
+      expect(argv).toContain(`no-new-privileges:${!allow_sudo}`);
+      expect(argv.filter((a) => a.startsWith("no-new-privileges"))).toHaveLength(1);
     },
   );
-
-  it.each([
-    ["isolated", "false"],
-    ["open", "false"],
-    ["lan", "true"],
-  ])("profil %s : no-new-privileges:%s", (profil, valeur) => {
-    const { sb } = bacDe(profil);
-    const argv = sb.buildRunArgs(sb.networkProfile, {});
-    expect(argv[pos(argv, "--security-opt") + 1]).toBe(`no-new-privileges:${valeur}`);
-    expect(argv.filter((a) => a.startsWith("no-new-privileges"))).toHaveLength(1);
-  });
 });
 
 describe("docker run : mémoire, vidage mémoire et journal bornés", () => {
-  it.each(["isolated", "open", "lan"])(
-    "profil %s : swap = mémoire, aucun core dump, journal json-file de 2 x 1 Mo",
-    (profil) => {
-      const { sb } = bacDe(profil);
-      const argv = sb.buildRunArgs(sb.networkProfile, {});
-      const apres = (v: string, n = 1): string | undefined => argv[argv.indexOf(v) + n];
-      expect(apres("--memory")).toBe(`${sb.cfg.memory_mb}m`);
-      expect(apres("--memory-swap")).toBe(apres("--memory"));
-      expect(apres("--ulimit")).toBe("core=0:0");
-      expect(argv.slice(argv.indexOf("--log-driver"), argv.indexOf("--log-driver") + 6)).toEqual([
-        "--log-driver",
-        "json-file",
-        "--log-opt",
-        "max-size=1m",
-        "--log-opt",
-        "max-file=2",
-      ]);
-    },
-  );
+  it("swap = mémoire, aucun core dump, journal json-file de 2 x 1 Mo", () => {
+    const { sb } = bacDe();
+    const argv = sb.buildRunArgs();
+    const apres = (v: string, n = 1): string | undefined => argv[argv.indexOf(v) + n];
+    expect(apres("--memory")).toBe(`${sb.cfg.memory_mb}m`);
+    expect(apres("--memory-swap")).toBe(apres("--memory"));
+    expect(apres("--ulimit")).toBe("core=0:0");
+    expect(argv.slice(argv.indexOf("--log-driver"), argv.indexOf("--log-driver") + 6)).toEqual([
+      "--log-driver",
+      "json-file",
+      "--log-opt",
+      "max-size=1m",
+      "--log-opt",
+      "max-file=2",
+    ]);
+  });
 
   it("la limite du réglage suit : --memory-swap reprend memory_mb", () => {
-    const cfg = sandboxAdminConfigFrom(executorsSection({ limits: { memory_mb: 512 } }), () => undefined);
-    const sb = new UserSandbox(1, "alice", travail, cfg, null, { cli: new FauxCli() });
-    const argv = sb.buildRunArgs(sb.networkProfile, {});
+    const argv = bacDe({ limits: { memory_mb: 512 } }).sb.buildRunArgs();
     expect(argv.slice(argv.indexOf("--memory"), argv.indexOf("--memory") + 4)).toEqual([
       "--memory",
       "512m",
@@ -216,7 +193,7 @@ describe("docker run : mémoire, vidage mémoire et journal bornés", () => {
 
 describe("exec : entrée directe sous l'UID du compte", () => {
   it("--user 10001:10001, ni setpriv ni 0:0, PATH du compte par défaut", async () => {
-    const { sb, cli } = bacEnMarche(null);
+    const { sb, cli } = bacEnMarche();
     await sb.exec(["echo", "hi"]);
     const argv = cli.lances[0] as string[];
     expect(argv.slice(1, 5)).toEqual(["exec", "--user", "10001:10001", "--workdir"]);
@@ -228,7 +205,7 @@ describe("exec : entrée directe sous l'UID du compte", () => {
   });
 
   it("PATH de l'appelant gardé tel quel, avant les valeurs GIT_CONFIG par défaut", async () => {
-    const { sb, cli } = bacEnMarche(null);
+    const { sb, cli } = bacEnMarche();
     await sb.exec(["env"], { env: { B: "2", PATH: "/work/x/bin:/usr/bin" } });
     const argv = cli.lances[0] as string[];
     expect(argv.filter((a) => a.startsWith("PATH="))).toEqual(["PATH=/work/x/bin:/usr/bin"]);
@@ -248,13 +225,13 @@ describe("exec : entrée directe sous l'UID du compte", () => {
   });
 
   it("exec_user du compte repris tel quel", async () => {
-    const { sb, cli } = bacEnMarche(null, { exec_user: "2000:3000" });
+    const { sb, cli } = bacEnMarche({ exec_user: "2000:3000" });
     await sb.exec(["id"]);
     expect((cli.lances[0] as string[]).slice(2, 4)).toEqual(["--user", "2000:3000"]);
   });
 
   it("tuerExec (abandon) sous l'UID du compte, sans étape root", async () => {
-    const { sb, cli } = bacEnMarche(null);
+    const { sb, cli } = bacEnMarche();
     const stop = new AbortController();
     const base = cli.start.bind(cli);
     // Processus qui ne finit qu'une fois tué : l'abandon passe par tuerExec.
@@ -278,28 +255,20 @@ describe("exec : entrée directe sous l'UID du compte", () => {
     expect(tuer).not.toContain("setpriv");
   });
 
-  it("profil filtré avec recréation reportée : ExecError ; profil sans réseau : la commande part", async () => {
-    const lan = bacEnMarche("lan");
-    await lan.sb.ensureRunning();
-    lan.sb.deferredRecreation = "Recréation reportée";
-    lan.sb.configVerified = true;
-    await expect(lan.sb.exec(["id"])).rejects.toThrow(ExecError);
-    await expect(lan.sb.exec(["id"])).rejects.toThrow("Recréation reportée");
-    expect(lan.cli.lances).toEqual([]);
-
-    const aucun = bacEnMarche("isolated");
-    await aucun.sb.ensureRunning();
-    aucun.sb.deferredRecreation = "Recréation reportée";
-    aucun.sb.configVerified = true;
-    const r = await aucun.sb.exec(["id"]);
-    expect(r.returncode).toBe(0);
-    expect(aucun.cli.lances).toHaveLength(1);
+  it("recréation reportée : aucune commande dans un conteneur aux options périmées", async () => {
+    const { sb, cli } = bacEnMarche();
+    await sb.ensureRunning();
+    sb.deferredRecreation = "Recréation reportée";
+    sb.configVerified = true;
+    await expect(sb.exec(["id"])).rejects.toThrow(ExecError);
+    await expect(sb.exec(["id"])).rejects.toThrow("Recréation reportée");
+    expect(cli.lances).toEqual([]);
   });
 });
 
 describe("agent : sous exec_user, PATH du compte", () => {
   it("startAgent", async () => {
-    const { sb, cli } = bacDe(null);
+    const { sb, cli } = bacDe();
     await sb.startAgent();
     const argv = cli.appels.at(-1) as unknown[];
     expect(argv.slice(0, 8)).toEqual([
@@ -320,7 +289,7 @@ describe("agent : sous exec_user, PATH du compte", () => {
 
 describe("étapes root de l'hôte : exec -u 0:0 -e PATH=<système> -w /", () => {
   it("droits de /work (réconciliation au démarrage)", async () => {
-    const { sb, cli } = bacEnMarche(null);
+    const { sb, cli } = bacEnMarche();
     await sb.ensureRunning();
     const etape = cli.appels.find((a) => a.includes("sh") && a.includes("--")) as unknown[];
     expect(etape.slice(0, 9)).toEqual(["exec", ...ROOT, CONTENEUR, "sh"]);
@@ -328,7 +297,7 @@ describe("étapes root de l'hôte : exec -u 0:0 -e PATH=<système> -w /", () => 
   });
 
   it("purge : pkill puis find", async () => {
-    const { sb, cli } = bacEnMarche(null);
+    const { sb, cli } = bacEnMarche();
     await sb.purge();
     const pkill = cli.appels.find((a) => a.includes("pkill")) as unknown[];
     const find = cli.appels.find((a) => a.includes("find")) as unknown[];
@@ -338,7 +307,7 @@ describe("étapes root de l'hôte : exec -u 0:0 -e PATH=<système> -w /", () => 
   });
 
   it("agent remplacé : pkill de l'ancien serveur, puis lancement sous le compte", async () => {
-    const { sb, cli } = bacDe(null);
+    const { sb, cli } = bacDe();
     await sb.startAgent(true);
     const pkill = cli.appels.find((a) => a.includes("pkill")) as unknown[];
     expect(pkill.slice(0, 8)).toEqual(["exec", ...ROOT, CONTENEUR]);
@@ -348,90 +317,88 @@ describe("étapes root de l'hôte : exec -u 0:0 -e PATH=<système> -w /", () => 
   });
 
   it("arrêt du navigateur", async () => {
-    const { sb, cli } = bacDe(null);
+    const { sb, cli } = bacDe();
     await sb.stopBrowser();
     const pkill = cli.appels.find((a) => a.includes("pkill")) as unknown[];
     expect(pkill.slice(0, 11)).toEqual(["exec", ...ROOT, CONTENEUR, "pkill", "-TERM", "-f"]);
     expect(pkill[11]).toBe(BROWSER_MOUNTS.bundle);
   });
-
-  it("balayage des parts orphelines", async () => {
-    const bin = path.join(tmp, "bin");
-    mkdirSync(bin);
-    const journal = path.join(tmp, "appels");
-    writeFileSync(
-      path.join(bin, "docker"),
-      `#!/bin/sh\necho "$@" >> "${journal}"\ncase "$1" in\n  ps) echo ${CONTENEUR} ;;\n  inspect) echo "/${CONTENEUR}|${travail}" ;;\nesac\n`,
-    );
-    chmodSync(path.join(bin, "docker"), 0o755);
-    vi.stubEnv("PATH", bin);
-    await balayerPartsOrphelines(undefined, path.join(tmp, "sb"));
-    const exec = readFileSync(journal, "utf8")
-      .split("\n")
-      .find((l) => l.startsWith("exec"));
-    expect(exec).toContain(`exec ${ROOT.join(" ")} ${CONTENEUR} find /work`);
-  });
 });
 
-describe("configMatches : inspection en échec", () => {
-  const echec: Regle[] = [{ motif: ["~elpis.netcfg"], rc: 1 }];
-
-  it("profil filtré : faux (le conteneur est recréé)", async () => {
-    const { sb } = bacDe("lan", {}, echec);
-    expect(await sb.configMatches()).toBe(false);
-  });
-
-  it.each(["isolated", "open"])("profil %s : vrai (incertitude)", async (profil) => {
-    const { sb } = bacDe(profil, {}, echec);
-    expect(await sb.configMatches()).toBe(true);
-  });
-});
+it.each([
+  [true, true],
+  [false, false],
+])(
+  "inspection des options en échec, sudo %s : à jour %s (un conteneur durci est recréé)",
+  async (allow_sudo, aJour) => {
+    const { sb } = bacDe({ allow_sudo }, [{ motif: ["~elpis.spec"], rc: 1 }]);
+    expect(await sb.configMatches()).toBe(aJour);
+  },
+);
 
 const A_RELANCER = "The sandbox must be restarted. If the problem persists, ask your administrator.";
-const SANS = 'false\nnull\n["no-new-privileges:false"]\n';
-const NET_SANS_GAIN = 'false\n["NET_ADMIN"]\n["no-new-privileges:false"]\n';
-const NET_AVEC_GAIN = 'false\n["NET_ADMIN"]\n["no-new-privileges:true"]\n';
+const SANS = 'false\nnull\n["no-new-privileges:false"]\n"none"\n{"none":{}}\n';
+const NET_SANS_GAIN = 'false\n["NET_ADMIN"]\n["no-new-privileges:false"]\n"none"\n{"none":{}}\n';
+const SANS_GAIN = 'false\nnull\n["no-new-privileges:true"]\n"none"\n{"none":{}}\n';
+const NET_AVEC_GAIN = 'false\n["NET_ADMIN"]\n["no-new-privileges:true"]\n"none"\n{"none":{}}\n';
 
 describe("lireEntree et entreePermise", () => {
   it.each([
-    ["aucune capacité", "false\nnull\nnull", { network: false, noNewPrivileges: false }],
+    ["aucune capacité", 'false\nnull\nnull\n"none"\n{"none":{}}', { network: false, noNewPrivileges: false }],
     [
       "NET_ADMIN, :true",
-      'false\n["NET_ADMIN"]\n["no-new-privileges:true"]',
+      'false\n["NET_ADMIN"]\n["no-new-privileges:true"]\n"none"\n{"none":{}}',
       { network: true, noNewPrivileges: true },
     ],
     [
       "NET_ADMIN, nue",
-      'false\n["NET_ADMIN"]\n["no-new-privileges"]',
+      'false\n["NET_ADMIN"]\n["no-new-privileges"]\n"none"\n{"none":{}}',
       { network: true, noNewPrivileges: true },
     ],
     [
       "NET_ADMIN, =true",
-      'false\n["NET_ADMIN"]\n["no-new-privileges=true"]',
+      'false\n["NET_ADMIN"]\n["no-new-privileges=true"]\n"none"\n{"none":{}}',
       { network: true, noNewPrivileges: true },
     ],
     [
       "NET_ADMIN, :false",
-      'false\n["NET_ADMIN"]\n["no-new-privileges:false"]',
+      'false\n["NET_ADMIN"]\n["no-new-privileges:false"]\n"none"\n{"none":{}}',
       { network: true, noNewPrivileges: false },
     ],
-    ["NET_ADMIN, sans option", 'false\n["NET_ADMIN"]\nnull', { network: true, noNewPrivileges: false }],
+    [
+      "NET_ADMIN, sans option",
+      'false\n["NET_ADMIN"]\nnull\n"none"\n{"none":{}}',
+      { network: true, noNewPrivileges: false },
+    ],
     [
       "la dernière option l'emporte (refus)",
-      'false\n["NET_ADMIN"]\n["no-new-privileges:true","no-new-privileges:false"]',
+      'false\n["NET_ADMIN"]\n["no-new-privileges:true","no-new-privileges:false"]\n"none"\n{"none":{}}',
       { network: true, noNewPrivileges: false },
     ],
     [
       "la dernière option l'emporte (accord)",
-      'false\n["NET_ADMIN"]\n["no-new-privileges:false","no-new-privileges:true"]',
+      'false\n["NET_ADMIN"]\n["no-new-privileges:false","no-new-privileges:true"]\n"none"\n{"none":{}}',
       { network: true, noNewPrivileges: true },
     ],
-    ["CAP_NET_ADMIN", 'false\n["cap_net_admin"]\n[]', { network: true, noNewPrivileges: false }],
-    ["ALL", 'false\n["ALL"]\n[]', { network: true, noNewPrivileges: false }],
-    ["privilégié", 'true\nnull\n["no-new-privileges:true"]', { network: true, noNewPrivileges: true }],
+    [
+      "CAP_NET_ADMIN",
+      'false\n["cap_net_admin"]\n[]\n"none"\n{"none":{}}',
+      { network: true, noNewPrivileges: false },
+    ],
+    ["ALL", 'false\n["ALL"]\n[]\n"none"\n{"none":{}}', { network: true, noNewPrivileges: false }],
+    [
+      "réseau à lui",
+      'false\nnull\nnull\n"elpis-sandbox"\n{"elpis-sandbox":{}}',
+      { network: true, noNewPrivileges: false },
+    ],
+    [
+      "privilégié",
+      'true\nnull\n["no-new-privileges:true"]\n"none"\n{"none":{}}',
+      { network: true, noNewPrivileges: true },
+    ],
     [
       "autre capacité",
-      'false\n["CHOWN","NET_BIND_SERVICE"]\n["seccomp=x"]',
+      'false\n["CHOWN","NET_BIND_SERVICE"]\n["seccomp=x"]\n"none"\n{"none":{}}',
       { network: false, noNewPrivileges: false },
     ],
   ])("%s", (_nom, sortie, attendu) => {
@@ -440,34 +407,26 @@ describe("lireEntree et entreePermise", () => {
 
   it.each([
     ["vide", ""],
-    ["deux lignes", "false\nnull"],
-    ["quatre lignes", "false\nnull\nnull\nnull"],
-    ["pas du JSON", "false\nnull\n[boum"],
-    ["première ligne non booléenne", '"false"\nnull\nnull'],
+    ["trois lignes", "false\nnull\nnull"],
+    ["quatre lignes", 'false\nnull\nnull\n"none"'],
+    ["pas du JSON", 'false\nnull\n[boum\n"none"'],
+    ["première ligne non booléenne", '"false"\nnull\nnull\n"none"'],
+    ["réseau non dit", "false\nnull\nnull\nnull"],
   ])("illisible (%s) : null, entrée refusée", (_nom, sortie) => {
     expect(readEntry(sortie)).toBeNull();
     expect(isEntryAllowed(sortie, "10001:10001")).toBe(false);
     expect(isEntryAllowed(sortie, null)).toBe(false);
   });
 
-  it("exec_user sur un conteneur au réseau modifiable : UID numérique non nul seulement", () => {
-    const filtre = NET_AVEC_GAIN;
-    const verdicts = ["10001:10001", "0:0", "root:root", "00:1", ":1", "10001", "1:1", "0010:5"].map((u) =>
-      isEntryAllowed(filtre, u),
-    );
-    expect(verdicts).toEqual([true, false, false, false, false, false, true, true]);
+  it("conteneur qui a un réseau ou peut y toucher : aucune entrée, ni du compte ni de l'hôte", () => {
+    const deja = ["bridge", "host", "elpis-sandbox"].map((r) => SANS.replace('"none"', `"${r}"`));
+    for (const entree of [NET_AVEC_GAIN, NET_SANS_GAIN, 'true\nnull\nnull\n"none"\n{"none":{}}', ...deja])
+      for (const u of ["10001:10001", "0:0", "1:1", null]) expect(isEntryAllowed(entree, u)).toBe(false);
   });
 
-  it("conteneur sans réseau modifiable : tous les exec_user passent", () => {
-    for (const u of ["10001:10001", "0:0", "root:root", ":1"]) expect(isEntryAllowed(SANS, u)).toBe(true);
-  });
-
-  it("étape root de l'hôte (exec_user null) : exige no-new-privileges si le réseau est modifiable", () => {
-    expect([
-      isEntryAllowed(NET_AVEC_GAIN, null),
-      isEntryAllowed(NET_SANS_GAIN, null),
-      isEntryAllowed(SANS, null),
-    ]).toEqual([true, false, true]);
+  it("conteneur ordinaire : tous les exec_user et l'étape root de l'hôte passent", () => {
+    for (const u of ["10001:10001", "0:0", "root:root", ":1", null])
+      expect(isEntryAllowed(SANS, u)).toBe(true);
   });
 });
 
@@ -475,8 +434,8 @@ describe("garde de l'entrée du conteneur", () => {
   const inspections = (cli: FauxCli): unknown[][] => cli.appels.filter((a) => a.includes(ENTRY_FORMAT));
   const racines = (cli: FauxCli): unknown[][] => cli.appels.filter((a) => a[0] === "exec" && a[1] === "-u");
 
-  function bacRefuse(entree: string, executors: Record<string, unknown> = {}) {
-    const r = bacEnMarche("lan", executors);
+  function bacRefuse(entree: string) {
+    const r = bacEnMarche();
     r.cli.entree = [0, Buffer.from(entree), Buffer.alloc(0)];
     return r;
   }
@@ -506,7 +465,7 @@ describe("garde de l'entrée du conteneur", () => {
   });
 
   it("inspection en échec ou illisible : refus", async () => {
-    const { sb, cli } = bacEnMarche("isolated");
+    const { sb, cli } = bacEnMarche();
     cli.entree = [1, Buffer.alloc(0), Buffer.from("boum")];
     await expect(sb.exec(["id"])).rejects.toThrow(A_RELANCER);
     cli.entree = [0, Buffer.alloc(0), Buffer.alloc(0)];
@@ -514,17 +473,17 @@ describe("garde de l'entrée du conteneur", () => {
   });
 
   it("verdict demandé une fois pour deux exec, puis de nouveau après stop() et destroy()", async () => {
-    const { sb, cli } = bacEnMarche("isolated");
+    const { sb, cli } = bacEnMarche();
     await sb.exec(["id"]);
     await sb.exec(["id"]);
-    // une fois pour l'étape root (droits), une fois pour le compte
-    expect(inspections(cli)).toHaveLength(2);
+    // options lues une seule fois, pour l'étape root comme pour le compte
+    expect(inspections(cli)).toHaveLength(1);
     await sb.stop();
     await sb.exec(["id"]);
-    expect(inspections(cli)).toHaveLength(3);
+    expect(inspections(cli)).toHaveLength(2);
     await sb.destroy();
     await sb.exec(["id"]);
-    expect(inspections(cli)).toHaveLength(4);
+    expect(inspections(cli)).toHaveLength(3);
   });
 
   it("exec_user 0:0 : l'utilisateur de l'image dans un conteneur durci, tel quel sinon ; root:root : toujours l'utilisateur de l'image", async () => {
@@ -533,12 +492,11 @@ describe("garde de l'entrée du conteneur", () => {
       return a?.[a.indexOf("--user") + 1];
     };
     for (const u of ["0:0", "root:root"]) {
-      const net = bacEnMarche("lan", { exec_user: u });
-      net.cli.entree = [0, Buffer.from(NET_AVEC_GAIN), Buffer.alloc(0)];
-      expect((await net.sb.exec(["id"])).returncode).toBe(0);
-      expect(utilisateur(net.cli.lances)).toBe("10001:10001");
-      const libre = bacEnMarche("isolated", { exec_user: u });
-      libre.cli.entree = [0, Buffer.from(SANS), Buffer.alloc(0)];
+      const durci = bacEnMarche({ ...SANS_SUDO, exec_user: u });
+      durci.cli.entree = [0, Buffer.from(SANS_GAIN), Buffer.alloc(0)];
+      expect((await durci.sb.exec(["id"])).returncode).toBe(0);
+      expect(utilisateur(durci.cli.lances)).toBe("10001:10001");
+      const libre = bacEnMarche({ exec_user: u });
       expect((await libre.sb.exec(["id"])).returncode).toBe(0);
       expect(utilisateur(libre.cli.lances)).toBe(u === "0:0" ? u : "10001:10001");
     }
@@ -554,335 +512,262 @@ describe("garde de l'entrée du conteneur", () => {
     ]);
   });
 
-  it("inspection des options illisible : conteneur durci recréé, ouvert gardé mais relu plus tard", async () => {
-    const regles: Regle[] = [
+  it("inspection des options illisible : conteneur gardé, relu plus tard", async () => {
+    const { sb } = bacDe({}, [
       { motif: ["~ExitCode"], out: "0|false" },
-      { motif: ["~elpis.netcfg"], rc: 1, err: "timeout" },
-    ];
-    for (const [profil, recree] of [
-      ["lan", true],
-      ["isolated", false],
-    ] as const) {
-      const cli = new FauxCli(regles);
-      const cfg = sandboxAdminConfigFrom(executorsSection({ network_profiles: PROFILS }), () => undefined);
-      const sb = new UserSandbox(1, "alice", travail, cfg, profil, {
-        cli,
-        resolveDomains: async () => ({}),
-      });
-      expect(await sb.configMatches(), profil).toBe(!recree);
-      if (!recree) {
-        await Promise.allSettled([sb.ensureRunning()]);
-        expect(sb.configVerified, profil).toBe(false);
-      }
-    }
+      { motif: ["container", "inspect"], out: `abc|/${CONTENEUR}|true|elpis/sandbox:1.8.1|d\n` },
+      { motif: ["~.Mounts"], out: `${travail}\n` },
+      { motif: ["~elpis.spec"], rc: 1, err: "timeout" },
+    ]);
+    await sb.ensureRunning();
+    expect(sb.configVerified).toBe(false);
   });
 
-  it("profil changé : options relues et entrées revérifiées au prochain usage", () => {
-    const sb = bacEnMarche("isolated").sb;
+  it("réglages changés : options relues et entrées revérifiées au prochain usage", () => {
+    const sb = bacEnMarche().sb;
     sb.configVerified = true;
     sb.forgetChecks();
     expect([sb.configVerified, sb.configRetryAt]).toEqual([false, 0]);
   });
 
   describe("recréation reportée (image absente)", () => {
-    const stale: Regle[] = [
-      { motif: ["~ExitCode"], out: "0|false" },
-      { motif: ["~elpis.netcfg"], out: "x|5|elpis/sandbox:1.6.0" },
-      { motif: ["image", "inspect"], rc: 1 },
-    ];
-    function bacPerime(profil: string) {
-      const cli = new FauxCli([{ motif: ["~.Mounts"], out: `${travail}\n` }, ...stale]);
-      const cfg = sandboxAdminConfigFrom(executorsSection({ network_profiles: PROFILS }), () => undefined);
-      const sb = new UserSandbox(1, "alice", travail, cfg, profil, {
-        cli,
-        resolveDomains: async () => ({}),
-        loadImage: async (image: string): Promise<ImageLoadState> => ({
-          status: "not_found",
-          image,
-          started_at: null,
-          finished_at: null,
-          archive_path: null,
-          error: "archive introuvable",
-          progress_msg: "x",
-        }),
-      });
-      return { sb, cli };
+    const image = async (nom: string): Promise<ImageLoadState> => ({
+      status: "not_found",
+      image: nom,
+      started_at: null,
+      finished_at: null,
+      archive_path: null,
+      error: "archive introuvable",
+      progress_msg: "x",
+    });
+    function bacPerime(regles: Regle[] = []) {
+      const cli = new FauxCli([
+        ...regles,
+        { motif: ["~.Mounts"], out: `${travail}\n` },
+        { motif: ["~ExitCode"], out: "0|false" },
+        { motif: ["~elpis.spec"], out: "5|elpis/sandbox:1.6.0" },
+        { motif: ["image", "inspect"], rc: 1 },
+      ]);
+      const cfg = sandboxConfigOf({});
+      return { sb: new UserSandbox(1, "alice", travail, cfg, { cli, loadImage: image }), cli };
     }
-    const arrete: EtatBac = { exists: true, running: false, container_name: CONTENEUR } as EtatBac;
 
-    it("profil filtré : refus avec le texte de la recréation reportée, jamais de docker start", async () => {
-      const { sb, cli } = bacPerime("lan");
+    it("conteneur arrêté : refus avec le texte de la recréation reportée, jamais de docker start", async () => {
+      const { sb, cli } = bacPerime();
+      const arrete = { exists: true, running: false, container_name: CONTENEUR } as EtatBac;
       await expect(sb.ensureRunningLocked(arrete)).rejects.toThrow("missing");
       expect(sb.deferredRecreation).toContain("missing");
       expect(cli.appels.filter((a) => a[0] === "start")).toEqual([]);
     });
 
-    it.each(["isolated", "open"])("profil %s : le conteneur démarre comme avant", async (profil) => {
-      const { sb, cli } = bacPerime(profil);
-      await sb.ensureRunningLocked(arrete);
-      expect(cli.appels.filter((a) => a[0] === "start")).toHaveLength(1);
-    });
-
-    it("ensureRunning d'un conteneur en marche périmé : refus sur profil filtré, avant les droits", async () => {
-      const { sb, cli } = bacPerime("lan");
-      cli.entree = [0, Buffer.from(NET_AVEC_GAIN), Buffer.alloc(0)];
-      const regles: Regle[] = [
+    it("conteneur en marche : refus avant toute étape dans le conteneur, réseau compris", async () => {
+      const { sb, cli } = bacPerime([
         { motif: ["container", "inspect"], out: `abc|/${CONTENEUR}|true|elpis/sandbox:1.6.0|d\n` },
-        { motif: ["~.Mounts"], out: `${travail}\n` },
-        ...stale,
-      ];
-      const r = new FauxCli(regles);
-      const cfg = sandboxAdminConfigFrom(executorsSection({ network_profiles: PROFILS }), () => undefined);
-      const sb2 = new UserSandbox(1, "alice", travail, cfg, "lan", {
-        cli: r,
-        resolveDomains: async () => ({}),
-        loadImage: async (image: string): Promise<ImageLoadState> => ({
-          status: "not_found",
-          image,
-          started_at: null,
-          finished_at: null,
-          archive_path: null,
-          error: "x",
-          progress_msg: "x",
-        }),
-      });
-      await expect(sb2.ensureRunning()).rejects.toThrow("missing");
-      expect(racines(r)).toEqual([]);
-      expect(sb).toBeDefined();
+      ]);
+      await expect(sb.ensureRunning()).rejects.toThrow("missing");
+      await expect(sb.exec(["id"])).rejects.toThrow("missing");
+      expect(cli.appels.filter((a) => a[0] === "exec" || a[0] === "run")).toEqual([]);
+      expect(cli.lances).toEqual([]);
     });
   });
 });
 
-describe("arreterBacsPerimes et balayage : docker simulé", () => {
-  /** Faux `docker` : ps rend `ps`, inspect de l'entrée rend la réponse du conteneur, stop est noté. */
-  function fauxDocker(opts: {
-    ps: string;
-    montages: string;
-    entrees: Record<string, string>;
-    psRc?: number;
-  }): { journal: string } {
+describe("container whose forwarder cannot start", () => {
+  it("stays usable without network, the reason in the log of the host", async () => {
+    const warned: string[] = [];
+    brancherJournal((d) => ({ ...journalStderr(d), warn: (...a: unknown[]) => warned.push(a.join(" ")) }));
+    const file = path.join(tmp, "config.json");
+    writeFileSync(file, JSON.stringify({ executors: { network_profiles: PROFILS } }));
+    const undo = overrideConfig({ CONFIG_JSON_PATH: file });
+    setProfileSource(async () => "open");
+    closeNetwork(); // nothing left of what another test read
+    mkdirSync(path.join(tmp, "sb", "alice", ".elpis-agent"));
+    const { sb } = bacEnMarche({}, [{ motif: ["~egress.py serve"], rc: 126, err: "python3: not found" }]);
+    try {
+      expect((await sb.ensureRunning()).running).toBe(true);
+      expect(await networkInPlace(1)).toBe(false);
+      expect(warned.join("\n")).toContain("exec serve: python3: not found");
+      expect(await sb.resumeNetwork()).toBe(true);
+    } finally {
+      closeNetwork();
+      setProfileSource(async () => null);
+      undo();
+      brancherJournal(null);
+    }
+  });
+});
+
+describe("network of a container left running", () => {
+  it("a stopped container is told apart from a Docker that does not answer", async () => {
+    const resume = (inspect: Omit<Regle, "motif">): Promise<boolean> => {
+      const cli = new FauxCli([{ motif: ["container", "inspect"], ...inspect }]);
+      return new UserSandbox(1, "alice", travail, sandboxConfigOf({}), { cli }).resumeNetwork();
+    };
+    expect(await resume({ out: `abc|/${CONTENEUR}|false|elpis/sandbox:1.8.1|d\n` })).toBe(false);
+    expect(await resume({ rc: 1, err: `Error response from daemon: No such container: ${CONTENEUR}` })).toBe(
+      false,
+    );
+    await expect(resume({ rc: 124, err: "docker call timeout" })).rejects.toThrow("docker call timeout");
+  });
+});
+
+describe("containers of this instance: docker faked", () => {
+  /** Fake `docker`: `ps` gives these containers (name, folder of the sandboxes, labels), each call is written down; the one named `stuck` does not stop. */
+  function fakeDocker(containers: [string, string, ...string[]][], code = 0): () => string[] {
     const bin = path.join(tmp, "bin");
     mkdirSync(bin, { recursive: true });
-    const journal = path.join(tmp, "appels");
-    writeFileSync(path.join(tmp, "ps.out"), opts.ps);
-    writeFileSync(path.join(tmp, "montages.out"), opts.montages);
-    let cas = "";
-    for (const [nom, rep] of Object.entries(opts.entrees)) {
-      writeFileSync(path.join(tmp, `entree-${nom}`), rep);
-      cas += `    *${nom}) cat "${path.join(tmp, `entree-${nom}`)}" ;;\n`;
-    }
+    const calls = path.join(tmp, "calls");
+    const ps = containers.map(([name, root, ...labels]) =>
+      [`/opt/agent,${root}/x/work`, `elpis-sb-${name}`, ...labels].join("\\t"),
+    );
     writeFileSync(
       path.join(bin, "docker"),
-      `#!/bin/sh
-cat() { while IFS= read -r l || [ -n "$l" ]; do printf '%s\\n' "$l"; done < "$1"; }
-echo "$@" >> "${journal}"
-case "$1" in
-  ps) cat "${path.join(tmp, "ps.out")}"; exit ${opts.psRc ?? 0} ;;
-  inspect) case "$*" in
-    *HostConfig.Privileged*) case "$*" in
-${cas}      *) exit 1 ;; esac ;;
-    *) cat "${path.join(tmp, "montages.out")}" ;;
-  esac ;;
-  stop) exit 0 ;;
-esac
-`,
+      `#!/bin/sh\necho "$@" >> "${calls}"\n[ "$1" = ps ] || { [ "$4" != elpis-sb-stuck ]; exit; }\nprintf '${ps.map((l) => `${l}\\n`).join("")}'\nexit ${code}\n`,
+      { mode: 0o755 },
     );
-    chmodSync(path.join(bin, "docker"), 0o755);
     vi.stubEnv("PATH", bin);
-    return { journal };
+    return () => readFileSync(calls, "utf8").split("\n").filter(Boolean);
   }
   const bacs = (): string => path.join(tmp, "sb");
-  const lignes = (journal: string): string[] => readFileSync(journal, "utf8").split("\n").filter(Boolean);
 
-  it("arrête seulement : spec périmée ET de cette instance, sans rien inspecter", async () => {
-    const { journal } = fauxDocker({
-      ps:
-        `elpis-sb-vieux1\t6\nelpis-sb-vieux2\t\nelpis-sb-vieux3\t5\nelpis-sb-vieux4\t6\n` +
-        `elpis-sb-vieux5\t6\nelpis-sb-neuf\t${RUN_SPEC}\nelpis-sb-autre\t6\n`,
-      montages: ["vieux1", "vieux2", "vieux3", "vieux4", "vieux5", "neuf"]
-        .map((n) => `/elpis-sb-${n}|${bacs()}/${n}/work`)
-        .concat([`/elpis-sb-autre|/srv/autre/bacs/a/work`])
-        .join("\n"),
-      entrees: {},
-    });
-    const arretes = await arreterBacsPerimes(bacs());
-    const vieux = [
-      "elpis-sb-vieux1",
-      "elpis-sb-vieux2",
-      "elpis-sb-vieux3",
-      "elpis-sb-vieux4",
-      "elpis-sb-vieux5",
-    ];
-    expect(arretes.sort()).toEqual(vieux);
-    const l = lignes(journal);
-    expect(l.filter((x) => x.startsWith("stop")).sort()).toEqual(vieux.map((n) => `stop -t 5 ${n}`));
-    expect(l.some((x) => x.includes("HostConfig"))).toBe(false);
-    expect(l.some((x) => x.includes("stop") && (x.includes("neuf") || x.includes("autre")))).toBe(false);
+  it("stops those of a former spec, and those not hardened once sudo is refused; never those of another instance", async () => {
+    const calls = fakeDocker([
+      ["old", bacs(), "6", "1"],
+      ["unknown", bacs(), "", ""],
+      ["plain", bacs(), RUN_SPEC, "0"],
+      ["hardened", bacs(), RUN_SPEC, "1"],
+      ["other", "/srv/other", "6", ""],
+    ]);
+    const stopped = (): string[] =>
+      calls()
+        .flatMap((c) => /^stop -t 5 elpis-sb-(.*)$/u.exec(c)?.[1] ?? [])
+        .sort();
+    await stopOutdated(bacs(), true);
+    expect(stopped()).toEqual(["old", "unknown"]);
+    await stopOutdated(bacs(), false);
+    expect(stopped()).toEqual(["old", "old", "plain", "unknown", "unknown"]);
   });
 
-  it("docker absent ou ps en échec : liste vide", async () => {
-    vi.stubEnv("PATH", path.join(tmp, "vide"));
-    expect(await arreterBacsPerimes(bacs())).toEqual([]);
-    fauxDocker({ ps: "elpis-sb-a\t6\n", montages: "", entrees: {}, psRc: 1 });
-    expect(await arreterBacsPerimes(bacs())).toEqual([]);
+  it("one that does not stop is told, once the others are stopped", async () => {
+    const calls = fakeDocker(["stuck", "old"].map((name) => [name, bacs(), "6", "1"]));
+    await expect(stopOutdated(bacs(), true)).rejects.toThrow("still running: elpis-sb-stuck");
+    expect(calls()).toContain("stop -t 5 elpis-sb-old");
   });
 
-  it("balayage des parts orphelines : ps filtré sur la spec courante", async () => {
-    const { journal } = fauxDocker({ ps: "", montages: "", entrees: {} });
-    await balayerPartsOrphelines(undefined, bacs());
-    expect(lignes(journal)[0]).toBe(
-      `ps --filter label=elpis.user_id --filter label=elpis.spec=${RUN_SPEC} --format {{.Names}}`,
+  it("accounts left running: those of up-to-date containers", async () => {
+    const calls = fakeDocker([
+      ["a", bacs(), "3"],
+      ["b", bacs(), "4"],
+      ["other", "/srv/other", "5"],
+      ["odd", bacs(), ""],
+    ]);
+    expect(await runningAccounts(bacs())).toEqual([3, 4]);
+    expect(calls()[0]).toBe(
+      `ps --no-trunc --filter label=elpis.spec=${RUN_SPEC} --filter label=elpis.entry=${startScriptFingerprint()} ` +
+        `--format {{.Mounts}}\t{{.Names}}\t{{.Label "elpis.user_id"}}`,
     );
+  });
+
+  it("Docker absent: none; silent: throws", async () => {
+    fakeDocker([["a", bacs(), "6"]], 1);
+    for (const list of [stopOutdated, runningAccounts])
+      await expect(list(bacs())).rejects.toThrow("docker ps failed");
+    vi.stubEnv("PATH", path.join(tmp, "none"));
+    expect([await stopOutdated(bacs()), await runningAccounts(bacs())]).toEqual([undefined, []]);
   });
 });
 
-describe("lot 2 : script de démarrage, étiquette elpis.entry, filtre réseau", () => {
-  const profilsDns = [
-    ...PROFILS,
-    {
-      id: "web",
-      name: "Web",
-      mode: "allowlist_ip",
-      ips: ["10.0.0.5"],
-      domains: ["absent.lan"],
-      dns: ["9.9.9.9", "10.0.0.5"],
-      ports: [443],
-    },
-    { id: "dnsseul", name: "D", mode: "allowlist_ip", dns: ["9.9.9.9"] },
-  ];
-  function argvDe(profil: string, resolus: Record<string, string[]> = {}): string[] {
-    const cfg = sandboxAdminConfigFrom(executorsSection({ network_profiles: profilsDns }), () => undefined);
-    const sb = new UserSandbox(1, "alice", travail, cfg, profil, { cli: new FauxCli() });
-    return sb.buildRunArgs(sb.networkProfile, resolus);
-  }
+describe("script de démarrage et étiquette elpis.entry", () => {
+  const argvDe = (): string[] => bacDe().sb.buildRunArgs();
 
-  it.each(["isolated", "open", "lan"])(
-    "profil %s : entrypoint /bin/sh juste après --no-healthcheck",
-    (profil) => {
-      const argv = argvDe(profil);
-      expect(argv.slice(argv.indexOf("--no-healthcheck"), argv.indexOf("--no-healthcheck") + 3)).toEqual([
-        "--no-healthcheck",
-        "--entrypoint",
-        "/bin/sh",
-      ]);
-    },
-  );
+  it("entry point right after --no-healthcheck; image, start script without the image's environment, then sleep infinity at the end", () => {
+    const argv = argvDe();
+    expect(argv.slice(argv.indexOf("--no-healthcheck"), argv.indexOf("--no-healthcheck") + 3)).toEqual([
+      "--no-healthcheck",
+      "--entrypoint",
+      "/usr/bin/env",
+    ]);
+    expect(argv.slice(-7)).toEqual([
+      expect.stringMatching(/^elpis\/sandbox:/u),
+      "-i",
+      `PATH=${SYSTEME}`,
+      "/bin/sh",
+      START_SCRIPT,
+      "sleep",
+      "infinity",
+    ]);
+    expect(START_SCRIPT).toBe("/opt/elpis/agent/start.sh");
+  });
 
   it("étiquette elpis.entry juste après elpis.agent, valeur = empreinte du script", () => {
-    const argv = argvDe("isolated");
+    const argv = argvDe();
     const i = argv.findIndex((a) => a.startsWith("elpis.agent="));
     expect(argv.slice(i + 1, i + 3)).toEqual(["--label", `elpis.entry=${startScriptFingerprint()}`]);
     expect(startScriptFingerprint()).toMatch(/^[0-9a-f]{12}$/u);
   });
 
-  it("l'empreinte suit le CONTENU du script et lève si le fichier manque", () => {
-    const f = path.join(tmp, "agent", "demarrage.sh");
-    const avant = startScriptFingerprint();
-    expect(avant).toBe(createHash("sha256").update("#!/bin/sh\n").digest("hex").slice(0, 12));
-    writeFileSync(f, "#!/bin/sh\nexit 1\n");
-    expect(startScriptFingerprint()).not.toBe(avant);
-    writeFileSync(f, "#!/bin/sh\n");
-    expect(startScriptFingerprint()).toBe(avant);
-    rmSync(f);
-    expect(() => startScriptFingerprint()).toThrow();
-  });
-
-  it.each([
-    ["isolated", false],
-    ["open", false],
-    ["lan", true],
-  ])("profil %s : ELPIS_NET_MODE=allowlist seulement en liste blanche (%s)", (profil, attendu) => {
-    const argv = argvDe(profil);
-    expect(argv.includes("ELPIS_NET_MODE=allowlist")).toBe(attendu);
-    if (attendu)
-      expect(argv.slice(argv.indexOf("NET_ADMIN") - 1, argv.indexOf("NET_ADMIN") + 3)).toEqual([
-        "--cap-add",
-        "NET_ADMIN",
-        "-e",
-        "ELPIS_NET_MODE=allowlist",
-      ]);
-    else expect(argv).not.toContain("NET_ADMIN");
-  });
-
-  it("résolveurs : dans ELPIS_DNS et --dns, jamais ajoutés à ELPIS_ALLOWLIST (sauf s'ils y sont déjà par leurs ips)", () => {
-    const argv = argvDe("web");
-    expect(argv).toContain("ELPIS_ALLOWLIST=10.0.0.5");
-    expect(argv).toContain("ELPIS_DNS=9.9.9.9 10.0.0.5");
-    expect(argv.filter((a) => a === "--dns")).toHaveLength(2);
-  });
-
-  it("seulement des domaines non résolus ou des résolveurs : ELPIS_ALLOWLIST= vide", () => {
-    expect(argvDe("dnsseul")).toContain("ELPIS_ALLOWLIST=");
-    expect(argvDe("dnsseul")).toContain("ELPIS_DNS=9.9.9.9");
-    expect(argvDe("dnsseul").some((a) => a.startsWith("ELPIS_ALLOWLIST=9"))).toBe(false);
-  });
-
-  it.each(["isolated", "open", "lan", "web"])(
-    "profil %s : l'argv finit par l'image, le script de démarrage, sleep infinity",
-    (profil) => {
-      const argv = argvDe(profil);
-      expect(argv.slice(-4)).toEqual([
-        expect.stringMatching(/^elpis\/sandbox:/u),
-        START_SCRIPT,
-        "sleep",
-        "infinity",
-      ]);
-      expect(START_SCRIPT).toBe("/opt/elpis/agent/demarrage.sh");
+  it.each(["start.sh", "egress.py"])(
+    "l'empreinte suit le CONTENU de %s et lève si le fichier manque",
+    (nom) => {
+      const f = path.join(tmp, "agent", nom);
+      const contenu = readFileSync(f, "utf8");
+      const avant = startScriptFingerprint();
+      writeFileSync(f, `${contenu}exit 1\n`);
+      expect(startScriptFingerprint()).not.toBe(avant);
+      writeFileSync(f, contenu);
+      expect(startScriptFingerprint()).toBe(avant);
+      rmSync(f);
+      expect(() => startScriptFingerprint()).toThrow();
     },
   );
 
   describe("configMatches et étiquette elpis.entry", () => {
-    function bacAvec(entree: string, durci = "0", profil = "isolated") {
-      const base = bacDe(profil);
-      const netcfg = `${netcfgHash(base.sb.networkProfile)}|${RUN_SPEC}|${base.sb.cfg.image}|${agentFingerprint()}|${entree}|${durci}|${base.sb.accountUser()}\n`;
-      return bacDe(profil, {}, [{ motif: ["~elpis.netcfg"], out: netcfg }]);
+    function bacAvec(entree: string, durci = "0", executors: Record<string, unknown> = {}) {
+      const { sb } = bacDe(executors);
+      const options = `${RUN_SPEC}|${sb.cfg.image}|${agentFingerprint()}|${entree}|${durci}|${sb.accountUser()}\n`;
+      return bacDe(executors, [{ motif: ["~elpis.spec"], out: options }]).sb;
     }
     it("étiquette à jour : conforme ; différente ou vide : recréation", async () => {
-      expect(await bacAvec(startScriptFingerprint()).sb.configMatches()).toBe(true);
-      expect(await bacAvec("0123456789ab").sb.configMatches()).toBe(false);
-      expect(await bacAvec("").sb.configMatches()).toBe(false);
+      expect(await bacAvec(startScriptFingerprint()).configMatches()).toBe(true);
+      expect(await bacAvec("0123456789ab").configMatches()).toBe(false);
+      expect(await bacAvec("").configMatches()).toBe(false);
     });
 
-    it("étiquette elpis.durci : 1 attendu pour un profil filtré, 0 sinon", async () => {
+    it("étiquette elpis.durci : 1 attendu quand sudo est refusé, 0 sinon", async () => {
       const e = startScriptFingerprint();
-      expect(await bacAvec(e, "1", "lan").sb.configMatches()).toBe(true);
-      expect(await bacAvec(e, "0", "lan").sb.configMatches()).toBe(false);
-      expect(await bacAvec(e, "", "lan").sb.configMatches()).toBe(false);
-      expect(await bacAvec(e, "0", "open").sb.configMatches()).toBe(true);
-      expect(await bacAvec(e, "1", "open").sb.configMatches()).toBe(false);
-      expect(await bacAvec(e, "1").sb.configMatches()).toBe(false);
+      expect(await bacAvec(e, "1", SANS_SUDO).configMatches()).toBe(true);
+      expect(await bacAvec(e, "0", SANS_SUDO).configMatches()).toBe(false);
+      expect(await bacAvec(e, "", SANS_SUDO).configMatches()).toBe(false);
+      expect(await bacAvec(e, "1").configMatches()).toBe(false);
     });
 
-    it("le format d'inspection lit l'étiquette elpis.entry après elpis.agent", async () => {
-      const { sb, cli } = bacAvec(startScriptFingerprint());
-      await sb.configMatches();
-      expect(String((cli.appels[0] ?? [])[2])).toContain(
-        'elpis.agent"}}|{{index .Config.Labels "elpis.entry"}}|{{index .Config.Labels "elpis.durci"}}',
-      );
+    it("profil réseau changé : le conteneur reste le même", async () => {
+      const e = startScriptFingerprint();
+      expect(await bacAvec(e, "0", { network_profiles: PROFILS }).configMatches()).toBe(true);
     });
   });
 });
 
-describe("lot 2 bis : script de démarrage illisible, reconfiguration, profils", () => {
+describe("script de démarrage illisible, reconfiguration, profils", () => {
   const SOBRE = "The sandbox cannot start. Ask your administrator.";
 
   it("script manquant : ExecError sobre (sans chemin) de buildRunArgs et de configMatches", async () => {
-    const { sb } = bacEnMarche("isolated");
-    rmSync(path.join(tmp, "agent", "demarrage.sh"));
-    expect(() => sb.buildRunArgs(sb.networkProfile, {})).toThrow(SOBRE);
-    expect(() => sb.buildRunArgs(sb.networkProfile, {})).toThrow(ExecError);
+    const { sb } = bacEnMarche();
+    rmSync(path.join(tmp, "agent", "start.sh"));
+    expect(() => sb.buildRunArgs()).toThrow(SOBRE);
+    expect(() => sb.buildRunArgs()).toThrow(ExecError);
     await expect(sb.configMatches()).rejects.toThrow(SOBRE);
     await expect(sb.configMatches()).rejects.toBeInstanceOf(ExecError);
     try {
-      sb.buildRunArgs(sb.networkProfile, {});
+      sb.buildRunArgs();
     } catch (e) {
       expect((e as Error).message).not.toContain(tmp);
     }
   });
 
   it("reconcileConfig rejeté par une erreur autre qu'une annulation : configVerified revient à faux", async () => {
-    const { sb } = bacEnMarche("isolated");
-    rmSync(path.join(tmp, "agent", "demarrage.sh"));
+    const { sb } = bacEnMarche();
+    rmSync(path.join(tmp, "agent", "start.sh"));
     sb.mountVerified = true;
     sb.modesVerified = true;
     await expect(sb.ensureRunning()).rejects.toThrow(SOBRE);
@@ -897,13 +782,13 @@ describe("lot 2 bis : script de démarrage illisible, reconfiguration, profils",
   });
 
   it.each([[[0]], [[70000]], [["443/tcp"]], [[0, 70000]]])(
-    "ports demandés %j sans aucun valide : profil fermé (ips et domaines vidés), un avertissement",
+    "ports asked %j and none valid: no network rather than every port, one warning",
     (ports) => {
-      const p = web({ ips: ["10.0.0.5"], domains: ["pypi.org"], dns: ["9.9.9.9"], ports });
-      expect([p.ips, p.domains, p.ports, p.dns]).toEqual([[], [], [], ["9.9.9.9"]]);
-      expect(avis.filter((a) => a.includes("no valid port"))).toEqual([
-        'network profile "web": no valid port, no destination kept',
-      ]);
+      for (const mode of ["allowlist_ip", "bridge"])
+        expect(web({ ips: ["10.0.0.5"], mode, ports })).toMatchObject({ mode: "none", ports: [] });
+      expect(new Set(avis.filter((a) => a.includes("no valid port")))).toEqual(
+        new Set(['network profile "web": no valid port, no network']),
+      );
     },
   );
 
@@ -919,47 +804,23 @@ describe("lot 2 bis : script de démarrage illisible, reconfiguration, profils",
     expect(avis).toEqual([]);
   });
 
-  it("profil migré (legacy) : mode inconnu → none, entrées IPv6 ou douteuses retirées, forme canonique", () => {
-    const legacy = (cfg: Record<string, unknown>) => {
-      const avertis: string[] = [];
-      const c = configBacDepuis(executorsSection({ network_mode: "bridge", ...cfg }), (m) => avertis.push(m));
-      return { p: c.network_profiles.find((x) => x.id === "legacy"), avertis };
-    };
-    expect(legacy({ network_mode: "n'importe quoi" }).p?.mode).toBe("none");
-    expect(legacy({ network_mode: "allowlist_ip" }).p?.mode).toBe("allowlist_ip");
-    const { p, avertis } = legacy({
-      network_mode: "allowlist_ip",
-      network_allowlist: ["10.0.0.7/24", "fe80::1", "-j", "1.2.3.4/32"],
-    });
-    expect(p?.ips).toEqual(["10.0.0.0/24", "1.2.3.4"]);
-    expect(avertis.filter((a) => a.includes("ignored"))).toHaveLength(2);
+  it("unknown mode: no network; the two settings from before the profiles open nothing", () => {
+    expect(web({ ips: ["10.0.0.5"], mode: "anything" }).mode).toBe("none");
+    const before = { network_mode: "bridge", network_allowlist: ["10.0.0.0/24"] };
+    expect(configBacDepuis(executorsSection(before)).network_profiles.map((p) => [p.id, p.mode])).toEqual([
+      ["isolated", "none"],
+    ]);
   });
 });
 
-describe("conteneur durci (profil filtré)", () => {
-  const argvDe = (profil: string, executors: Record<string, unknown> = {}): string[] => {
-    const cfg = sandboxAdminConfigFrom(
-      executorsSection({ network_profiles: PROFILS, ...executors }),
-      () => undefined,
-    );
-    const sb = new UserSandbox(1, "alice", travail, cfg, profil, { cli: new FauxCli() });
-    return sb.buildRunArgs(sb.networkProfile, {});
-  };
+describe("conteneur durci (sudo refusé)", () => {
+  const argvDe = (executors: Record<string, unknown> = {}): string[] => bacDe(executors).sb.buildRunArgs();
   const caps = (argv: string[]): string[] => argv.filter((a, i) => argv[i - 1] === "--cap-add");
   const tmpfs = (argv: string[]): string[] => argv.filter((a, i) => argv[i - 1] === "--tmpfs");
 
-  it("liste blanche : sept capacités et NET_ADMIN, racine en lecture seule, tmpfs, étiquette elpis.durci=1", () => {
-    const argv = argvDe("lan");
-    expect(caps(argv)).toEqual([
-      "CHOWN",
-      "DAC_OVERRIDE",
-      "FOWNER",
-      "SETUID",
-      "SETGID",
-      "SETPCAP",
-      "KILL",
-      "NET_ADMIN",
-    ]);
+  it("six capacités, racine en lecture seule, tmpfs, étiquette elpis.durci=1", () => {
+    const argv = argvDe(SANS_SUDO);
+    expect(caps(argv)).toEqual(["CHOWN", "DAC_OVERRIDE", "FOWNER", "SETUID", "SETGID", "KILL"]);
     for (const absente of ["FSETID", "AUDIT_WRITE", "NET_BIND_SERVICE"]) expect(argv).not.toContain(absente);
     expect(argv).toContain("--read-only");
     expect(tmpfs(argv)).toEqual([
@@ -973,23 +834,23 @@ describe("conteneur durci (profil filtré)", () => {
   });
 
   it("/tmp : la moitié de la mémoire du bac, au moins 64 Mo", () => {
-    const petit = argvDe("lan", { limits: { memory_mb: 100 } });
+    const petit = argvDe({ ...SANS_SUDO, limits: { memory_mb: 100 } });
     expect(tmpfs(petit)[0]).toBe("/tmp:rw,exec,nosuid,nodev,size=64m,mode=1777");
-    const grand = argvDe("lan", { limits: { memory_mb: 4096 } });
+    const grand = argvDe({ ...SANS_SUDO, limits: { memory_mb: 4096 } });
     expect(tmpfs(grand)[0]).toBe("/tmp:rw,exec,nosuid,nodev,size=2048m,mode=1777");
   });
 
-  it.each(["isolated", "open"])("profil %s : dix capacités, racine inscriptible, elpis.durci=0", (profil) => {
-    const argv = argvDe(profil);
-    expect(caps(argv)).toEqual(CAPABILITIES);
-    expect(caps(argv)).toHaveLength(10);
+  it("sudo permis : neuf capacités, racine inscriptible, elpis.durci=0", () => {
+    const argv = argvDe();
+    expect(caps(argv)).toEqual(CAPABILITIES_SUDO);
+    expect(caps(argv)).toHaveLength(9);
     expect(argv).not.toContain("--read-only");
     expect(tmpfs(argv)).toEqual(["/run:rw,size=10m,mode=755"]);
     expect(argv).toContain("elpis.durci=0");
   });
 
   it("garde d'entrée : jamais d'entrée du compte en root dans un conteneur sans gain de privilèges", () => {
-    const sansReseau = 'false\nnull\n["no-new-privileges:true"]';
+    const sansReseau = 'false\nnull\n["no-new-privileges:true"]\n"none"\n{"none":{}}';
     expect(isEntryAllowed(sansReseau, "10001:10001")).toBe(true);
     for (const u of ["0:0", "root:root", "00:1", ":1", "10001"])
       expect(isEntryAllowed(sansReseau, u)).toBe(false);
@@ -1050,27 +911,13 @@ describe("sudo refusé : réglage allow_sudo", () => {
   });
 });
 
-describe("sudo refusé : conteneurs durcis", () => {
-  it.each([
-    ["isolated", true, false],
-    ["open", true, false],
-    ["lan", true, true],
-    ["isolated", false, true],
-    ["open", false, true],
-    ["lan", false, true],
-  ])("profil %s, sudo permis %s : durci %s", (profil, sudo, durci) => {
-    const { sb } = bacDe(profil, { allow_sudo: sudo });
-    expect(sb.hardened(sb.networkProfile)).toBe(durci);
-    const argv = sb.buildRunArgs(sb.networkProfile, {});
-    expect(argv).toContain(`elpis.durci=${durci ? 1 : 0}`);
-    expect(argv).toContain(`no-new-privileges:${durci}`);
-    expect(argv.includes("--read-only")).toBe(durci);
-  });
-
-  it("sudo refusé : un profil ouvert a les options durcies sans NET_ADMIN, l'utilisateur d'entrée n'est jamais root", () => {
-    const { sb } = bacDe("open", { allow_sudo: false });
-    const argv = sb.buildRunArgs(sb.networkProfile, {});
-    expect(argv.filter((a, i) => argv[i - 1] === "--cap-add")).not.toContain("FSETID");
+describe("sudo refusé : entrées des conteneurs durcis", () => {
+  it.each([true, false])("sudo permis %s : durci selon ce seul réglage", (allow_sudo) => {
+    const { sb } = bacDe({ allow_sudo, network_profiles: PROFILS });
+    expect(sb.hardened).toBe(!allow_sudo);
+    const argv = sb.buildRunArgs();
+    expect(argv).toContain(`elpis.durci=${allow_sudo ? 0 : 1}`);
+    expect(argv.includes("--read-only")).toBe(!allow_sudo);
     expect(sb.accountUser()).toBe("10001:10001");
   });
 
@@ -1079,7 +926,7 @@ describe("sudo refusé : conteneurs durcis", () => {
     expect(isEntryAllowed(SANS, "10001:10001", false)).toBe(true);
     expect(isEntryAllowed(SANS, "10001:10001")).toBe(true);
     expect(isEntryAllowed(SANS, null, true)).toBe(true);
-    const gain = 'false\nnull\n["no-new-privileges:true"]';
+    const gain = 'false\nnull\n["no-new-privileges:true"]\n"none"\n{"none":{}}';
     expect(isEntryAllowed(gain, "10001:10001", true)).toBe(true);
     expect(isEntryAllowed(gain, "0:0", true)).toBe(false);
     expect(isEntryAllowed(NET_SANS_GAIN, "10001:10001", true)).toBe(false);
@@ -1087,25 +934,29 @@ describe("sudo refusé : conteneurs durcis", () => {
   });
 
   it("entrées du compte : sans no-new-privileges refusées quand sudo l'est, acceptées sinon", async () => {
-    const refus = bacEnMarche("isolated", { allow_sudo: false });
+    const refus = bacEnMarche(SANS_SUDO);
     await expect(refus.sb.exec(["id"])).rejects.toThrow(A_RELANCER);
     expect(refus.cli.lances).toEqual([]);
-    const ok = bacEnMarche("isolated", { allow_sudo: false });
-    ok.cli.entree = [0, Buffer.from('false\nnull\n["no-new-privileges:true"]\n'), Buffer.alloc(0)];
+    const ok = bacEnMarche(SANS_SUDO);
+    ok.cli.entree = [
+      0,
+      Buffer.from('false\nnull\n["no-new-privileges:true"]\n"none"\n{"none":{}}\n'),
+      Buffer.alloc(0),
+    ];
     expect((await ok.sb.exec(["id"])).returncode).toBe(0);
-    const libre = bacEnMarche("isolated", { allow_sudo: true });
+    const libre = bacEnMarche();
     expect((await libre.sb.exec(["id"])).returncode).toBe(0);
   });
 });
 
 describe("réglages suivis par un conteneur vérifié", () => {
   const inspectionsOptions = (cli: FauxCli): number =>
-    cli.appels.filter((a) => a.join(" ").includes("elpis.netcfg")).length;
+    cli.appels.filter((a) => a.join(" ").includes("elpis.spec")).length;
   const etapesRoot = (cli: FauxCli): number =>
     cli.appels.filter((a) => a[0] === "exec" && a[1] === "-u").length;
 
   async function bacVerifie() {
-    const { sb, cli } = bacEnMarche("open");
+    const { sb, cli } = bacEnMarche();
     await sb.ensureRunning();
     return { sb, cli };
   }
@@ -1123,7 +974,6 @@ describe("réglages suivis par un conteneur vérifié", () => {
     ["allow_sudo", (sb: UserSandbox) => void (sb.cfg = { ...sb.cfg, allow_sudo: false })],
     ["image", (sb: UserSandbox) => void (sb.cfg = { ...sb.cfg, image: "elpis/sandbox:autre" })],
     ["exec_user", (sb: UserSandbox) => void (sb.cfg = { ...sb.cfg, exec_user: "2000:3000" })],
-    ["profil", (sb: UserSandbox) => void (sb.networkProfileId = "lan")],
   ])("%s changé : options et droits de /work revérifiés au prochain ensureRunning", async (_nom, change) => {
     const { sb, cli } = await bacVerifie();
     const [options, root] = [inspectionsOptions(cli), etapesRoot(cli)];
@@ -1134,7 +984,7 @@ describe("réglages suivis par un conteneur vérifié", () => {
   });
 
   it("oublierVerifications : options, droits de /work et verdicts d'entrée oubliés", async () => {
-    const { sb, cli } = bacEnMarche("isolated");
+    const { sb, cli } = bacEnMarche();
     await sb.exec(["id"]);
     expect([sb.configVerified, sb.modesVerified]).toEqual([true, true]);
     sb.forgetChecks();
@@ -1142,46 +992,5 @@ describe("réglages suivis par un conteneur vérifié", () => {
     const avant = cli.appels.filter((a) => a.includes(ENTRY_FORMAT)).length;
     await sb.exec(["id"]);
     expect(cli.appels.filter((a) => a.includes(ENTRY_FORMAT)).length).toBeGreaterThan(avant);
-  });
-});
-
-describe("arreterBacsPerimes : sudo refusé", () => {
-  function fauxPs(ps: string): void {
-    const bin = path.join(tmp, "bin");
-    mkdirSync(bin, { recursive: true });
-    const montages = ["vieux", "clair", "durci", "inconnu"]
-      .map((n) => `/elpis-sb-${n}|${path.join(tmp, "sb")}/${n}/work`)
-      .join("\n");
-    writeFileSync(path.join(tmp, "ps.out"), ps);
-    writeFileSync(path.join(tmp, "montages.out"), montages);
-    writeFileSync(path.join(tmp, "stops"), "");
-    writeFileSync(
-      path.join(bin, "docker"),
-      `#!/bin/sh
-cat() { while IFS= read -r l || [ -n "$l" ]; do printf '%s\\n' "$l"; done < "$1"; }
-case "$1" in
-  ps) cat "${path.join(tmp, "ps.out")}" ;;
-  inspect) cat "${path.join(tmp, "montages.out")}" ;;
-  stop) echo "$4" >> "${path.join(tmp, "stops")}" ;;
-esac
-`,
-    );
-    chmodSync(path.join(bin, "docker"), 0o755);
-    vi.stubEnv("PATH", bin);
-  }
-  const arretes = (): string[] =>
-    readFileSync(path.join(tmp, "stops"), "utf8").split("\n").filter(Boolean).sort();
-  const ps = `elpis-sb-vieux\t6\t1\nelpis-sb-clair\t${RUN_SPEC}\t0\nelpis-sb-durci\t${RUN_SPEC}\t1\nelpis-sb-inconnu\t${RUN_SPEC}\t\n`;
-
-  it("sudo refusé : les conteneurs non durcis sont arrêtés avec ceux d'une ancienne spec", async () => {
-    fauxPs(ps);
-    const r = await arreterBacsPerimes(path.join(tmp, "sb"), false);
-    expect(r.sort()).toEqual(["elpis-sb-clair", "elpis-sb-inconnu", "elpis-sb-vieux"]);
-    expect(arretes()).toEqual(r);
-  });
-
-  it("sudo permis : seule une ancienne spec est arrêtée", async () => {
-    fauxPs(ps);
-    expect(await arreterBacsPerimes(path.join(tmp, "sb"), true)).toEqual(["elpis-sb-vieux"]);
   });
 });

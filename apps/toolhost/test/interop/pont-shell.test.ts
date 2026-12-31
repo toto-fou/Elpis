@@ -22,7 +22,6 @@ import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { remplacerBase } from "@elpis/core/test";
-import { setProfileCallback } from "../../src/mcp/space";
 import { oublierPlancherDebord } from "../../src/mcp/shell/budget";
 import { configTest, hoteTest, SVC } from "../aides";
 import type { HoteTest } from "../aides";
@@ -111,7 +110,6 @@ describe.skipIf(!ACTIF)(
         await h?.fermer();
       } finally {
         for (const nom of COMPTES) supprimerConteneur(nom);
-        setProfileCallback(null);
         resetUserSandboxCache();
         resetImageLoadState();
         oublierPlancherDebord();

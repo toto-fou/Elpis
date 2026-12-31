@@ -306,6 +306,7 @@ describe.each(MOTEURS)("compte suspendu : chemins d'accès (%s)", (moteur) => {
     const bac: SandboxPort = {
       removeContainer: async () => undefined,
       purgeWork: async () => undefined,
+      applyNetworkProfile: async () => undefined,
       destroyContainer: async (uid, nom) => void appels.push([uid, nom]),
     };
     const d = {
@@ -357,6 +358,7 @@ describe.each(MOTEURS)("compte suspendu : chemins d'accès (%s)", (moteur) => {
       bac: {
         removeContainer: async () => undefined,
         purgeWork: async () => undefined,
+        applyNetworkProfile: async () => undefined,
         destroyContainer: async () => {
           throw new Error("docker absent");
         },
@@ -669,6 +671,7 @@ describe("compte suspendu : routes et hôtes (SQLite)", () => {
             bac: {
               removeContainer: async () => undefined,
               purgeWork: async () => undefined,
+              applyNetworkProfile: async () => undefined,
               destroyContainer: async (uid) => void detruits.push(uid),
             },
           }),

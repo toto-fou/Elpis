@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createSandbox } from "../../src/features/settings/sandbox";
 import { log } from "../../src/platform/log";
-import { bacMoi, clientSurFetch, json, sessionTerminal } from "../aides";
+import { bacMoi, clientSurFetch, json, sessionDeTest, sessionTerminal, vider } from "../aides";
 
 const FAILURE_TEXT = "Échec. Réessayez, ou demandez à votre administrateur.";
 const SNAPSHOT = {
@@ -34,29 +34,32 @@ const CHOIX_EN_ERREUR = {
   bootstrap: { container: { error: "boum", logs: "trace du conteneur" } },
 };
 
-let monte: ReturnType<typeof createSandbox> | null = null;
+const settingsOpen = ref(true);
 
-function monter(repondre: (url: string, init?: RequestInit) => Response) {
+function monter(
+  repondre: (url: string, init?: RequestInit) => Response | Promise<Response>,
+  session = sessionDeTest(),
+) {
   const toasts: string[] = [];
   const appels: string[] = [];
-  monte = createSandbox(
+  const sb = createSandbox(
     { computed, nextTick, ref, watch },
     {
       showToast: (m) => toasts.push(m),
       http: clientSurFetch((url, init) => {
         appels.push((init?.method ?? "GET") + " " + url);
         return Promise.resolve(repondre(url, init));
-      }),
+      }, session),
       openConfirm: () => Promise.resolve(true),
       openPrompt: () => Promise.resolve(null),
     },
+    settingsOpen,
   );
-  return { sb: monte, toasts, appels };
+  return { sb, toasts, appels };
 }
 
 afterEach(() => {
-  monte?.stopSandboxPolling();
-  monte = null;
+  settingsOpen.value = true;
   vi.useRealTimers();
   vi.restoreAllMocks();
 });
@@ -73,7 +76,6 @@ describe("reglages/sandbox", () => {
     await sb.loadSandboxState();
     expect(sb.sandboxState.value.effective_mode).toBe("docker");
     expect(sb.sandboxState.value.container?.running).toBe(true);
-    expect(sb.sandboxState.value.stats).toBeNull();
     expect(sb.activeNetProfile.value?.name).toBe("Isolé");
     expect(sb.sandboxStatus.value.tone).toBe("ok");
   });
@@ -82,8 +84,7 @@ describe("reglages/sandbox", () => {
     const avertir = vi.spyOn(log, "warnThrottled").mockImplementation(() => undefined);
     const { sb } = monter(() => json({ container: { running: true } }));
     await sb.loadSandboxState();
-    expect(sb.sandboxState.value.effective_mode).toBe("folder");
-    expect(sb.sandboxState.value.container).toBeNull();
+    expect(sb.sandboxState.value).toEqual({});
     expect(sb.sandboxStatus.value.label).toBe("Indisponible");
     expect(avertir).toHaveBeenCalledTimes(1);
     await sb.loadSandboxState({ silent: true });
@@ -103,6 +104,56 @@ describe("reglages/sandbox", () => {
     expect(toasts).toEqual([FAILURE_TEXT]);
     expect(avertir).toHaveBeenCalledWith("[sandbox] transition failed:", new Error("boum"));
     expect(appels.slice(0, 2)).toEqual(["POST /api/sandbox/me", "GET /api/sandbox/me"]);
+  });
+
+  it("Settings closed: what runs is said by a toast, a failure at once, then the state is read again", async () => {
+    vi.spyOn(log, "warn").mockImplementation(() => undefined);
+    settingsOpen.value = false;
+    const { sb, toasts, appels } = monter((_url, init) =>
+      init?.method === "POST" ? json({ detail: "boum" }, 502) : json(bacMoi()),
+    );
+    await sb.restartSandboxContainer();
+    expect(toasts).toEqual(["Redémarrage…", FAILURE_TEXT]);
+    expect(appels).toEqual(["POST /api/sandbox/me/restart", "GET /api/sandbox/me"]);
+    expect(sb.transitionState.value.active).toBe(false);
+  });
+
+  it("another account: nothing of the previous one stays, and its restart ends without a word", async () => {
+    settingsOpen.value = false;
+    const session = sessionDeTest();
+    let answer: (r: Response) => void = () => undefined;
+    const { sb, toasts } = monter(
+      (_url, init) => (init?.method === "POST" ? new Promise<Response>((r) => (answer = r)) : json(bacMoi())),
+      session,
+    );
+    await sb.loadSandboxTab();
+    const restart = sb.restartSandboxContainer();
+    await vider();
+    expect(sb.transitionState.value.active).toBe(true);
+    session.end("logout");
+    expect(sb.sandboxState.value).toEqual({});
+    expect(sb.transitionState.value.active).toBe(false);
+    answer(json({ ok: true, container: { running: true } }));
+    await restart;
+    expect(toasts).toEqual(["Redémarrage…"]);
+    expect(sb.sandboxStatus.value.label).toBe("Chargement…");
+  });
+
+  it("follows a sandbox that gets ready while Settings are open only", async () => {
+    vi.useFakeTimers();
+    const { sb, appels } = monter(() => json(bacMoi({ pending: "container_starting" })));
+    settingsOpen.value = false;
+    await sb.loadSandboxState();
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(appels).toHaveLength(1);
+    settingsOpen.value = true;
+    await sb.loadSandboxState();
+    await vi.advanceTimersByTimeAsync(3100);
+    expect(appels).toHaveLength(4);
+    settingsOpen.value = false;
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(appels).toHaveLength(4);
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it("an unreachable daemon reads Indisponible, without the server detail", async () => {

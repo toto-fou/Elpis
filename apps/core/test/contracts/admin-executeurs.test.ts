@@ -145,14 +145,13 @@ describe("contrats REST : exécuteurs de la console (core réel)", () => {
     });
     expect(
       schemaReponseEtatExecuteurs.parse(await core.appeler("GET", "/api/admin/executors/status", { cookie })),
-    ).toMatchObject({ ok: true, domains_status: {}, stale_containers: [] });
+    ).toMatchObject({ ok: true, stale_containers: [] });
     await core.appeler("GET", "/api/admin/executors/status", { cookie: cookieLou });
     const etat = {
       ok: true,
-      domains_status: { web: { "pypi.org": ["192.0.2.7"], "absent.test": [], "lent.test": null } },
-      stale_containers: [{ user_id: 1, username: "zoe", container: "elpis-sb-zoe", profile_id: "web" }],
+      stale_containers: [{ user_id: 1, username: "zoe", container: "elpis-sb-zoe" }],
       accounts: [{ user_id: 1, username: "zoe", profile_id: "web", origin: "chosen" as const }],
-      machine: { addresses: ["192.0.2.7"], broadcasts: ["192.0.2.255"] },
+      machine: { addresses: ["192.0.2.7"] },
       remote_toolhosts: false,
     };
     expect(schemaReponseEtatExecuteurs.parse(etat)).toEqual(etat);

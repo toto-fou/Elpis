@@ -1,390 +1,173 @@
 // SPDX-License-Identifier: MIT
-/** packages/browser/test/url.test.ts — politique du navigateur jugée par le relais d'un bac au profil ouvert : adresses réservées, machine d'Elpis et ses réseaux de conteneurs, liste blanche du réseau local relue à chaud, interfaces de l'hôte ; motifs vus par le modèle sans le profil, celui-ci au journal seul. */
-import { existsSync, readFileSync } from "node:fs";
-import { networkInterfaces } from "node:os";
-
+/** packages/browser/test/url.test.ts — policy of the browser on top of the network profile of a sandbox: reserved addresses, machine of Elpis and networks of its containers, allowlist of the local network read live; protections of an open profile; reasons read by the model, which never name the profile. */
 import { adresseIpOuNul, parseNetwork } from "@elpis/common";
 import type { AdresseIp, Reseau } from "@elpis/common";
 import { parseConfigFile } from "@elpis/config";
+import type { parseConfigFile as ParseConfigFile } from "@elpis/config";
+import type { ProfilReseau } from "@elpis/sandbox/shared";
+import { networkProfile, resolverOf } from "@elpis/sandbox/test";
+import type { MachineAddresses } from "@elpis/security";
 import { describe, expect, it, vi } from "vitest";
 
-import { hostAddresses, jugeRelaisBac } from "../src/url";
-import type { HoteNavigateur, ProfilRelais } from "../src/url";
-import type { parseConfigFile as parseConfigFileReel } from "@elpis/config";
+import { browserJudge } from "../src/url";
 
-const vive = vi.hoisted(() => ({ valeur: [] as unknown, panne: false }));
+const live = vi.hoisted(() => ({ value: [] as unknown, unreadable: false }));
 vi.mock("@elpis/config", async (original) => {
-  const real = await original<{ parseConfigFile: typeof parseConfigFileReel }>();
+  const real = await original<{ parseConfigFile: typeof ParseConfigFile }>();
   return {
     ...real,
     configFile: () => {
-      if (vive.panne) throw new Error("config unreadable");
-      return real.parseConfigFile({ browser: { url_allowlist: vive.valeur } }).file;
+      if (live.unreadable) throw new Error("config unreadable");
+      return real.parseConfigFile({ browser: { url_allowlist: live.value } }).file;
     },
   };
 });
 
-const hote: HoteNavigateur = {
-  adresses: ["192.168.50.5", "2001:db8::5"]
-    .map((a) => adresseIpOuNul(a))
-    .filter((a): a is AdresseIp => a !== null),
-  reseaux: ["172.17.0.0/16"].map((r) => parseNetwork(r)).filter((r): r is Reseau => r !== null),
+const machineAt = (
+  addresses: string[],
+  containers: string[] = [],
+  near: string[] = [],
+): (() => Promise<MachineAddresses>) => {
+  const read = (networks: string[]): Reseau[] => networks.flatMap((n) => parseNetwork(n) ?? []);
+  const machine = {
+    addresses: addresses.map((a) => adresseIpOuNul(a)).filter((a): a is AdresseIp => a !== null),
+    containerNetworks: read(containers),
+    networks: read(near),
+  };
+  return async () => machine;
 };
-const TABLE: Record<string, string[]> = {
+const ZONE = {
   "example.org": ["93.184.216.34"],
+  "elsewhere.example": ["93.184.216.40"],
   "lan.example": ["10.0.0.7"],
   "intranet.lan": ["10.0.0.8"],
-  "piege.example": ["93.184.216.34", "127.0.0.1"],
-};
-const resoudre = async (nom: string): Promise<string[]> => {
-  const adresses = TABLE[nom];
-  if (adresses === undefined) throw new Error(`getaddrinfo ENOTFOUND ${nom}`);
-  return adresses;
-};
-const ouvert = (): ProfilRelais => ({
-  id: "web",
-  mode: "bridge",
-  ips: [],
-  domains: [],
-  ports: [],
-});
-const motif = async (nom: string, allowlist: unknown = []): Promise<string | null> => {
-  const lue = parseConfigFile({ browser: { url_allowlist: allowlist } }).file.browser.url_allowlist;
-  const v = await jugeRelaisBac(ouvert, { allowlist: lue, hote, resoudre })(nom, 443);
-  return v.ok ? null : v.motif;
+  "trap.example": ["93.184.216.34", "127.0.0.1"],
+  "meta.example": ["169.254.169.254"],
+  "azure.example": ["168.63.129.16"],
+  "alibaba.example": ["100.100.100.200"],
+  "private.example": ["10.1.2.3"],
+  "shared.example": ["100.64.0.9"],
+  "docs.example": ["192.0.2.50"],
+  "both.example": ["93.184.216.34", "2620:fe::50"],
+  "six.example": ["2620:fe::51"],
+  "mixed.example": ["93.184.216.34", "10.1.2.3"],
 };
 
-describe("politique du navigateur (relais d'un bac au profil ouvert)", () => {
-  it("boucle locale, lien-local, non spécifiée, multidiffusion et réservées : refusées, en anglais", async () => {
-    for (const ip of ["127.0.0.1", "::1", "169.254.169.254", "0.0.0.0", "224.0.0.1", "240.0.0.1", "fe80::1"])
-      expect(await motif(ip), ip).toMatch(/^address reserved to the host or its local network \(/u);
-    expect(await motif("piege.example")).toBe(
+describe("policy of the browser (open profile)", () => {
+  const machine = machineAt(["192.168.50.5", "2620:fe::5"], ["172.17.0.0/16"], ["8.8.4.0/24"]);
+  const reason = async (name: string, allowlist: unknown = []): Promise<string | null> => {
+    const list = parseConfigFile({ browser: { url_allowlist: allowlist } }).file.browser.url_allowlist;
+    const v = await browserJudge(() => networkProfile(), {
+      allowlist: list,
+      machine,
+      resolve: resolverOf(ZONE),
+    })(name, 443);
+    return v.ok ? null : v.reason;
+  };
+
+  it("loopback, cloud metadata, unspecified, multicast and reserved addresses are refused", async () => {
+    const metadata = ["169.254.169.254", "100.100.100.200", "168.63.129.16", "fd00:ec2::254"];
+    for (const ip of ["127.0.0.1", "::1", "0.0.0.0", "224.0.0.1", "240.0.0.1", "fe80::1", ...metadata])
+      expect(await reason(ip), ip).toMatch(/^address reserved to the host or its local network \(/u);
+    expect(await reason("trap.example")).toBe(
       "address reserved to the host or its local network (127.0.0.1)",
     );
-    expect(await motif("introuvable.example")).toBe("name not found (introuvable.example)");
+    expect(await reason("missing.example")).toBe("name not found (missing.example)");
   });
 
-  it("adresses de la machine d'Elpis et réseaux de ses conteneurs : refusés", async () => {
-    expect(await motif("192.168.50.5")).toBe("address of the machine hosting Elpis (192.168.50.5)");
-    expect(await motif("2001:db8::5")).toBe("address of the machine hosting Elpis (2001:db8::5)");
-    expect(await motif("172.17.0.3")).toBe("internal network of the machine hosting Elpis (172.17.0.3)");
+  it("the machine of Elpis and the networks of its containers are refused", async () => {
+    expect(await reason("192.168.50.5")).toBe("address of the machine hosting Elpis (192.168.50.5)");
+    expect(await reason("2620:fe::5")).toBe("address of the machine hosting Elpis (2620:fe::5)");
+    expect(await reason("172.17.0.3")).toBe("internal network of the machine hosting Elpis (172.17.0.3)");
   });
 
-  it("réseau local permis sans liste blanche ; avec elle, par nom exact, suffixe ou réseau seulement", async () => {
-    expect(await motif("lan.example")).toBeNull();
-    expect(await motif("example.org", ["intranet.lan"])).toBeNull();
-    expect(await motif("lan.example", ["intranet.lan"])).toBe(
+  it("the local network is open without an allowlist, else by exact name, suffix or network only", async () => {
+    expect(await reason("lan.example")).toBeNull();
+    expect(await reason("example.org", ["intranet.lan"])).toBeNull();
+    expect(await reason("lan.example", ["intranet.lan"])).toBe(
       "local network host not in the allowlist (lan.example)",
     );
-    expect(await motif("intranet.lan", ["intranet.lan"])).toBeNull();
-    expect(await motif("intranet.lan", "*.lan")).toBeNull();
-    expect(await motif("lan.example", "10.0.0.0/24, autre.lan")).toBeNull();
-    expect(await motif("10.0.0.9", ["10.0.0.9"])).toBeNull();
+    expect(await reason("intranet.lan", ["intranet.lan"])).toBeNull();
+    expect(await reason("intranet.lan", "*.lan")).toBeNull();
+    expect(await reason("lan.example", "10.0.0.0/24, other.lan")).toBeNull();
+    expect(await reason("10.0.0.9", ["10.0.0.9"])).toBeNull();
+    // A neighbour of the machine of Elpis is on the local network, whatever its address.
+    expect(await reason("8.8.4.4", ["intranet.lan"])).toContain("local network host");
+    expect(await reason("8.8.8.8", ["intranet.lan"])).toBeNull();
   });
 
-  it("sans liste passée : browser.url_allowlist relue à chaque verdict", async () => {
-    const juge = (): ReturnType<typeof jugeRelaisBac> => jugeRelaisBac(ouvert, { hote, resoudre });
-    vive.valeur = [];
-    expect(await juge()("lan.example", 443)).toMatchObject({ ok: true, adresse: "10.0.0.7" });
-    vive.valeur = "intranet.lan";
-    expect(await juge()("lan.example", 443)).toEqual({
-      ok: false,
-      motif: "local network host not in the allowlist (lan.example)",
-    });
-    expect(await juge()("intranet.lan", 443)).toMatchObject({ ok: true });
-    vive.valeur = [];
-  });
-});
-
-describe("liste blanche illisible", () => {
-  it("local networks are refused (as with a list that matches nothing); public hosts still pass", async () => {
-    const juge = (): ReturnType<typeof jugeRelaisBac> => jugeRelaisBac(ouvert, { hote, resoudre });
-    vive.panne = true;
+  it("browser.url_allowlist is read at each verdict; unreadable, only public hosts pass", async () => {
+    const judge = browserJudge(() => networkProfile(), { machine, resolve: resolverOf(ZONE) });
+    const reason = "local network host not in the allowlist (lan.example)";
+    const refused = { ok: false, rule: "never", reason };
     try {
-      expect(await juge()("lan.example", 443)).toEqual({
-        ok: false,
-        motif: "local network host not in the allowlist (lan.example)",
-      });
-      expect(await juge()("example.org", 443)).toMatchObject({ ok: true });
+      expect(await judge("lan.example", 443)).toEqual({ ok: true, addresses: ["10.0.0.7"] });
+      live.value = "intranet.lan";
+      expect(await judge("lan.example", 443)).toEqual(refused);
+      expect(await judge("intranet.lan", 443)).toMatchObject({ ok: true });
+      live.unreadable = true;
+      expect(await judge("lan.example", 443)).toEqual(refused);
+      expect(await judge("example.org", 443)).toMatchObject({ ok: true });
     } finally {
-      vive.panne = false;
+      Object.assign(live, { value: [], unreadable: false });
     }
   });
 });
 
-describe("profil ouvert protégé (cases « Refuser » du profil)", () => {
-  const TABLE_P: Record<string, string[]> = {
-    ...TABLE,
-    "meta.example": ["169.254.169.254"],
-    "azure.example": ["168.63.129.16"],
-    "alibaba.example": ["100.100.100.200"],
-    "prive.example": ["10.1.2.3"],
-    "partage.example": ["100.64.0.9"],
-    "docs.example": ["192.0.2.50"],
-    "double.example": ["93.184.216.34", "2001:db8::50"],
-    "v6seul.example": ["2001:db8::51"],
-    "mixte-prive.example": ["93.184.216.34", "10.1.2.3"],
-  };
-  const resoudreP = async (nom: string): Promise<string[]> => {
-    const a = TABLE_P[nom];
-    if (a === undefined) throw new Error(`getaddrinfo ENOTFOUND ${nom}`);
-    return a;
-  };
-  const hoteP: HoteNavigateur = { adresses: [adresseIpOuNul("192.0.2.5") as AdresseIp], reseaux: [] };
-  const profil =
-    (extra: Record<string, unknown> = {}) =>
-    (): never =>
-      ({ id: "web", mode: "bridge", ips: [], domains: [], ports: [], ...extra }) as never;
-  const verdict = async (extra: Record<string, unknown>, nom: string): Promise<string | null> => {
-    const v = await jugeRelaisBac(profil(extra), { allowlist: [], hote: hoteP, resoudre: resoudreP })(
-      nom,
-      443,
-    );
-    return v.ok ? null : v.motif;
-  };
-  const METADONNEES = "is a cloud metadata address, refused by the sandbox network";
-  const LOCAL = "is on the local network, refused by the sandbox network";
+describe("network profile of the account", () => {
+  const options = { allowlist: [], machine: machineAt(["192.0.2.5"]), resolve: resolverOf(ZONE) };
+  const judged = (p: Partial<ProfilReseau>, name: string) =>
+    browserJudge(() => networkProfile(p), options)(name, 443);
 
-  it("sans protection cochée : rien de plus refusé que pour un profil sans case (métadonnées de lien local déjà réservées)", async () => {
-    for (const extra of [{}, { block_metadata: false, block_lan: false, block_host: false }])
-      for (const nom of [
-        "prive.example",
-        "partage.example",
-        "azure.example",
-        "alibaba.example",
-        "docs.example",
-      ])
-        expect(await verdict(extra, nom), nom).toBeNull();
-    expect(await verdict({}, "meta.example")).toBe(
-      "address reserved to the host or its local network (169.254.169.254)",
-    );
+  it("IPv6 is joined, except under a protection", async () => {
+    const both = ["93.184.216.34", "2620:fe::50"];
+    expect(await judged({}, "both.example")).toEqual({ ok: true, addresses: both });
+    expect(await judged({ block_lan: true }, "both.example")).toEqual({ ok: true, addresses: [both[0]] });
   });
 
-  it("métadonnées : adresses des principaux clouds refusées, nommées sans valeur de secret", async () => {
-    for (const nom of ["azure.example", "alibaba.example", "168.63.129.16", "100.100.100.200"])
-      expect(await verdict({ block_metadata: true }, nom), nom).toBe(`${nom} ${METADONNEES}`);
-    expect(await verdict({ block_metadata: true }, "prive.example")).toBeNull();
-    expect(await verdict({ block_metadata: true }, "example.org")).toBeNull();
-  });
-
-  it("réseau local : privées, partagées et réservées refusées, une adresse publique ou de documentation permise", async () => {
-    for (const nom of [
-      "prive.example",
-      "partage.example",
-      "10.0.0.1",
-      "172.16.5.5",
-      "192.168.200.1",
-      "100.64.0.1",
-    ])
-      expect(await verdict({ block_lan: true }, nom), nom).toBe(`${nom} ${LOCAL}`);
-    for (const nom of ["224.0.0.9", "240.0.0.1"])
-      expect(await verdict({ block_lan: true }, nom), nom).toBe(
-        `address reserved to the host or its local network (${nom})`,
-      );
-    expect(await verdict({ block_lan: true }, "example.org")).toBeNull();
-    expect(await verdict({ block_lan: true }, "docs.example")).toBeNull();
-    expect(await verdict({ block_lan: true }, "azure.example")).toBeNull();
-  });
-
-  it("une adresse refusée parmi celles d'un nom suffit à le refuser", async () => {
-    expect(await verdict({ block_lan: true }, "mixte-prive.example")).toBe(`mixte-prive.example ${LOCAL}`);
-    expect(await verdict({}, "mixte-prive.example")).toBeNull();
-  });
-
-  it("profil protégé : adresses IPv6 écartées du verdict, nom seulement IPv6 refusé", async () => {
-    for (const extra of [{ block_metadata: true }, { block_lan: true }, { block_host: true }]) {
-      const v = await jugeRelaisBac(profil(extra), { allowlist: [], hote: hoteP, resoudre: resoudreP })(
-        "double.example",
-        443,
-      );
-      expect(v, JSON.stringify(extra)).toEqual({
-        ok: true,
-        adresse: "93.184.216.34",
-        adresses: ["93.184.216.34"],
-      });
-      expect(await verdict(extra, "v6seul.example")).toBe(
-        "v6seul.example has IPv6 addresses only, refused by the sandbox network",
-      );
-      expect(await verdict(extra, "2001:db8::99")).toContain("has IPv6 addresses only");
-    }
-  });
-
-  it("profil sans protection : les adresses IPv6 sont gardées comme avant", async () => {
-    const v = await jugeRelaisBac(profil(), { allowlist: [], hote: hoteP, resoudre: resoudreP })(
-      "double.example",
-      443,
-    );
-    expect(v).toEqual({ ok: true, adresse: "93.184.216.34", adresses: ["93.184.216.34", "2001:db8::50"] });
-    expect(await verdict({}, "v6seul.example")).toBeNull();
-  });
-
-  it("la machine d'Elpis reste refusée, avec ou sans la case « hôte »", async () => {
-    for (const extra of [{}, { block_host: true }])
-      expect(await verdict(extra, "192.0.2.5")).toBe("address of the machine hosting Elpis (192.0.2.5)");
-  });
-
-  it("verdicts gardés par profil et par cases cochées : décocher une case change le verdict", async () => {
-    const etat: Record<string, unknown> = {};
-    const juge = jugeRelaisBac(profil(etat), { allowlist: [], hote: hoteP, resoudre: resoudreP });
-    expect((await juge("prive.example", 443)).ok).toBe(true);
-    etat["block_lan"] = true;
-    expect(await juge("prive.example", 443)).toEqual({
-      ok: false,
-      motif: `prive.example ${LOCAL}`,
-      journal: "prive.example is on the local network, refused by the sandbox network profile 'web'",
-    });
-    etat["block_lan"] = false;
-    expect((await juge("prive.example", 443)).ok).toBe(true);
-    etat["block_metadata"] = true;
-    expect((await juge("prive.example", 443)).ok).toBe(true);
-    expect((await juge("azure.example", 443)).ok).toBe(false);
-  });
-
-  it("modes autres que ouvert : cases sans effet", async () => {
-    for (const mode of ["allowlist_ip", "none"]) {
-      const v = await jugeRelaisBac(
-        profil({
-          mode,
-          block_metadata: true,
-          block_lan: true,
-          block_host: true,
-          ips: ["10.0.0.0/8"],
-          domains: [],
-        }),
-        { allowlist: [], hote: hoteP, resoudre: resoudreP },
-      )("prive.example", 443);
-      expect(v.ok, mode).toBe(mode === "allowlist_ip");
-    }
-  });
-});
-
-describe("motifs vus par le modèle (page du relais, outils pw_*)", () => {
-  const ID = "profil_2";
-  const TABLE_M: Record<string, string[]> = {
-    "pypi.org": ["151.101.0.223"],
-    "ailleurs.example": ["93.184.216.40"],
-    "meta.example": ["168.63.129.16"],
-    "prive.example": ["10.1.2.3"],
-    "v6seul.example": ["2001:db8::51"],
-  };
-  const resoudreM = async (nom: string): Promise<string[]> => {
-    const a = TABLE_M[nom];
-    if (a === undefined) throw new Error(`getaddrinfo ENOTFOUND ${nom}`);
-    return a;
-  };
-  const hoteM: HoteNavigateur = { adresses: [adresseIpOuNul("192.0.2.5") as AdresseIp], reseaux: [] };
-  const juger = (
-    p: Record<string, unknown>,
-    nom: string,
-    port = 443,
-  ): ReturnType<ReturnType<typeof jugeRelaisBac>> =>
-    jugeRelaisBac(() => ({ id: ID, ips: [], domains: [], ports: [], ...p }) as never, {
-      allowlist: [],
-      hote: hoteM,
-      resoudre: resoudreM,
-    })(nom, port);
-  const PROFIL = `the sandbox network profile '${ID}'`;
-  /** Refus d'une règle du profil : profil, destination, port, motif vu par le modèle, texte du journal de l'hôte (celui d'avant). */
-  const CAS: [Record<string, unknown>, string, number, string, string][] = [
-    [
-      { mode: "none" },
-      "pypi.org",
-      443,
-      "the sandbox network is none: only sites served inside the sandbox (localhost) are reachable",
-      `${PROFIL} has no network access: only sites served inside the sandbox (localhost) are reachable`,
-    ],
-    [
-      { mode: "allowlist_ip", domains: ["pypi.org"], ports: [443] },
-      "pypi.org",
-      80,
-      "port 80 is not one of the sandbox's allowed ports",
-      `port 80 is not allowed by ${PROFIL}`,
-    ],
-    [
-      { mode: "allowlist_ip", domains: ["pypi.org"] },
-      "ailleurs.example",
-      443,
-      "ailleurs.example is not in the sandbox's allowed destinations",
-      `ailleurs.example is not allowed by ${PROFIL}`,
-    ],
-    [
-      { mode: "bridge", block_metadata: true },
-      "meta.example",
-      443,
-      "meta.example is a cloud metadata address, refused by the sandbox network",
-      `meta.example is a cloud metadata address, refused by ${PROFIL}`,
-    ],
-    [
-      { mode: "bridge", block_lan: true },
-      "prive.example",
-      443,
-      "prive.example is on the local network, refused by the sandbox network",
-      `prive.example is on the local network, refused by ${PROFIL}`,
-    ],
-    [
-      { mode: "bridge", block_host: true },
-      "v6seul.example",
-      443,
-      "v6seul.example has IPv6 addresses only, refused by the sandbox network",
-      `v6seul.example has IPv6 addresses only, refused by ${PROFIL}`,
-    ],
-  ];
-
-  it("chaque règle du profil : motif dans les mots de la ligne réseau du modèle, texte du journal de l'hôte inchangé", async () => {
-    for (const [p, nom, port, motif, journal] of CAS)
-      expect(await juger(p, nom, port), `${JSON.stringify(p)} ${nom}:${port}`).toEqual({
+  it("the machine of Elpis is refused with or without its protection", async () => {
+    for (const p of [{}, { block_host: true }])
+      expect(await judged(p, "192.0.2.5")).toEqual({
         ok: false,
-        motif,
-        journal,
+        rule: "never",
+        reason: "address of the machine hosting Elpis (192.0.2.5)",
       });
   });
 
-  it("garde : aucun motif vu par le modèle ne nomme le profil, quels que soient le mode, les protections et la destination", async () => {
-    const profils = [
+  it("allowlist: a name it does not hold is asked to its own DNS servers only, as for the commands", async () => {
+    const p: Partial<ProfilReseau> = { mode: "allowlist_ip", ips: ["10.0.0.0/8"] };
+    expect((await judged(p, "private.example")).ok).toBe(false);
+    expect((await judged({ ...p, dns: ["10.0.0.53"] }, "private.example")).ok).toBe(true);
+    expect((await judged({ ...p, dns: ["10.0.0.53"] }, "example.org")).ok).toBe(false);
+  });
+});
+
+describe("reasons read by the model", () => {
+  const options = { allowlist: [], machine: machineAt(["192.0.2.5"]), resolve: resolverOf(ZONE) };
+
+  it("none names the profile", async () => {
+    const profiles: Partial<ProfilReseau>[] = [
       { mode: "none" },
-      { mode: "allowlist_ip", domains: ["pypi.org"], ports: [443] },
+      { mode: "allowlist_ip", domains: ["example.org"], ports: [443] },
       { mode: "allowlist_ip", ips: ["10.0.0.0/8"] },
-      { mode: "bridge" },
-      { mode: "bridge", block_metadata: true, block_lan: true, block_host: true },
+      {},
+      { block_metadata: true, block_lan: true, block_host: true },
     ];
-    const cibles: [string, number][] = [
-      ...Object.keys(TABLE_M).map((nom): [string, number] => [nom, 443]),
-      ["pypi.org", 80],
-      ["introuvable.example", 443],
+    const targets: [string, number][] = [
+      ...Object.keys(ZONE).map((name): [string, number] => [name, 443]),
+      ["example.org", 80],
+      ["missing.example", 443],
       ["192.0.2.5", 443],
       ["127.0.0.1", 443],
     ];
-    const motifs = new Set<string>();
-    for (const p of profils)
-      for (const [nom, port] of cibles) {
-        const v = await juger(p, nom, port);
-        if (!v.ok) motifs.add(v.motif);
+    const reasons = new Set<string>();
+    for (const p of profiles)
+      for (const [name, port] of targets) {
+        const named = networkProfile({ id: "profile_2", name: "profile_2", ...p });
+        const v = await browserJudge(() => named, options)(name, port);
+        if (!v.ok) reasons.add(v.reason);
       }
-    expect(motifs.size).toBeGreaterThanOrEqual(10);
-    for (const m of motifs) expect(m).not.toMatch(new RegExp(`${ID}|profile '`, "u"));
-  });
-});
-
-describe("adresses de l'hôte", () => {
-  it("toutes celles d'os.networkInterfaces(), la boucle locale, et les réseaux des ponts déclarés dans /proc/net/route", async () => {
-    const { adresses, reseaux } = await hostAddresses();
-    const textes = new Set(adresses.map((a) => `${a.version}:${a.valeur}`));
-    const attendues = Object.values(networkInterfaces())
-      .flatMap((l) => l ?? [])
-      .map((a) => adresseIpOuNul(a.address.split("%")[0] ?? ""))
-      .filter((a): a is AdresseIp => a !== null);
-    for (const a of attendues) expect(textes.has(`${a.version}:${a.valeur}`)).toBe(true);
-    expect(textes.has(`4:${0x7f000001n}`)).toBe(true);
-    if (!existsSync("/proc/net/route")) return;
-    const route = readFileSync("/proc/net/route", "utf-8");
-    const ponts = route
-      .split("\n")
-      .slice(1)
-      .map((l) => l.trim().split(/\s+/u))
-      .filter(
-        ([nom, , gw, , , , , mq]) =>
-          /^(docker|br-)/u.test(nom ?? "") && gw === "00000000" && mq !== "00000000",
-      );
-    expect(reseaux.filter((r) => r.version === 4).length).toBeGreaterThanOrEqual(ponts.length);
+    expect(reasons.size).toBeGreaterThanOrEqual(10);
+    for (const r of reasons) expect(r).not.toMatch(/profile/u);
   });
 });

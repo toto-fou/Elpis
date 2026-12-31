@@ -7,10 +7,10 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { isErrno } from "@elpis/common";
 
-import { configBacDepuis, sandboxAdminConfigFrom, UserSandbox } from "../src/index";
+import { configBacDepuis, UserSandbox } from "../src/index";
 import { allowedRunArgs, checkMounts } from "../src/run-options";
 import { dossierTemporaire, FauxCli } from "./aides";
-import { executorsSection } from "../src/test";
+import { executorsSection, sandboxConfigOf } from "../src/test";
 
 /** /srv utilisable pour un essai sur le vrai disque : présent, à root, non modifiable par un autre compte, sous une racine de même. */
 const SRV_SUR = ["/", "/srv"].every((d) => {
@@ -43,7 +43,6 @@ describe("options simples : forme rendue --option=valeur", () => {
     [["--cpuset-cpus=0-1"], ["--cpuset-cpus=0-1"]],
     [["--add-host", "mon.hote:192.0.2.7"], ["--add-host=mon.hote:192.0.2.7"]],
     [["--gpus", "all"], ["--gpus=all"]],
-    [["--dns", "192.0.2.53"], ["--dns=192.0.2.53"]],
     [["--dns-search=exemple.test"], ["--dns-search=exemple.test"]],
     [["--dns-option", "ndots:2"], ["--dns-option=ndots:2"]],
     [["--storage-opt", "size=5G"], ["--storage-opt=size=5G"]],
@@ -80,6 +79,7 @@ describe("options simples : forme rendue --option=valeur", () => {
     ["--privileged"],
     ["--network=host"],
     ["--net=host"],
+    ["--dns=192.0.2.53"],
     ["--pid=host"],
     ["--ipc=host"],
     ["--user=0:0"],
@@ -159,9 +159,6 @@ describe("variables d'environnement", () => {
     "LD_AUDIT",
     "ELPIS_NET_MODE",
     "ELPIS_BLOCKED",
-    "XTABLES_LIBDIR",
-    "IPTABLES_LIBDIR",
-    "IP6TABLES_X",
     "GCONV_PATH",
     "LOCPATH",
     "NLSPATH",
@@ -465,12 +462,9 @@ describe("lecture de config.json et docker run", () => {
   });
 
   it("docker run : les options gardées arrivent sous la forme vérifiée, juste avant l'image", () => {
-    const cfg = sandboxAdminConfigFrom(
-      executorsSection({ extra_run_args: ["--shm-size", "2g", "-e", "A=1", "--cap-add=NET_ADMIN"] }),
-      () => undefined,
-    );
-    const sb = new UserSandbox(1, "alice", path.join(tmp, "work"), cfg, null, { cli: new FauxCli() });
-    const argv = sb.buildRunArgs(sb.networkProfile, {});
+    const cfg = sandboxConfigOf({ extra_run_args: ["--shm-size", "2g", "-e", "A=1", "--cap-add=NET_ADMIN"] });
+    const sb = new UserSandbox(1, "alice", path.join(tmp, "work"), cfg, { cli: new FauxCli() });
+    const argv = sb.buildRunArgs();
     const i = argv.indexOf("--shm-size=2g");
     expect(argv.slice(i, i + 2)).toEqual(["--shm-size=2g", "--env=A=1"]);
     expect(argv[i + 2]).toBe(cfg.image);

@@ -2,10 +2,10 @@
 /** packages/security/test/url-ip-fixtures.ts — fixed resolver, machine, outcome text and golden corpus shared by the core and tool host url-ip suites. */
 import { readFileSync } from "node:fs";
 
-import { adresseIpOuNul } from "@elpis/common";
+import { adresseIpOuNul, isErrno } from "@elpis/common";
 import type { AdresseIp, Reseau } from "@elpis/common";
 
-import type { HoteMachine } from "../src/index";
+import type { MachineAddresses } from "../src/index";
 
 const PUBLIC = "93.184.216.34";
 
@@ -31,6 +31,18 @@ export async function resolve(host: string): Promise<string[]> {
   return [PUBLIC, "2606:2800:220:1:248:1893:25c8:1946"];
 }
 
+/** Resolver of the sandboxes: `localhost` as the hosts file has it, no address for a name no DNS server knows, where the one of the system throws. */
+export async function resolveForSandbox(name: string): Promise<string[]> {
+  if (name === "localhost") return ["127.0.0.1"];
+  if (/^(?:localhost\.localdomain|ip6-localhost|ip6-loopback)$/u.test(name)) return [];
+  try {
+    return await resolve(name);
+  } catch (e) {
+    if (isErrno(e, "ENOTFOUND")) return [];
+    throw e;
+  }
+}
+
 function address(s: string): AdresseIp {
   const a = adresseIpOuNul(s);
   if (a === null) throw new Error(`not an address: ${s}`);
@@ -44,11 +56,11 @@ function network(s: string, prefix: number): Reseau {
   return { version: a.version, adresse: a.valeur & mask, masque: mask };
 }
 
-/** Machine hosting Elpis: a LAN address, a container bridge, loopback and a ULA; three container networks. */
-export const MACHINE: HoteMachine = {
-  adresses: ["192.168.1.10", "172.17.0.1", "::1", "fd00:dead::1"].map(address),
-  reseaux: [network("172.17.0.0", 16), network("172.18.0.0", 16), network("fd00:dead::", 64)],
-  diffusions: ["192.168.1.255"].map(address),
+/** Machine hosting Elpis: a LAN address and its network, a container bridge, loopback and a ULA; three container networks. */
+export const MACHINE: MachineAddresses = {
+  addresses: ["192.168.1.10", "172.17.0.1", "::1", "fd00:dead::1"].map(address),
+  containerNetworks: [network("172.17.0.0", 16), network("172.18.0.0", 16), network("fd00:dead::", 64)],
+  networks: [network("192.168.1.0", 24)],
 };
 
 /** The input inside an outcome is written U+E000 (inputs of six characters or more), so that outcomes repeat across inputs. */

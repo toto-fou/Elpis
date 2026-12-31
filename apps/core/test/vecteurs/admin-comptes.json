@@ -1820,7 +1820,7 @@
   },
   {
    "statut": 200,
-   "corps": "{\"ok\":true,\"forced_network_profile_id\":\"web\",\"network_profile_id\":\"web\",\"container_destroyed\":true}",
+   "corps": "{\"ok\":true,\"forced_network_profile_id\":\"web\",\"network_profile_id\":\"web\"}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -1828,7 +1828,6 @@
     {
      "action": "admin.user.network_profile",
      "details": {
-      "container_destroyed": true,
       "effective": "web",
       "forced": "web",
       "target_user_id": 2,
@@ -1843,11 +1842,8 @@
    "revoques": [],
    "bac": [
     [
-     "detruire",
-     2,
-     "bob",
-     "bob/work",
-     "isolated"
+     "profil",
+     2
     ]
    ],
    "config": null
@@ -1865,7 +1861,7 @@
   },
   {
    "statut": 200,
-   "corps": "{\"ok\":true,\"forced_network_profile_id\":\"\",\"network_profile_id\":\"web\",\"container_destroyed\":false}",
+   "corps": "{\"ok\":true,\"forced_network_profile_id\":\"\",\"network_profile_id\":\"web\"}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -1873,7 +1869,6 @@
     {
      "action": "admin.user.network_profile",
      "details": {
-      "container_destroyed": false,
       "effective": "web",
       "forced": null,
       "target_user_id": 2,
@@ -1902,7 +1897,7 @@
   },
   {
    "statut": 200,
-   "corps": "{\"ok\":true,\"forced_network_profile_id\":\"web\",\"network_profile_id\":\"web\",\"container_destroyed\":false}",
+   "corps": "{\"ok\":true,\"forced_network_profile_id\":\"web\",\"network_profile_id\":\"web\"}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -1910,7 +1905,6 @@
     {
      "action": "admin.user.network_profile",
      "details": {
-      "container_destroyed": false,
       "effective": "web",
       "forced": "web",
       "target_user_id": 5,
@@ -1925,11 +1919,8 @@
    "revoques": [],
    "bac": [
     [
-     "detruire",
-     5,
-     "eve",
-     "eve/work",
-     "isolated"
+     "profil",
+     5
     ]
    ],
    "config": null
@@ -1947,7 +1938,7 @@
   },
   {
    "statut": 200,
-   "corps": "{\"ok\":true,\"forced_network_profile_id\":\"\",\"network_profile_id\":\"isolated\",\"container_destroyed\":false}",
+   "corps": "{\"ok\":true,\"forced_network_profile_id\":\"\",\"network_profile_id\":\"isolated\"}",
    "entetes": {
     "content-type": "application/json"
    },
@@ -1955,7 +1946,6 @@
     {
      "action": "admin.user.network_profile",
      "details": {
-      "container_destroyed": false,
       "effective": "isolated",
       "forced": null,
       "target_user_id": 4,

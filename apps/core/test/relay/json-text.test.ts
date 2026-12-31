@@ -11,6 +11,16 @@ import { enregistrerChoixBac } from "../../src/relay/identite";
 
 const REPLY = Buffer.from(JSON.stringify({ ok: true, mode: "docker", network_profile_id: "isolated" }));
 const CHOICE = { sandbox_mode: "docker", network_profile_id: "isolated" };
+/** In place of a text that is not a JSON object. */
+const RESTRICTIVE = {
+  live_shell_enabled: false,
+  enable_mcp: false,
+  routine_tool_enabled: false,
+  image_enabled: false,
+  image_tool_enabled: false,
+  jobs_wake: false,
+  forced_network_profile_id: "isolated",
+};
 
 describe("stored settings rewritten by the registered sandbox choice", () => {
   let t: BaseDeTest;
@@ -43,8 +53,8 @@ describe("stored settings rewritten by the registered sandbox choice", () => {
   const FORMS: [string, string | null, unknown][] = [
     ["absent", null, CHOICE],
     ["empty text", "", CHOICE],
-    ["not JSON", "{corrupt", CHOICE],
-    ["not an object", "[1, 2]", CHOICE],
+    ["not JSON", "{corrupt", { ...RESTRICTIVE, ...CHOICE }],
+    ["not an object", "[1, 2]", { ...RESTRICTIVE, ...CHOICE }],
     ["non-ASCII text", '{"theme": "Été 日本"}', { theme: "Été 日本", ...CHOICE }],
     ["whole-number float", '{"editor_font_size": 14.0}', { editor_font_size: 14, ...CHOICE }],
     ["bare NaN of the old core", '{"ratio": NaN, "theme": "x"}', { ratio: null, theme: "x", ...CHOICE }],

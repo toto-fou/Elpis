@@ -7,11 +7,12 @@ import { join } from "node:path";
 import { adresseIpOuNul } from "@elpis/common";
 import type { AdresseIp } from "@elpis/common";
 import { invalidateConfigCache, overrideConfig } from "@elpis/config";
+import { networkProfile, resolverOf } from "@elpis/sandbox/test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { normalizeUrl } from "../src/ax";
 import { resultBudget, BrowserClient } from "../src/client";
-import { jugeRelaisBac } from "../src/url";
+import { browserJudge } from "../src/url";
 
 let folder = "";
 let restore: (() => void) | null = null;
@@ -37,29 +38,22 @@ function useConfig(text: string): void {
 }
 
 const HOST = {
-  adresses: ["192.168.50.5"].map((a) => adresseIpOuNul(a)).filter((a): a is AdresseIp => a !== null),
-  reseaux: [],
+  addresses: ["192.168.50.5"].map((a) => adresseIpOuNul(a)).filter((a): a is AdresseIp => a !== null),
+  containerNetworks: [],
+  networks: [],
 };
 const NAMES: Record<string, string[]> = {
   "example.org": ["93.184.216.34"],
   "lan.example": ["10.0.0.7"],
   "intranet.lan": ["10.0.0.8"],
 };
-const resolve = async (name: string): Promise<string[]> => {
-  const found = NAMES[name];
-  if (found === undefined) throw new Error(`getaddrinfo ENOTFOUND ${name}`);
-  return found;
-};
 
 /** Verdicts of an open profile for a public host, a listed host, an unlisted local host and a local network host, with the allowlist read from the file. */
 async function verdicts(): Promise<Record<string, boolean>> {
-  const judge = jugeRelaisBac(
-    () => ({ id: "web", mode: "bridge", ips: [], domains: [], ports: [] }) as never,
-    {
-      hote: HOST,
-      resoudre: resolve,
-    },
-  );
+  const judge = browserJudge(() => networkProfile(), {
+    machine: async () => HOST,
+    resolve: resolverOf(NAMES),
+  });
   const out: Record<string, boolean> = {};
   for (const name of Object.keys(NAMES)) out[name] = (await judge(name, 443)).ok;
   return out;

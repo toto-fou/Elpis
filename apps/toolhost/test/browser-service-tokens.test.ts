@@ -41,8 +41,8 @@ async function closeService(): Promise<void> {
 
 vi.mock("../src/mcp/space", () => ({
   toolAccountSandbox: async (): Promise<unknown> => ({
-    networkProfile: { id: "isolated", mode: "none", ips: [], domains: [], ports: [] },
     ensureRunning: async () => ({ running: true }),
+    relaySocket: (name: string) => path.join(tmpDir, name),
     markActivity: async () => undefined,
     agent: { stat: async () => [{ kind: "missing" }] },
     stopBrowser: async () => {

@@ -16,17 +16,9 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import {
-  bacDeLOutil,
-  definirFabriqueAgent,
-  erreurAgent,
-  profilDuBac,
-  profilRetenu,
-  resetUserSandboxCache,
-  retenirChoixProfil,
-} from "@elpis/sandbox";
+import { bacDuCompte, definirFabriqueAgent, erreurAgent, resetUserSandboxCache } from "@elpis/sandbox";
 import { overrideConfig } from "@elpis/config";
-import type { ExecResult, ExecOptions, PortProfilRappel } from "@elpis/sandbox";
+import type { ExecResult, ExecOptions } from "@elpis/sandbox";
 import type { Dict } from "@elpis/common";
 import { AgentClient, AgentError, fileEntry, startSession } from "../src/files";
 import { construireTable, ouvrirEnMemoire, ServeurOutils, VerificateurJetons } from "@elpis/mcp-tools";
@@ -42,7 +34,7 @@ import { demarrerTs } from "@elpis/mcp-tools/test";
 import { CONCURRENT_NOTE } from "../src/mcp/changes";
 import { BacTest, dossierTemporaire, PYTHON } from "./files/aides";
 import { emitCapMinTokens, oublierPlancherDebord, plancherDebord } from "../src/mcp/shell/budget";
-import { setProfileCallback, Space, installSpaceFactory } from "../src/mcp/space";
+import { Space, installSpaceFactory } from "../src/mcp/space";
 import {
   appuisParDefaut,
   ATTENTE_ALERTE_MS,
@@ -75,17 +67,15 @@ const ARGS_REGLAGES = { ...reglagesPont };
 class BacLocal implements BacShell {
   readonly containerName = "elpis-sb-test";
   readonly sandboxPath: string;
-  readonly networkProfileId: string | null;
   readonly agent: AgentClient;
   readonly test: BacTest;
   readonly execs: { cmd: string[]; env: Record<string, string> | undefined }[] = [];
   /** Purges des journaux de l'outil (harnais SH-12), notées à part des commandes. */
   readonly purges: string[][] = [];
 
-  constructor(test: BacTest, profil: string | null) {
+  constructor(test: BacTest) {
     this.test = test;
     this.sandboxPath = test.sandboxPath;
-    this.networkProfileId = profil;
     this.agent = new AgentClient(test);
   }
 
@@ -138,7 +128,6 @@ let racine = "";
 let nettoyer: () => void = () => undefined;
 let test: BacTest;
 let bac: BacLocal;
-const profils: string[] = [];
 
 beforeEach(() => {
   [racine, nettoyer] = dossierTemporaire("elpis-test-shell-");
@@ -146,8 +135,7 @@ beforeEach(() => {
   vi.stubEnv("ELPIS_AUDIT_DIR", path.join(racine, "audit"));
   forgetAuditConfiguration();
   test = new BacTest(racine, "alice");
-  bac = new BacLocal(test, null);
-  profils.length = 0;
+  bac = new BacLocal(test);
 });
 
 afterEach(async () => {
@@ -161,18 +149,14 @@ afterEach(async () => {
 });
 
 interface OptionsLocal {
-  readonly rappel?: PortProfilRappel;
   readonly fins?: { n: number };
   readonly alerte?: AppuisShell["alerteDisque"];
+  readonly networkInPlace?: AppuisShell["networkInPlace"];
 }
 
 function serveurLocal(o: OptionsLocal = {}): ServeurOutils {
   const pont = new PontExec({
-    rappel: o.rappel ?? null,
-    bac: async (uid, nom, rappel) => {
-      profils.push(await profilDuBac(uid, nom, rappel));
-      return bac;
-    },
+    bac: async () => bac,
     journal: { info: () => undefined, warn: () => undefined },
   });
   installSpaceFactory(async (u) => new Space(bac.sandboxPath, await userIdFor(u), bac.agent));
@@ -180,6 +164,7 @@ function serveurLocal(o: OptionsLocal = {}): ServeurOutils {
   const appuis: AppuisShell = {
     ...defaut,
     ...(o.alerte ? { alerteDisque: o.alerte } : {}),
+    ...(o.networkInPlace ? { networkInPlace: o.networkInPlace } : {}),
     releve: (uid, nom, rac) => {
       const r = defaut.releve(uid, nom, rac);
       return {
@@ -267,7 +252,6 @@ describe.skipIf(!PYTHON)("famille shell : bac local et vrai agent", () => {
         data: { msg: "shell → elpis-sb-test: bash -c printf 'a\\n'; printf 'b\\n' >&2; exit 3" },
       });
       expect(notes.at(-1)).toMatchObject({ level: "warning" });
-      expect(new Set(profils)).toEqual(new Set(["isolated"]));
       expect(bac.execs[0]?.env).toMatchObject({ HOME: "/work", GIT_TERMINAL_PROMPT: "0" });
       const audit = readdirSync(path.join(racine, "audit")).map((f) =>
         readFileSync(path.join(racine, "audit", f), "utf8"),
@@ -673,29 +657,6 @@ describe("strict=true en mode détaché (harnais B-22)", () => {
   });
 });
 
-describe.skipIf(!PYTHON)("profil réseau sur le chemin réel (_meta sans profil, rappel vers main)", () => {
-  it("le bac de l'appel suit le profil effectif rendu par main ; un choix retenu après POST /me ne passe pas outre", async () => {
-    const vus: string[] = [];
-    const rappel: PortProfilRappel = {
-      enabled: true,
-      identityForUsername: async (u) => {
-        vus.push(u);
-        return { network_profile_id: "web" };
-      },
-    };
-    retenirChoixProfil(42, "open");
-    const { c, fermer } = await client({ rappel });
-    try {
-      await appeler(c, { command: "true" });
-      expect(new Set(profils)).toEqual(new Set(["web"]));
-      expect(new Set(vus)).toEqual(new Set(["alice"]));
-    } finally {
-      profilRetenu(42, "open");
-      await fermer();
-    }
-  });
-});
-
 describe("erreurs et refus", () => {
   it("str(e) : AgentError de toute forme en « code: message »", () => {
     expect(strErreur(erreurAgent("agent_unavailable", "client absent"))).toBe(
@@ -735,26 +696,18 @@ describe("erreurs et refus", () => {
   });
 });
 
-describe("profil réseau commun aux familles de l'hôte (@elpis/sandbox › bacDeLOutil)", () => {
-  it("familleShell branche le rappel : l'espace (relevé, cwd) et le pont prennent le même bac, sous le profil de main", async () => {
+describe("bac commun aux familles de l'hôte", () => {
+  it("l'espace (relevé, cwd) et le pont prennent le même bac", async () => {
     const [sb, fin] = dossierTemporaire("elpis-test-shell-sb-");
     const restaurer = overrideConfig({ SANDBOX_DIR: sb });
     definirFabriqueAgent((b) => new AgentClient(b));
-    const rappel: PortProfilRappel = {
-      enabled: true,
-      identityForUsername: async () => ({ network_profile_id: "web" }),
-    };
     try {
-      familleShell({ rappel, journal: { info: () => undefined, warn: () => undefined } });
       const ident = creerIdentite({ user_id: 5, username: "eve" });
       const espace = await avecIdentite(ident, () => Space.forUser("eve"));
-      const duPont = await avecIdentite(ident, () => new PontExec({ rappel }).bac(5, "eve"));
-      const uneAutre = await avecIdentite(ident, () => bacDeLOutil(5, "eve", rappel));
-      expect(duPont).toBe(uneAutre);
-      expect([espace.uid, espace.racine, espace.agent]).toEqual([5, uneAutre.sandboxPath, uneAutre.agent]);
-      expect([uneAutre.networkProfileId, uneAutre.configVerified]).toEqual(["web", false]);
+      const duCompte = await bacDuCompte(5, "eve");
+      expect(await new PontExec().bac(5, "eve")).toBe(duCompte);
+      expect([espace.uid, espace.racine, espace.agent]).toEqual([5, duCompte.sandboxPath, duCompte.agent]);
     } finally {
-      setProfileCallback(null);
       definirFabriqueAgent(null);
       resetUserSandboxCache();
       restaurer();
@@ -1113,6 +1066,23 @@ describe.skipIf(!PYTHON)("files_changed d'appels parallèles (harnais N-10)", ()
         ["/work/s2.txt", "deleted"],
         ["/work/s3.txt", "created"],
       ]);
+    } finally {
+      await fermer();
+    }
+  });
+});
+
+describe.skipIf(!PYTHON)("container that lacks the network of its profile", () => {
+  it("the command runs, and its result says so", async () => {
+    let inPlace = false;
+    const { c, fermer } = await client({ networkInPlace: async (uid) => uid !== 42 || inPlace });
+    try {
+      expect((await appeler(c, { command: "echo hi" })).r).toMatchObject({
+        stdout: "hi\n",
+        network_warning: "The sandbox network is unavailable: ask the administrator.",
+      });
+      inPlace = true;
+      expect((await appeler(c, { command: "echo hi" })).r).not.toHaveProperty("network_warning");
     } finally {
       await fermer();
     }

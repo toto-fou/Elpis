@@ -223,7 +223,64 @@ try {
     await page.setViewportSize({ width: 1440, height: 900 });
     await type('<Escape><Escape>');
 
-    console.log('H — mouse');
+    console.log('H — sandbox');
+    await reset();
+    await clear();
+    const confirm = page.locator('[role="dialog"]', { hasText: 'Passer au réseau' });
+    // The other pages have no data here, and say so: only the notices of the sandbox count.
+    const toasts = async () => (await read('toasts')).filter((x) => x.key).map((x) => x.message);
+    await type('/sandb<Enter>');
+    await rows.first().waitFor();
+    ok('the network in use is the active row', /^Isolé total Aucun accès à Internet isolé$/.test(await active()), await labels());
+    is('screen readers are told which one it is', await page.locator('#slash-list li[aria-current="true"]').innerText().then((x) => x.split('\n')[0]), 'Isolé total');
+    is('no console for an ordinary account', (await labels()).slice(3), ['Redémarrer Repart d\'une sandbox neuve ; vos fichiers restent.', 'Paramètres']);
+    await page.screenshot({ path: `${SHOTS}/sandbox.png` });
+    await type('filtré<Enter>');
+    ok('a network is confirmed in the window of the page', await confirm.isVisible());
+    await page.screenshot({ path: `${SHOTS}/sandbox-confirm.png` });
+    await type('<Escape>');
+    await page.waitForTimeout(300);
+    is('Escape changes nothing', [await confirm.count(), (await sent('/sandbox/me')).length, await text()], [0, 0, '']);
+    await type('/sandbox ');
+    await page.locator('[data-slash-row]', { hasText: 'Navigation' }).dblclick();
+    await page.waitForTimeout(250);
+    ok('the second click of a double click is no answer', await confirm.isVisible());
+    await type('<Escape>');
+    await page.waitForTimeout(300);
+    await type('/sandbox navig');
+    for (let i = 0; i < 3; i++) await page.keyboard.down('Enter').then(() => page.waitForTimeout(100));
+    ok('nor is a held Enter', await confirm.isVisible());
+    await page.keyboard.up('Enter');
+    await type('<Escape>');
+    await page.waitForTimeout(300);
+    await type('/sandbox filtré<Enter>');
+    await confirm.getByRole('button', { name: 'Changer de réseau' }).click();
+    await page.waitForTimeout(500);
+    is('confirmed, it is applied and said', [(await sent('/sandbox/me')).map((x) => x.body.network_profile_id), await toasts()], [['work'], ['Réseau : Sites de travail']]);
+    is('the caret is back in the message', await page.evaluate(() => document.activeElement?.tagName), 'TEXTAREA');
+    await type('/sandbox ');
+    ok('the list follows', (await active()).startsWith('Sites de travail'), await labels());
+    await type('redé<Enter>');
+    await page.getByRole('button', { name: 'Redémarrer', exact: true }).click();
+    await page.waitForTimeout(400);
+    is('a restart says that it runs', await toasts(), ['Redémarrage…']);
+    await page.waitForTimeout(1500);
+    is('then that it is done, in the same place', [await toasts(), (await sent('/restart')).length], [['Sandbox redémarrée.'], 1]);
+    await fetch(BASE_URL + '/__lock');
+    await type('/sandbox ');
+    await page.waitForTimeout(200);
+    is('a network set by the administrator: shown, refused', await page.locator('#slash-list li[aria-disabled="true"]').count(), 3);
+    await page.screenshot({ path: `${SHOTS}/sandbox-locked.png` });
+    await type('navig<Enter>');
+    is('nothing is asked', [await confirm.count(), (await sent('/sandbox/me')).length], [0, 1]);
+    await clear();
+    await type('/sandbox param<Enter>');
+    await page.waitForTimeout(400);
+    is('its settings are one row away', [await read('showSettingsModal'), await read('settingsTab')], [true, 'sandbox']);
+    await page.evaluate(() => window.__racine().closeSettings(true));
+    await page.waitForTimeout(400);
+
+    console.log('I — mouse');
     await clear();
     await page.locator('[data-catalogue-plus]').click();
     await page.locator('[data-catalogue-commandes]').click();
@@ -240,7 +297,7 @@ try {
     await page.waitForTimeout(200);
     is('but keeps a search', [await menu.count(), await text()], [0, '/skills re']);
 
-    console.log('I — long list');
+    console.log('J — long list');
     await page.route('**/api/skills', (r) => r.fulfill({ json: { skills: Array.from({ length: 300 }, (_, i) => ({ name: `skill-${i}`, description: 'x', domain: 'd' })) } }));
     await page.evaluate(() => window.__racine().preloadCatalogue(true));
     await page.waitForFunction(() => window.__racine().catalogueSkills.length === 300);
@@ -258,7 +315,7 @@ try {
     await page.screenshot({ path: `${SHOTS}/narrow.png` });
     await page.setViewportSize({ width: 1440, height: 900 });
 
-    console.log('J — new chat');
+    console.log('K — new chat');
     await clear();
     await type('/new<Enter>');
     await page.waitForTimeout(300);
@@ -271,7 +328,7 @@ try {
     is('the new chat is created with it', [(await sent('/new')).map((x) => x.body.plan_mode), (await sent('stream3')).length, (await sent('/plan-mode')).length], [[true], 1, 0]);
     is('and switched off with the plan', await page.locator('[data-plan-chip]').count(), 0);
 
-    console.log('K — effort of a model that the message loads');
+    console.log('L — effort of a model that the message loads');
     await fetch(BASE_URL + '/__unload');
     await open();
     await type('/effort ');

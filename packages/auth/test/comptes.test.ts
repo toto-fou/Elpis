@@ -134,8 +134,10 @@ describe.each(MOTEURS)("comptes (%s)", (moteur) => {
         : await insererBrut(t, `u${avis.length}${Math.random()}`.replace(".", ""), c.settings_json ?? null);
       expect(await getUserSettings(t.base, uid, (m) => avis.push(m))).toEqual(c.reglages);
     }
-    expect(avis).toHaveLength(1);
-    expect(avis[0]).toMatch(/^\[users\] settings_json corrupted for uid=\d+: back to the defaults/u);
+    expect(avis).toHaveLength(4);
+    expect(avis[0]).toMatch(
+      /^\[users\] settings_json corrupted for uid=\d+: restrictive values in its place/u,
+    );
   });
 
   it("deeply nested settings are read; one deeper than JSON.stringify writes is refused loudly and left as stored; an integer of 4,301 digits reads as Infinity, written back null", async () => {
@@ -244,8 +246,9 @@ describe.each(MOTEURS)("comptes (%s)", (moteur) => {
     expect(Object.keys(await getUserSettings(t.base, uid))).toHaveLength(10);
     expect(await mergeUserSettings(t.base, uid + 1, (s) => void (s.x = 1))).toEqual({});
     await t.base.run("UPDATE users SET settings_json='pas du json' WHERE id=?", [uid]);
-    expect(await mergeUserSettings(t.base, uid, (s) => void (s.é = "ü"))).toEqual({ é: "ü" });
-    expect((await t.base.get("SELECT settings_json AS s FROM users WHERE id=?", [uid]))?.s).toBe('{"é":"ü"}');
+    const written = await mergeUserSettings(t.base, uid, (s) => void (s.é = "ü"));
+    expect(written).toMatchObject({ forced_network_profile_id: "isolated", enable_mcp: false, é: "ü" });
+    expect(await getUserSettings(t.base, uid)).toEqual(written);
   });
 
   it("révocation OAuth du compte : autorisations valables comptées par grant, jetons et codes supprimés", async () => {

@@ -361,18 +361,26 @@ describe("réglages : chiffrement absent, nom hérité, invalidation, document i
     expect(d["sandbox_path_display"]).toBe(join(realpathSync(ici), "sb", "josd"));
   });
 
-  it("document illisible : défauts, erreur journalisée, puis écrasé par la sauvegarde suivante", async () => {
+  it("document illisible : valeurs restrictives, erreur journalisée, puis écrites par la sauvegarde suivante", async () => {
     const lignes: string[] = [];
     installerCrochetJournal((niveau, message) => lignes.push(`${niveau} ${message}`));
     try {
       expect((await requete(2, "GET")).json<Dict>()["assistant_name"]).toBe("Elpis");
       expect(lignes.join("\n")).toContain(
-        "ERROR [comptes] [users] settings_json corrupted for uid=2: back to the defaults; the next save will overwrite the row",
+        "ERROR [comptes] [users] settings_json corrupted for uid=2: restrictive values in its place; the next save will overwrite the row",
       );
       expect((await requete(2, "PUT", { system_prompt: "Ana" })).json()).toEqual({ ok: true });
-      expect(await t.base.valeurs("SELECT settings_json FROM users WHERE id=2")).toEqual([
-        ['{"system_prompt":"Ana"}'],
-      ]);
+      const [[stored] = []] = await t.base.valeurs<[string]>("SELECT settings_json FROM users WHERE id=2");
+      expect(JSON.parse(stored ?? "")).toEqual({
+        live_shell_enabled: false,
+        enable_mcp: false,
+        routine_tool_enabled: false,
+        image_enabled: false,
+        image_tool_enabled: false,
+        jobs_wake: false,
+        forced_network_profile_id: "isolated",
+        system_prompt: "Ana",
+      });
     } finally {
       installerCrochetJournal(null);
     }

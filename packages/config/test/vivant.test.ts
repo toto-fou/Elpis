@@ -33,6 +33,7 @@ import {
   reloadEngineConfigFromDisk,
   reloadMemoryConfigFromDisk,
   overrideConfig,
+  UNREADABLE,
   writeConfigJson,
   writeTextAtomic,
 } from "../src/index";
@@ -100,13 +101,24 @@ describe("configView : cache invalidé par le disque", () => {
     expect(configFile().security.session.max_age_sec).toBe(999);
   });
 
-  it("fichier absent, supprimé ou invalide : {} et le défaut", () => {
+  it("file deleted or that no longer reads: the last view stays in force, not the defaults", () => {
     expect(configFile().security.session.max_age_sec).toBe(111);
     rmSync(fichier);
-    expect(configView()).toEqual({});
-    writeFileSync(fichier, "{ pas du json");
-    expect(readConfigJson()).toEqual({});
+    expect(configFile().security.session.max_age_sec).toBe(111);
+    writeFileSync(fichier, "{ not json");
+    expect(readConfigJson()).toEqual({ security: { session: { max_age_sec: 111 } } });
+    ecrireAilleurs({ security: { session: { max_age_sec: 222 } } });
+    expect(configFile().security.session.max_age_sec).toBe(222);
+  });
+
+  it("no file: nothing set; one that never read: nothing set either, and the sandboxes are closed", () => {
+    writeFileSync(fichier, "{ not json");
     expect(configFile().security.session.max_age_sec).toBe(86400);
+    expect(configFile().executors).toMatchObject({ runtime: UNREADABLE, allow_sudo: false });
+    rmSync(fichier);
+    resetCaches();
+    expect(configView()).toEqual({});
+    expect(configFile().executors).toMatchObject({ runtime: "", allow_sudo: true });
   });
 
   it("la vue partagée est gelée en profondeur", () => {

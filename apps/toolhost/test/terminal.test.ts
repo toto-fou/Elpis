@@ -211,7 +211,7 @@ describe("terminal de l'hôte (vrai PTY, faux docker)", () => {
     expect(b.textes.at(-1)).toEqual({ type: "exit" });
   });
 
-  describe("garde de l'entrée directe (réseau modifiable sans no-new-privileges)", () => {
+  describe("garde de l'entrée directe (conteneur qui a un réseau ou peut y toucher)", () => {
     const A_RELANCER = {
       detail: {
         error: "container_not_ready",
@@ -237,11 +237,9 @@ describe("terminal de l'hôte (vrai PTY, faux docker)", () => {
     });
 
     it.each([
-      'false\n["CHOWN"]\n["no-new-privileges:false"]',
-      "false\nnull\nnull",
-      'false\n["NET_ADMIN","CHOWN"]\n["no-new-privileges:true"]',
-      'false\n["NET_ADMIN"]\n["seccomp=x","no-new-privileges"]',
-      'false\n["CAP_NET_ADMIN"]\n["no-new-privileges=true"]',
+      'false\n["CHOWN"]\n["no-new-privileges:false"]\n"none"\n{"none":{}}',
+      'false\nnull\nnull\n"none"\n{"none":{}}',
+      'false\n["CHOWN"]\n["seccomp=x","no-new-privileges"]\n"none"\n{"none":{}}',
     ])("accepte : %j", async (reponse) => {
       docker.poserGarde(reponse);
       const r = await frapper();
@@ -249,11 +247,18 @@ describe("terminal de l'hôte (vrai PTY, faux docker)", () => {
     });
 
     it.each([
-      'false\n["NET_ADMIN"]\n["no-new-privileges:false"]',
-      'false\n["NET_ADMIN"]\nnull',
-      'false\n["ALL"]\n["seccomp=x"]',
-      'true\nnull\n["no-new-privileges:true","no-new-privileges:false"]',
-      'false\n["NET_ADMIN"]\n["no-new-privileges:true","no-new-privileges:false"]',
+      'false\nnull\n["no-new-privileges:true"]\n"elpis-sandbox"\n{"elpis-sandbox":{}}',
+      'false\nnull\nnull\n"bridge"\n{"bridge":{}}',
+      // Connected to a network once created, then a reply that does not say which networks.
+      'false\nnull\nnull\n"none"\n{"none":{},"bridge":{}}',
+      'false\nnull\nnull\n"none"\nnull',
+      'false\nnull\nnull\n"none"',
+      'false\n["CAP_NET_ADMIN"]\n["no-new-privileges=true"]\n"none"\n{"none":{}}',
+      'false\n["NET_ADMIN"]\n["no-new-privileges:false"]\n"none"\n{"none":{}}',
+      'false\n["NET_ADMIN"]\nnull\n"none"\n{"none":{}}',
+      'false\n["ALL"]\n["seccomp=x"]\n"none"\n{"none":{}}',
+      'true\nnull\n["no-new-privileges:true","no-new-privileges:false"]\n"none"\n{"none":{}}',
+      'false\n["NET_ADMIN"]\n["no-new-privileges:true","no-new-privileges:false"]\n"none"\n{"none":{}}',
       "illisible",
       "",
     ])("refuse (conteneur à relancer) : %j", async (reponse) => {
@@ -275,11 +280,11 @@ describe("terminal de l'hôte (vrai PTY, faux docker)", () => {
         "réglage %j : sans no-new-privileges, refus ; avec, accepté",
         async (valeur) => {
           ecrireSudo(valeur);
-          docker.poserGarde('false\nnull\n["no-new-privileges:false"]');
+          docker.poserGarde('false\nnull\n["no-new-privileges:false"]\n"none"\n{"none":{}}');
           const refus = await frapper();
           expect([refus.status, await refus.json()]).toEqual([503, A_RELANCER]);
           expect(h.composition.terminals.taille).toBe(0);
-          docker.poserGarde('false\nnull\n["no-new-privileges:true"]');
+          docker.poserGarde('false\nnull\n["no-new-privileges:true"]\n"none"\n{"none":{}}');
           const ok = await frapper();
           expect([ok.status, await ok.json()]).toEqual([200, { ok: true }]);
         },
@@ -289,7 +294,7 @@ describe("terminal de l'hôte (vrai PTY, faux docker)", () => {
         "sudo permis (%j) : conteneur sans no-new-privileges accepté",
         async (valeur) => {
           ecrireSudo(valeur);
-          docker.poserGarde('false\nnull\n["no-new-privileges:false"]');
+          docker.poserGarde('false\nnull\n["no-new-privileges:false"]\n"none"\n{"none":{}}');
           const r = await frapper();
           expect([r.status, await r.json()]).toEqual([200, { ok: true }]);
         },
@@ -735,14 +740,14 @@ describe("terminal : registre, éviction, nettoyage, quota (PTY factices)", () =
     });
     try {
       const r = h.composition.terminals;
-      docker.poserGarde('false\nnull\n["no-new-privileges:false"]');
+      docker.poserGarde('false\nnull\n["no-new-privileges:false"]\n"none"\n{"none":{}}');
       await expect(r.obtenir(60, "a")).rejects.toMatchObject({ statusCode: 503 });
       expect(faux.crees).toHaveLength(0);
-      docker.poserGarde('false\nnull\n["no-new-privileges:true"]');
+      docker.poserGarde('false\nnull\n["no-new-privileges:true"]\n"none"\n{"none":{}}');
       await r.obtenir(60, "a");
       expect(faux.crees).toHaveLength(1);
       durci = false;
-      docker.poserGarde('false\nnull\n["no-new-privileges:false"]');
+      docker.poserGarde('false\nnull\n["no-new-privileges:false"]\n"none"\n{"none":{}}');
       await r.obtenir(60, "b");
       expect(faux.crees).toHaveLength(2);
       panne = true;

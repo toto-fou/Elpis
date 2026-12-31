@@ -14,20 +14,24 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 
 import {
   LaunchError,
   browserMountSources as montagesDuNavigateur,
-  sandboxAdminConfigFrom,
+  reviewNetwork,
+  setProfileSource,
   UserSandbox,
 } from "@elpis/sandbox";
-import { executorsSection, FauxCli } from "@elpis/sandbox/test";
+import { FauxCli, sandboxConfigOf } from "@elpis/sandbox/test";
 import type { Regle } from "@elpis/sandbox/test";
 import { loadAuthority, BrowserRelay, authoritySettings } from "@elpis/browser";
+import { overrideConfig } from "@elpis/config";
 
 import {
+  accountJudge,
   closeBrowserRelays,
+  reviewBrowserNetworks,
   sandboxUnavailable,
   sweepIdleRelays,
   bindingLifetimeMs,
@@ -69,7 +73,7 @@ describe("relais d'un compte inactif et autorité", () => {
     const relais = new BrowserRelay({
       socket: path.join(dossier, "relais.sock"),
       token: "j",
-      judge: async () => ({ ok: false, motif: "non" }),
+      judge: async () => ({ ok: false, rule: "list", reason: "non" }),
       authority: ac,
     });
     await relais.open();
@@ -110,18 +114,60 @@ describe("relais d'un compte inactif et autorité", () => {
   });
 });
 
+describe("profil réseau changé pendant que le navigateur tourne", () => {
+  it("connexions coupées une fois, puis jugées sous le nouveau profil ; rien tant qu'il reste le même", async () => {
+    const configuration = path.join(dossier, "profils.json");
+    const network_profiles = [
+      { id: "isolated", name: "Isolé", mode: "none" },
+      { id: "web", name: "Web", mode: "bridge" },
+    ];
+    writeFileSync(configuration, JSON.stringify({ executors: { network_profiles } }));
+    const restaurer = overrideConfig({ CONFIG_JSON_PATH: configuration });
+    let profil = "web";
+    setProfileSource(async () => profil);
+    const relais = new BrowserRelay({
+      socket: path.join(dossier, "relais-profil.sock"),
+      token: "j",
+      judge: accountJudge("alice"),
+      authority: loadAuthority(path.join(dossier, "ca")),
+    });
+    const coupures = vi.spyOn(relais, "cut");
+    try {
+      const sb = new UserSandbox(1, "alice", path.join(dossier, "b", "work"), sandboxConfigOf({}), {
+        cli: new FauxCli([]),
+      });
+      setRelayForTests("alice", relais, Date.now(), sb);
+      expect(await accountJudge("alice")("8.8.8.8", 443)).toMatchObject({ ok: true });
+      await reviewBrowserNetworks();
+      expect(coupures).not.toHaveBeenCalled();
+      profil = "isolated";
+      await reviewNetwork(1);
+      await reviewBrowserNetworks();
+      await reviewBrowserNetworks();
+      expect(coupures).toHaveBeenCalledTimes(1);
+      expect(await accountJudge("alice")("8.8.8.8", 443)).toMatchObject({ ok: false });
+      // Allowed then withdrawn between two reviews: what was opened in between is cut too.
+      for (profil of ["web", "isolated"]) {
+        await reviewNetwork(1);
+        await accountJudge("alice")("8.8.8.8", 443);
+      }
+      await reviewBrowserNetworks();
+      expect(coupures).toHaveBeenCalledTimes(2);
+    } finally {
+      setRelayForTests("alice", relais, 0);
+      setProfileSource(async () => null);
+      restaurer();
+      await relais.open();
+      await closeBrowserRelays();
+    }
+  });
+});
+
 describe("bac qui ne peut pas servir le navigateur : l'outil renvoie vers l'administrateur sans rien dire du mécanisme, jamais de repli", () => {
   const bac = (regles: Regle[] = []): UserSandbox =>
-    new UserSandbox(
-      1,
-      "alice",
-      path.join(dossier, "a", "work"),
-      sandboxAdminConfigFrom(executorsSection({})),
-      null,
-      {
-        cli: new FauxCli(regles),
-      },
-    );
+    new UserSandbox(1, "alice", path.join(dossier, "a", "work"), sandboxConfigOf({}), {
+      cli: new FauxCli(regles),
+    });
   /** Ni commande, ni nom de composant, ni chemin : le détail est au journal de l'hôte. */
   const ADMINISTRATEUR = {
     message: "The browser is not available on this Elpis server.",

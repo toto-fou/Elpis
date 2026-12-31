@@ -8,7 +8,7 @@ import type { BlockStreamState } from "../render/stream-blocks.ts";
 import type { RenderedBlock, StreamHolder } from "../render/stream-holder.ts";
 import type { RoutinesSurface } from "../../routines/routines";
 import type { ChatConfig } from "../../settings/types";
-import type { AgentsSlash } from "../composer/slash-commands.ts";
+import type { AgentsSlash, SandboxSlash } from "../composer/slash-commands.ts";
 import type { TextKey } from "../../../platform/i18n";
 
 export type Dict = Record<string, unknown>;
@@ -289,6 +289,8 @@ export interface ChatContext {
   onNotificationEvent?: (data: unknown) => void;
   openSettingsTab?: (tab?: string) => unknown;
   openHelp?: (section?: string) => unknown;
+  /** Page of the console. */
+  goToAdmin?: (page: string) => unknown;
   openInEditor?: (path: string) => unknown;
   /** Opens an image shown in the chat in the Studio's editor. */
   openInStudio?: (id: string) => Promise<void>;
@@ -311,6 +313,8 @@ export interface ChatContext {
   editorRefreshViewer?: (path: string) => Promise<unknown>;
   /** `/agents` command (Agents page and sub-agent setting of the root). */
   readonly agentsCommand?: AgentsSlash | null;
+  /** `/sandbox` command (sandbox of Settings). */
+  readonly sandbox?: SandboxSlash | null;
   readonly routines?: RoutinesSurface | null;
   isBetaAvailable?: (id: BetaFeature) => boolean;
   [key: string]: unknown;

@@ -3,7 +3,7 @@
 import { z } from "zod";
 
 import { schemaProfilReseau } from "./admin-comptes";
-import { dictionnaire, entier, horodatage } from "./commun";
+import { entier, horodatage } from "./commun";
 
 export const schemaReponseJetonApercu = z.object({ token: z.string(), expires: entier });
 
@@ -54,7 +54,6 @@ export const schemaReponseBacMoi = z.object({
   daemon_ok: z.boolean(),
   daemon_info: z.string(),
   container: schemaConteneurBacMoi,
-  stats: dictionnaire.optional(),
 });
 
 export const schemaCorpsBacMoi = z.object({

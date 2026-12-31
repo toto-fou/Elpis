@@ -374,7 +374,7 @@ These limits are **per container**: multiply the memory by the number of people 
 
 [Create a network profile limited to a few addresses](media/help/en/admin-network.webm)
 
-A network profile says what a sandbox can reach. Each person chooses one in their settings, unless you enforce one from **Accounts**.
+A network profile says what a sandbox can reach. Each person chooses one in their settings or with `/sandbox`, unless you enforce one from **Accounts**.
 
 | Mode | What gets out |
 |---|---|

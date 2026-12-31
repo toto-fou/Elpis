@@ -29,7 +29,6 @@ interface ModalDeps extends SettingsDocument {
   cnxReset(): void;
   cancelMemoryEdit(): void;
   startNewTemplate(): Promise<void>;
-  stopSandboxPolling(): void;
   resets: readonly (() => void)[];
   /** States that are not saved on their own: closing asks to confirm discarding them. */
   dirtyStates: readonly { readonly value: boolean }[];
@@ -125,7 +124,6 @@ export function createModal(
       if (!ok) return;
     }
     showSettingsModal.value = false;
-    dep.stopSandboxPolling();
     showPasswordChange.value = false;
     passwordForm.value = { ...EMPTY_PASSWORD };
     dep.resets.forEach((f) => f());

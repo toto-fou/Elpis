@@ -124,7 +124,6 @@ async function emptyFolder(): Promise<void> {
 
           <button
             v-if="settings.sandboxStatus.action"
-            :disabled="settings.sandboxBusy"
             class="shrink-0 -mt-0.5 px-3 py-1.5 bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50 rounded-lg text-xs font-medium transition-colors flex items-center gap-1.5"
             @click="
               settings.sandboxStatus.action === 'start'
@@ -136,7 +135,6 @@ async function emptyFolder(): Promise<void> {
           </button>
           <button
             v-if="settings.sandboxStatus.tone === 'danger'"
-            :disabled="settings.sandboxBusy"
             class="shrink-0 -mt-0.5 px-3 py-1.5 bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 disabled:opacity-50 rounded-lg text-xs font-medium transition-colors flex items-center gap-1.5"
             @click="settings.loadSandboxTab()"
           >
@@ -165,7 +163,7 @@ async function emptyFolder(): Promise<void> {
             <button
               id="sandbox-net-profile"
               type="button"
-              :disabled="settings.sandboxBusy || settings.sandboxState.network_profile_locked"
+              :disabled="settings.sandboxState.network_profile_locked"
               aria-haspopup="listbox"
               aria-labelledby="sandbox-net-label"
               :aria-expanded="settings.netMenuOpen ? 'true' : 'false'"
@@ -387,7 +385,7 @@ async function emptyFolder(): Promise<void> {
           <div class="text-xs text-slate-500">{{ t("settings:sandbox.restart.help") }}</div>
         </div>
         <button
-          :disabled="settings.sandboxBusy || settings.sandboxStatus.tone !== 'ok'"
+          :disabled="settings.transitionState.active || settings.sandboxStatus.tone !== 'ok'"
           class="shrink-0 px-3 py-1.5 bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 disabled:opacity-50 rounded-lg text-xs font-medium transition-colors flex items-center gap-1.5"
           @click="settings.restartSandboxContainer('restart')"
         >

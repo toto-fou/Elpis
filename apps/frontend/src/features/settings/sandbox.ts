@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/settings/sandbox.ts — Settings › Sandbox: state of the account's sandbox, transitions with a progress bar, network profile, disk space and snapshots, polled while the sandbox gets ready. */
+/** apps/frontend/src/features/settings/sandbox.ts — the account's sandbox, for Settings › Sandbox and the `/sandbox` command: state, transitions with a progress bar, network profile, disk space and snapshots, polled while the sandbox gets ready. */
 import {
   schemaReponseBacMoi,
   schemaReponseChoixBac,
@@ -15,57 +15,17 @@ import { reportFailure } from "../../platform/http/result";
 import { t } from "../../platform/i18n";
 import { profileName } from "../../utils/network-profile";
 import { snapshotName } from "../../utils/snapshot-name";
+import { onGenerationChange } from "../auth/session-guard";
 import { networkAccess } from "./network-access";
 import type { SettingsContext, VueApi } from "./types";
 
 const failureText = (): string => t("settings:sandbox.failure");
+/** The toasts of a transition take each other's place. */
+const TRANSITION_TOAST = "sandbox-transition";
 
-interface SandboxContainer {
-  pending?: string;
-  running?: boolean;
-  exists?: boolean;
-  error?: string;
-  [key: string]: unknown;
-}
-interface SandboxImage {
-  status?: string;
-  elapsed_s?: number;
-  error?: string;
-  [key: string]: unknown;
-}
-export interface NetworkProfile {
-  id: string;
-  name: string;
-  mode: string;
-  description?: string;
-  ips?: string[];
-  domains?: string[];
-  ports?: unknown[];
-  block_lan?: boolean;
-  block_host?: boolean;
-  git_access?: string;
-  git_servers?: string[];
-  [key: string]: unknown;
-}
-interface SandboxState {
-  effective_mode: string;
-  daemon_ok: boolean;
-  image: string;
-  limits: {
-    cpu_quota_pct?: number;
-    memory_mb?: number;
-    pids_max?: number;
-    timeout_s?: number;
-    [key: string]: unknown;
-  };
-  idle_kill_hours: number;
-  container: SandboxContainer | null;
-  stats: { cpu?: unknown; mem?: unknown; pids?: unknown; [key: string]: unknown } | null;
-  image_status: SandboxImage | null;
-  network_profile_id?: string;
-  network_profiles?: NetworkProfile[];
-  network_profile_locked?: boolean;
-}
+export type NetworkProfile = z.infer<typeof schemaReponseBacMoi>["network_profiles"][number];
+/** Answer of `GET /api/sandbox/me`; empty until it is read. */
+type SandboxState = Partial<z.infer<typeof schemaReponseBacMoi>>;
 type SandboxSpace = z.infer<typeof schemaReponseQuotaFichiers>;
 
 interface TransitionStep {
@@ -100,34 +60,25 @@ const unavailable = (): SandboxStatus => ({
   action: null,
 });
 
+const noTransition = (): TransitionState => ({ active: false, progress: 0, label: "", error: null });
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
-const initialState = (): SandboxState => ({
-  effective_mode: "folder",
-  daemon_ok: true,
-  image: "",
-  limits: {},
-  idle_kill_hours: 24,
-  container: null,
-  stats: null,
-  image_status: null,
-});
-
-export function createSandbox(vue: VueApi, ctx: SettingsContext) {
+export function createSandbox(vue: VueApi, ctx: SettingsContext, showSettingsModal: Readonly<Ref<boolean>>) {
   const { computed, nextTick, ref } = vue;
   const { showToast, openConfirm, http } = ctx;
-  const sandboxState: Ref<SandboxState> = ref(initialState());
+  const sandboxState: Ref<SandboxState> = ref({});
   const stateUnreadable = ref(false);
-  const sandboxBusy = ref(false);
   const netMenuOpen = ref(false);
   const sandboxSpace: Ref<SandboxSpace | null> = ref(null);
   const sandboxSnapshots: Ref<Instantane[] | null> = ref(null);
   const sandboxSnapshotsMax = ref(0);
-  const transitionState: Ref<TransitionState> = ref({
-    active: false,
-    progress: 0,
-    label: "",
-    error: null,
+  const transitionState: Ref<TransitionState> = ref(noTransition());
+  // Logout or another account: nothing of the previous one stays, and its transition ends without a word.
+  onGenerationChange(http.session, () => {
+    sandboxState.value = {};
+    stateUnreadable.value = false;
+    sandboxSpace.value = sandboxSnapshots.value = null;
+    transitionState.value = noTransition();
   });
 
   const activeNetProfile = computed(
@@ -184,7 +135,7 @@ export function createSandbox(vue: VueApi, ctx: SettingsContext) {
     );
 
   function toggleNetMenu(): void {
-    if (sandboxBusy.value || sandboxState.value.network_profile_locked) return;
+    if (transitionState.value.active || sandboxState.value.network_profile_locked) return;
     netMenuOpen.value = !netMenuOpen.value;
     if (!netMenuOpen.value) return;
     void nextTick(() => {
@@ -192,10 +143,6 @@ export function createSandbox(vue: VueApi, ctx: SettingsContext) {
       const current = opts.find((el) => el.getAttribute("aria-selected") === "true");
       (current ?? opts[0])?.focus();
     });
-  }
-  function pickNetProfile(id: string): void {
-    netMenuOpen.value = false;
-    if (id !== sandboxState.value.network_profile_id) void onChangeProfile(id);
   }
   /** Closes the menu and returns focus to the trigger (called by the Escape cascade of app/root/keyboard.ts). */
   function closeNetMenu(): void {
@@ -224,44 +171,46 @@ export function createSandbox(vue: VueApi, ctx: SettingsContext) {
   }
 
   // ── Transitions ──────────────────────────────────────────────────────────
-  /** Runs a long action behind a step bar; `action` gets `advance(i)` to jump to step i; a failure is logged and shown generically. */
+  /** Runs a long action behind a step bar, or a toast when Settings are closed, then says its end; `action` gets `advance(i)` to jump to step i; a failure is logged and shown generically. */
   async function runTransition(
     steps: readonly TransitionStep[],
+    done: string,
     action: (advance: (idx: number) => void) => Promise<void>,
   ): Promise<void> {
-    transitionState.value = { active: true, progress: 0, label: steps[0]?.label || "", error: null };
-    sandboxBusy.value = true;
+    const isBarShown = showSettingsModal.value;
+    const label = steps[0]?.label || "";
+    transitionState.value = { ...noTransition(), active: true, label };
+    const own = transitionState.value;
+    if (!isBarShown) showToast(label, "info", { key: TRANSITION_TOAST, duration: 600_000 });
     let progress = 0;
     let target = steps[0]?.target || 5;
     const timer = setInterval(() => {
       if (progress < target - 0.5) {
         progress += Math.max(0.3, (target - progress) * 0.08);
-        transitionState.value.progress = Math.min(progress, target);
+        own.progress = Math.min(progress, target);
       }
     }, 80);
     const advance = (idx: number): void => {
-      const s = steps[Math.min(idx, steps.length - 1)];
+      const s = steps[idx];
       if (!s) return;
       target = s.target;
-      transitionState.value.label = s.label;
+      own.label = s.label;
     };
     try {
       await action(advance);
-      target = 100;
       progress = 100;
-      advance(steps.length - 1);
-      transitionState.value.progress = 100;
-      await sleep(600);
+      Object.assign(own, { progress, label: t("settings:sandbox.step.ready") });
+      if (isBarShown) await sleep(600);
     } catch (e) {
       log.warn("[sandbox] transition failed:", e);
-      transitionState.value.error = failureText();
-      await sleep(2500);
-      throw e;
-    } finally {
-      clearInterval(timer);
-      transitionState.value.active = false;
-      sandboxBusy.value = false;
+      own.error = failureText();
+      if (isBarShown) await sleep(2500);
     }
+    clearInterval(timer);
+    own.active = false;
+    if (own !== transitionState.value) return;
+    showToast(own.error ?? done, own.error ? "error" : "success", { key: TRANSITION_TOAST });
+    if (own.error) await loadSandboxState();
   }
 
   /** Waits until a condition holds, re-reading the sandbox state. */
@@ -289,45 +238,47 @@ export function createSandbox(vue: VueApi, ctx: SettingsContext) {
     if (error) throw new Error(error);
   }
 
-  async function onChangeProfile(profileId: string): Promise<void> {
-    if (sandboxBusy.value) return;
+  /** Asks, then changes the network of the account. The one in use is read again first: another page may have changed it. */
+  async function pickNetProfile(profileId: string): Promise<void> {
+    netMenuOpen.value = false;
+    if (transitionState.value.active) return;
     if (sandboxState.value.network_profile_locked) return;
-    if (profileId === sandboxState.value.network_profile_id) return;
     const next = (sandboxState.value.network_profiles ?? []).find((p) => p.id === profileId);
+    const name = next ? profileName(next) : profileId;
+    const done = t("settings:sandbox.network_switch.done", { name });
+    const isUsed = (): boolean => profileId === sandboxState.value.network_profile_id;
+    if (isUsed()) {
+      await loadSandboxState();
+      if (stateUnreadable.value) return showToast(failureText(), "error");
+      if (isUsed()) return showToast(done, "info");
+    }
     const ok = await openConfirm(
-      t("settings:sandbox.network_switch.title", { name: next ? profileName(next) : profileId }),
+      t("settings:sandbox.network_switch.title", { name }),
       t("settings:sandbox.network_switch.message"),
       false,
       t("settings:sandbox.network_switch.confirm"),
     );
     if (!ok) return;
-    const steps: TransitionStep[] = [
-      { label: t("settings:sandbox.step.saving_network"), target: 95 },
-      { label: t("settings:sandbox.step.ready"), target: 100 },
-    ];
-    try {
-      await runTransition(steps, async () => {
-        const r = await http.post(
-          "/api/sandbox/me",
-          { mode: "docker", network_profile_id: profileId },
-          z.unknown(),
-        );
-        if (r.type !== "ok") throw new Error("POST /api/sandbox/me: " + r.type);
-        applyBootstrap(readChoice(r.value));
-        await loadSandboxState();
-      });
-      showToast(t("settings:sandbox.network_switch.done", { name: next && profileName(next) }), "success");
-    } catch {
-      showToast(failureText(), "error");
+    const steps = [{ label: t("settings:sandbox.step.saving_network"), target: 95 }];
+    await runTransition(steps, done, async () => {
+      const r = await http.post(
+        "/api/sandbox/me",
+        { mode: "docker", network_profile_id: profileId },
+        z.unknown(),
+      );
+      if (r.type !== "ok") throw new Error("POST /api/sandbox/me: " + r.type);
+      applyBootstrap(readChoice(r.value));
       await loadSandboxState();
-    }
+      if (!isUsed()) throw new Error("POST /api/sandbox/me: choice not kept");
+    });
   }
 
-  // ── Polling while the container gets ready ─────────────────────────────
+  // ── Polling while the container gets ready, Settings open ───────────────
   let pollTimer: ReturnType<typeof setInterval> | null = null;
   let pollFailures = 0;
 
   function shouldPoll(): boolean {
+    if (!showSettingsModal.value) return false;
     const s = sandboxState.value;
     if (s.effective_mode !== "docker") return false;
     if (!s.daemon_ok) return false;
@@ -340,7 +291,7 @@ export function createSandbox(vue: VueApi, ctx: SettingsContext) {
     return false;
   }
 
-  function stopSandboxPolling(): void {
+  function stopPolling(): void {
     if (pollTimer) {
       clearInterval(pollTimer);
       pollTimer = null;
@@ -353,14 +304,14 @@ export function createSandbox(vue: VueApi, ctx: SettingsContext) {
     pollTimer = setInterval(() => {
       void (async () => {
         if (!shouldPoll()) {
-          stopSandboxPolling();
+          stopPolling();
           return;
         }
         if (document.visibilityState !== "visible") return;
         const before = sandboxState.value;
         await loadSandboxState({ silent: true });
         if (sandboxState.value === before) {
-          if (++pollFailures >= 20) stopSandboxPolling();
+          if (++pollFailures >= 20) stopPolling();
         } else {
           pollFailures = 0;
         }
@@ -371,14 +322,13 @@ export function createSandbox(vue: VueApi, ctx: SettingsContext) {
   async function loadSandboxState(opts: { silent?: boolean } = {}): Promise<void> {
     const r = await http.get("/api/sandbox/me", schemaReponseBacMoi);
     if (r.type !== "ok") {
-      if (!opts.silent) stateUnreadable.value = true;
+      // The session has changed: the answer was for the previous account.
+      if (!opts.silent && r.type !== "stale" && r.type !== "expired") stateUnreadable.value = true;
       return;
     }
-    const d = r.value;
     stateUnreadable.value = false;
-    sandboxState.value = { ...d, idle_kill_hours: d.idle_kill_hours || 24, stats: d.stats ?? null };
+    sandboxState.value = r.value;
     if (shouldPoll()) startPolling();
-    else stopSandboxPolling();
   }
 
   /** GET answer validated by its contract schema; `null`, logged, when it is missing or off contract. */
@@ -417,7 +367,7 @@ export function createSandbox(vue: VueApi, ctx: SettingsContext) {
   }
 
   async function changeSandboxMode(): Promise<void> {
-    if (sandboxBusy.value) return;
+    if (transitionState.value.active) return;
     const mode = "docker";
     const steps: TransitionStep[] = [
       { label: t("settings:sandbox.step.saving"), target: 12 },
@@ -425,33 +375,24 @@ export function createSandbox(vue: VueApi, ctx: SettingsContext) {
       { label: t("settings:sandbox.step.creating"), target: 60 },
       { label: t("settings:sandbox.state.starting"), target: 80 },
       { label: t("settings:sandbox.step.configuring_network"), target: 92 },
-      { label: t("settings:sandbox.step.ready"), target: 100 },
     ];
-    try {
-      await runTransition(steps, async (advance) => {
-        advance(0);
-        const r = await http.post("/api/sandbox/me", { mode }, z.unknown());
-        if (r.type !== "ok") throw new Error("POST /api/sandbox/me: " + r.type);
-        const choice = readChoice(r.value);
-        applyBootstrap(choice);
-        sandboxState.value.effective_mode = "docker";
-        if (choice?.bootstrap.image_status?.status === "loading") {
-          advance(1);
-          await waitFor(() => sandboxState.value.image_status?.status === "loaded", 60000, 1000);
-        }
-        advance(2);
-        await loadSandboxState();
-        advance(3);
-        await waitFor(() => !!sandboxState.value.container?.running, 30000, 500);
-        advance(4);
-        await sleep(200);
-        advance(5);
-      });
-      showToast(t("settings:sandbox.ready_toast"), "success");
-    } catch {
-      showToast(failureText(), "error");
+    await runTransition(steps, t("settings:sandbox.ready_toast"), async (advance) => {
+      const r = await http.post("/api/sandbox/me", { mode }, z.unknown());
+      if (r.type !== "ok") throw new Error("POST /api/sandbox/me: " + r.type);
+      const choice = readChoice(r.value);
+      applyBootstrap(choice);
+      sandboxState.value.effective_mode = "docker";
+      if (choice?.bootstrap.image_status?.status === "loading") {
+        advance(1);
+        await waitFor(() => sandboxState.value.image_status?.status === "loaded", 60000, 1000);
+      }
+      advance(2);
       await loadSandboxState();
-    }
+      advance(3);
+      await waitFor(() => !!sandboxState.value.container?.running, 30000, 500);
+      advance(4);
+      await sleep(200);
+    });
   }
 
   /** Restarting recreates the sandbox from scratch: running programs stop, the working folder stays. */
@@ -465,33 +406,22 @@ export function createSandbox(vue: VueApi, ctx: SettingsContext) {
     );
     if (!ok) return;
     const steps: TransitionStep[] = restarting
-      ? [
-          { label: t("settings:sandbox.step.stopping"), target: 35 },
-          { label: t("settings:sandbox.step.restarting"), target: 80 },
-          { label: t("settings:sandbox.step.ready"), target: 100 },
-        ]
+      ? [{ label: t("settings:sandbox.step.restarting"), target: 80 }]
       : [
           { label: t("settings:sandbox.state.starting"), target: 45 },
           { label: t("settings:sandbox.step.configuring_network"), target: 85 },
-          { label: t("settings:sandbox.step.ready"), target: 100 },
         ];
-    try {
-      await runTransition(steps, async (advance) => {
-        advance(0);
-        const r = await http.post("/api/sandbox/me/restart");
-        if (r.type !== "ok") throw new Error("POST /api/sandbox/me/restart: " + r.type);
-        advance(steps.length - 2);
-        await loadSandboxState();
-      });
-      showToast(t(restarting ? "settings:sandbox.restart.done" : "settings:sandbox.start_done"), "success");
-    } catch {
-      showToast(failureText(), "error");
-    }
+    const done = t(restarting ? "settings:sandbox.restart.done" : "settings:sandbox.start_done");
+    await runTransition(steps, done, async (advance) => {
+      const r = await http.post("/api/sandbox/me/restart");
+      if (r.type !== "ok") throw new Error("POST /api/sandbox/me/restart: " + r.type);
+      advance(steps.length - 1);
+      await loadSandboxState();
+    });
   }
 
   return {
     sandboxState,
-    sandboxBusy,
     sandboxStatus,
     sandboxDot,
     sandboxSpace,
@@ -512,6 +442,5 @@ export function createSandbox(vue: VueApi, ctx: SettingsContext) {
     deleteSandboxSnapshot,
     changeSandboxMode,
     restartSandboxContainer,
-    stopSandboxPolling,
   };
 }

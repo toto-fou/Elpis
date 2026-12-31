@@ -127,7 +127,7 @@
     },
     "sandbox": {
       "label": "Sandbox",
-      "keywords": "container image quota"
+      "keywords": "container image quota network profile internet proxy restart"
     },
     "secrets": {
       "label": "Secrets",
@@ -966,7 +966,7 @@
       "help": "Starts again from a fresh sandbox; your files stay.",
       "button": "Restart",
       "confirm_title": "Restart the sandbox?",
-      "confirm_message": "Whatever is running stops; your files stay.",
+      "confirm_message": "Whatever is running stops, in all your chats; your files stay.",
       "done": "Sandbox restarted."
     },
     "empty": {
@@ -991,13 +991,12 @@
     },
     "network_switch": {
       "title": "Switch to the network “{{name}}”?",
-      "message": "Applied at once; connections this network refuses are cut.",
+      "message": "Applies to your whole account at once. Connections this network refuses are cut, even those of a running task.",
       "confirm": "Change network",
       "done": "Network: {{name}}"
     },
     "step": {
       "saving_network": "Saving the network…",
-      "stopping": "Stopping the sandbox…",
       "creating": "Creating the sandbox…",
       "configuring_network": "Configuring the network…",
       "ready": "Sandbox ready",

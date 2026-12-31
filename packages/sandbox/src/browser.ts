@@ -21,7 +21,6 @@ export const BROWSER_DATA = "/var/lib/elpis-browser";
 /** Names on the host in `<P>/.elpis-agent` (mounted on /run/elpis). */
 export const BROWSER_HOST_NAMES = {
   socket: "browser.sock",
-  relay: "browser-relay.sock",
   ca: "browser-ca.crt",
 } as const;
 

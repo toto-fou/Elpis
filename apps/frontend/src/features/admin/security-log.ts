@@ -41,6 +41,7 @@ export const LOG_CATEGORIES: readonly { prefix: string; labelKey: TextKey }[] = 
   { prefix: "git.", labelKey: "admin:security_log.category.git" },
   { prefix: "code.exec.", labelKey: "admin:security_log.category.code" },
   { prefix: "user.sandbox.", labelKey: "admin:security_log.category.sandbox" },
+  { prefix: "sandbox.egress", labelKey: "admin:security_log.category.egress" },
   { prefix: "cli.", labelKey: "admin:security_log.category.cli" },
 ];
 

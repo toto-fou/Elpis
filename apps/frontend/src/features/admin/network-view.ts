@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/admin/network-view.ts — what the sandboxes of a network profile being edited see (rules the start script would set, verdict per destination), as data: texts are catalogue messages that network-labels.ts turns into text. */
+/** apps/frontend/src/features/admin/network-view.ts — what the sandboxes of a network profile being edited reach, judged as the host does at each connection (`egressJudge` of @elpis/sandbox), as data: texts are catalogue messages that network-labels.ts turns into text. */
 import type { TextKey } from "@elpis/i18n";
 
 /** "Metadata" protection (`METADATA_RANGES` of @elpis/sandbox). */
@@ -18,14 +18,8 @@ export const LOCAL_RANGES: readonly string[] = [
   "224.0.0.0/4",
   "240.0.0.0/4",
 ];
-/** What the "host" protection refuses on top of the machine's addresses: general broadcast and multicast. */
-export const HOST_BROADCASTS: readonly string[] = ["255.255.255.255/32", "224.0.0.0/4"];
-/** Docker network of the sandboxes that have an interface (`SANDBOX_NETWORK` of @elpis/sandbox). */
-export const SANDBOX_NETWORK = "elpis-sandbox";
-/** Resolver of an allowlist without a resolver (`FALLBACK_DNS` of @elpis/sandbox): never reachable. */
-export const FALLBACK_DNS = "192.0.2.1";
-/** Ports per `multiport` rule, as the start script does. */
-export const PORTS_PER_RULE = 15;
+/** Reached under no profile: loopback, multicast and what is no destination. */
+const NEVER_REACHED: readonly string[] = ["0.0.0.0/8", "127.0.0.0/8", "224.0.0.0/4", "240.0.0.0/4"];
 /** Decimal IPv4 address, octets without leading zeros. */
 export const IPV4 = /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/;
 
@@ -48,25 +42,9 @@ const message = (key: TextKey, params?: Message["params"]): Message =>
 /** The ports text of a destination that is open on all ports. */
 export const ALL_PORTS: Message = message("admin:network.ports_all");
 
-const HEADER_IPV4: readonly string[] = [
-  "*filter",
-  ":INPUT ACCEPT [0:0]",
-  ":FORWARD ACCEPT [0:0]",
-  ":OUTPUT DROP [0:0]",
-  "-A OUTPUT -o lo -j ACCEPT",
-  "-A OUTPUT -m state --state RELATED,ESTABLISHED -j ACCEPT",
-];
-const REJECT_IPV4 = "-j REJECT --reject-with icmp-host-unreachable";
-const IPV6: readonly string[] = [
-  "-P OUTPUT DROP",
-  "-A OUTPUT -o lo -j ACCEPT",
-  "-A OUTPUT -m state --state RELATED,ESTABLISHED -j ACCEPT",
-  "-A OUTPUT -j REJECT --reject-with icmp6-adm-prohibited",
-];
-
 export type ProtectionKey = "metadata" | "lan" | "host";
 // Verdict values are also CSS class suffixes (`np-arc--refus`): they keep their names.
-export type Verdict = "ok" | "partiel" | "inactif" | "refus" | "relais";
+export type Verdict = "ok" | "partiel" | "refus" | "relais";
 /** State of `/api/admin/executors/status`: not yet received, failed, received. */
 export type ServerState = "pending" | "failed" | "loaded";
 
@@ -86,35 +64,12 @@ export interface ProfileView {
   _portsMode?: string;
 }
 
-/** Machine reading served by the console (`machine` of /api/admin/executors/status). */
-export interface MachineView {
-  addresses: readonly string[];
-  broadcasts: readonly string[];
-}
-
-/** What the view knows beyond the profile: sudo allowed, machine reading, domain addresses (`null`: no answer in time, `[]`: name not found), server state. */
+/** What the view knows beyond the profile: sudo allowed, addresses of the machine (`machine` of /api/admin/executors/status), server state. */
 export interface ViewContext {
   sudo: boolean;
-  machine: MachineView | null;
-  domains: Readonly<Record<string, readonly string[] | null>>;
+  machine: { addresses: readonly string[] } | null;
   state: ServerState;
 }
-
-/** Origin of a rule: `""` (final rule), `"resolver"`, `"list"`, `"domain:<name>"` or `"protections:<key>,<key>"` (the ticked protections that refuse the range). */
-type Cause = "" | "resolver" | "list" | `domain:${string}` | `protections:${string}`;
-
-/** Container rules, or the reason for their absence; `causes`: origin of each destination rule; `unread`: domains still without a reading. */
-export type RulesView =
-  | { kind: "no-network" }
-  | { kind: "no-filter" }
-  | { kind: "unknown-machine" }
-  | {
-      kind: "rules";
-      ipv4: string[];
-      ipv6: string[];
-      unread: string[];
-      causes: Readonly<Record<string, Cause>>;
-    };
 
 /** A destination seen from a profile's sandbox (graph and table); `ports`: `""` when none pass. */
 export interface ViewRow {
@@ -128,18 +83,16 @@ export interface ViewRow {
   risk: boolean;
 }
 
-export const VERDICTS: readonly Verdict[] = ["ok", "partiel", "inactif", "refus", "relais"];
+export const VERDICTS: readonly Verdict[] = ["ok", "partiel", "refus", "relais"];
 export const VERDICT_LABELS: Readonly<Record<Verdict, TextKey>> = {
   ok: "admin:network.verdict.ok",
   partiel: "admin:network.verdict.partial",
-  inactif: "admin:network.verdict.inactive",
   refus: "admin:network.verdict.refused",
   relais: "admin:network.verdict.relay",
 };
 export const VERDICT_ICONS: Readonly<Record<Verdict, string>> = {
   ok: "ph-check",
   partiel: "ph-circle-half",
-  inactif: "ph-warning",
   refus: "ph-prohibit",
   relais: "ph-arrows-left-right",
 };
@@ -155,25 +108,6 @@ const PROTECTION_LABELS: Readonly<Record<ProtectionKey, TextKey>> = {
   host: "admin:network.protection.host",
 };
 const protectionName = (key: ProtectionKey): Message => message(PROTECTION_LABELS[key]);
-const isProtectionKey = (x: string): x is ProtectionKey => PROTECTIONS.some(([key]) => key === x);
-
-const protectionsCause = (keys: readonly ProtectionKey[]): Cause => `protections:${keys.join(",")}`;
-/** Protections named by a cause (none for the other causes). */
-const causeProtections = (cause: Cause): ProtectionKey[] =>
-  cause.startsWith("protections:")
-    ? cause.slice("protections:".length).split(",").filter(isProtectionKey)
-    : [];
-/** How a cause reads in a sentence. */
-function causeText(cause: Cause): Shown {
-  if (cause === "resolver") return message("admin:network.cause.resolver");
-  if (cause === "list") return message("admin:network.cause.list");
-  if (cause.startsWith("domain:"))
-    return message("admin:network.cause.domain", { domain: cause.slice("domain:".length) });
-  return { list: causeProtections(cause).map(protectionName) };
-}
-
-const byDottedCode = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
-const withoutMask = (text: string): string => text.replace(/\/32$/, "");
 
 /** List values as text, trimmed, without the empty ones. */
 function listTexts(l: readonly (string | number)[] | undefined): string[] {
@@ -181,19 +115,9 @@ function listTexts(l: readonly (string | number)[] | undefined): string[] {
 }
 
 /** Protections applied: those ticked on an open profile, none elsewhere (`protectionsDe`). */
-export function viewProtections(p: ProfileView): ProtectionKey[] {
+function viewProtections(p: ProfileView): ProtectionKey[] {
   if (p.mode !== "bridge") return [];
   return PROTECTIONS.filter(([, field]) => p[field] === true).map(([key]) => key);
-}
-
-/** Filtered network in the container: allowlist, or a protected open profile (`isFilteredProfile`). */
-export function isFilteredProfile(p: ProfileView): boolean {
-  return p.mode === "allowlist_ip" || viewProtections(p).length > 0;
-}
-
-/** Hardened sandbox, without sudo and with a read-only system: sudo refused everywhere, or a filtered profile (`UserSandbox.durci`). */
-export function isHardenedProfile(p: ProfileView, sudo: boolean): boolean {
-  return !sudo || isFilteredProfile(p);
 }
 
 /** IPv4 address or network in the form the server saves (host bits cleared, `/32` removed); `null` for other input. */
@@ -208,7 +132,7 @@ export function canonicalIpv4(text: string): string | null {
   return n === 32 ? networkText : `${networkText}/${n}`;
 }
 
-/** TCP ports the container receives: the valid listed ones, none under "All". */
+/** TCP ports of a list: the valid ones, none under "All". */
 function effectivePorts(p: ProfileView): string[] {
   if (p._portsMode === "all") return [];
   return listTexts(p.ports).filter((x) => /^\d{1,5}$/.test(x) && Number(x) >= 1 && Number(x) <= 65535);
@@ -217,462 +141,228 @@ function effectivePorts(p: ProfileView): string[] {
 /** Listed destinations, read as the server does: IPv4 in saved form, IPv4 resolvers; requested ports none of which is valid close the profile. */
 function readList(p: ProfileView): { ips: string[]; domains: string[]; dns: string[] } {
   const closed = p._portsMode !== "all" && listTexts(p.ports).length > 0 && effectivePorts(p).length === 0;
+  const once = (l: readonly string[]): string[] => (closed ? [] : [...new Set(l)]);
   return {
-    ips: closed
-      ? []
-      : [...new Set(listTexts(p.ips).map(canonicalIpv4))].filter((x): x is string => x !== null),
-    domains: closed ? [] : listTexts(p.domains).map((d) => d.toLowerCase().replace(/\.+$/, "")),
-    dns: listTexts(p.dns).filter((x) => IPV4.test(x)),
+    ips: once(listTexts(p.ips).flatMap((x) => canonicalIpv4(x) ?? [])),
+    domains: once(listTexts(p.domains).map((d) => d.toLowerCase().replace(/\.+$/, ""))),
+    dns: once(listTexts(p.dns).filter((x) => IPV4.test(x))),
   };
 }
-
-/** Addresses read for a domain: a list (empty if the name is not found), `null` with no answer in time, `undefined` if it has no reading yet. */
-function addressesOf(ctx: ViewContext, domain: string): readonly string[] | null | undefined {
-  return Object.hasOwn(ctx.domains, domain) ? ctx.domains[domain] : undefined;
-}
-
-/** Profile domains without an address right now (not found, or no answer in time). */
-export function domainsWithoutAddress(p: ProfileView, ctx: ViewContext): string[] {
-  if (p.mode !== "allowlist_ip") return [];
-  return readList(p).domains.filter((d) => {
-    const ips = addressesOf(ctx, d);
-    return ips === null || (ips !== undefined && ips.length === 0);
-  });
-}
-
-/** Resolvers the container of an allowlist receives (`--dns`): the profile's, otherwise the fallback resolver. */
-export function containerResolvers(p: ProfileView): string[] {
-  if (p.mode !== "allowlist_ip") return [];
-  const dns = readList(p).dns;
-  return dns.length ? dns : [FALLBACK_DNS];
-}
-
-/** Names pinned in the container's /etc/hosts (`--add-host`): the first address read for each domain. */
-export function pinnedHosts(p: ProfileView, ctx: ViewContext): string[] {
-  if (p.mode !== "allowlist_ip") return [];
-  return readList(p).domains.flatMap((d) => {
-    const ips = addressesOf(ctx, d);
-    return ips?.length ? [`${d}:${ips[0]}`] : [];
-  });
-}
-
-/** Ranges refused by the ticked protections, and the protections refusing each; "host" without a machine address: `null`, or only its broadcasts with `withoutMachine`. */
-function originRanges(
-  protections: readonly ProtectionKey[],
-  machine: MachineView | null,
-  withoutMachine = false,
-): Map<string, ProtectionKey[]> | null {
-  const ranges = new Map<string, ProtectionKey[]>();
-  const note = (range: string, protection: ProtectionKey): void => {
-    const l = ranges.get(range) ?? [];
-    if (!l.includes(protection)) l.push(protection);
-    ranges.set(range, l);
-  };
-  for (const [key] of PROTECTIONS) {
-    if (!protections.includes(key)) continue;
-    if (key === "metadata") for (const x of METADATA_RANGES) note(x, key);
-    else if (key === "lan") for (const x of LOCAL_RANGES) note(x, key);
-    else {
-      const reading = machine?.addresses.length ? machine : null;
-      if (reading === null && !withoutMachine) return null;
-      for (const ip of reading === null ? [] : [...reading.addresses, ...reading.broadcasts])
-        note(`${ip}/32`, key);
-      for (const x of HOST_BROADCASTS) note(x, key);
-    }
-  }
-  return ranges;
-}
-
-/** IPv4 networks refused by the protections, sorted without duplicates (`refusedRanges`); `null` if the "host" protection has no machine address. */
-export function refusedRanges(
-  protections: readonly ProtectionKey[],
-  machine: MachineView | null,
-): string[] | null {
-  const ranges = originRanges(protections, machine);
-  return ranges === null ? null : [...ranges.keys()].sort(byDottedCode);
-}
-
-/** Rules a profile's sandbox would receive if created now: the iptables-restore input and the ip6tables calls of the start script. */
-export function appliedRules(p: ProfileView, ctx: ViewContext): RulesView {
-  return buildRules(p, ctx, false);
-}
-
-/** `appliedRules`; with `withoutMachine`, the "host" protection without a reading keeps only its broadcasts (the chain the view evaluates). */
-function buildRules(p: ProfileView, ctx: ViewContext, withoutMachine: boolean): RulesView {
-  const allowlist = p.mode === "allowlist_ip";
-  if (!allowlist && p.mode !== "bridge") return { kind: "no-network" };
-  const protections = viewProtections(p);
-  if (!allowlist && protections.length === 0) return { kind: "no-filter" };
-  const ipv4 = [...HEADER_IPV4];
-  const causes: Record<string, Cause> = {};
-  const put = (row: string, cause: Cause | null): void => {
-    ipv4.push(row);
-    if (cause !== null) causes[row] = cause;
-  };
-  const unread: string[] = [];
-  if (allowlist) {
-    const read = readList(p);
-    for (const ip of read.dns) {
-      put(`-A OUTPUT -d ${ip} -p udp --dport 53 -j ACCEPT`, "resolver");
-      put(`-A OUTPUT -d ${ip} -p tcp --dport 53 -j ACCEPT`, "resolver");
-    }
-    const ports = effectivePorts(p);
-    const packets: string[] = [];
-    for (let i = 0; i < ports.length; i += PORTS_PER_RULE)
-      packets.push(ports.slice(i, i + PORTS_PER_RULE).join(","));
-    const allowed = new Map<string, Cause>(read.ips.map((ip) => [ip, "list"]));
-    for (const domain of read.domains) {
-      const ips = addressesOf(ctx, domain);
-      if (ips === undefined) unread.push(domain);
-      else for (const ip of ips ?? []) if (!allowed.has(ip)) allowed.set(ip, `domain:${domain}`);
-    }
-    for (const [ip, cause] of allowed) {
-      if (!packets.length) put(`-A OUTPUT -d ${ip} -j ACCEPT`, cause);
-      for (const q of packets) put(`-A OUTPUT -d ${ip} -p tcp -m multiport --dports ${q} -j ACCEPT`, cause);
-    }
-    put(`-A OUTPUT ${REJECT_IPV4}`, null);
-  } else {
-    const origins = originRanges(protections, ctx.machine, withoutMachine);
-    if (origins === null) return { kind: "unknown-machine" };
-    for (const n of [...origins.keys()].sort(byDottedCode))
-      put(`-A OUTPUT -d ${n} ${REJECT_IPV4}`, protectionsCause(origins.get(n) ?? []));
-    put("-A OUTPUT -j ACCEPT", null);
-  }
-  ipv4.push("COMMIT");
-  return { kind: "rules", ipv4, ipv6: [...IPV6], unread, causes };
-}
-
-// ── Evaluator of the OUTPUT chain ──────────────────────────────────────────
 
 interface Range {
+  text: string;
   base: number;
   size: number;
 }
-/** A rule that judges a new connection: destination (`null`: all), protocol and ports (`null`: all), target, origin (`""`: final rule). */
-interface RuleRead {
-  range: Range | null;
-  dest: string;
-  ports: string | null;
-  accepts: boolean;
-  cause: Cause;
-}
-interface Chain {
-  rules: RuleRead[];
-  policyAccepts: boolean;
-}
-/** Judgement of a range: the rule deciding it (or the policy), what passes on some ports before it, and the sub-ranges opened or refused before it. */
-interface Issue {
-  accepts: boolean;
-  cause: Cause;
-  dest: string;
-  passes: RuleRead[];
-  opened: RuleRead[];
-  closed: RuleRead[];
-}
 
-const RULE_RE =
-  /^-A OUTPUT(?: -d (\S+))?(?: -p (tcp|udp)(?: --dport (\d+)| -m multiport --dports (\S+)))? -j (ACCEPT|REJECT)\b/;
-
-/** Range of an IPv4 address or network; `null` otherwise. */
-function rangeOf(text: string): Range | null {
-  const c = canonicalIpv4(text);
-  if (c === null) return null;
-  const [address = "", n = "32"] = c.split("/");
-  return { base: address.split(".").reduce((v, o) => v * 256 + Number(o), 0), size: 2 ** (32 - Number(n)) };
+/** Addresses and networks as ranges, in saved form; unreadable ones left out. */
+function ranges(texts: readonly string[]): Range[] {
+  return texts.flatMap((x) => {
+    const text = canonicalIpv4(x);
+    if (text === null) return [];
+    const [address = "", n = "32"] = text.split("/");
+    return [
+      {
+        text,
+        base: address.split(".").reduce((v, o) => v * 256 + Number(o), 0),
+        size: 2 ** (32 - Number(n)),
+      },
+    ];
+  });
 }
 
 const contains = (a: Range, b: Range): boolean => b.base >= a.base && b.base + b.size <= a.base + a.size;
 
-/** Rules that judge a new connection (loopback and established connections set aside), in order, and the policy. */
-function readChain(r: Extract<RulesView, { kind: "rules" }>): Chain {
-  const rules: RuleRead[] = [];
-  for (const row of r.ipv4) {
-    const m = RULE_RE.exec(row);
-    if (!m) continue;
-    const [, dest, proto, port, ports, target] = m;
-    const range = dest === undefined ? null : rangeOf(dest);
-    if (dest !== undefined && range === null) continue;
-    rules.push({
-      range,
-      dest: withoutMask(dest ?? ""),
-      ports:
-        proto === undefined ? null : `${proto.toUpperCase()} ${(port ?? ports ?? "").split(",").join(", ")}`,
-      accepts: target === "ACCEPT",
-      cause: r.causes[row] ?? "",
-    });
-  }
-  return { rules, policyAccepts: !r.ipv4.includes(":OUTPUT DROP [0:0]") };
+/** What a list takes of the units: whole ones, or its ranges inside them (`text`: the narrower of the two); `all`: every unit is taken whole. */
+function taken<T extends Range>(
+  units: readonly Range[],
+  list: readonly T[],
+): { hits: { text: string; from: T }[]; all: boolean } {
+  let all = units.length > 0;
+  const hits = units.flatMap((u) => {
+    const over = list.filter((r) => contains(r, u));
+    if (over.length) return over.map((from) => ({ text: u.text, from }));
+    all = false;
+    return list.filter((r) => contains(u, r)).map((from) => ({ text: from.text, from }));
+  });
+  return { hits, all };
 }
 
-/** First rule without port restriction covering the range, else the policy; with `subRanges`, the narrower rules met before also count. */
-function evaluate(u: Range, c: Chain, subRanges: boolean): Issue {
-  const seen: Pick<Issue, "passes" | "opened" | "closed"> = { passes: [], opened: [], closed: [] };
-  for (const r of c.rules) {
-    if (r.range === null || contains(r.range, u)) {
-      if (r.ports === null) return { ...seen, accepts: r.accepts, cause: r.cause, dest: r.dest };
-      if (r.accepts) seen.passes.push(r);
-    } else if (subRanges && contains(u, r.range)) (r.accepts ? seen.opened : seen.closed).push(r);
-  }
-  return { ...seen, accepts: c.policyAccepts, cause: "", dest: "" };
+const joined = (items: readonly string[]): string => [...new Set(items)].join(", ");
+const listedPorts = (p: ProfileView): Shown => {
+  const ports = effectivePorts(p);
+  return ports.length ? `TCP ${ports.join(", ")}` : ALL_PORTS;
+};
+
+type Judged = Pick<ViewRow, "verdict" | "detail" | "ports">;
+
+/** What a list lets out of a sensitive category, on its ports: a network opens neither the machine nor the metadata, their exact address does. */
+function judgedByList(p: ProfileView, cat: Category): Judged {
+  const local = cat.key === "lan";
+  const listed = ranges(readList(p).ips).filter((r) => local || r.size === 1);
+  const { hits, all: covered } = taken(ranges(cat.units), listed);
+  const all = covered && !local;
+  if (!hits.length) return { verdict: "refus", detail: message("admin:network.closed.other"), ports: "" };
+  const items = joined(hits.map((h) => h.from.text));
+  return {
+    verdict: all ? "ok" : "partiel",
+    detail: message(all ? "admin:network.detail.in_list" : "admin:network.detail.in_list_partly", { items }),
+    ports: listedPorts(p),
+  };
 }
 
-/** Protocols and ports that pass, grouped by protocol ("UDP 53, TCP 53"). */
-function merge(rules: readonly RuleRead[]): string {
-  const byProto = new Map<string, string[]>();
-  for (const r of rules) {
-    const [proto = "", ...rest] = (r.ports ?? "").split(" ");
-    byProto.set(proto, [...(byProto.get(proto) ?? []), ...rest.join(" ").split(", ")]);
-  }
-  return [...byProto].map(([proto, ports]) => `${proto} ${[...new Set(ports)].join(", ")}`).join(", ");
+/** What the ticked protections of an open profile leave of a sensitive category: all of it, a part, nothing. */
+function judgedByProtections(p: ProfileView, ctx: ViewContext, cat: Category): Judged {
+  const ticked = viewProtections(p);
+  const refused = (names: readonly ProtectionKey[]): Judged => ({
+    verdict: "refus",
+    detail: message("admin:network.detail.refused_by", { names: { list: names.map(protectionName) } }),
+    ports: "",
+  });
+  if (ticked.includes(cat.key)) return refused([cat.key]);
+  if (ticked.includes("lan")) return refused(["lan"]);
+  const lists = { metadata: METADATA_RANGES, lan: LOCAL_RANGES, host: ctx.machine?.addresses ?? [] };
+  const { hits, all } = taken(
+    ranges(cat.units),
+    ticked.flatMap((by) => ranges(lists[by]).map((r) => ({ ...r, by }))),
+  );
+  const causes = ticked.filter((by) => hits.some((h) => h.from.by === by));
+  if (all) return refused(causes);
+  if (!hits.length) return { verdict: "ok", detail: cat.open, ports: ALL_PORTS };
+  const refusals = causes.map((by) =>
+    message("admin:network.detail.refusal_item", {
+      items: joined(hits.filter((h) => h.from.by === by).map((h) => h.text)),
+      names: protectionName(by),
+    }),
+  );
+  return {
+    verdict: "partiel",
+    detail: message("admin:network.detail.except", { items: { list: refusals, separator: ", " } }),
+    ports: ALL_PORTS,
+  };
 }
 
-/** Chain the view evaluates: the profile's; without a machine reading, the "host" protection keeps only its broadcasts (the "Host machine" row says so). */
-function chainOf(p: ProfileView, ctx: ViewContext): Chain {
-  const r = buildRules(p, ctx, true);
-  return r.kind === "rules" ? readChain(r) : { rules: [], policyAccepts: r.kind === "no-filter" };
-}
-
-/** Verdict of a range in the chain: everything passes, some ports pass (and which), nothing passes. */
-function judge(text: string, c: Chain): { verdict: Verdict; ports: Shown } {
-  const u = rangeOf(text);
-  const i = u === null ? null : evaluate(u, c, false);
-  if (i?.accepts) return { verdict: "ok", ports: ALL_PORTS };
-  return i?.passes.length ? { verdict: "partiel", ports: merge(i.passes) } : { verdict: "refus", ports: "" };
-}
-
-/** Verdict of an address or network for a profile's sandbox, drawn from the rules set: allowed, partial (ports that pass) or refused. */
-export function judgeAddress(
-  p: ProfileView,
-  ctx: ViewContext,
-  target: string,
-): { verdict: Verdict; ports: Shown } {
-  return judge(target, chainOf(p, ctx));
-}
-
-/** Texts of the sentences that agree with the name of a category (masculine, feminine, feminine plural). */
-const AGREEMENT = {
-  "": {
-    reachable: "admin:network.detail.reachable",
-    allowedBy: "admin:network.detail.allowed_by",
-    refusedBy: "admin:network.detail.refused_by",
-    reachableExcept: "admin:network.detail.reachable_except",
-    refusedByNames: "admin:network.detail.refused_by_names",
-  },
-  e: {
-    reachable: "admin:network.detail.reachable",
-    allowedBy: "admin:network.detail.allowed_by_f",
-    refusedBy: "admin:network.detail.refused_by_f",
-    reachableExcept: "admin:network.detail.reachable_except",
-    refusedByNames: "admin:network.detail.refused_by_names_f",
-  },
-  es: {
-    reachable: "admin:network.detail.reachable_plural",
-    allowedBy: "admin:network.detail.allowed_by_fp",
-    refusedBy: "admin:network.detail.refused_by_fp",
-    reachableExcept: "admin:network.detail.reachable_except_plural",
-    refusedByNames: "admin:network.detail.refused_by_names_fp",
-  },
-} as const satisfies Record<"" | "e" | "es", Record<string, TextKey>>;
-
-/** Category of destinations judged by representative ranges; `agreement`: ending of the participles agreeing with its name. */
+/** Sensitive destinations, each with its protection: the ranges that stand for it and the text of an access left open. */
 interface Category {
-  key: string;
-  name: Shown;
+  key: ProtectionKey;
   icon: string;
   units: readonly string[];
-  subRanges: boolean;
-  agreement: "" | "e" | "es";
-  /** Texts of a fully open access, and a fully refused one, by the final rule. */
   open: Message;
-  closed: Message;
-  protection: ProtectionKey | null;
-  sensitive: boolean;
 }
 
-/** Row of a category: each range judged by the chain, then the overall verdict, what passes and what is refused, with their cause. */
-function categoryRow(cat: Category, c: Chain): ViewRow {
-  const passing = new Map<Cause, Map<string, RuleRead[] | null>>();
-  const refusals = new Map<Cause, string[]>();
-  let portsRemain = true;
-  const openRow = (cause: Cause, dest: string, r: RuleRead | null): void => {
-    const m = passing.get(cause) ?? new Map<string, RuleRead[] | null>();
-    const already = m.get(dest);
-    m.set(dest, r === null || r.ports === null || already === null ? null : [...(already ?? []), r]);
-    passing.set(cause, m);
-  };
-  const refused = (cause: Cause, item: string): void => {
-    const l = refusals.get(cause) ?? [];
-    if (!l.includes(item)) l.push(item);
-    refusals.set(cause, l);
-  };
-  for (const text of cat.units) {
-    const u = rangeOf(text);
-    if (u === null) continue;
-    const name = withoutMask(text);
-    const i = evaluate(u, c, cat.subRanges);
-    if (i.accepts) {
-      openRow(i.cause, i.dest || name, null);
-      for (const f of i.closed) refused(f.cause, f.dest);
-      continue;
-    }
-    for (const r of [...i.passes, ...i.opened]) openRow(r.cause, r.dest, r);
-    if (i.cause === "" && !i.passes.length) portsRemain = false;
-    refused(i.cause, name);
-  }
-  const verdict: Verdict = passing.size === 0 ? "refus" : refusals.size === 0 ? "ok" : "partiel";
-  const agree = AGREEMENT[cat.agreement];
-  const items = (m: Map<string, RuleRead[] | null>): string =>
-    [...m].map(([dest, rules]) => (rules === null ? dest : `${dest} (${merge(rules)})`)).join(", ");
-  const openedBy = ([cause, m]: [Cause, Map<string, RuleRead[] | null>]): Message =>
-    message("admin:network.detail.open_line", {
-      head:
-        cause === ""
-          ? message(agree.reachable)
-          : cause === "resolver"
-            ? causeText(cause)
-            : message(agree.allowedBy, { cause: causeText(cause) }),
-      items: items(m),
-    });
-  const refusedBy = ([cause, l]: [Cause, string[]]): Message =>
-    cause === ""
-      ? portsRemain
-        ? message("admin:network.detail.other_refused")
-        : message("admin:network.detail.rest_outside")
-      : message(agree.refusedBy, { cause: causeText(cause), items: l.join(", ") });
-  const separator = message("admin:network.detail.separator");
-  const refusedCount = [...refusals.values()].reduce((sum, l) => sum + l.length, 0);
-  const passedCount = [...passing.values()].reduce((sum, m) => sum + m.size, 0);
-  let detail: Shown;
-  if (verdict === "ok")
-    detail =
-      passing.size === 1 && passing.has("") ? cat.open : { list: [...passing].map(openedBy), separator };
-  else if (verdict === "refus")
-    detail = refusals.size === 1 && refusals.has("") ? cat.closed : refusalDetail(cat, refusals);
-  else if (passing.size === 1 && passing.has("") && !refusals.has("") && refusedCount < passedCount)
-    detail = message(agree.reachableExcept, {
-      except: {
-        list: [...refusals].map(([cause, l]) =>
-          message("admin:network.detail.refusal_item", { items: l.join(", "), cause: causeText(cause) }),
-        ),
-        separator: ", ",
-      },
-    });
-  else detail = { list: [...[...passing].map(openedBy), ...[...refusals].map(refusedBy)], separator };
-  return {
+const categories = (ctx: ViewContext): Category[] => [
+  {
+    key: "metadata",
+    icon: "ph-cloud",
+    units: METADATA_RANGES,
+    open: message("admin:network.open.metadata"),
+  },
+  {
+    key: "lan",
+    icon: "ph-house-line",
+    units: LOCAL_RANGES.filter((r) => !NEVER_REACHED.includes(r)),
+    open: message("admin:network.open.lan"),
+  },
+  {
+    key: "host",
+    icon: "ph-desktop-tower",
+    units: ctx.machine?.addresses ?? [],
+    open: message("admin:network.open.host"),
+  },
+];
+
+/** Row of a sensitive category; the machine without a recorded address says so, unless its protection refuses it whole. */
+function categoryRow(p: ProfileView, ctx: ViewContext, cat: Category): ViewRow {
+  const judged = p.mode === "bridge" ? judgedByProtections(p, ctx, cat) : judgedByList(p, cat);
+  const row = {
     key: cat.key,
-    name: cat.name,
-    verdict,
-    detail,
+    name: protectionName(cat.key),
     icon: cat.icon,
-    ports: verdict === "ok" ? ALL_PORTS : "",
-    risk: cat.sensitive && verdict !== "refus",
+    ...judged,
+    risk: judged.verdict !== "refus",
   };
+  if (cat.units.length || (p.mode === "bridge" && judged.verdict === "refus")) return row;
+  const state = message(
+    ctx.state === "pending" ? "admin:network.host.reading" : "admin:network.host.unavailable",
+  );
+  return { ...row, detail: message("admin:network.host.with_state", { detail: judged.detail, state }) };
 }
 
-/** Full refusal by protections: the category's if it covers everything, else all those involved; "Host machine" counts its addresses. */
-function refusalDetail(cat: Category, refusals: ReadonlyMap<Cause, string[]>): Shown {
-  const causes = [...refusals.keys()];
-  const own = cat.protection;
-  const names =
-    own !== null && causes.every((c) => causeProtections(c).includes(own))
-      ? [own]
-      : PROTECTIONS.map(([key]) => key).filter((key) =>
-          causes.some((c) => causeProtections(c).includes(key)),
-        );
-  const namesList: MessageList = { list: names.map(protectionName) };
-  if (cat.key !== "host") return message(AGREEMENT[cat.agreement].refusedByNames, { names: namesList });
-  const broadcast = names.includes("host") ? message("admin:network.detail.broadcast_too") : "";
-  return message("admin:network.detail.host_addresses", {
-    count: cat.units.length,
-    names: namesList,
-    broadcast,
-  });
+/** Rows of a list: its addresses and networks, its domains, then the names it does not hold. */
+function listRows(p: ProfileView): ViewRow[] {
+  const { ips, domains, dns } = readList(p);
+  const never = ranges(NEVER_REACHED);
+  const entry = { risk: false, verdict: "ok" as const, ports: listedPorts(p) };
+  const asked = dns.length > 0 && ips.length > 0;
+  return [
+    ...ranges(ips).map((r): ViewRow => {
+      const row = { ...entry, key: `ip:${r.text}`, name: r.text, icon: "ph-hard-drives" };
+      if (never.some((n) => contains(n, r)))
+        return { ...row, verdict: "refus", ports: "", detail: message("admin:network.list.never_reached") };
+      return {
+        ...row,
+        detail: message(
+          r.size > 1 ? "admin:network.list.network_allowed" : "admin:network.list.address_allowed",
+        ),
+      };
+    }),
+    ...domains.map((d) => ({
+      ...entry,
+      key: `dom:${d}`,
+      name: d,
+      icon: "ph-globe",
+      detail: message("admin:network.list.resolved_live"),
+    })),
+    {
+      key: "names",
+      name: message("admin:network.names.other_names"),
+      icon: "ph-signpost",
+      verdict: asked ? "relais" : "refus",
+      detail: asked
+        ? message("admin:network.list.asked_to", { dns: dns.join(", ") })
+        : message("admin:network.list.listed_only"),
+      ports: "",
+      risk: false,
+    },
+  ];
 }
 
-/** Destinations seen from a profile's sandbox: verdicts drawn from the rules set (allowed, partial, refused), domains without an address (inactive), host relay. */
+/** Destinations seen from a profile's sandbox: allowed, partly allowed, refused, or through a relay of the host. */
 export function viewDestinations(p: ProfileView, ctx: ViewContext): ViewRow[] {
-  const rows: ViewRow[] = [];
+  const listed = p.mode === "allowlist_ip";
+  const rows: ViewRow[] = listed ? listRows(p) : [];
   const add = (l: Omit<ViewRow, "ports" | "risk"> & Partial<ViewRow>): void =>
     void rows.push({ ports: "", risk: false, ...l });
-  const allowlist = p.mode === "allowlist_ip";
-  if (allowlist || p.mode === "bridge") {
-    const c = chainOf(p, ctx);
-    if (allowlist) listRows(p, ctx, c, add);
-    const reading = ctx.machine?.addresses ?? [];
-    const cat = (
-      key: string,
-      name: Shown,
-      icon: string,
-      units: readonly string[],
-      agreement: Category["agreement"],
-      open: Message,
-      protection: ProtectionKey | null,
-    ): Category => ({
-      key,
-      name,
-      icon,
-      units,
-      subRanges: key !== "internet",
-      agreement,
-      open,
-      closed: message(key === "internet" ? "admin:network.closed.internet" : "admin:network.closed.other"),
-      protection,
-      sensitive: key !== "internet",
+  if (listed || p.mode === "bridge") {
+    const everything = listed && readList(p).ips.includes("0.0.0.0/0");
+    add({
+      key: "internet",
+      name: message(listed ? "admin:network.names.rest_of_internet" : "admin:network.names.internet"),
+      icon: "ph-globe-hemisphere-west",
+      ...(listed && !everything
+        ? { verdict: "refus", detail: message("admin:network.closed.internet") }
+        : {
+            verdict: "ok",
+            detail: listed
+              ? message("admin:network.detail.in_list", { items: "0.0.0.0/0" })
+              : message("admin:network.open.internet"),
+            ports: listed ? listedPorts(p) : ALL_PORTS,
+          }),
     });
-    const internet = cat(
-      "internet",
-      message(allowlist ? "admin:network.names.rest_of_internet" : "admin:network.names.internet"),
-      "ph-globe-hemisphere-west",
-      ["0.0.0.0/0"],
-      "",
-      message("admin:network.open.internet"),
-      null,
-    );
-    const metadata = cat(
-      "metadata",
-      protectionName("metadata"),
-      "ph-cloud",
-      METADATA_RANGES,
-      "es",
-      message("admin:network.open.metadata"),
-      "metadata",
-    );
-    const lan = cat(
-      "lan",
-      protectionName("lan"),
-      "ph-house-line",
-      LOCAL_RANGES,
-      "",
-      message("admin:network.open.lan"),
-      "lan",
-    );
-    const host = cat(
-      "host",
-      protectionName("host"),
-      "ph-desktop-tower",
-      reading,
-      "e",
-      message("admin:network.open.host"),
-      "host",
-    );
-    for (const x of allowlist ? [internet, lan, host, metadata] : [internet, metadata, lan, host])
-      rows.push(x === host && reading.length === 0 ? hostRowNoReading(p, ctx, x) : categoryRow(x, c));
+    rows.push(...categories(ctx).map((cat) => categoryRow(p, ctx, cat)));
   } else
     add({
       key: "all",
       name: message("admin:network.names.all"),
       verdict: "refus",
-      detail: message("admin:network.detail.no_interface"),
+      detail: message("admin:network.detail.no_exit"),
       icon: "ph-prohibit",
     });
   add({
     key: "sandboxes",
     name: message("admin:network.names.sandboxes"),
     verdict: "refus",
-    detail:
-      allowlist || p.mode === "bridge"
-        ? message("admin:network.detail.sandboxes_cut_by", { network: SANDBOX_NETWORK })
-        : message("admin:network.detail.sandboxes_cut"),
+    detail: message("admin:network.detail.sandboxes_cut"),
     icon: "ph-cube",
   });
   const servers = p.git_servers ?? [];
@@ -692,7 +382,7 @@ export function viewDestinations(p: ProfileView, ctx: ViewContext): ViewRow[] {
     detail: message("admin:network.git.via_relay", { git }),
     icon: "ph-git-branch",
   });
-  const browser = allowlist
+  const browser = listed
     ? message("admin:network.browser.same_as_list")
     : p.mode !== "bridge"
       ? message("admin:network.browser.localhost_only")
@@ -709,121 +399,11 @@ export function viewDestinations(p: ProfileView, ctx: ViewContext): ViewRow[] {
   return rows;
 }
 
-/** Rows specific to an allowlist: listed addresses and networks, domains, resolvers; a listed entry is allowed on the ports that pass. */
-function listRows(
-  p: ProfileView,
-  ctx: ViewContext,
-  c: Chain,
-  add: (l: Omit<ViewRow, "ports" | "risk"> & Partial<ViewRow>) => void,
-): void {
-  const read = readList(p);
-  const entry = (ip: string): { verdict: Verdict; ports: Shown } => {
-    const j = judge(ip, c);
-    return { verdict: j.verdict === "refus" ? "refus" : "ok", ports: j.ports };
-  };
-  for (const ip of read.ips)
-    add({
-      key: `ip:${ip}`,
-      name: ip,
-      ...entry(ip),
-      detail: message(
-        ip.includes("/") ? "admin:network.list.network_allowed" : "admin:network.list.address_allowed",
-      ),
-      icon: "ph-hard-drives",
-    });
-  const ports = effectivePorts(p);
-  const plannedPorts: Shown = ports.length ? `TCP ${ports.join(", ")}` : ALL_PORTS;
-  const waiting: Readonly<Record<ServerState, Message>> = {
-    pending: message("admin:network.list.resolving"),
-    failed: message("admin:network.list.resolution_unavailable"),
-    loaded: message("admin:network.list.recorded_on_save"),
-  };
-  for (const domain of new Set(read.domains)) {
-    const addresses = addressesOf(ctx, domain);
-    const row = { key: `dom:${domain}`, name: domain, icon: "ph-globe" };
-    if (addresses === undefined)
-      add({ ...row, verdict: "ok", ports: plannedPorts, detail: waiting[ctx.state] });
-    else if (addresses === null)
-      add({ ...row, verdict: "inactif", detail: message("admin:network.list.dns_timeout") });
-    else if (addresses.length === 0)
-      add({ ...row, verdict: "inactif", detail: message("admin:network.list.not_found") });
-    else {
-      const [firstAddress = "", ...others] = addresses;
-      const also = others.length
-        ? message("admin:network.list.also", { count: others.length, others: others.join(", ") })
-        : "";
-      add({
-        ...row,
-        ...entry(firstAddress),
-        detail: message("admin:network.list.pinned", { first: firstAddress, also }),
-      });
-    }
-  }
-  for (const ip of new Set(read.dns))
-    add({
-      key: `dns:${ip}`,
-      name: ip,
-      ...entry(ip),
-      detail: causeText("resolver"),
-      icon: "ph-signpost",
-    });
-  if (!read.dns.length)
-    add({
-      key: "names",
-      name: message("admin:network.names.other_names"),
-      verdict: "refus",
-      detail: message("admin:network.list.no_resolver"),
-      icon: "ph-signpost",
-    });
-}
-
-/** "Host machine" without a recorded address: refused if its protection is ticked (the sandbox would not start without a reading); otherwise the final rule, reading reported missing. */
-function hostRowNoReading(p: ProfileView, ctx: ViewContext, cat: Category): ViewRow {
-  const state = message(
-    ctx.state === "pending"
-      ? "admin:network.host.reading"
-      : ctx.machine === null
-        ? "admin:network.host.unavailable"
-        : "admin:network.host.none",
-  );
-  const row = { key: cat.key, name: cat.name, icon: cat.icon };
-  if (viewProtections(p).includes("host"))
-    return {
-      ...row,
-      verdict: "refus",
-      detail:
-        ctx.state === "loaded" && ctx.machine !== null
-          ? message("admin:network.host.would_not_start", { state })
-          : state,
-      ports: "",
-      risk: false,
-    };
-  if (p.mode === "allowlist_ip")
-    return {
-      ...row,
-      verdict: "refus",
-      detail: message("admin:network.host.outside_list", { state }),
-      ports: "",
-      risk: false,
-    };
-  return {
-    ...row,
-    verdict: "ok",
-    detail: message("admin:network.host.open_with_state", { open: cat.open, state }),
-    ports: ALL_PORTS,
-    risk: true,
-  };
-}
-
-/** "Profile sandbox" box of the graph: sudo and network interface. */
+/** "Profile sandbox" box of the graph: sudo and way out. */
 export function sourceView(p: ProfileView, ctx: ViewContext): { sudo: Message; network: Message } {
-  const noNetwork = p.mode !== "allowlist_ip" && p.mode !== "bridge";
+  const out = p.mode === "allowlist_ip" || p.mode === "bridge";
   return {
-    sudo: message(
-      isHardenedProfile(p, ctx.sudo) ? "admin:network.source.no_sudo" : "admin:network.source.sudo",
-    ),
-    network: noNetwork
-      ? message("admin:network.source.no_interface")
-      : message("admin:network.source.network", { network: SANDBOX_NETWORK }),
+    sudo: message(ctx.sudo ? "admin:network.source.sudo" : "admin:network.source.no_sudo"),
+    network: message(out ? "admin:network.source.through_host" : "admin:network.detail.no_exit"),
   };
 }

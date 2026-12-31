@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/src/rest/admin-comptes.ts — console : comptes, groupes, accès aux moteurs LLM, quota et réseau du bac, accès délivrés, clients OAuth. */
+/** packages/contracts/src/rest/admin-comptes.ts — console: accounts, groups, access to the LLM engines, sandbox quota and network, issued access, OAuth clients. */
 import { z } from "zod";
 
 import { dictionnaire, entier, horodatage } from "./commun";
@@ -12,13 +12,13 @@ export const schemaCorpsCreationCompte = z.object({
   role: schemaRole.optional(),
 });
 export const schemaCorpsRoleCompte = z.object({ role: schemaRole });
-/** `role` est rendu tel que reçu. */
+/** `role` is returned as received. */
 export const schemaReponseRoleCompte = z.object({ ok: z.literal(true), role: schemaRole });
 export const schemaCorpsReinitialisationMotDePasse = z.object({
   target_id: entier,
   new_password: z.string(),
 });
-/** `propagated` faux : main n'a pas reçu l'événement, les exécutions en cours s'arrêtent à leur prochaine étape. */
+/** `propagated` false: main did not receive the event, running executions stop at their next step. */
 export const schemaReponseSuspension = z.object({
   ok: z.literal(true),
   propagated: z.boolean(),
@@ -29,7 +29,7 @@ export const schemaReponseSuppressionCompte = z.object({
   ok: z.literal(true),
   sandbox_deleted: z.boolean(),
   sandbox_error: z.string().optional(),
-  /** Hôtes d'outils où les identifiants de sites du compte n'ont pas été purgés. */
+  /** Tool hosts where the account's site credentials were not purged. */
 });
 
 export const schemaProfilReseau = z.object({
@@ -41,11 +41,11 @@ export const schemaProfilReseau = z.object({
   domains: z.array(z.string()),
   ports: z.array(z.unknown()),
   dns: z.array(z.string()),
-  /** Protections d'un profil ouvert (métadonnées, réseau local, hôte) ; absentes : non cochées. */
+  /** Protections of an open profile (metadata, local network, host); absent: not ticked. */
   block_metadata: z.boolean().optional(),
   block_lan: z.boolean().optional(),
   block_host: z.boolean().optional(),
-  /** Règle Git du profil : `all` (absente), `servers` (`git_servers` : `hôte[:port][/organisation]`) ou `accounts`. */
+  /** Git rule of the profile: `all` (absent), `servers` (`git_servers`: `host[:port][/organization]`) or `accounts`. */
   git_access: z.string().optional(),
   git_servers: z.array(z.string()).optional(),
 });
@@ -69,11 +69,11 @@ export const schemaCompteConsole = z.object({
   network_profile_id: z.string(),
   forced_network_profile_id: z.string(),
   sandbox_used_mb: z.number(),
-  /** Identité externe rattachée, `null` pour un compte local. */
+  /** Linked external identity, `null` for a local account. */
   identity: schemaIdentiteCompte.nullable().default(null),
-  /** Faux pour un compte sans mot de passe local (il se connecte par son fournisseur). */
+  /** False for an account without a local password (it signs in through its provider). */
   has_local_password: z.boolean().default(true),
-  /** Vrai quand le rôle vient du fournisseur de ce compte : il ne se change pas à la main. */
+  /** True when the role comes from this account's provider: it cannot be changed by hand. */
   role_managed: z.boolean().default(false),
   llm_engine_keys: z.array(z.string()).nullable(),
   llm_can_manage_models: z.boolean().nullable(),
@@ -104,7 +104,7 @@ export const schemaMoteurChoisissable = z.object({
 });
 export const schemaReponseMoteursChoisissables = z.object({ engines: z.array(schemaMoteurChoisissable) });
 
-/** `null` : valeur héritée (aucun réglage propre). */
+/** `null`: inherited value (no setting of its own). */
 export const schemaCorpsAccesLlm = z.object({
   engine_keys: z.array(z.string()).nullable().optional(),
   can_manage_models: z.boolean().nullable().optional(),
@@ -124,7 +124,7 @@ export const schemaAccesLlmGroupe = z.object({
 });
 export const schemaReponseAccesLlmGroupeEcrit = schemaAccesLlmGroupe.extend({ ok: z.literal(true) });
 
-/** `quota_mb` : -1 rétablit le quota global. */
+/** `quota_mb`: -1 restores the global quota. */
 export const schemaCorpsQuotaBac = z.object({ quota_mb: entier });
 export const schemaReponseQuotaBac = z.object({ ok: z.literal(true), quota_mb: entier });
 /** `profile_id` empty, `null` or absent removes the forced profile. */
@@ -133,7 +133,6 @@ export const schemaReponseProfilReseau = z.object({
   ok: z.literal(true),
   forced_network_profile_id: z.string(),
   network_profile_id: z.string(),
-  container_destroyed: z.boolean(),
 });
 
 export const schemaReponseAccesCompte = z.object({

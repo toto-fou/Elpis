@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/sandbox/src/disponibilite.ts — « container running » cache fed by a single `docker events`: `ensureRunning` skips the inspect per exec when the stream is healthy. */
+/** packages/sandbox/src/disponibilite.ts — "container running" cache fed by a single `docker events`: `ensureRunning` skips the inspect per exec when the stream is healthy. */
 import { spawn } from "node:child_process";
 import type { ChildProcess } from "node:child_process";
 import { createInterface } from "node:readline";
@@ -47,7 +47,7 @@ export class ReadinessCache {
     this.etats.delete(nom);
   }
 
-  /** Vrai seulement avec un signal « en marche » frais ET un flux d'événements sain. */
+  /** True only with a fresh "running" signal AND a healthy event stream. */
   confirmedRunning(nom: string): boolean {
     if (!nom || !actif() || !this.sain) return false;
     const e = this.etats.get(nom);
@@ -58,7 +58,8 @@ export class ReadinessCache {
   applyEvent(nom: string, action: string): void {
     if (!nom || !action) return;
     const a = action.trim().toLowerCase();
-    if (ACTIONS_HAUT.has(a)) this.recordRunning(nom);
+    // Started again, a container has lost its route: the next use looks at it.
+    if (ACTIONS_HAUT.has(a)) this.invalidate(nom);
     else if (ACTIONS_BAS.has(a)) this.recordStopped(nom);
   }
 
@@ -66,7 +67,7 @@ export class ReadinessCache {
     this.sain = sain;
   }
 
-  /** Abonnement `docker events` (une fois), relancé avec un recul de 1 à 30 s ; rien sans docker ou cache coupé. */
+  /** `docker events` subscription (once), restarted with a backoff of 1 to 30 s; nothing without docker or with the cache off. */
   startEvents(filtre = "label=elpis.user_id"): void {
     if (!actif() || this.abonne || which("docker") === null) return;
     this.abonne = true;
@@ -74,7 +75,7 @@ export class ReadinessCache {
     this.lancer(filtre, 1);
   }
 
-  /** Arrête l'abonnement : SIGTERM puis SIGKILL après 2 s, flux marqué malsain. */
+  /** Stops the subscription: SIGTERM then SIGKILL after 2 s, stream marked unhealthy. */
   stopEvents(): void {
     this.arret = true;
     this.abonne = false;
@@ -137,7 +138,7 @@ export class ReadinessCache {
 let cache: ReadinessCache | null = null;
 let ferme = false;
 
-/** Singleton du process ; le flux d'événements part au premier usage, jamais après l'arrêt du process. */
+/** Process singleton; the event stream starts at first use, never after process shutdown. */
 export function getReadinessCache(): ReadinessCache {
   if (cache === null) {
     cache = new ReadinessCache();
@@ -146,7 +147,7 @@ export function getReadinessCache(): ReadinessCache {
   return cache;
 }
 
-/** Arrêt du process : abonnement arrêté pour de bon (plus de signal « en marche », un inspect par exec). */
+/** Process shutdown: subscription stopped for good (no more "running" signal, one inspect per exec). */
 export function arreterReadinessCache(): void {
   ferme = true;
   cache?.stopEvents();

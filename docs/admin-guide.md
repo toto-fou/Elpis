@@ -164,7 +164,7 @@ Each limit has its own page. This table says where to go.
 | Routines | **Routines** › **Allowed groups** | All accounts |
 | Subagents | **Subagents** | See [Limiting subagents and routines](#limiting-subagents-and-routines) |
 | The network of the sandbox | **Network**, enforced from **Accounts** | No network, at the account's choice |
-| Root rights in the sandbox | **Limits & policy** › **Advanced** | Depends on the network profile |
+| Root rights in the sandbox | **Limits & policy** › **Advanced** | Allowed |
 | Controlling a computer | **Vision & machines**, then **Accounts** | Administrators only, or everyone, for each machine |
 | Tools from another application | **MCP tools** › **Tool tokens** | Allowed |
 | The choice of skin | **Appearance** › **Enforce the default skin** | Each account chooses |
@@ -374,25 +374,28 @@ These limits are **per container**: multiply the memory by the number of people 
 
 [Create a network profile limited to a few addresses](media/help/en/admin-network.webm)
 
-A network profile says what a sandbox can reach. Each person chooses one in their settings, unless you enforce one from **Accounts**.
+A network profile says what a sandbox can reach. Each person chooses one in their settings or with `/sandbox`, unless you enforce one from **Accounts**.
 
-| Mode | What gets out | Root rights |
-|---|---|---|
-| **Block everything** | Nothing | According to **Sudo** |
-| **Allow list** | Only the addresses, domains and ports listed | No |
-| **Allow everything** | Internet, except the boxes ticked under **Also refuse** | No as soon as a box is ticked |
+| Mode | What gets out |
+|---|---|
+| **Block everything** | Nothing |
+| **Allow list** | Only the addresses, domains and ports listed |
+| **Allow everything** | Internet, except the boxes ticked under **Also refuse** |
 
 1. In **Network**, click **New profile** and give it a name and a description: people read them when they choose.
-2. Choose the mode. For a list, add the domains or addresses, then the ports, for example 443.
+2. Choose the mode. For a list, add each domain and subdomain, or the addresses, then the ports, for example 443.
 3. Look at **What the sandboxes see**, below: it shows, for each destination, whether it is allowed or refused, and why.
-4. Save. The profile applies when the sandbox is next used: it is then recreated, and only `/work` is kept.
+4. Save. The profile applies within 15 seconds to the sandboxes in use, programs already running included, without restarting them. The connections it no longer allows are cut.
 
-- **An open profile without a protection also reaches your local network, the host machine and, in a cloud, its metadata.** Tick **Local network**, **Host machine** and **Cloud metadata** unless you need them.
+- **An open profile without a protection also reaches your local network, the host machine and, in a cloud, its metadata.** Tick **Local network**, **Host machine** and **Cloud metadata** unless you need them. **Local network** alone also refuses the last two.
+- In an allowed list, only their exact address opens the host machine and cloud metadata: a site or an IP network that leads to them does not.
+- An account whose profile was deleted has neither network nor Git repositories until it gets another one.
+- Whatever the profile, commands open TCP connections over IPv4 only: `ping` and UDP do not work. A sandbox has at most 256 connections open at a time, and 6,000 connections and names per minute.
 - The `isolated` profile is the fallback: it cannot be deleted.
 
 ### Git repositories
 
-The assistant's Git tools go through a relay on the server, not through the sandbox network. **Git relay** therefore has its own rule: **All** by default, **Chosen servers**, or **Git accounts** to keep only the repositories covered by each person's Git accounts.
+The assistant's Git tools go through a relay on the server, not through the sandbox network. **Git relay** therefore has its own rule: **All** by default, **Chosen servers**, or **Git accounts** to keep only the repositories covered by each person's Git accounts. A Git server installed on the Elpis machine goes in **Chosen servers**.
 
 For nothing to leave the sandbox, choose **Block everything** and **Chosen servers** without listing any. Remote MCP servers and controlled computers are called by the application, outside the sandbox: they follow their own settings.
 
@@ -402,7 +405,7 @@ The network level, the allowed domains and ports and the chosen Git servers are 
 
 ### Root rights
 
-**Sudo**, in the **Advanced** part of **Limits & policy**, allows `sudo` in the sandbox to install system packages. Refused, it hardens the container. It is always refused on a profile with a list or a protection.
+**Sudo**, in the **Advanced** part of **Limits & policy**, allows `sudo` in the sandbox to install system packages, whatever the network profile. Refused, it hardens the container.
 
 ### Background tasks
 
@@ -410,7 +413,7 @@ The same page limits the commands that continue after the answer: 3 per chat, 5 
 
 ### Containers in use
 
-**Containers** shows the active containers. **Stop** interrupts what is running in one; **Destroy** deletes the container, not the files in `/work`. After a change of limits or image, **Recreate now** applies the new settings to the containers already started.
+**Containers** shows the active containers. **Stop** interrupts what is running in one; **Destroy** deletes the container, not the files in `/work`. After an update or a change of **Sudo**, **Recreate now**, in **Limits & policy**, applies the new settings to the containers already started.
 
 **Tool hosts** only matters if you spread the sandboxes over several servers: you see where each account is and can move it. **Migrate** copies the files, **Assign** does not.
 
@@ -560,7 +563,7 @@ The application uses a local SQLite file, which suits most installations. To mov
 ## The security log
 <!-- help: admin-security-log -->
 
-It records who did what: sign-ins, accounts, rights, settings, backups, exports, commands. Each line is signed: a change or a deletion shows. Only administrators can read it, and each search is itself recorded.
+It records who did what: sign-ins, accounts, rights, settings, backups, exports, commands, destinations asked for by the sandboxes. Each line is signed: a change or a deletion shows. Only administrators can read it, and each search is itself recorded.
 
 [Filter the security log and open a line](media/help/en/admin-log.webm)
 
@@ -644,8 +647,8 @@ Start with **Overview**, then `./elpis doctor`. Ask the person for the time and 
 
 ### Commands fail in the sandbox
 
-- **A download is refused**: the account's network profile. **What the sandboxes see** says what refuses it.
-- **`sudo` is refused**: normal on a profile with a list or a protection.
+- **A download is refused**: the account's network profile. **What the sandboxes see** says what refuses it. Unless the profile blocks everything, the security log gives the destination asked for.
+- **`sudo` is refused**: normal when **Sudo** is refused in **Limits & policy** › **Advanced**.
 - **No sandbox starts**: check in **Limits & policy** that the Docker image is loaded, then `./elpis doctor`.
 - **Writes are refused**: quota reached or disk full. Raise the quota in **Accounts** or free some space.
 

@@ -1,13 +1,10 @@
 // SPDX-License-Identifier: MIT
-/** packages/sandbox/src/hardening.ts — hardening of the account containers: PATH of the root and account steps, host root entry, filtered profile. */
+/** packages/sandbox/src/hardening.ts — hardening of the account containers: PATH of the root and account steps, host root entry, entry checks. */
 import { journalDe } from "@elpis/common";
-
-import { entryInspectionSchema } from "./docker-inspect-schema";
-import { protectionsDe } from "./profils";
-import type { ProfilReseau } from "./profils";
+import { z } from "zod";
 
 /** Version of the security-related `docker run` options (label `elpis.spec`); changing it recreates the containers. */
-export const RUN_SPEC = "14";
+export const RUN_SPEC = "16";
 
 /** PATH of the root steps (start, host maintenance): system folders only, never those of `/work`. */
 export const SYSTEM_PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin";
@@ -26,7 +23,6 @@ export const CAPABILITIES_SUDO: readonly string[] = [
   "FSETID",
   "SETUID",
   "SETGID",
-  "SETPCAP",
   "KILL",
   "AUDIT_WRITE",
   "NET_BIND_SERVICE",
@@ -38,7 +34,6 @@ export const HARDENED_CAPABILITIES: readonly string[] = [
   "FOWNER",
   "SETUID",
   "SETGID",
-  "SETPCAP",
   "KILL",
 ];
 
@@ -56,16 +51,18 @@ export function hardenedRootOptions(memoryMb: number): string[] {
   ];
 }
 
-/** Profile whose network is filtered in the container (allow list, or open profile with a protection): the account never becomes root there. */
-export function filteredProfile(
-  profile: Pick<ProfilReseau, "mode" | "block_metadata" | "block_lan" | "block_host">,
-): boolean {
-  return profile.mode === "allowlist_ip" || protectionsDe(profile).length > 0;
-}
-
-/** `docker inspect` template read by `readEntry`: privileged, added capabilities, security options, one JSON value per line. */
+/** `docker inspect` template read by `readEntry`: privileged, added capabilities, security options, network asked for, networks it is on, one JSON value per line. */
 export const ENTRY_FORMAT =
-  "{{json .HostConfig.Privileged}}\n{{json .HostConfig.CapAdd}}\n{{json .HostConfig.SecurityOpt}}";
+  "{{json .HostConfig.Privileged}}\n{{json .HostConfig.CapAdd}}\n{{json .HostConfig.SecurityOpt}}\n{{json .HostConfig.NetworkMode}}\n{{json .NetworkSettings.Networks}}";
+
+/** Values of `ENTRY_FORMAT`, one per line; Docker prints `null` for an empty list. */
+const entryInspectionSchema = z.tuple([
+  z.boolean(),
+  z.array(z.string()).nullable(),
+  z.array(z.string()).nullable(),
+  z.string(),
+  z.record(z.string(), z.unknown()),
+]);
 
 /** Numeric `uid:gid` of an ordinary account (non-zero UID). */
 const ACCOUNT_UID = /^0*[1-9][0-9]*:[0-9]+$/u;
@@ -77,10 +74,10 @@ export function hardenedUser(execUser: string): string {
   return ACCOUNT_UID.test(execUser) ? execUser : IMAGE_USER;
 }
 
-/** What the inspection says of the container: it can touch its network (`network`), its processes gain no privilege (`noNewPrivileges`); `null` when unreadable. */
+/** What the inspection says of the container: it has a network of its own or a right Elpis does not give, which may open one (`network`), its processes gain no privilege (`noNewPrivileges`); `null` when unreadable. */
 export function readEntry(inspection: string): { network: boolean; noNewPrivileges: boolean } | null {
   const lines = inspection.trim().split("\n");
-  if (lines.length !== 3) {
+  if (lines.length !== 5) {
     journalDe("sandbox").debug("[sandbox] hardening inspection has an unexpected number of lines");
     return null;
   }
@@ -97,22 +94,23 @@ export function readEntry(inspection: string): { network: boolean; noNewPrivileg
     journalDe("sandbox").debug("[sandbox] hardening inspection is not of Docker's form");
     return null;
   }
-  const [privileged, capabilities, options] = parsed.data;
-  const network = privileged || (capabilities ?? []).some((c) => /^(?:CAP_)?(?:NET_ADMIN|ALL)$/iu.test(c));
+  const [privileged, capabilities, options, mode, networks] = parsed.data;
+  const network =
+    privileged ||
+    [mode, ...Object.keys(networks)].some((n) => n !== "none") ||
+    (capabilities ?? []).some((c) => !CAPABILITIES_SUDO.includes(c.toUpperCase().replace(/^CAP_/u, "")));
   const last = (options ?? []).filter((o) => /^no-new-privileges/iu.test(o)).at(-1);
   return { network, noNewPrivileges: last !== undefined && /^no-new-privileges(?:[:=]true)?$/iu.test(last) };
 }
 
-/** Entry allowed in the inspected container: if it can touch its network or must be hardened (`hardenedExpected`), `no-new-privileges` is required; in a hardened container, never an account entry as root (`null`: root step of the host). */
+/** Entry allowed in the inspected container: never when it could reach the network without the host; `no-new-privileges` required of a hardened one (`hardenedExpected`), where an account entry is never root (`null`: root step of the host). */
 export function isEntryAllowed(
   inspection: string,
   execUser: string | null,
   hardenedExpected = false,
 ): boolean {
   const e = readEntry(inspection);
-  if (e === null) return false;
+  if (e === null || e.network) return false;
   if (hardenedExpected && execUser !== null && !e.noNewPrivileges) return false;
-  if (e.noNewPrivileges && execUser !== null && !ACCOUNT_UID.test(execUser)) return false;
-  if (!e.network) return true;
-  return e.noNewPrivileges && (execUser === null || ACCOUNT_UID.test(execUser));
+  return !e.noNewPrivileges || execUser === null || ACCOUNT_UID.test(execUser);
 }

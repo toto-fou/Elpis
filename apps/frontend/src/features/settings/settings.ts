@@ -44,7 +44,7 @@ export function setupSettings(vue: VueApi, refs: SettingsRefs, ctx: SettingsCont
   });
   const { resetOnClose: resetArchives, ...archives } = createArchives(vue, ctx);
   const help = createHelp(vue, ctx);
-  const { stopSandboxPolling, ...sandbox } = createSandbox(vue, ctx);
+  const sandbox = createSandbox(vue, ctx, showSettingsModal);
   const { resetPins, ...preferences } = createPreferences(vue, settings, ctx, persistence);
   const agents = createAgents(vue, settings, ctx, persistence);
   const beta = createBeta(settings);
@@ -111,7 +111,6 @@ export function setupSettings(vue: VueApi, refs: SettingsRefs, ctx: SettingsCont
     cnxReset: connections.cnxReset,
     cancelMemoryEdit: memory.cancelMemoryEdit,
     startNewTemplate: () => prompts.startNewTemplate(),
-    stopSandboxPolling,
     resets: [
       resetArchives,
       resetPrompts,

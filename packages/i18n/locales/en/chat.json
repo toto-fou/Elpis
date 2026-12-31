@@ -495,6 +495,11 @@
         "off": "Turn off subagents",
         "open": "Open the Agents page"
       },
+      "sandbox": {
+        "desc": "Choose the network or restart",
+        "actions": "Actions",
+        "edit_profiles": "Edit the profiles"
+      },
       "jobs": {
         "label": "Background tasks",
         "desc": "Follow and stop tasks",

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/space.ts — the `/work` of an account through its sandbox agent: the fs, shell, git and desktop families never open the sandbox folder on the host. */
-import { bacDeLOutil } from "@elpis/sandbox";
-import type { PortProfilRappel, UserSandbox } from "@elpis/sandbox";
+import { bacDuCompte } from "@elpis/sandbox";
+import type { UserSandbox } from "@elpis/sandbox";
 import type { Dict } from "@elpis/common";
 import { AgentError, run, runProgram } from "../files";
 import type { AgentClient, AgentListing, AgentRead, GitResult, ListEntry, StatEntry } from "../files";
@@ -13,24 +13,12 @@ type WrittenData = Parameters<AgentClient["write"]>[1];
 /** A stat entry of a path that exists, is missing, or is a link the agent does not follow. */
 export type FoundEntry = Exclude<StatEntry, { kind: "error" }>;
 
-/** Space of an account: the process's sandbox (profile of `profilDuBac`) and its agent; replaceable by tests. */
+/** Space of an account: the process's sandbox and its agent; replaceable by tests. */
 type SpaceFactory = (username: string) => Promise<Space>;
 
-let profileCallback: PortProfilRappel | null = null;
-
-/** Callback to the core giving main's effective network profile (the `_meta` of /mcp carries none); set by the composition. */
-export function setProfileCallback(r: PortProfilRappel | null): void {
-  profileCallback = r;
-}
-
-/** Sandbox of the account for a tool (id of the envelope, else of the database; effective profile). */
+/** Sandbox of the account for a tool (id of the envelope). */
 export async function toolAccountSandbox(username: string): Promise<UserSandbox> {
-  return bacDeLOutil(await userIdFor(username), username, profileCallback);
-}
-
-/** Sandbox of an account whose id is known (terminal): same effective profile as for a tool. */
-export async function knownAccountSandbox(uid: number, username: string): Promise<UserSandbox> {
-  return bacDeLOutil(uid, username, profileCallback);
+  return bacDuCompte(await userIdFor(username), username);
 }
 
 async function spaceOfSandbox(username: string): Promise<Space> {
@@ -67,7 +55,7 @@ export class Space {
     return out;
   }
 
-  /** Sandbox of the account (id of the envelope, else of the database; effective profile) and its agent. */
+  /** Sandbox of the account (id of the envelope) and its agent. */
   static forUser(username: string): Promise<Space> {
     return factory(username);
   }

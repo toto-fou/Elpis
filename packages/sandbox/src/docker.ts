@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
-/** packages/sandbox/src/docker.ts — local Docker CLI (looked up in PATH, bounded calls, killed on overrun) and container names/labels. */
+/** packages/sandbox/src/docker.ts — local Docker CLI (looked up in PATH, calls bounded in time and in size, killed beyond) and container names/labels. */
 import { spawn } from "node:child_process";
+
+import { warnThrottled } from "@elpis/common";
 
 import { which } from "./outils-hote";
 
@@ -9,6 +11,8 @@ export { decoderRemplace, which } from "./outils-hote";
 export const CONTAINER_PREFIX = "elpis-sb-";
 export const LABEL_NS = "elpis";
 const DEFAULT_DOCKER = "/usr/bin/docker";
+/** Longest reply to a call (bytes), its process killed beyond: what a sandbox runs decides what it prints. */
+const LONGEST_REPLY = 8 * 2 ** 20;
 
 export interface DockerResult {
   /** Exit code; `null` if the process was killed (timeout) or ended by a signal. */
@@ -67,6 +71,16 @@ export function callDocker(
     });
     const stdoutChunks: Buffer[] = [];
     const stderrChunks: Buffer[] = [];
+    let size = 0;
+    const keep =
+      (chunks: Buffer[]) =>
+      (b: Buffer): void => {
+        chunks.push(b);
+        size += b.length;
+        if (size <= LONGEST_REPLY || proc.killed) return;
+        warnThrottled(`[sandbox] docker ${args[0]} killed`, new Error("reply too long"));
+        proc.kill("SIGKILL");
+      };
     let timedOut = false;
     let timer: NodeJS.Timeout | undefined;
     const abort = (): void => {
@@ -77,8 +91,8 @@ export function callDocker(
       proc.once("exit", raise);
       proc.kill("SIGKILL");
     };
-    proc.stdout?.on("data", (b: Buffer) => stdoutChunks.push(b));
-    proc.stderr?.on("data", (b: Buffer) => stderrChunks.push(b));
+    proc.stdout?.on("data", keep(stdoutChunks));
+    proc.stderr?.on("data", keep(stderrChunks));
     proc.once("error", (e) => {
       clearTimeout(timer);
       signal?.removeEventListener("abort", abort);

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/sandbox/driver.ts — sandbox driver of the core: the sandbox of a remote host is set aside by that host, the local container and /work by the host of this machine, never by Docker in the core. */
-import { estDict, groupeDonnees, warnThrottled } from "@elpis/common";
+import { bestEffort, estDict, groupeDonnees, warnThrottled } from "@elpis/common";
 
 import { ClientHttp, delais } from "../llm/client-http";
 import { hostFromSpec, isLoopback, lireHotes, sandboxHostFor } from "../relay/hotes";
@@ -24,8 +24,10 @@ export interface SandboxPort {
   removeContainer(uid: number, username: string, workDir: string): Promise<void>;
   /** /work `workDir` of the sandbox set aside under `stamp` emptied by the root of the container of this machine's host (files at the UID of the container). */
   purgeWork(uid: number, username: string, workDir: string, stamp: number): Promise<void>;
-  /** Container of the account destroyed by its host (/work kept), when the network profile changes or the account is suspended. */
-  destroyContainer(uid: number, username: string, workDir: string, profileBefore: string): Promise<void>;
+  /** Network profile of the account changed: applied now by its host to the running sandbox. */
+  applyNetworkProfile(uid: number): Promise<void>;
+  /** Container of the account destroyed by its host (/work kept) when the account is suspended. */
+  destroyContainer(uid: number, username: string): Promise<void>;
 }
 
 const HOST_TIMEOUT_S = 600;
@@ -67,7 +69,7 @@ export class HostError extends Error {
 export async function callHost(
   host: SandboxHost,
   uid: number,
-  username: string,
+  username: string | undefined,
   method: "GET" | "POST" | "DELETE",
   path: string,
   options: { json?: unknown; timeoutS?: number; allowSuspended?: boolean } = {},
@@ -94,6 +96,16 @@ export async function callHost(
   } finally {
     await client.aclose();
   }
+}
+
+/** Tells a host that the network profile of an account changed: it reads it again now, and not a few seconds later; a failure is only logged. */
+export async function announceNetworkProfile(host: SandboxHost, uid: number): Promise<void> {
+  await bestEffort("[sandbox] change of network profile not sent to the tool host", () =>
+    callHost(host, uid, undefined, "POST", "/api/internal/sandbox/network", {
+      timeoutS: 60,
+      allowSuspended: true,
+    }),
+  );
 }
 
 /** Deleted account purged on every tool host declared with a URL and a service token (the others hold nothing); one named failure per host, never thrown. */
@@ -159,6 +171,10 @@ export function sandboxDriver(): SandboxPort {
         allowSuspended: true,
         json: { stamp },
       });
+    },
+    async applyNetworkProfile(uid) {
+      const host = await sandboxHostFor(uid, false);
+      if (host !== null) await announceNetworkProfile(host, uid);
     },
     async destroyContainer(uid, username) {
       const host = await sandboxHostFor(uid, false);

@@ -15,6 +15,7 @@ Diagrams are written in **Mermaid** (rendered inline by GitHub, GitLab and VS Co
 - [Tech stack](#tech-stack)
 - [Global architecture](#global-architecture)
 - [Deployment topology](#deployment-topology)
+- [Sandbox network](#sandbox-network)
 - [Project tree](#project-tree)
 
 ### Installation and configuration
@@ -58,7 +59,7 @@ Multi-process application:
 |---|---|---|
 | **main** | 8001 | Chat, sandbox, editor, routines, static files. TypeScript core (`apps/core/dist/main.mjs`), one process, unprivileged account |
 | **admin** | 8002 | Only `/api/admin/*` and the console. Same core, one process, under its own account `elpis-admin` under systemd (the operator's, as main, without systemd), never root; see `docs/operations/service-accounts.md` |
-| **toolhost** | 8765 | Host for the local MCP tools (`apps/toolhost`, Node bundle): streamable HTTP `/mcp[/<family>]` and SSE, sandbox and terminal API; Word, PowerPoint and Excel files made in its own threads (`packages/office`) |
+| **toolhost** | 8765 | Host for the local MCP tools (`apps/toolhost`, Node bundle): streamable HTTP `/mcp[/<family>]` and SSE, sandbox and terminal API; way out of the sandboxes to the network; Word, PowerPoint and Excel files made in its own threads (`packages/office`) |
 | **llama-server** | 8080 | Local inference engine, standalone |
 | **browser-service** | — (Unix socket in each sandbox) | Node + Playwright (`pw_*` tools), started by the tool host inside each account's sandbox — optional |
 | **Caddy** | 443/8443/80 | Local TLS front end — optional |
@@ -69,8 +70,8 @@ The main and admin processes share the **same session secret** (injected by
 
 The core is written in TypeScript (`apps/core/`, shared packages in `packages/`).
 Account-bound tools (memory, tasks, skills, charts) are served
-by main itself. The remaining Python serves the sandbox agent (**`services/sandbox-agent/`**), the configuration assistant
-(**`deploy/`**).
+by main itself. The remaining Python serves the agent and the network forwarder of each sandbox
+(**`services/sandbox-agent/`**), the configuration assistant (**`deploy/`**).
 
 ---
 
@@ -126,7 +127,7 @@ flowchart TB
     end
 
     subgraph Exec["Execution"]
-        Docker["1 Docker container / user<br/>/work mounted · network profile<br/>browser-service (pw_*)"]
+        Docker["1 Docker container / user<br/>/work mounted · no network card<br/>browser-service (pw_*)"]
     end
 
     subgraph LLM["Inference"]
@@ -138,6 +139,8 @@ flowchart TB
         Desk["desktop-agent (VM)"]
     end
 
+    Net["LAN · internet"]
+
     SPA --> Caddy --> Main & Admin
     SPA -. "direct access" .-> Main
     Main <--> DB
@@ -148,7 +151,9 @@ flowchart TB
     Main -- "OpenAI-compat (stream)" --> Llama
     Main -- "wire openai/anthropic" --> Ext
     Admin -- "load/unload · caps" --> Llama
-    MCP -- "pw_* (socket · secret relay)" --> Docker
+    MCP -- "pw_* (socket)" --> Docker
+    Docker -- "connections (relay sockets)" --> MCP
+    MCP -- "what the network profile allows" --> Net
     MCP -- "desktop_*" --> Desk
 ```
 
@@ -158,7 +163,8 @@ Four distinct roles coexist:
 2. **Inference engine** — local `llama-server` (ideally in router mode),
    and/or external connectors resolved per request.
 3. **Execution** — one Docker container per user; it is the security
-   boundary of the shell.
+   boundary of the shell. It has no network card: its connections go
+   through the tool host ([Sandbox network](#sandbox-network)).
 4. **Satellite services** — screen control: decoupled over HTTP. The
    browser is not one of them: it runs inside each account's sandbox.
 
@@ -190,6 +196,7 @@ flowchart LR
     m -- HTTP stream --> l
     a -- "load/unload" --> l
     s -- "desktop_*" --> ag
+    s -- "connections of the sandboxes" --> net["LAN · internet"]
 ```
 
 **Role of each process:**
@@ -204,13 +211,48 @@ flowchart LR
 - **toolhost** (`apps/toolhost`, bundle `apps/toolhost/dist/main.mjs`) — serves
   the MCP tools once for main and admin over streamable HTTP
   (`/mcp[/<family>]`) and SSE, plus the sandbox and terminal API; the
-  `families` ported to TypeScript are served by it;
+  `families` ported to TypeScript are served by it; makes the network
+  connections of the sandboxes;
   avoids N cold starts and N sets of subprocesses; the app never launches it
   as a subprocess: it is a required service, like the database. The same service serves the users' MCP clients
   through the app's relay (tool token as Bearer, within the account's families).
 - **llama-server** — `--jinja` **required** for native tool calling.
 - **Caddy** — catch-all, stable local PKI; switching between HTTPS and direct HTTP
   is driven from the admin console (the core restarts and rereads its bind).
+
+---
+
+## Sandbox network
+
+A sandbox container has no network card. Each connection it opens goes through a relay of
+the tool host, over a unix socket:
+
+```mermaid
+flowchart LR
+    subgraph box["Container elpis-sb-&lt;user&gt; (no network card)"]
+        cmd["commands · terminal"] -- "TCP · DNS" --> fwd["forwarder<br/>egress.py"]
+        chr["browser-service"]
+        git["git, started by Elpis"]
+    end
+    subgraph th["toolhost"]
+        rel["sandbox relay<br/>egress-relay.ts"]
+        sec["browser relay<br/>relay.ts"]
+        gr["Git relay<br/>git-relay.ts"]
+        prof{{"network profile of the account,<br/>as it is now"}}
+        prof -.-> rel & sec & gr
+    end
+    fwd -- "name + port<br/>(egress.sock)" --> rel
+    chr -- "browser-relay.sock" --> sec
+    git -- "ticket<br/>(.elpis-relay)" --> gr
+    rel & sec & gr --> net["LAN · internet"]
+```
+
+The three relays judge each destination by the same rule (`egress-rule.ts`), under the profile
+the account has at that moment, and connect in place of the container. What the rule does not
+allow is refused.
+
+Details: [Docker sandbox](sandbox.md#network-path), [Browser tool](browser-tool.md),
+[Git relay](sandbox-gateway.md#git).
 
 ---
 
@@ -229,7 +271,7 @@ elpis/
 │                    #   sandbox, browser, mcp, mcp-tools, skills, images, office, bureau
 ├── services/        # services the tool host starts in each sandbox
 │   ├── browser/       # browser service (TS, Express + Playwright): src/, routes in src/routes/; bundle dist/main.mjs mounted into each sandbox
-│   └── sandbox-agent/ # agent run inside each sandbox container (Python, standard library)
+│   └── sandbox-agent/ # agent and network forwarder run inside each sandbox container (Python, standard library)
 ├── desktop-agent/   # screen control agent (Windows/Linux); frozen
 ├── deploy/          # caddy/, voice/, docker/sandbox/, node/, systemd/, toolhost/, install assistant
 ├── tools/           # repository tooling: version, scope check, Tailwind generator, demo
@@ -306,11 +348,11 @@ An npm workspace at the root (Node 24, strict TypeScript, ESM):
    (schema, SQLite/PostgreSQL dialects, migrations), `http` (Fastify base),
    `security` (encryption, passwords, identity header, audit journal), `auth`
    (sessions, role guards, tokens), `locks` (file locks shared between
-   processes), `sandbox` (Docker CLI, profiles, lifecycle lock), `browser`
+   processes), `sandbox` (Docker CLI, network profiles and relay, lifecycle lock), `browser`
    (shared browser, destination guard), `mcp` (MCP client side), `mcp-tools`
    (MCP server side of the tool families), `skills` (skill library), `images` (pixel handling), `office` (Word, PowerPoint and Excel files), `bureau`
    (screen-control agents, frozen).
-4. **Remaining Python** — `services/sandbox-agent/` (container agent), `desktop-agent/`, `deploy/`.
+4. **Remaining Python** — `services/sandbox-agent/` (container agent and network forwarder), `desktop-agent/`, `deploy/`.
 
 ---
 
@@ -580,6 +622,7 @@ independent of the state of the Routines feature.
 | **Path traversal** | editor paths normalized by the tool host (`apps/toolhost/src/files/`); links resolved by the container agent | Single chokepoint |
 | **Toolhost** | `apps/toolhost/src/porte.ts` | Outside `/health`, two proofs: service token as Bearer (`user_db/.local_mcp_token`) and signed identity (`X-Elpis-Identity`, HMAC of the token, bounded timestamp, `packages/security/src/identite.ts`). `/mcp*` requires the Bearer |
 | **Shell boundary** | Docker container | The sandbox **is** the boundary; no application policy |
+| **Sandbox network** | `packages/sandbox/src/egress-rule.ts`, `egress-relay.ts` | The container has no network card; the tool host judges each connection under the account's current profile, makes it and records it (see [Sandbox network](#sandbox-network)) |
 
 > ⚠ **Desktop agent.** `desktop-agent` checks a shared bearer token only
 > (`DESKTOP_AGENT_TOKEN`; `DESKTOP_AGENT_INSECURE=1` starts it without one) and assumes a

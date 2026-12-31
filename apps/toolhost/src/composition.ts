@@ -4,9 +4,12 @@ import { setTimeout as attendre } from "node:timers/promises";
 
 import {
   arreterReadinessCache,
+  closeNetwork,
   definirFabriqueAgent,
   invalidateSandboxUsage,
+  networkSettings,
   sandboxUsageBytes,
+  setProfileSource,
 } from "@elpis/sandbox";
 import { configFile } from "@elpis/config";
 import type { Base } from "@elpis/db";
@@ -18,6 +21,8 @@ import { routesOf } from "./routes";
 import { BAC_DU_COMPTE, creerFamilleApercuFichiers } from "./apercu-fichiers";
 import type { BacDuCompte } from "./apercu-fichiers";
 import { creerFamilleBac } from "./sandbox/famille";
+import { reviewNetworks } from "./sandbox/internal";
+import { resumeSandboxes } from "./sandbox/resume";
 import { baseHote } from "./base-hote";
 import { installerInvalidationUsage } from "./sandbox/instantanes";
 import { createScreenshotFamily } from "./captures";
@@ -27,7 +32,7 @@ import type { CycleDeVie } from "./cycle";
 import { arreterFilsCalcul } from "./files/calcul-execution";
 import { REGISTRY_SANDBOX } from "./files/common";
 import type { FilesSandbox } from "./files/common";
-import { arreterPerimesAuDemarrage, boucleBalayage } from "./files/entretien";
+import { boucleBalayage } from "./files/entretien";
 import { installMetric } from "./files/write";
 import { createFilesFamily } from "./files/family";
 import { metriqueHote } from "./files/metrique";
@@ -120,6 +125,7 @@ export function compose(tc: ToolhostConfig, o: CompositionOptions): Composition 
   avertirFamillesIgnorees(tc, native?.familles.map((f) => f.famille) ?? [], o.journal);
   const facade: ContexteFacade = { natif: native, journal: o.journal };
   definirFabriqueAgent((bac) => new AgentClient(bac));
+  if (callback.enabled) setProfileSource((uid) => callback.networkProfileOf(uid));
   const fixed = o.db;
   const db = (): Promise<Base> => (fixed === undefined ? baseDuTerminal() : Promise.resolve(fixed));
   const terminals = new Terminaux({
@@ -139,9 +145,6 @@ export function compose(tc: ToolhostConfig, o: CompositionOptions): Composition 
   installerUsageTerminal((uid, root, quota) => sandboxUsageBytes(uid, root, { quotaBytes: quota }));
   const cycle = o.cycle;
   if (cycle !== undefined) {
-    cycle.auDemarrage("stop of the sandboxes to restart", () => arreterPerimesAuDemarrage(o.journal), {
-      arrierePlan: true,
-    });
     cycle.auDemarrage("sweep of the abandoned uploads", () => boucleBalayage(o.journal, cycle.signalArret), {
       arrierePlan: true,
     });
@@ -163,9 +166,25 @@ export function compose(tc: ToolhostConfig, o: CompositionOptions): Composition 
         );
     });
     cycle.alArret("relay of the sandboxes' browsers", closeBrowserRelays);
-    cycle.auDemarrage("terminal clean-up", () => sweepLoop(sweepTerminals, cycle.signalArret, o.journal), {
-      arrierePlan: true,
-    });
+    const resume = resumeSandboxes(callback);
+    const review = async (): Promise<void> => {
+      await resume();
+      await reviewNetworks();
+    };
+    cycle.auDemarrage(
+      "sandboxes left running and their network profiles",
+      async () => {
+        await resume();
+        await sweepLoop("network profile", networkSettings.liveMs, review, cycle.signalArret, o.journal);
+      },
+      { arrierePlan: true },
+    );
+    cycle.alArret("network of the sandboxes", closeNetwork);
+    cycle.auDemarrage(
+      "terminal clean-up",
+      () => sweepLoop("idle terminal", TERMINAL_SWEEP_MS, sweepTerminals, cycle.signalArret, o.journal),
+      { arrierePlan: true },
+    );
     cycle.alArret("terminals", () => terminals.tuerTout());
     cycle.auDemarrage("port of the terminal gauge", () => {
       if (!usageBranchee())
@@ -208,6 +227,7 @@ export function compose(tc: ToolhostConfig, o: CompositionOptions): Composition 
       await native?.fermer();
       engine.close();
       arreterReadinessCache();
+      closeNetwork();
       definirFabriqueAgent(null);
       terminals.tuerTout();
       installerInvalidationUsage(null);
@@ -219,20 +239,26 @@ export function compose(tc: ToolhostConfig, o: CompositionOptions): Composition 
   };
 }
 
-/** Background loop: one sweep every 5 min until shutdown; an error is logged without stopping the loop. */
-async function sweepLoop(pass: () => Promise<void>, stop: AbortSignal, journal: Journal): Promise<void> {
+/** Background loop: one pass every `periodMs` until shutdown; an error is logged without stopping the loop. */
+async function sweepLoop(
+  what: string,
+  periodMs: number,
+  pass: () => Promise<void>,
+  stop: AbortSignal,
+  journal: Journal,
+): Promise<void> {
   while (!stop.aborted) {
     try {
-      await attendre(TERMINAL_SWEEP_MS, undefined, { signal: stop, ref: false });
+      await attendre(periodMs, undefined, { signal: stop, ref: false });
     } catch (e) {
       if (!stop.aborted && !estErreurAnnulation(e))
-        journal.warn(`[CLEANUP] idle terminal sweep stopped: ${e instanceof Error ? e.name : "error"}`);
+        journal.warn(`[CLEANUP] ${what} sweep stopped: ${e instanceof Error ? e.name : "error"}`);
       return;
     }
     try {
       await pass();
     } catch (e) {
-      journal.warn(`[CLEANUP] _cleanup_idle_terminals: ${e instanceof Error ? e.message : String(e)}`);
+      journal.warn(`[CLEANUP] ${what} sweep: ${e instanceof Error ? e.message : String(e)}`);
     }
   }
 }

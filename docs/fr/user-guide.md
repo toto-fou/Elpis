@@ -303,6 +303,7 @@ Un message qui commence par une commande complète la lance à l'envoi, même si
 | `/secret` | Attache des secrets à la conversation, ou les détache |
 | `/mcp` | Choisit les outils de la conversation |
 | `/agents` | Active ou coupe les sous-agents (`on`, `off`), ou ouvre leur page (`open`) |
+| `/sandbox` | Change le réseau de votre sandbox, la redémarre, ou ouvre ses paramètres |
 | `/jobs` | Liste les tâches de fond et les arrête |
 | `/compact` | Résume le début de la conversation pour libérer de la place |
 | `/new` | Démarre une nouvelle conversation |
@@ -1167,9 +1168,9 @@ L'éditeur prend le style de l'habillage, ou garde l'éditeur classique : le cho
 
 Chaque compte dispose d'une sandbox isolée et persistante. Votre dossier de travail y est `/work` : l'éditeur, le terminal et les outils de l'assistant travaillent tous dans ce même dossier.
 
-- **Dans votre sandbox, vous et l'assistant avez tous les droits** : `sudo` sans mot de passe, installation de paquets, compilation. C'est voulu : cette sandbox n'appartient qu'à vous. `sudo` est refusé sur un profil réseau limité à une liste d'adresses ou en accès complet avec une protection cochée, ou quand votre administrateur l'a désactivé : `pip install` et `npm install -g` fonctionnent toujours (ils installent sous `/work`) ; demandez à votre administrateur les paquets système dont vous avez besoin.
+- **Dans votre sandbox, vous et l'assistant avez tous les droits** : `sudo` sans mot de passe, installation de paquets, compilation. C'est voulu : cette sandbox n'appartient qu'à vous. `sudo` est refusé quand votre administrateur l'a désactivé : `pip install` et `npm install -g` fonctionnent toujours (ils installent sous `/work`) ; demandez à votre administrateur les paquets système dont vous avez besoin.
 - **Le serveur et les autres utilisateurs sont protégés** : la sandbox est cloisonnée, avec des limites de mémoire, de processeur et de processus.
-- **Le réseau est coupé par défaut.** L'administrateur définit des profils réseau (isolé, accès complet, liste d'adresses autorisées) et vous en choisissez un, sauf s'il en impose un. Un `pip install` ou un `git clone` qui échoue en connexion refusée vient probablement de là, pas d'une panne. L'assistant sait ce que votre sandbox joint vraiment : aucun réseau, les seuls domaines et ports permis (les plages d'adresses et les résolveurs DNS sont seulement comptés), ou un accès complet hormis ce que le profil refuse (métadonnées du cloud, réseau local, machine hôte). Il sait aussi quels dépôts ses outils Git peuvent joindre par le relais Git, et quand il n'a pas `sudo`.
+- **Le réseau est coupé par défaut.** L'administrateur définit des profils réseau (isolé, accès complet, liste d'adresses autorisées) et vous en choisissez un, dans **Paramètres › Sandbox** ou avec `/sandbox`, sauf s'il en impose un. Un `pip install` ou un `git clone` qui ne trouve pas son serveur (« could not resolve host ») ou dont la connexion est coupée vient probablement de là, pas d'une panne. Quel que soit le profil, `ping` et UDP ne marchent pas. L'assistant sait ce que votre sandbox joint vraiment : aucun réseau, les seuls domaines et ports permis (les plages d'adresses et les résolveurs DNS sont seulement comptés), ou un accès complet hormis ce que le profil refuse (métadonnées du cloud, réseau local, machine hôte). Il sait aussi quels dépôts ses outils Git peuvent joindre par le relais Git, et quand il n'a pas `sudo`.
 - **Un quota disque s'applique** ; la jauge de l'éditeur le montre.
 - **Une sandbox inactive est arrêtée automatiquement** et redémarre à votre prochaine action. Vos fichiers ne bougent pas.
 
@@ -1209,7 +1210,7 @@ Si votre sandbox était arrêtée, un message de démarrage s'affiche à la prem
 - Faites glisser le bord supérieur du panneau pour l'agrandir. Sa hauteur est retenue.
 - Après une commande, l'explorateur, les onglets ouverts et la vue Git se mettent à jour seuls.
 - Un terminal par tâche : un serveur de développement dans l'un, les tests dans l'autre, chacun renommé. L'aperçu en mode **Serveur** affiche ensuite l'application lancée : voir [La sandbox et l'éditeur de code](#la-sandbox-et-léditeur-de-code).
-- Vous avez tous les droits dans votre sandbox : `sudo apt install …` ou `pip install …` fonctionnent, si le profil réseau le permet (`sudo` est refusé sur un profil limité à une liste d'adresses ou en accès complet avec une protection cochée, ou quand l'administrateur l'a désactivé).
+- Vous avez tous les droits dans votre sandbox : `sudo apt install …` ou `pip install …` fonctionnent, si le profil réseau le permet (`sudo` est refusé quand l'administrateur l'a désactivé).
 
 ### Comment ça marche
 
@@ -2300,9 +2301,9 @@ Un **Prompt système** trop long, ou contredit par le début de la conversation,
 
 La liste `@` montre les fichiers de votre sandbox : elle est vide si la sandbox n'est pas disponible. Un fichier joint est refusé au-delà des limites données dans [Joindre un fichier](#joindre-un-fichier).
 
-#### Une commande échoue avec « connexion refusée », ou l'assistant dit qu'il n'a pas de réseau
+#### Une commande échoue avec « could not resolve host », ou l'assistant dit qu'il n'a pas de réseau
 
-Votre sandbox n'a que les accès réseau que son profil autorise. Quand plusieurs profils vous sont proposés, choisissez-en un autre à la ligne **Réseau** de Paramètres › **Outils et données** › **Sandbox**. Sinon, demandez à votre administrateur d'ouvrir la destination.
+Votre sandbox n'a que les accès réseau que son profil autorise. Quand plusieurs profils vous sont proposés, choisissez-en un autre à la ligne **Réseau** de Paramètres › **Outils et données** › **Sandbox** : il s'applique tout de suite. Sinon, demandez à votre administrateur d'ouvrir la destination.
 
 #### L'aperçu d'un serveur affiche une erreur de connexion
 

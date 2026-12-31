@@ -146,6 +146,7 @@ interface CtxLinks {
   };
   readonly notifs: () => ReturnType<typeof createNotifications>;
   readonly showChat: (id: unknown) => void;
+  readonly goToAdmin: (tab?: unknown, target?: string) => void;
   readonly purgeWork: (explicit?: boolean) => void;
   readonly scrollLock: { apply: () => void };
 }
@@ -312,6 +313,11 @@ function createCtx(l: CtxLinks) {
     get routines() {
       return m.routines;
     },
+    get sandbox() {
+      return m.settings;
+    },
+    /** From the chat, in another tab: the message being written stays. */
+    goToAdmin: (page: string) => l.goToAdmin(page, "_blank"),
     /** Key of the guide section matching the current screen; help opens there when no section is asked for. */
     helpContext(): string {
       return helpKey(refs.currentView.value, !!m.editor?.showEditor.value, !!refs.currentChatId.value);
@@ -479,10 +485,10 @@ export function createRoot(options: RootOptions = {}) {
     }
   }
 
-  /** "Admin" button: the console's own page (optional tab). */
-  function goToAdmin(tab?: unknown): void {
+  /** "Admin" button: the console's own page (optional tab), in place of the chat unless a target is given. */
+  function goToAdmin(tab?: unknown, target = "_self"): void {
     const address = adminAppUrl.value || inferredConsoleAddress();
-    if (address) window.location.href = address + (typeof tab === "string" && tab ? "#" + tab : "");
+    if (address) window.open(address + (typeof tab === "string" && tab ? "#" + tab : ""), target);
   }
 
   const refs: RootRefs = {
@@ -533,6 +539,7 @@ export function createRoot(options: RootOptions = {}) {
     state: { appInfo, adminAppUrl },
     notifs: () => notifs as ReturnType<typeof createNotifications>,
     showChat: openChat,
+    goToAdmin,
     purgeWork,
     scrollLock,
   });

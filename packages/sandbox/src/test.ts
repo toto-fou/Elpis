@@ -7,7 +7,8 @@ import { parseConfigFile } from "@elpis/config";
 import type { ExecutorsSection } from "@elpis/config";
 
 import { effectiveImage } from "./image";
-import { networkProfileFrom, signalerUneFois } from "./profils";
+import type { SandboxConfig } from "./container";
+import { configBacDepuis, networkProfileFrom, signalerUneFois } from "./profils";
 import type { Avertir, ProfilReseau } from "./profils";
 
 // ── Sections written by hand: the typed view of a raw literal, for tests of the readers ──
@@ -24,6 +25,12 @@ export function executorsSection(raw: unknown): ExecutorsSection {
   return sectionFromRaw(raw, () => undefined);
 }
 
+/** Settings of a sandbox under a raw executors section. */
+export function sandboxConfigOf(raw: unknown): SandboxConfig {
+  const section = executorsSection(raw);
+  return { ...configBacDepuis(section, () => undefined), image: effectiveImage(section.image) };
+}
+
 /** One raw profile entry, read as config.json reads it; throws when the entry names no valid profile. */
 export function profilReseauDepuis(raw: unknown, warn: Avertir = signalerUneFois): ProfilReseau {
   const [entry] = sectionFromRaw({ network_profiles: [raw] }, warn).network_profiles;
@@ -37,7 +44,7 @@ export function configuredImage(raw: unknown): string {
   return effectiveImage(sectionFromRaw({ image: raw }, signalerUneFois).image);
 }
 
-/** Script shell : `$FAUX_DOCKER/<nom>.run` = argv du `docker run` ; `sans-image`, `demon-ko`, `run-ko` changent les réponses ; chaque appel journalisé. */
+/** Shell script: `$FAUX_DOCKER/<name>.run` = argv of the `docker run`; `sans-image`, `demon-ko`, `run-ko` change the replies; every call logged. */
 const SCRIPT = `#!/bin/sh
 d="$FAUX_DOCKER"
 printf '%s\\n' "$*" >> "$d/appels.log"
@@ -51,29 +58,23 @@ case "$1" in
   container)
     n="$3"
     [ -f "$d/$n.run" ] || { echo "Error: No such container: $n" >&2; exit 1; }
-    case "$*" in
-      *NetworkSettings*) echo "172.17.0.9 " ;;
-      *) echo "0123456789abcdef0123|/$n|true|elpis/sandbox:1.8.1|2026-10-10T00:00:00Z" ;;
-    esac
-    exit 0 ;;
+    echo "0123456789abcdef0123|/$n|true|elpis/sandbox:1.8.1|2026-10-10T00:00:00Z"; exit 0 ;;
   inspect)
     n=$(nom "$@")
     [ -f "$d/$n.run" ] || { echo "Error: No such object: $n" >&2; exit 1; }
     case "$*" in
-      *HostConfig.Privileged*) printf 'false\\nnull\\n["no-new-privileges:false"]\\n' ;;
+      *HostConfig.Privileged*) printf 'false\\nnull\\n["no-new-privileges:false"]\\n"none"\\n{"none":{}}\\n' ;;
       *Mounts*) sed -n 's/^\\(.*\\):\\/work:rw$/\\1/p' "$d/$n.run" ;;
-      *elpis.netcfg*)
-        net=$(sed -n 's/^elpis.netcfg=//p' "$d/$n.run"); spec=$(sed -n 's/^elpis.spec=//p' "$d/$n.run")
-        ag=$(sed -n 's/^elpis.agent=//p' "$d/$n.run"); nav=$(sed -n 's/^elpis.browser=//p' "$d/$n.run")
-        en=$(sed -n 's/^elpis.entry=//p' "$d/$n.run")
-        du=$(sed -n 's/^elpis.durci=//p' "$d/$n.run")
-        echo "$net|$spec|elpis/sandbox:1.8.1|$ag|$en|$du|$nav" ;;
+      *elpis.spec*)
+        label() { sed -n "s/^elpis.$1=//p" "$d/$n.run"; }
+        echo "$(label spec)|elpis/sandbox:1.8.1|$(label agent)|$(label entry)|$(label durci)|$(label exec)|$(label browser)" ;;
       *State.Status*) echo "running|0" ;;
       *ExitCode*) echo "0|false" ;;
       *) echo "" ;;
     esac
     exit 0 ;;
   run)
+    case "$*" in *--network=container:*) exit 0 ;; esac
     [ -f "$d/run-ko" ] && { echo "docker: Error response from daemon: boom." >&2; exit 125; }
     n=""; prev=""
     for a; do [ "$prev" = "--name" ] && n="$a"; prev="$a"; done
@@ -81,13 +82,6 @@ case "$1" in
     echo "f00dcafe"; exit 0 ;;
   rm)
     for a; do case "$a" in -*) ;; rm) ;; *) rm -f "$d/$a.run" ;; esac; done; exit 0 ;;
-  network)
-    case "$2" in
-      inspect) [ -f "$d/reseau" ] && { echo "bridge|false|false|br-elpis-sb"; exit 0; }; echo "Error: No such network" >&2; exit 1 ;;
-      create) : > "$d/reseau"; exit 0 ;;
-    esac
-    exit 0 ;;
-  stats) echo '{"cpu":"0.50%","mem":"12MiB / 2GiB","mem_pct":"0.59%","pids":"4"}'; exit 0 ;;
   logs) echo "journal du conteneur"; exit 0 ;;
   exec)
     shift; while :; do case "$1" in -u|-e|-w) shift 2 ;; -*) shift ;; *) break ;; esac; done
@@ -111,7 +105,7 @@ export interface FauxDocker {
   poser(drapeau: "sans-image" | "demon-ko" | "run-ko", actif?: boolean): void;
 }
 
-/** Crée `<dossier>/bin/docker` et l'état `<dossier>/etat` ; à mettre en tête du PATH avec `FAUX_DOCKER`. */
+/** Creates `<dossier>/bin/docker` and the state `<dossier>/etat`; to be put at the head of PATH, along with `FAUX_DOCKER`. */
 export function creerFauxDocker(dossier: string): FauxDocker {
   const bin = path.join(dossier, "bin");
   const etat = path.join(dossier, "etat");

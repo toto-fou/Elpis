@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/terminal/pty.ts — PTY de l'hôte (terminal/pty.py) : `docker exec -it` du bac du compte sous node-pty, registre par (compte, session), éviction, nettoyage. */
+/** apps/toolhost/src/terminal/pty.ts — PTY of the host (terminal/pty.py): `docker exec -it` of the account's sandbox under node-pty, registry per (account, session), eviction, cleanup. */
 import {
+  bacDuCompte,
   callDocker,
   dockerBinary,
   containerName,
@@ -21,7 +22,6 @@ import type * as NodePtyModule from "node-pty";
 import type { IPty } from "node-pty";
 
 import type { Journal } from "../journal";
-import { knownAccountSandbox } from "../mcp/space";
 import { redactedCause } from "../redacted-cause";
 
 export const DEFAULT_SID = "default";
@@ -42,7 +42,7 @@ export const PTY_EXEC_USER = "10001:10001";
 const PATH_ENFANT = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin";
 /** Above 65 535 the winsize packing overflows: no resize. */
 const TAILLE_MAX = 0xffff;
-/** `docker exec -it` perd un SIGWINCH reçu pendant son démarrage : une taille demandée avant sa première sortie est renvoyée peu après celle-ci, puis à 1 s et 3 s. */
+/** `docker exec -it` loses a SIGWINCH received during its startup: a size requested before its first output is sent again shortly after that output, then at 1 s and 3 s. */
 const RATTRAPAGES_MS = [1_000, 3_000];
 const APRES_PREMIERE_SORTIE_MS = 100;
 /** Keystrokes waiting to be written to the master (the shell is not reading): beyond this, refused. */
@@ -54,24 +54,24 @@ const CONTAINER_NOT_READY = {
   message: "The Docker container is not started. Start it in your settings or with the init window.",
 } as const;
 
-/** État du conteneur illisible pour l'instant : rien à relancer. */
+/** Container state unreadable for now: nothing to restart. */
 const CONTAINER_NOT_READY_INSPECTION = {
   error: "container_not_ready",
   message: "The sandbox does not answer for now. Try again in a moment.",
 } as const;
 
-/** Conteneur d'avant une mise à jour : la relance le recrée. */
+/** Container from before an update: the restart recreates it. */
 const CONTAINER_A_RELANCER = {
   error: "container_not_ready",
   message: "The sandbox must be restarted before a terminal can open. Restart it from your settings.",
 } as const;
 
-/** `PTY_MAX_PER_USER` (env, défaut : sessions nommées + 2) : plafond de PTY vivants par compte dans ce process. */
+/** `PTY_MAX_PER_USER` (env, default: named sessions + 2): limit of live PTYs per account in this process. */
 export function ptyMaxParCompte(env: NodeJS.ProcessEnv = process.env): number {
   return envInt(env, "PTY_MAX_PER_USER") ?? MAX_SESSIONS_PER_USER + 2;
 }
 
-/** `_build_pty_docker_cmd` : argv `docker exec -it` du terminal, sous l'UID du compte, sans étape root. */
+/** `_build_pty_docker_cmd`: `docker exec -it` argv of the terminal, under the account's UID, with no root step. */
 export function construireCommandePty(conteneur: string): string[] {
   return [
     "docker",
@@ -104,32 +104,32 @@ export function construireCommandePty(conteneur: string): string[] {
   ];
 }
 
-/** Lecteur d'un PTY : données, fin du shell, remplacement par une connexion plus récente. */
+/** Reader of a PTY: data, end of the shell, replacement by a more recent connection. */
 export interface Consommateur {
   donnees(morceau: Buffer): void;
   fin(): void;
   remplace(): void;
 }
 
-/** Lancement d'un PTY (node-pty en production, remplaçable en test). */
+/** Launch of a PTY (node-pty in production, replaceable in tests). */
 export type LanceurPty = (fichier: string, args: string[], env: Record<string, string>) => IPty;
 
 type NodePty = typeof NodePtyModule;
 let nodePty: NodePty | null = null;
 
-/** node-pty chargé au premier PTY (module natif à côté du bundle) : un binaire absent ne bloque que le terminal. */
+/** node-pty loaded at the first PTY (native module next to the bundle): a missing binary blocks only the terminal. */
 export function chargerNodePty(): NodePty {
   nodePty ??= createRequire(import.meta.url)("node-pty") as NodePty;
   return nodePty;
 }
 
-/** Internes de node-pty lus ici : fd maître (non bloquant) et socket de lecture, détruite avant la fermeture du fd. */
+/** node-pty internals read here: master fd (non-blocking) and read socket, destroyed before the fd is closed. */
 interface PtyInterne {
   fd?: unknown;
   _socket?: { destroyed?: boolean };
 }
 
-/** Maître fermé ou en cours de fermeture : plus aucun appel sur son fd (il peut être réattribué). */
+/** Master closed or closing: no more calls on its fd (it may be reassigned). */
 function maitreFerme(pty: IPty): boolean {
   return (pty as unknown as PtyInterne)._socket?.destroyed === true;
 }
@@ -184,7 +184,7 @@ export class Terminal {
     });
   }
 
-  /** Branche un lecteur (nouvelle époque) ; l'ancien est prévenu qu'il est remplacé. Rend l'époque, ou -1 si le shell est déjà fini. */
+  /** Attaches a reader (new epoch); the old one is told it is replaced. Returns the epoch, or -1 if the shell has already ended. */
   attacher(c: Consommateur): number {
     this.streamEpoch += 1;
     const ancien = this.consommateur;
@@ -206,7 +206,7 @@ export class Terminal {
     this.ajuster();
   }
 
-  /** Contre-pression du lecteur courant : lecture suspendue (le shell se bloque comme dans un vrai terminal), puis reprise. */
+  /** Back-pressure from the current reader: reading suspended (the shell blocks as in a real terminal), then resumed. */
   pause(c: Consommateur, active: boolean): void {
     if (this.consommateur !== c) return;
     this.pression = active;
@@ -221,7 +221,7 @@ export class Terminal {
     else this.pty.resume();
   }
 
-  /** Frappe vers le shell : écrite tout de suite dans le maître non bloquant, le reste gardé (1 Mio au plus) ; lève si le terminal est fermé ou saturé. */
+  /** Keystrokes to the shell: written at once to the non-blocking master, the rest kept (1 MiB at most); throws if the terminal is closed or saturated. */
   ecrire(octets: Buffer): void {
     if (this.sorti || !this.alive || maitreFerme(this.pty)) throw new Error("terminal closed");
     const fd = (this.pty as unknown as PtyInterne).fd;
@@ -239,7 +239,7 @@ export class Terminal {
     this.vider(fd);
   }
 
-  /** Écritures synchrones (fd non bloquant, jamais après sa fermeture) ; EAGAIN : nouvel essai peu après. */
+  /** Synchronous writes (non-blocking fd, never after it is closed); EAGAIN: retried shortly after. */
   private vider(fd: number): void {
     clearTimeout(this.reessai);
     this.reessai = undefined;
@@ -269,7 +269,7 @@ export class Terminal {
     }
   }
 
-  /** `TIOCSWINSZ` puis SIGWINCH ; une taille hors de `unsigned short` est ignorée comme l'échec de `struct.pack`. */
+  /** `TIOCSWINSZ` then SIGWINCH; a size outside `unsigned short` is ignored, like the failure of `struct.pack`. */
   redimensionner(lignes: number, colonnes: number): void {
     if (lignes > TAILLE_MAX || colonnes > TAILLE_MAX || this.sorti || maitreFerme(this.pty)) return;
     try {
@@ -287,7 +287,7 @@ export class Terminal {
     for (const d of RATTRAPAGES_MS) setTimeout(() => this.signalerTaille(), Math.max(0, d - age)).unref();
   }
 
-  /** SIGWINCH au client docker (qui relit la taille) tant que le shell vit. */
+  /** SIGWINCH to the docker client (which reads the size again) as long as the shell is alive. */
   private signalerTaille(): void {
     if (this.sorti || maitreFerme(this.pty)) return;
     try {
@@ -297,7 +297,7 @@ export class Terminal {
     }
   }
 
-  /** `_kill_terminal` : SIGKILL du client docker ; node-pty ferme le maître et recueille l'enfant. */
+  /** `_kill_terminal`: SIGKILL of the docker client; node-pty closes the master and reaps the child. */
   tuer(): void {
     this.alive = false;
     clearTimeout(this.reessai);
@@ -307,11 +307,11 @@ export class Terminal {
   }
 }
 
-/** `_terminals` et son verrou : un PTY par (compte, session), créé au plus une fois à la fois. */
+/** `_terminals` and its lock: one PTY per (account, session), created at most once at a time. */
 export class Terminaux {
   private readonly table = new Map<string, Terminal>();
   private readonly enCreation = new Map<string, Promise<Terminal>>();
-  /** Générations des arrêts (clé, compte, tout) : une création commencée avant un arrêt qui la vise est abandonnée. */
+  /** Generations of the stops (key, account, all): a creation started before a stop that targets it is abandoned. */
   private generation = 0;
   private readonly generationsCompte = new Map<number, number>();
   private readonly generationsCle = new Map<string, number>();
@@ -340,12 +340,12 @@ export class Terminaux {
     return this.table.size;
   }
 
-  /** PTY vivants d'un compte (tests, diagnostic). */
+  /** Live PTYs of an account (tests, diagnostics). */
   duCompte(uid: number): Terminal[] {
     return [...this.table.values()].filter((t) => t.uid === uid);
   }
 
-  /** `_get_or_create_terminal` : PTY existant si son shell vit, sinon un neuf (503 si le conteneur ne tourne pas). */
+  /** `_get_or_create_terminal`: existing PTY if its shell is alive, otherwise a new one (503 if the container is not running). */
   async obtenir(uid: number, sid: string = DEFAULT_SID): Promise<Terminal> {
     const cle = Terminaux.cle(uid, sid);
     const deja = this.table.get(cle);
@@ -411,7 +411,7 @@ export class Terminaux {
     return t;
   }
 
-  /** `_terminals.pop((uid, sid))` puis `_kill_terminal` ; vrai si un PTY a été tué. */
+  /** `_terminals.pop((uid, sid))` then `_kill_terminal`; true if a PTY was killed. */
   tuerSession(uid: number, sid: string): boolean {
     const cle = Terminaux.cle(uid, sid);
     if (this.enCreation.has(cle)) this.generationsCle.set(cle, (this.generationsCle.get(cle) ?? 0) + 1);
@@ -422,7 +422,7 @@ export class Terminaux {
     return true;
   }
 
-  /** `kill_user_terminals` : tous les PTY du compte (relais en 4001, révocation). */
+  /** `kill_user_terminals`: all the PTYs of the account (4001 from the relay, revocation). */
   tuerDuCompte(uid: number): number {
     this.generationsCompte.set(uid, (this.generationsCompte.get(uid) ?? 0) + 1);
     const tues = this.duCompte(uid).filter((t) => this.tuerSession(uid, t.sid)).length;
@@ -440,7 +440,7 @@ export class Terminaux {
     return tous.length;
   }
 
-  /** `_cleanup_idle_terminals` (PTY seulement) : inactifs depuis plus de 30 min. */
+  /** `_cleanup_idle_terminals` (PTY only): inactive for more than 30 min. */
   nettoyerInactifs(maintenant = Date.now() / 1000): number {
     let tues = 0;
     for (const t of [...this.table.values()]) {
@@ -454,7 +454,7 @@ export class Terminaux {
   }
 }
 
-/** `docker inspect --format {{.State.Running}}` (5 s) : seul « true » compte ; binaire absent ou délai : arrêté. */
+/** `docker inspect --format {{.State.Running}}` (5 s): only "true" counts; missing binary or timeout: stopped. */
 async function enMarche(conteneur: string): Promise<boolean> {
   try {
     const r = await callDocker(["inspect", "--format", "{{.State.Running}}", conteneur], 5_000);
@@ -465,14 +465,14 @@ async function enMarche(conteneur: string): Promise<boolean> {
   }
 }
 
-/** Conteneur du compte remis à jour des réglages (sudo, profil, protections) avant d'y entrer ; rend le durcissement attendu. */
+/** Account's container brought up to date with the settings (sudo, image, network) before entering it; returns the expected hardening. */
 async function reconcilierBac(uid: number, username: string): Promise<boolean> {
-  const bac = await knownAccountSandbox(uid, username);
+  const bac = await bacDuCompte(uid, username);
   await bac.ensureRunning();
-  return bac.hardened(bac.networkProfile);
+  return bac.hardened;
 }
 
-/** Entrée directe permise dans ce conteneur (`isEntryAllowed` de @elpis/sandbox ; `durci` : no-new-privileges exigé) ; `null` : inspection impossible. */
+/** Direct entry allowed in this container (`isEntryAllowed` of @elpis/sandbox; `durci`: no-new-privileges required); `null`: inspection impossible. */
 async function entreeSure(conteneur: string, durci: boolean): Promise<boolean | null> {
   try {
     const r = await callDocker(["inspect", "--format", ENTRY_FORMAT, conteneur], 5_000);

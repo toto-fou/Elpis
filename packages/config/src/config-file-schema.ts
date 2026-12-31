@@ -97,7 +97,7 @@ const JSON_BOOLEAN = z.boolean(BOOLEAN_ERROR);
 
 /** `schema` gives `restrictive` for an unreadable value (still traced) instead of its default: keys that relax a protection fail closed. */
 export function failClosed<T extends z.ZodType>(schema: T, restrictive: z.output<T>): T {
-  KEY_ROLES.add(schema, { restrictive });
+  KEY_ROLES.add(schema, { ...KEY_ROLES.get(schema), restrictive });
   return schema;
 }
 
@@ -306,6 +306,9 @@ const RUN_ARGS = z.preprocess(
     .default([]),
 );
 
+/** Protection of an open profile: off only when the file says so. */
+const PROTECTION = failClosed(BOOLEAN_FORMS.default(true), true);
+
 /** An entry of `executors.network_profiles`: the forms each field may hold; packages/sandbox decides what a profile means. */
 const networkProfile = z.object(
   {
@@ -317,16 +320,24 @@ const networkProfile = z.object(
     domains: list(TEXT_FORM, "expected text"),
     dns: list(TEXT_FORM, "expected text"),
     ports: PORTS,
-    // Protections of an open profile: an unreadable value keeps each one on.
-    block_metadata: guardFlag(false, true),
-    block_lan: guardFlag(false, true),
-    block_host: guardFlag(false, true),
+    block_metadata: PROTECTION,
+    block_lan: PROTECTION,
+    block_host: PROTECTION,
     // An unreadable Git rule reaches the listed servers only; blank text is a rule the sandbox does not know.
-    git_access: failClosed(textAsWritten("all"), "servers"),
+    git_access: failClosed(textAsWritten("servers"), "servers"),
     git_servers: list(TEXT_FORM, "expected text"),
   },
   { error: "expected an object" },
 );
+/** A profile with a key this version does not know gets no network and no repository: the key may restrict it (`_…`: a comment). */
+function closedByUnknownKey(v: unknown): unknown {
+  const isKnown = (k: string): boolean => Object.hasOwn(networkProfile.shape, k) || k.startsWith("_");
+  const extra = isPlainObject(v) ? Object.keys(v).find((k) => !isKnown(k)) : undefined;
+  if (extra === undefined || !isPlainObject(v)) return emptyWhenUnset(v);
+  return { ...v, mode: `unknown key ${extra}`, git_access: "servers", git_servers: [] };
+}
+/** In place of a list that does not read: nothing outside, no repository. */
+const CLOSED_PROFILES = [networkProfile.parse({ id: "isolated", name: "isolated" })];
 
 const executors = section({
   image: text(""),
@@ -339,12 +350,13 @@ const executors = section({
   force_user_docker: flag(false),
   // Sudo in the sandboxes whose network is not filtered: an unreadable value refuses it.
   allow_sudo: guardFlag(true, false),
-  network_profiles: z.preprocess(
-    absentWhenUnset,
-    z.array(z.preprocess(emptyWhenUnset, networkProfile), { error: "expected a list" }).default([]),
+  network_profiles: failClosed(
+    z.preprocess(
+      absentWhenUnset,
+      z.array(z.preprocess(closedByUnknownKey, networkProfile), { error: "expected a list" }).default([]),
+    ),
+    CLOSED_PROFILES,
   ),
-  network_mode: text(""),
-  network_allowlist: list(TEXT_FORM, "expected text"),
   disk: section({ warn_pct: int(85), refuse_pct: int(97) }),
   // Limits of the background jobs: the defaults and bounds belong to apps/core, an unset key is `null` there.
   jobs: section({
@@ -358,6 +370,11 @@ const executors = section({
     wake_concurrency: intOrUnset(),
     retention_days: intOrUnset(),
   }),
+});
+// A section that does not read starts no sandbox, and closes those that run.
+failClosed(executors, {
+  ...executors.parse({ allow_sudo: false, network_profiles: CLOSED_PROFILES }),
+  runtime: UNREADABLE,
 });
 
 const desktopTarget = z.object(

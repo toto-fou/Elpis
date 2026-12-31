@@ -14,6 +14,9 @@ export const AGENT_SOCKET = "/run/elpis/agent.sock";
 export const RELAY_DIR = ".elpis-relay";
 /** The same folder as the agent sees it (services/sandbox-agent/server.py). */
 export const RELAY_MOUNT = "/run/elpis-relay";
+/** `<SANDBOX_DIR>/.elpis-net/<account id>`: sockets of the relays of one account, which its container only reads. */
+export const NET_DIR = ".elpis-net";
+export const NET_MOUNT = "/run/elpis-net";
 
 /** Test override of the agent's folder (`null`: the one of the repository). */
 export const mountSettings: { agentDir: string | null } = { agentDir: null };
@@ -29,12 +32,11 @@ export function agentFingerprint(): string {
 }
 
 /** Start script of the container, in the agent's folder (mounted read-only). */
-export const START_SCRIPT = `${AGENT_MOUNT}/demarrage.sh`;
+export const START_SCRIPT = `${AGENT_MOUNT}/start.sh`;
 
-/** Label `elpis.entry`: 12 hex of the SHA-256 of the start script; a change recreates the containers, its absence throws. */
+/** Label `elpis.entry`: 12 hex of the SHA-256 of what runs from the start of the container, its start script and its forwarder; a change recreates the containers, their absence throws. */
 export function startScriptFingerprint(): string {
-  return createHash("sha256")
-    .update(readFileSync(path.posix.join(agentDir(), "demarrage.sh")))
-    .digest("hex")
-    .slice(0, 12);
+  const hash = createHash("sha256");
+  for (const name of ["start.sh", "egress.py"]) hash.update(readFileSync(path.posix.join(agentDir(), name)));
+  return hash.digest("hex").slice(0, 12);
 }

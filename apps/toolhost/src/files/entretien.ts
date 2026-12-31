@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/files/entretien.ts — entretien des bacs servis par cet hôte (toolhost/app.py `_sweep_loop`) : tmp d'envoi abandonnés, verrous d'écriture périmés et cache des aperçus Office élagués toutes les 6 h, bacs lancés avec d'anciennes options arrêtés au démarrage, sans jamais bloquer. */
-import { arreterBacsPerimes, balayerPartsOrphelines } from "@elpis/sandbox";
+/** apps/toolhost/src/files/entretien.ts — maintenance of the sandboxes served by this host (toolhost/app.py `_sweep_loop`): abandoned upload tmp files, expired write locks and the Office preview cache pruned every 6 h, never blocking. */
+import { balayerPartsOrphelines } from "@elpis/sandbox";
 import { dormirMs, errorMessage, estErreurAnnulation } from "@elpis/common";
 import { locksBase } from ".";
 import { balayerVerrousPerimes } from "@elpis/locks";
@@ -10,13 +10,13 @@ import { pruneCache } from "../office/previews/prune";
 
 const PERIODE_BALAYAGE_MS = 6 * 3600 * 1000;
 
-/** Un balayage du passage : ce qu'il retire (pour le journal) et la fonction qui le fait. */
+/** One sweep of the pass: what it removes (for the log) and the function that does it. */
 interface Balayage {
   readonly quoi: string;
   readonly balayer: () => Promise<number>;
 }
 
-/** Balayages du dossier des bacs, que cet hôte est seul à écrire. */
+/** Sweeps of the sandboxes directory, which only this host writes. */
 export const BALAYAGES: readonly Balayage[] = [
   { quoi: "abandoned upload tmp files", balayer: () => balayerPartsOrphelines() },
   {
@@ -32,7 +32,7 @@ export const BALAYAGES: readonly Balayage[] = [
   },
 ];
 
-/** `_sweep_loop` : un passage au démarrage puis toutes les 6 h, jusqu'à l'arrêt ; une panne d'un balayage n'arrête ni les autres ni la boucle. */
+/** `_sweep_loop`: one pass at startup then every 6 h, until shutdown; a failure of one sweep stops neither the others nor the loop. */
 export async function boucleBalayage(
   journal: Journal,
   arret: AbortSignal,
@@ -54,19 +54,5 @@ export async function boucleBalayage(
         journal.warn(`[toolhost] sweep loop stopped: ${e instanceof Error ? e.name : "error"}`);
       return;
     }
-  }
-}
-
-/** Au démarrage : les bacs lancés avec d'anciennes options qui gardent la main sur leur filtre réseau sont arrêtés ; un échec est journalisé, jamais levé. */
-export async function arreterPerimesAuDemarrage(
-  journal: Journal,
-  arreter: () => Promise<string[]> = () => arreterBacsPerimes(),
-): Promise<void> {
-  try {
-    const noms = await arreter();
-    if (noms.length)
-      journal.info(`[toolhost] ${noms.length} sandbox(es) to restart stopped: ${noms.join(", ")}`);
-  } catch (e) {
-    journal.warn(`[toolhost] stop of the sandboxes to restart failed: ${errorMessage(e)}`);
   }
 }

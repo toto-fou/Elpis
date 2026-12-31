@@ -36,10 +36,9 @@ export interface BrowserService {
   readonly uid?: number;
 }
 
-/** Paths on the host of an account's browser: `<P>` (`<SANDBOX_DIR>/<safe name>`), service socket, relay socket, certificate, saved session states, service and relay tokens (host runtime folder). */
+/** Paths on the host of an account's browser: `<P>` (`<SANDBOX_DIR>/<safe name>`), service socket, certificate, saved session states, service and relay tokens (host runtime folder). */
 export function sandboxBrowserPaths(username: string): {
   socket: string;
-  relay: string;
   ca: string;
   states: string;
   token: string;
@@ -49,7 +48,6 @@ export function sandboxBrowserPaths(username: string): {
   const run = path.posix.join(folder, AGENT_RUN_DIR);
   return {
     socket: path.posix.join(run, BROWSER_HOST_NAMES.socket),
-    relay: path.posix.join(run, BROWSER_HOST_NAMES.relay),
     ca: path.posix.join(run, BROWSER_HOST_NAMES.ca),
     states: path.posix.join(folder, BROWSER_STATES_DIR),
     token: path.posix.join(browserTokensDir(), `${safeSandboxName(username)}.service.token`),

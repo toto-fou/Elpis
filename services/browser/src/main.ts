@@ -91,7 +91,7 @@ app.use((req, res, next) => {
 const relay = await startRelay({
   verify: checkSandbox,
   upstream: {
-    socket: process.env.BROWSER_RELAY_SOCKET || "/run/elpis/browser-relay.sock",
+    socket: process.env.BROWSER_RELAY_SOCKET || "/run/elpis-net/browser-relay.sock",
     token: RELAY_TOKEN,
   },
   log: (m) => console.warn(`[GUARD] ${m}`),

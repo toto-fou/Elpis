@@ -18,11 +18,12 @@ const textList = z
   .nullish()
   .transform((items) => (items ?? []).map((x) => x.trim()).filter((x) => x !== ""));
 
-/** A protection flag: a JSON boolean or 0 as written, `null` and absent are off; any other form is on, never wider than the box ticked. */
-const flag = z
-  .unknown()
-  .optional()
-  .transform((v) => v !== undefined && v !== null && v !== false && v !== 0);
+/** A flag: a JSON boolean or 0 as written, `null` and absent are `unset`; any other form is on, never wider than the box ticked. */
+const flag = (unset: boolean) =>
+  z
+    .unknown()
+    .optional()
+    .transform((v) => (v ?? unset) !== false && v !== 0);
 
 /** The two fields that decide whether a profile entry is read at all (an entry without id or name is skipped). */
 const profileHeadSchema = z.object({ id: text, name: text });
@@ -34,9 +35,9 @@ const profileSchema = z.object({
   domains: textList,
   dns: textList,
   ports: z.array(z.unknown(), { error: "must be a list" }).nullish(),
-  block_metadata: flag,
-  block_lan: flag,
-  block_host: flag,
+  block_metadata: flag(true),
+  block_lan: flag(true),
+  block_host: flag(true),
   git_access: z.unknown().optional(),
   git_servers: z
     .array(z.string({ error: "must be a list of texts" }), { error: "must be a list" })
@@ -107,7 +108,7 @@ const settingsSchema = z.object({
       { error: "must be an object" },
     )
     .nullish(),
-  force_user_docker: flag,
+  force_user_docker: flag(false),
   idle_kill_hours: wholeOr(24),
 });
 

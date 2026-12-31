@@ -3,7 +3,7 @@
 import { estDict, integerFromText, readEach, warnThrottled } from "@elpis/common";
 import { z } from "zod";
 
-/** One running container: `[name, user id, account name, netcfg label, spec label, hardening label, resolved label]`; a shorter row reads its missing columns as empty. */
+/** One running container: `[name, user id, account name, spec label, hardening label]`; a shorter row reads its missing columns as empty. */
 const containerRowSchema = z.array(z.string());
 
 const containersReplySchema = z.object({ containers: z.array(z.unknown()) });

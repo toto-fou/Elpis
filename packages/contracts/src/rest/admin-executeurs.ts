@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/src/rest/admin-executeurs.ts — console : exécuteurs (bacs Docker par compte), conteneurs, hôtes d'outils et placements. */
+/** packages/contracts/src/rest/admin-executeurs.ts — console: executors (Docker sandboxes per account), containers, tool hosts and placements. */
 import { z } from "zod";
 
 import { schemaProfilReseau } from "./admin-comptes";
 import { dictionnaire, entier, horodatage } from "./commun";
 
-/** Section `jobs` (tâches de fond `shell_job`) : neuf entiers bornés ; défauts servis si config.json n'en a pas. */
+/** `jobs` section (`shell_job` background tasks): nine bounded integers; defaults served if config.json has none. */
 export const schemaReglagesJobs = z.object({
   max_per_chat: entier,
   max_per_user: entier,
@@ -30,7 +30,7 @@ export const DEFAUTS_REGLAGES_JOBS: ReglagesJobs = {
   retention_days: 7,
 };
 
-/** Section `disk` (harnais N-08) : seuils d'alerte et de refus en pourcentage du quota du compte et du volume de /work. */
+/** `disk` section (harness N-08): warning and refusal thresholds as a percentage of the account quota and of the /work volume. */
 export const schemaSeuilsDisque = z.object({ warn_pct: entier, refuse_pct: entier });
 export type SeuilsDisque = z.infer<typeof schemaSeuilsDisque>;
 export const DEFAUTS_SEUILS_DISQUE: SeuilsDisque = { warn_pct: 85, refuse_pct: 97 };
@@ -43,14 +43,14 @@ export const schemaConfigExecuteurs = z.object({
   exec_user: z.string(),
   runtime: z.string(),
   extra_run_args: z.array(z.string()),
-  /** `sudo` permis dans les bacs au réseau non filtré ; absent : oui. */
+  /** `sudo` allowed in the sandboxes; absent: yes. */
   allow_sudo: z.boolean().optional(),
   jobs: schemaReglagesJobs.optional(),
   disk: schemaSeuilsDisque.optional(),
 });
 export type ConfigExecuteurs = z.infer<typeof schemaConfigExecuteurs>;
 export const schemaReponseExecuteurs = z.object({ config: schemaConfigExecuteurs, image: z.string() });
-/** Compte et profil réseau effectif de sa sandbox : imposé par l'administrateur (`forced`), choisi (`chosen`), sinon le profil isolé (`default`, aussi quand le profil voulu n'existe plus). */
+/** Account and effective network profile of its sandbox: imposed by the administrator (`forced`), chosen (`chosen`), otherwise the isolated profile (`default`, also when the wanted profile no longer exists). */
 export const schemaCompteProfilReseau = z.object({
   user_id: entier,
   username: z.string(),
@@ -58,23 +58,19 @@ export const schemaCompteProfilReseau = z.object({
   origin: z.enum(["forced", "chosen", "default"]),
 });
 export type CompteProfilReseau = z.infer<typeof schemaCompteProfilReseau>;
-/** Ce que refuse la protection « hôte » : adresses IPv4 de la machine hors boucle et diffusions IPv4 de ses sous-réseaux. */
-export const schemaMachineReseau = z.object({
-  addresses: z.array(z.string()),
-  broadcasts: z.array(z.string()),
-});
+/** What the "host" protection refuses: IPv4 addresses of the machine, loopback excluded. */
+export const schemaMachineReseau = z.object({ addresses: z.array(z.string()) });
 export type MachineReseau = z.infer<typeof schemaMachineReseau>;
-/** `GET /api/admin/executors/status` : résolution actuelle des domaines des profils en liste blanche (par profil puis par domaine : IPv4, vide si le nom ne se résout pas, `null` sans réponse à temps), conteneurs en marche à recréer, comptes par profil, relevé de la machine (`null` s'il échoue) et hôtes d'outils déclarés ailleurs que sur cette machine (`remote_toolhosts`). */
+/** `GET /api/admin/executors/status`: running containers to recreate, accounts per profile, machine listing (`null` if it fails) and tool hosts declared elsewhere than on this machine (`remote_toolhosts`). */
 export const schemaReponseEtatExecuteurs = z.object({
   ok: z.literal(true),
-  domains_status: z.record(z.string(), z.record(z.string(), z.array(z.string()).nullable())),
   stale_containers: z.array(z.unknown()),
   accounts: z.array(schemaCompteProfilReseau),
   machine: schemaMachineReseau.nullable(),
   remote_toolhosts: z.boolean(),
 });
 export const schemaCorpsExecuteurs = z.object({ executors: dictionnaire });
-/** `stale_containers` : conteneurs dont le profil réseau enregistré ne correspond plus au profil du compte. */
+/** `stale_containers`: running containers started with old settings. */
 export const schemaReponseExecuteursEcrits = z.object({
   ok: z.literal(true),
   config: dictionnaire,
@@ -82,7 +78,7 @@ export const schemaReponseExecuteursEcrits = z.object({
   stale_containers: z.array(z.unknown()),
 });
 
-/** Daemon injoignable : `error` et `hint` ; sinon version, image et état de son chargement. */
+/** Daemon unreachable: `error` and `hint`; otherwise version, image and its load state. */
 export const schemaReponseSanteDocker = z.union([
   z.object({ daemon_ok: z.literal(false), error: z.string(), hint: z.string() }),
   z.object({
@@ -135,5 +131,5 @@ export const schemaReponseHotesOutils = z.object({
 export type ReponseHotesOutils = z.infer<typeof schemaReponseHotesOutils>;
 export const schemaCorpsPlacement = z.object({ host_id: z.string() });
 export const schemaReponsePlacement = z.object({ ok: z.literal(true), user_id: entier, host_id: z.string() });
-/** Bilan de la migration du bac vers l'hôte cible (champs libres). */
+/** Report of the sandbox migration to the target host (free-form fields). */
 export const schemaReponseMigrationPlacement = z.looseObject({ ok: z.literal(true) });

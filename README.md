@@ -78,7 +78,7 @@ flowchart LR
 
 main and admin are two processes of the same TypeScript core (Node.js 24,
 Fastify); `toolhost` is the tool host, also in TypeScript. Still in Python:
-the agent running inside each sandbox and the
+the agent and the network forwarder running inside each sandbox, and the
 installation wizard. Details: [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Security
@@ -100,8 +100,7 @@ permissions › Allowed providers (`llm.allowed_provider_types`,
 ## Requirements
 
 - Debian 12/13 or Ubuntu 24.04 (amd64), with `sudo` (or run as root). Debian 13 is the
-  reference: the Docker of Debian 12 (20.10) isolates the sandboxes from each other less
-  than Docker 26 or later ([SECURITY.md](SECURITY.md)); the installer and `./elpis doctor` say so.
+  reference.
 - `git` to clone the repository (`sudo apt install git`), or the archive of
   the release you want.
 - An inference engine: `llama-server` (llama.cpp) or any

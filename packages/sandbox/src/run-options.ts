@@ -16,7 +16,6 @@ const PLAIN_OPTIONS = new Set([
   "--cpuset-cpus",
   "--cpu-shares",
   "--hostname",
-  "--dns",
   "--dns-search",
   "--dns-option",
   "--storage-opt",
@@ -31,9 +30,9 @@ const SHORT_FORMS: Readonly<Record<string, string>> = {
 };
 /** Allowed `--ulimit` limits: no core files (set by Elpis), no real-time priority (CPU limit), no process count (counted for all sandboxes together, same UID). */
 const ULIMITS = new Set(["nofile", "stack", "memlock"]);
-/** Variables the sandbox sets itself, or read by its root steps and their libraries (loader, iptables, glibc). */
+/** Variables the sandbox sets itself, or read by its root steps and their libraries (loader, glibc). */
 const RESERVED_ENV =
-  /^(?:PATH|HOME|ENV|BASH_ENV|LD_\w*|ELPIS_\w*|XTABLES_\w*|IPTABLES_\w*|IP6TABLES_\w*|GCONV_PATH|LOCPATH|NLSPATH|GLIBC_TUNABLES|MALLOC_\w*)$/iu;
+  /^(?:PATH|HOME|ENV|BASH_ENV|LD_\w*|ELPIS_\w*|GCONV_PATH|LOCPATH|NLSPATH|GLIBC_TUNABLES|MALLOC_\w*)$/iu;
 /** Labels set by Elpis: the whole `elpis.` namespace. */
 const RESERVED_LABEL = /^elpis\./u;
 /** Host folders never mounted, nor their content nor a folder containing them. */

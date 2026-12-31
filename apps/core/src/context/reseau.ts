@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/context/reseau.ts — capacité réseau réelle du bac du compte, dite au modèle sans le nom du profil ni aucune adresse : niveau, domaines et ports permis, plages d'adresses et résolveurs comptés, refus des relais, règle du relais Git ; texte stable tant que le profil appliqué ne change pas. */
-import { filteredProfile, protectionsDe } from "@elpis/sandbox/shared";
+/** apps/core/src/context/reseau.ts — actual network capability of the account's sandbox, told to the model without the profile name or any address: level, allowed domains and ports, address ranges and resolvers counted, relay refusals, Git relay rule; the text stays stable as long as the applied profile does not change. */
+import { protectionsDe } from "@elpis/sandbox/shared";
 
 import type { ProfilEffectif } from "./ports";
 
 type Refus = ReturnType<typeof protectionsDe>[number];
 
-/** Règle du relais Git : tous les dépôts, serveurs choisis (aucun : Git refusé), dépôts des comptes Git vérifiés du compte. */
+/** Git relay rule: all repositories, chosen servers (none: Git refused), repositories of the account's verified Git accounts. */
 type RegleRelaisGit = { acces: "all" } | { acces: "servers"; serveurs: string[] } | { acces: "accounts" };
 
-/** Ce que joignent le shell et le navigateur du bac (rien, la liste blanche, tout sauf les protections cochées), règle du relais Git, réseau filtré (jamais root) ; adresses et résolveurs de la liste comptés, jamais nommés. */
-type CapaciteReseau = { git: RegleRelaisGit; filtre: boolean } & (
+/** What the shell and browser of the sandbox reach (nothing, the allowlist, everything but the ticked protections), Git relay rule; addresses and resolvers of the list counted, never named. */
+type CapaciteReseau = { git: RegleRelaisGit } & (
   | { niveau: "none" }
   | { niveau: "limited"; domaines: string[]; adresses: number; ports: number[]; dns: number }
   | { niveau: "full"; refus: Refus[] }
@@ -22,13 +22,13 @@ const NOMS_REFUS: Readonly<Record<Refus, string>> = {
   host: "the host machine",
 };
 
-/** Refus du profil auxquels échappent les serveurs Git choisis (jamais les métadonnées du cloud). */
+/** Profile refusals that the chosen Git servers escape (never the cloud metadata). */
 const DISPENSES_GIT: Readonly<Partial<Record<Refus, string>>> = {
   lan: "on the local network",
   host: "on the host machine",
 };
 
-/** Refus propres au relais du navigateur, à chaque niveau qui a du réseau. */
+/** Refusals specific to the browser relay, at every level that has network. */
 const NAVIGATEUR =
   "The browser never reaches the host machine or its container networks, nor local-network hosts outside " +
   "the browser allowlist when the administrator set one.";
@@ -37,7 +37,12 @@ function tries(l: readonly unknown[] | undefined): string[] {
   return [...new Set((l ?? []).map(String))].sort();
 }
 
-/** Capacité du profil appliqué, celle que posent le conteneur et les relais ; mode inconnu : aucun réseau (comme à la lecture de config.json), champ absent : celui d'un profil vide. */
+/** What the shell's egress carries. */
+const SHELL =
+  "the shell has TCP over IPv4 only (no ping, no UDP), and every port looks open: a connection to a closed " +
+  "or refused one is accepted, then reset";
+
+/** Capability of the applied profile, that of the host's relays; unknown mode: no network (as when config.json is read), missing field: that of an empty profile. */
 export function capaciteReseau(p: ProfilEffectif): CapaciteReseau {
   const coches = {
     mode: p.mode,
@@ -51,18 +56,17 @@ export function capaciteReseau(p: ProfilEffectif): CapaciteReseau {
       : p.git_access === "accounts"
         ? { acces: "accounts" }
         : { acces: "all" };
-  const commun = { git, filtre: filteredProfile(coches) };
   if (p.mode === "allowlist_ip")
     return {
-      ...commun,
+      git,
       niveau: "limited",
       domaines: tries(p.domains),
       adresses: tries(p.ips).length,
       ports: [...new Set(p.ports ?? [])].sort((a, b) => a - b),
       dns: tries(p.dns).length,
     };
-  if (p.mode === "bridge") return { ...commun, niveau: "full", refus: protectionsDe(coches) };
-  return { ...commun, niveau: "none" };
+  if (p.mode === "bridge") return { git, niveau: "full", refus: protectionsDe(coches) };
+  return { git, niveau: "none" };
 }
 
 const nom = (n: number, un: string, plusieurs: string): string => (n > 1 ? plusieurs : un);
@@ -73,9 +77,9 @@ function phraseReseau(c: CapaciteReseau): string {
   if (c.niveau === "full") {
     const refus = c.refus.map((r) => NOMS_REFUS[r]);
     if (refus.length === 0)
-      return `full. The shell and the browser have open network access; the shell has no IPv6. ${NAVIGATEUR}`;
+      return `full. The shell and the browser have open network access; ${SHELL}. ${NAVIGATEUR}`;
     const liste = refus.length > 1 ? `${refus.slice(0, -1).join(", ")} and ${refus.at(-1)!}` : refus[0]!;
-    return `full. The shell and the browser have open network access, except to ${liste}: a connection there, or over IPv6, is refused (expected, not a bug). ${NAVIGATEUR}`;
+    return `full. The shell and the browser have open network access, except to ${liste}: a connection there is refused (expected, not a bug); ${SHELL}. ${NAVIGATEUR}`;
   }
   const cibles = [
     c.domaines.length ? `the ${nom(c.domaines.length, "domain", "domains")} ${c.domaines.join(", ")}` : "",
@@ -87,11 +91,14 @@ function phraseReseau(c: CapaciteReseau): string {
     ? `on TCP ${nom(c.ports.length, "port", "ports")} ${c.ports.join(", ")}`
     : "on every port";
   const atteint = cibles.length
-    ? `The shell and the browser reach only ${cibles.join(" and ")}, ${ports}; the shell has no IPv6.`
+    ? `The shell and the browser reach only ${cibles.join(" and ")}, ${ports}; ${SHELL}.`
     : "No destination is listed.";
-  const dns = c.dns
-    ? `DNS for the shell: ${c.dns} ${nom(c.dns, "resolver", "resolvers")} set by the administrator.`
-    : `No DNS resolver for the shell${c.domaines.length ? ": only the listed domains resolve" : ""}.`;
+  const dns =
+    c.dns && c.adresses
+      ? `Other names are looked up by the ${nom(c.dns, "resolver", "resolvers")} set by the administrator.`
+      : c.domaines.length
+        ? "Only the listed domains resolve."
+        : "No name resolves.";
   return `limited. ${atteint} ${dns} A connection to anything else is refused (expected, not a bug). ${NAVIGATEUR}`;
 }
 
@@ -103,7 +110,7 @@ function phraseGit(g: RegleRelaisGit): string {
   return `the relay allows only ${nom(g.serveurs.length, "this server", "these servers")}: ${g.serveurs.join(", ")}`;
 }
 
-/** Refus du relais Git sur un profil ouvert protégé : ceux du réseau du bac, IPv6 compris ; les serveurs choisis échappent au réseau local et à la machine hôte, jamais aux métadonnées. */
+/** Refusals of the Git relay on a protected open profile: those of the sandbox network, IPv6 included; the chosen servers escape the local network and host machine refusals, never the metadata one. */
 function refusGit(c: CapaciteReseau): string {
   if (c.niveau !== "full" || c.refus.length === 0) return "";
   const g = c.git;

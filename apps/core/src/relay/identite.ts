@@ -4,12 +4,13 @@ import {
   compteSuspendu,
   corruptSettingsMessage,
   ligneUtilisateur,
+  reglagesDepuis,
   reglagesEnJson,
   storedSettingsFromText,
 } from "@elpis/auth";
 import type { DependancesAuth } from "@elpis/auth";
 import { chargerConfigBac, resolveNetworkProfileIdFromSettings } from "@elpis/sandbox/shared";
-import { estDict, HttpError, parseStoredJson, UTF8 } from "@elpis/common";
+import { HttpError, UTF8 } from "@elpis/common";
 import { premierEntete } from "@elpis/http";
 import { creerIdentite, IDENTITY_HEADER, sign, verify } from "@elpis/security";
 import type { Identity } from "@elpis/security";
@@ -27,7 +28,7 @@ interface OptionsIdentite {
   readonly tolererSuspension?: boolean;
 }
 
-/** `_identity_for` : nom exact (`user_<id>` à défaut), admin plein seulement (`is_admin` = 1), profil réseau effectif et imposition de l'administrateur (`""` : aucune) ; refuse un compte suspendu. */
+/** `_identity_for`: exact name (`user_<id>` failing that), full admin only (`is_admin` = 1), effective network profile and the one imposed by the administrator (`""`: none); refuses a suspended account. */
 export async function identiteRelais(uid: number, options: OptionsIdentite = {}): Promise<Identity> {
   const ligne = await base().get<{
     username: unknown;
@@ -50,7 +51,7 @@ export async function identiteRelais(uid: number, options: OptionsIdentite = {})
   });
 }
 
-/** `relay_headers` : jeton de service et enveloppe signée avec lui (`username` : nom gardé d'avant la suppression du compte) ; jamais l'en-tête d'identité venu du navigateur. */
+/** `relay_headers`: service token and envelope signed with it (`username`: name kept from before the account was deleted); never the identity header sent by the browser. */
 export async function entetesRelais(
   hote: SandboxHost,
   uid: number,
@@ -83,21 +84,7 @@ function reprErreur(e: unknown): string {
   return `${e.name}(${JSON.stringify(e.message)})`;
 }
 
-/** Stored settings read to be rewritten, forms of the old core included: text that is not JSON is `{}`, with an error trace. */
-function reglagesAEcrire(uid: number, brut: unknown): Record<string, unknown> {
-  if (typeof brut !== "string" || !brut) return {};
-  let valeur: unknown;
-  try {
-    valeur = parseStoredJson(brut);
-  } catch (e) {
-    if (!(e instanceof SyntaxError)) throw e;
-    journal("users").error(corruptSettingsMessage(uid));
-    return {};
-  }
-  return estDict(valeur) ? valeur : {};
-}
-
-/** `_enregistrer_choix_sandbox` : après un POST /api/sandbox/me réussi sur l'hôte, main enregistre le mode et le profil appliqués (source de l'enveloppe), sauf profil inconnu ou autre que celui imposé, vérifié sous le verrou d'écriture. */
+/** `_enregistrer_choix_sandbox`: after a successful POST /api/sandbox/me on the host, main records the applied mode and profile (source of the envelope), unless the profile is unknown or other than the imposed one, checked under the write lock. */
 export async function enregistrerChoixBac(
   uid: number,
   corps: Uint8Array,
@@ -114,9 +101,11 @@ export async function enregistrerChoixBac(
         uid,
       ]);
       if (!ligne) return;
-      const reglages = reglagesAEcrire(uid, ligne.settings_json);
+      const reglages = reglagesDepuis(ligne.settings_json, () =>
+        journal("users").error(corruptSettingsMessage(uid)),
+      );
       const impose = storedSettingsFromText(ligne.settings_json, uid).forced_network_profile_id.trim();
-      if (profils.has(impose) && impose !== profil) return refus();
+      if (impose && impose !== profil) return refus();
       reglages["sandbox_mode"] = "docker";
       reglages["network_profile_id"] = profil;
       await x.run("UPDATE users SET settings_json=? WHERE id=?", [reglagesEnJson(reglages), uid]);

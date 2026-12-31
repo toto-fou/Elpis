@@ -138,15 +138,18 @@ ignored (one info line from the tool host at start).
   subagent sessions, see "Web session" in [subagents.md](subagents.md)).
 - **Network.** Inside the sandbox, the service's filtering proxy (`proxy_guard.ts`) reaches the
   sandbox loopback directly (`localhost`, `127.0.0.0/8`, `::1`: sites served in `/work`), and
-  sends everything else to the **secret relay** of the host over `/run/elpis/browser-relay.sock`
+  sends everything else to the **secret relay** of the host over
+  `/run/elpis-net/browser-relay.sock`, in a folder of the host that the sandbox can only read
   (`CONNECT` for https, absolute-form requests for http, a relay token). The relay
   (`packages/browser/src/relay.ts`, one per account, in the tool host) judges each
-  destination: the account's network profile first (no network: only the sandbox loopback,
-  with a clear `url_blocked` before navigation; IP allowlist: its addresses, domains and ports),
-  then the browser policy (never the Elpis host, its container networks, loopback or link-local;
-  `browser.url_allowlist` for the local network). Egress therefore leaves from the host. The
-  service itself only checks the form of an address before a navigation (http, https, ws, wss,
-  `about:blank`).
+  destination by the rule the commands of the sandbox follow (`packages/sandbox/src/egress-rule.ts`):
+  the network profile the account has at that moment (no network: only the sandbox loopback,
+  with a clear `url_blocked` before navigation; allowlist: its addresses, domains and ports),
+  plus the browser policy (never the Elpis host, its container networks, loopback or cloud metadata;
+  `browser.url_allowlist` for the local network). A change of profile cuts the open connections,
+  which the browser opens again under the new one. Egress therefore leaves from the host, like
+  that of the commands ([sandbox.md](sandbox.md#network-path)). The service itself only checks
+  the form of an address before a navigation (http, https, ws, wss, `about:blank`).
 
 **Secret relay.** A session opened for a vault secret binds the secret's origins to the relay.
 A session used with a vault secret (opened for one, or used for a login) saves no cookies or storage and records no HAR or trace.
@@ -189,11 +192,11 @@ temporary file renamed over the target; the socket mode is set on the inode open
 handler catches its promise (an aborted body cannot stop the tool host). A request body is held in
 memory only when it must be inspected (a possible substitution, or the retry of a 401 with a small
 known body), up to 1 MiB (413 beyond, connection closed) within an 8 MiB budget per relay (503);
-any other body is streamed. Responses of a sandbox service are read up to 64 MiB. Verdicts are
-cached per name and profile (10 s, refusals 5 s, one resolution shared by
-concurrent connections), and upstream connections try the judged addresses with Happy Eyeballs
-(next address after 250 ms or on failure, 10 s in all). `./elpis logs browser <account>` strips
-control characters from the sandbox-written log.
+any other body is streamed. Responses of a sandbox service are read up to 64 MiB. Each request
+is judged under the profile of that moment; the addresses of a name are kept 10 s (a failed
+lookup 5 s, one resolution shared by concurrent connections), and upstream connections try the
+judged addresses with Happy Eyeballs (next address after 250 ms or on failure, 10 s in all).
+`./elpis logs browser <account>` strips control characters from the sandbox-written log.
 
 Limits and residual risks: a page that hashes or encrypts the password before sending it cannot
 log in (`secret_not_substituted`, detected when no substitution happened); WebSocket

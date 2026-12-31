@@ -73,10 +73,12 @@ export const RUNTIME_DIRS = ["logs", "run", "rag-cache", "file_history", "browse
 /** Data folders a setting can move: archived as `user_db/<name>/`, their default place, wherever the instance keeps them. */
 export const MOVABLE_DIRS = { memory: "memoire", globalSkills: "global_skills" } as const;
 const RELAY_DIR = ".elpis-relay";
+const NET_DIR = ".elpis-net";
 const DL_SPOOL = ".dl_spool";
 /** Tool host folders at the root of the sandboxes (relay, locks, preview cache): made again when needed, neither backed up nor restored. */
 export const TOOL_HOST_DIRS: ReadonlySet<string> = new Set([
   RELAY_DIR,
+  NET_DIR,
   DL_SPOOL,
   ".write_locks",
   ".lifecycle_locks",

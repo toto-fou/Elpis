@@ -32,17 +32,11 @@ export const identityReplySchema = accountReplySchema.extend({
     .transform((v) => v ?? false),
 });
 
-/** One Git account scope of `/api/internal/git/connector-hosts` (read item by item). */
+/** One Git account scope of `/api/internal/git/connector-hosts` (read item by item): without its path or its case, it would cover more than the account. */
 export const connectorScopeSchema = z.object({
   host: z.string().min(1),
-  path: z
-    .string()
-    .nullish()
-    .transform((v) => v ?? ""),
-  exact: z
-    .boolean()
-    .nullish()
-    .transform((v) => v ?? false),
+  path: z.string(),
+  exact: z.boolean(),
 });
 
 export const connectorScopesReplySchema = z.object({ scopes: z.array(z.unknown()) });

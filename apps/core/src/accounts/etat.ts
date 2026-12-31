@@ -1,12 +1,10 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/accounts/etat.ts — suspension et réactivation d'un compte : état et coupure des sessions posés en une écriture, puis flux, terminaux, exécutions et bac coupés. */
-import { getUsernameById, readUserSettings } from "@elpis/auth";
+/** apps/core/src/accounts/etat.ts — suspension and reactivation of an account: state and session cut-off set in one write, then streams, terminals, executions and sandbox cut. */
+import { getUsernameById } from "@elpis/auth";
 import type { DependancesJetons } from "@elpis/auth";
 import type { Base, Executeur } from "@elpis/db";
 import { errorMessage } from "@elpis/common";
-import { resolveNetworkProfileIdFromSettings } from "@elpis/sandbox/shared";
 
-import { sandboxWorkDir } from "../sandbox";
 import type { SandboxPort } from "../sandbox";
 import { exigerAdminLocal } from "../identity/etat";
 import type { Journal } from "../journal";
@@ -15,37 +13,37 @@ import type { AccessCut } from "./access-revocation";
 
 export interface DependancesEtat {
   readonly base: Base;
-  /** Jetons d'API et accès OAuth du compte, révoqués par toute suspension. */
+  /** API tokens and OAuth access of the account, revoked by any suspension. */
   readonly acces: DependancesJetons;
   readonly maintenant: () => number;
-  /** Suspension propagée aux process (flux, terminaux, exécutions, main compris) ; vrai si main l'a reçue. */
+  /** Suspension propagated to the processes (streams, terminals, executions, main included); true if main received it. */
   readonly publierSuspension: (uid: number) => Promise<boolean>;
   readonly bac?: SandboxPort | undefined;
   readonly journal: Journal;
 }
 
 interface BilanSuspension {
-  /** L'état a changé (le compte n'était pas déjà suspendu). */
+  /** The state changed (the account was not already suspended). */
   readonly change: boolean;
-  /** Main a reçu l'événement (sinon seule la relecture de l'état par les exécutions en cours coupe). */
+  /** Main received the event (otherwise the only cut is the running executions re-reading the state). */
   readonly propage: boolean;
-  /** Le conteneur du compte est détruit. */
+  /** The account's container is destroyed. */
   readonly bacArrete: boolean;
   /** API tokens and OAuth grants revoked, or why their revocation did not complete. */
   readonly access: AccessCut;
-  /** Origine `provider:*` ou `stale:*` remplacée par `admin`, `null` sinon. */
+  /** `provider:*` or `stale:*` origin replaced by `admin`, `null` otherwise. */
   readonly remplace: string | null;
 }
 
 interface OptionsCoupure {
-  /** Faux : jetons d'API et accès OAuth gardés (déjà refusés tant que le compte est suspendu) ; vrai par défaut. */
+  /** False: API tokens and OAuth access kept (already refused while the account is suspended); true by default. */
   readonly revoquerAcces?: boolean;
 }
 
 const ORIGINE_FOURNISSEUR = /^(provider|stale):/u;
 const NOTHING_REVOKED: AccessCut = { revoked: true, tokens: 0, grants: 0 };
 
-/** Pose la suspension (voir `poserSuspension`) ; `remplace` rend l'origine posée par un fournisseur qu'une suspension d'administrateur a prise à sa place. */
+/** Sets the suspension (see `poserSuspension`); `remplace` returns the origin set by a provider that an administrator's suspension has replaced. */
 async function poserSuspensionDetaillee(
   x: Executeur,
   uid: number,
@@ -74,12 +72,12 @@ async function poserSuspensionDetaillee(
   return { change: true, remplace: origine };
 }
 
-/** Pose la suspension et la coupure des sessions dans l'écriture de l'appelant (refusée si elle retire le dernier administrateur local actif, sans écraser une suspension déjà posée) ; vrai si l'état a changé. */
+/** Sets the suspension and the session cut-off within the caller's write (refused if it removes the last active local administrator, without overwriting a suspension already set); true if the state changed. */
 export async function poserSuspension(x: Executeur, uid: number, par: string, t: number): Promise<boolean> {
   return (await poserSuspensionDetaillee(x, uid, par, t)).change;
 }
 
-/** Pose la suspension en UNE écriture, puis coupe les accès seulement si l'état a changé ; la suspension d'un administrateur remplace l'origine posée par un fournisseur. */
+/** Sets the suspension in ONE write, then cuts access only if the state changed; an administrator's suspension replaces the origin set by a provider. */
 export async function suspendre(
   dep: DependancesEtat,
   uid: number,
@@ -93,7 +91,7 @@ export async function suspendre(
   return { change: true, remplace: r.remplace, ...(await couperAcces(dep, uid, options)) };
 }
 
-/** Révoque jetons d'API et accès OAuth du compte (sauf `revoquerAcces: false`) puis coupe flux, exécutions et bac (appels réseau : jamais dans une transaction). */
+/** Revokes the account's API tokens and OAuth access (except with `revoquerAcces: false`), then cuts streams, executions and sandbox (network calls: never inside a transaction). */
 export async function couperAcces(
   dep: DependancesEtat,
   uid: number,
@@ -119,13 +117,12 @@ async function revoquerAcces(dep: DependancesEtat, uid: number): Promise<AccessC
   }
 }
 
-/** Conteneur du compte détruit (au mieux) : un compte suspendu n'a plus de processus qui tourne. */
+/** The account's container destroyed (best effort): a suspended account has no process left running. */
 async function detruireBac(dep: DependancesEtat, uid: number): Promise<boolean> {
   try {
     if (!dep.bac) throw new Error("no sandbox driver in this process");
     const username = (await getUsernameById(dep.base, uid)) || `user_${uid}`;
-    const profil = resolveNetworkProfileIdFromSettings(await readUserSettings(dep.base, uid));
-    await dep.bac.destroyContainer(uid, username, sandboxWorkDir(username, uid), profil);
+    await dep.bac.destroyContainer(uid, username);
     return true;
   } catch (e) {
     dep.journal.warn(`[admin] container destruction at suspension, user_id=${uid}: ${errorMessage(e)}`);
@@ -133,7 +130,7 @@ async function detruireBac(dep: DependancesEtat, uid: number): Promise<boolean> 
   }
 }
 
-/** Remet l'état à zéro dans l'écriture de l'appelant et remonte `session_min_ts` à `t` (une session datée pendant la suspension ne revit pas) ; vrai si le compte était suspendu. */
+/** Resets the state within the caller's write and raises `session_min_ts` to `t` (a session dated during the suspension does not come back); true if the account was suspended. */
 export async function poserReactivation(x: Executeur, uid: number, t: number): Promise<boolean> {
   return (
     (
@@ -145,7 +142,7 @@ export async function poserReactivation(x: Executeur, uid: number, t: number): P
   );
 }
 
-/** Réactive le compte ; vrai s'il était suspendu. */
+/** Reactivates the account; true if it was suspended. */
 export async function reactiver(
   dep: Pick<DependancesEtat, "base"> & { readonly maintenant?: () => number },
   uid: number,

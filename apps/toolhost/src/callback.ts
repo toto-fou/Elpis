@@ -151,6 +151,24 @@ export class CallbackClient {
     return this.remember(key, account, account !== null);
   }
 
+  /** Reply of the core about an account, a refusal (`ok: false`) included; `null` when it does not answer 200 (`status` receives the HTTP code). */
+  private askIdentity(
+    params: Record<string, string | number>,
+    status?: { code: number },
+  ): Promise<Dict | null> {
+    const { timeoutMs } = this;
+    return this.callCore(
+      "GET",
+      "/api/internal/identity",
+      params,
+      undefined,
+      undefined,
+      timeoutMs,
+      status,
+      false,
+    );
+  }
+
   /** Identity of the account and refusal of the core (unknown or suspended account, 200 reply `ok: false`); a silent core is not a refusal. */
   private async readIdentity(
     username: string,
@@ -158,18 +176,8 @@ export class CallbackClient {
     const key = "id:" + username;
     const c = this.lookup(key);
     if (c.found) return c.value as { identity: RemoteIdentity | null; refused: boolean };
-    const status = { code: 0 };
-    const d = await this.callCore(
-      "GET",
-      "/api/internal/identity",
-      { username },
-      undefined,
-      undefined,
-      this.timeoutMs,
-      status,
-      false,
-    );
-    const refused = d !== null && status.code === 200 && d["ok"] !== true;
+    const d = await this.askIdentity({ username });
+    const refused = d !== null && d["ok"] !== true;
     const identity = refused ? null : readReply(identityReplySchema, d);
     return this.remember(key, { identity, refused }, identity !== null || refused);
   }
@@ -183,6 +191,20 @@ export class CallbackClient {
   async isAccountRefused(username: string): Promise<boolean> {
     if (!username || !this.enabled) return false;
     return (await this.readIdentity(username)).refused;
+  }
+
+  /** What the core says of an account now, never cached here: `null` when it refuses the account, `undefined` when it does not answer about it. */
+  async accountOf(userId: number): Promise<RemoteIdentity | null | undefined> {
+    const d = await this.askIdentity({ user_id: userId });
+    if (d !== null && d["ok"] !== true) return null;
+    const account = readReply(identityReplySchema, d);
+    return account?.user_id === userId ? account : undefined;
+  }
+
+  /** Network profile of an account now, with the same `null` and `undefined`. */
+  async networkProfileOf(userId: number): Promise<string | null | undefined> {
+    const account = await this.accountOf(userId);
+    return account && account.network_profile_id;
   }
 
   /** `{username, token, host}` of the signed envelope's account, with the conversation and sub-agent of the call (vault policy): SECRET, never logged nor kept beyond the short TTL, cached per signed account and caller. */
@@ -503,16 +525,7 @@ export class CallbackClient {
     canonical = false,
   ): Promise<{ etat: "connu"; compte: SignedAccount } | { etat: "inconnu" } | { etat: "injoignable" }> {
     const status = { code: 0 };
-    const d = await this.callCore(
-      "GET",
-      "/api/internal/identity",
-      canonical ? { username, canonical: "1" } : { username },
-      undefined,
-      undefined,
-      this.timeoutMs,
-      status,
-      false,
-    );
+    const d = await this.askIdentity(canonical ? { username, canonical: "1" } : { username }, status);
     if (d === null) return status.code === 400 ? { etat: "inconnu" } : { etat: "injoignable" };
     if (d["ok"] !== true) return { etat: "inconnu" };
     const account = accountReplySchema.safeParse(d);

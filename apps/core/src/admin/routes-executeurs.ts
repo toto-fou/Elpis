@@ -1,22 +1,21 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/admin/routes-executeurs.ts — `/api/admin` of the executors and tool hosts: sandbox settings, Docker health, containers of the accounts, GC; placements and migration between hosts. */
-import { getUsernameById, readUserSettings, storedSettingsFromText } from "@elpis/auth";
+import { getUsernameById, storedSettingsFromText } from "@elpis/auth";
 import {
   allowedRunArgs,
   chargerConfigBac,
   effectiveImage,
-  releveHote,
   checkMounts,
   resolveNetworkProfileIdFromSettings,
 } from "@elpis/sandbox/shared";
 import { configFile } from "@elpis/config";
-import { HttpError, warnThrottled, safeSlice } from "@elpis/common";
+import { estBoucleIp, HttpError, texteIp, warnThrottled, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { schemaCorpsExecuteurs, schemaCorpsPlacement } from "@elpis/contracts";
 import type { Base } from "@elpis/db";
 import { intParam, parseBody, parseParams } from "@elpis/http";
 import { hostAddresses } from "@elpis/security";
-import type { HoteMachine } from "@elpis/security";
+import type { MachineAddresses } from "@elpis/security";
 import type { FastifyRequest } from "fastify";
 
 import { modifierConfigJson } from "./config-sous-verrou";
@@ -26,7 +25,6 @@ import {
   configAssainie,
   conteneursPerimes,
   controleSante,
-  etatDomaines,
   gcIdleContainers,
   listerConteneurs,
   profilsAssainis,
@@ -46,10 +44,10 @@ import type { CoreModule } from "../core-module";
 interface DependancesAdminExecuteurs {
   readonly base: Base;
   readonly journal: Journal;
-  /** `_sync_user_mirror` après une migration ; par défaut le miroir des skills du compte. */
+  /** `_sync_user_mirror` after a migration; by default the mirror of the account's skills. */
   readonly synchroniserMiroir?: (uid: number) => Promise<void>;
-  /** Relevé de la machine que montre la console (protection « hôte ») ; par défaut celui des relais. */
-  readonly machine?: () => Promise<HoteMachine>;
+  /** Listing of the machine that the console shows ("host" protection); by default that of the relays. */
+  readonly machine?: () => Promise<MachineAddresses>;
 }
 
 const route = routesOf(["admin"], "admin");
@@ -59,7 +57,7 @@ const idCompte = (req: FastifyRequest): number =>
 
 // ── Executors ────────────────────────────────────────────────────────────────
 
-/** Montages d'`extra_run_args` vérifiés sur le disque avant l'écriture (400 sinon) ; le reste du filtre est celui de `configAssainie`. */
+/** Mounts of `extra_run_args` checked on disk before the write (400 otherwise); the rest of the filtering is that of `configAssainie`. */
 async function exigerMontages(bruts: unknown): Promise<void> {
   if (!Array.isArray(bruts)) return;
   const textes = bruts.filter((x): x is string => typeof x === "string").map((x) => x.trim());
@@ -68,10 +66,10 @@ async function exigerMontages(bruts: unknown): Promise<void> {
     throw new HttpError(400, `extra_run_args: mount refused: ${v.refused.join(", ")}`);
 }
 
-/** Compte de la session admin, au nom duquel l'hôte d'outils est appelé. */
+/** Account of the admin session, in whose name the tool host is called. */
 const acteurDe = (req: FastifyRequest): Acteur | undefined => req.utilisateur;
 
-async function enregistrer(dep: DependancesAdminExecuteurs, req: FastifyRequest): Promise<Dict> {
+async function enregistrer(req: FastifyRequest): Promise<Dict> {
   const { executors: nouveau } = parseBody(req, schemaCorpsExecuteurs);
   const avertissements: string[] = [];
   const profils = profilsAssainis(nouveau, avertissements);
@@ -86,32 +84,23 @@ async function enregistrer(dep: DependancesAdminExecuteurs, req: FastifyRequest)
     cfg["executors"] = assainie;
   });
   auditer(req, "admin.executors.update", { force_user_docker: assainie["force_user_docker"] });
-  const applied = chargerConfigBac();
-  const saved = new Set(profils.map((p) => p["id"]));
-  const perimes = await conteneursPerimes(
-    acteurDe(req),
-    applied.network_profiles.filter((p) => saved.has(p.id)),
-    (uid) => readUserSettings(dep.base, uid),
-    (reglages) => resolveNetworkProfileIdFromSettings(reglages),
-    applied.allow_sudo,
-  );
+  const perimes = await conteneursPerimes(acteurDe(req), chargerConfigBac().allow_sudo);
   return { ok: true, config: assainie, warnings: avertissements, stale_containers: perimes };
 }
 
-/** Relevé de la machine pour la console, `null` s'il échoue. */
-async function machineVue(
-  dep: DependancesAdminExecuteurs,
-): Promise<{ addresses: string[]; broadcasts: string[] } | null> {
+/** IPv4 addresses of the machine for the console, loopback excluded; `null` if the listing fails. */
+async function machineVue(dep: DependancesAdminExecuteurs): Promise<{ addresses: string[] } | null> {
   try {
-    const { adresses, diffusions } = releveHote(await (dep.machine ?? hostAddresses)());
-    return { addresses: adresses, broadcasts: diffusions };
+    const { addresses } = await (dep.machine ?? hostAddresses)();
+    const ipv4 = addresses.filter((a) => a.version === 4 && !estBoucleIp(a)).map(texteIp);
+    return { addresses: [...new Set(ipv4)].sort() };
   } catch (e) {
     warnThrottled("[admin] host network report unavailable", e);
     return null;
   }
 }
 
-/** Un hôte d'outils déclaré ailleurs que sur cette machine (URL ni en boucle locale ni sur une adresse relevée) : ses sandboxes ne reçoivent pas le relevé fait ici ; manifeste illisible : aucun. */
+/** A tool host declared elsewhere than on this machine (URL neither loopback nor on a listed address): its sandboxes do not get the listing made here; unreadable manifest: none. */
 function hotesDistants(adresses: readonly string[]): boolean {
   let declares: ReturnType<typeof hotesDeclares>;
   try {
@@ -133,18 +122,10 @@ function hotesDistants(adresses: readonly string[]): boolean {
   return false;
 }
 
-/** État du moment : adresses des domaines des profils en liste blanche, conteneurs en marche à recréer (réglages, ou adresses des domaines changées depuis leur création), comptes de chaque profil, relevé de la machine et présence d'hôtes d'outils distants. */
+/** Current state: running containers to recreate (old settings), accounts of each profile, machine listing and presence of remote tool hosts. */
 async function etat(dep: DependancesAdminExecuteurs, req: FastifyRequest): Promise<Dict> {
   const cfg = chargerConfigBac();
-  const domaines = await etatDomaines(cfg.network_profiles);
-  const perimes = await conteneursPerimes(
-    acteurDe(req),
-    cfg.network_profiles,
-    (uid) => readUserSettings(dep.base, uid),
-    (reglages) => resolveNetworkProfileIdFromSettings(reglages),
-    cfg.allow_sudo,
-    domaines,
-  );
+  const perimes = await conteneursPerimes(acteurDe(req), cfg.allow_sudo);
   const lignes = await dep.base.all<{ id: number; username: string; settings_json: unknown }>(
     "SELECT id, username, settings_json FROM users ORDER BY username ASC",
   );
@@ -160,7 +141,6 @@ async function etat(dep: DependancesAdminExecuteurs, req: FastifyRequest): Promi
   const machine = await machineVue(dep);
   return {
     ok: true,
-    domains_status: domaines,
     stale_containers: perimes,
     accounts: comptes,
     machine,
@@ -173,7 +153,7 @@ async function sante(req: FastifyRequest): Promise<Dict> {
   return controleSante(acteurDe(req), effectiveImage(configFile().executors.image));
 }
 
-/** Arrêt ou destruction du bac d'un compte : 404 sans compte, configuration du bac relue, puis la commande par l'hôte d'outils sous verrou. */
+/** Stop or destruction of an account's sandbox: 404 without an account, sandbox configuration re-read, then the command through the tool host under a lock. */
 async function actionBac(
   dep: DependancesAdminExecuteurs,
   req: FastifyRequest,
@@ -263,7 +243,7 @@ export function creerFamilleAdminExecuteurs(dep: DependancesAdminExecuteurs): Fa
     nom: "admin-executeurs",
     routes: [
       route("GET", "/api/admin/executors", () => vueExecuteurs(configFile().executors, reglagesJobs())),
-      route("POST", "/api/admin/executors", (req) => enregistrer(dep, req)),
+      route("POST", "/api/admin/executors", (req) => enregistrer(req)),
       route("GET", "/api/admin/executors/healthcheck", (req) => sante(req)),
       route("GET", "/api/admin/executors/status", (req) => etat(dep, req)),
       route("GET", "/api/admin/sandbox/containers", (req) => listerConteneurs(acteurDe(req))),

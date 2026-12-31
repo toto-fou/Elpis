@@ -36,12 +36,12 @@ import {
 } from "@elpis/common";
 import type { SplitUrl } from "@elpis/common";
 import { O_PATH } from "@elpis/security";
-import { Agent } from "undici";
-import type { Dispatcher } from "undici";
+import type { Agent, Dispatcher } from "undici";
 
 import { discardBody } from "./agent";
-import { rechercheEpinglee } from "@elpis/http";
+import { agentEpingle } from "@elpis/http";
 import { parseRepoUrl } from "@elpis/sandbox/shared";
+import type { EgressVerdict } from "@elpis/sandbox/shared";
 
 export const UPLOAD = "git-upload-pack";
 export const RECEIVE = "git-receive-pack";
@@ -82,13 +82,8 @@ const RESPONSE_HEADERS: ReadonlySet<string> = new Set([
 ]);
 const O_CLOEXEC = 0o2000000;
 
-/** Verdict of the anti-SSRF guard: reason of the refusal, or validated addresses to join (`null`: literal IP, or guard without a resolution). */
-export interface RepoVerdict {
-  readonly motif: string | null;
-  readonly adresses: readonly string[] | null;
-}
-
-export type TicketGuard = () => Promise<RepoVerdict>;
+/** Judge of the repository of a ticket; `joined`: on the addresses it already joined, without a name lookup. */
+export type TicketGuard = (joined?: readonly string[]) => Promise<EgressVerdict>;
 
 interface Ticket {
   /** `https://host[:port]`. */
@@ -99,9 +94,11 @@ interface Ticket {
   readonly refs: ReadonlySet<string>;
   /** Value of Authorization, or "". */
   readonly auth: string;
-  /** Anti-SSRF guard asked again at each request; its addresses serve for the connection. */
+  /** Judge asked again at each request; connections go to its last addresses only. */
   readonly guard: TicketGuard;
-  readonly deadline: number;
+  addresses: readonly string[];
+  /** Nothing leaves after it; past as soon as the command ends. */
+  deadline: number;
   readonly refusals: string[];
   actives: number;
   /** TYPED credentials: sent only after the upstream asks for them (401), as git does. */
@@ -123,6 +120,24 @@ function addTicket(t: Ticket): string {
   for (const [k, v] of tickets) if (v.deadline < m) tickets.delete(k);
   tickets.set(ticketId, t);
   return ticketId;
+}
+
+/** Addresses a ticket may join now, `joined` judged in place of those of its name; throws the refusal told to git. */
+async function allowedAddresses(t: Ticket, joined?: readonly string[]): Promise<readonly string[]> {
+  const v = await t.guard(joined);
+  if (!v.ok) throw refused(v.reason);
+  if (t.deadline < now()) throw refused("the operation is over");
+  return v.addresses;
+}
+
+/** Operations judged again: one that is no longer allowed loses its connections to the server, and git is told why; while the core is silent about the accounts, those open last until their deadline. */
+export async function reviewTickets(): Promise<void> {
+  for (const t of [...tickets.values()].filter((x) => x.agent !== undefined))
+    await allowedAddresses(t, t.addresses).catch((e: unknown) => {
+      if (!(e instanceof Refusal)) return void warnNameOnly("[git-relay] not judged again", e);
+      void t.agent?.destroy(e);
+      delete t.agent;
+    });
 }
 
 /** The valid ticket, one more request counted; `null` when it is unknown, over or at its limit. */
@@ -161,6 +176,8 @@ class Refusal extends Error {
     this.status = status;
   }
 }
+
+const refused = (reason: string): Refusal => new Refusal(403, `Git relay: repository refused (${reason})`);
 
 /** Length of a pkt-line as git reads it: four hex digits, `null` otherwise. */
 export function pktLineLength(raw: Buffer): number | null {
@@ -514,8 +531,7 @@ class RelayServer {
       // The 60 s apply to the reads and writes of git, not to the wait for the upstream (bounded by undici).
       if (req.method === "GET") req.socket.setTimeout(0);
       else req.once("end", () => req.socket.setTimeout(0));
-      const verdict = await t.guard();
-      if (verdict.motif) throw new Refusal(403, `Git relay: repository refused (${verdict.motif})`);
+      t.addresses = await allowedAddresses(t);
       const headers: Record<string, string> = {};
       for (let i = 0; i + 1 < req.rawHeaders.length; i += 2) {
         const k = (req.rawHeaders[i] as string).toLowerCase();
@@ -533,7 +549,7 @@ class RelayServer {
           body = await readPushCommands(req, t.refs);
         }
       }
-      await this.forward(t, req, res, headers, body, verdict);
+      await this.forward(t, req, res, headers, body);
     } catch (e) {
       if (!(e instanceof Refusal)) {
         req.socket.destroy();
@@ -552,7 +568,6 @@ class RelayServer {
     res: ServerResponse,
     headers: Record<string, string>,
     body: AsyncIterable<Uint8Array> | null,
-    verdict: RepoVerdict,
   ): Promise<void> {
     let secureContext: SecureContext;
     try {
@@ -564,16 +579,12 @@ class RelayServer {
           `${e instanceof Error ? e.message : String(e)})`,
       );
     }
-    const agent = (t.agent ??= new Agent({
-      connect: {
-        secureContext,
-        timeout: 30_000,
-        ...(verdict.adresses ? { lookup: rechercheEpinglee(verdict.adresses) } : {}),
-      },
-      headersTimeout: 300_000,
-      bodyTimeout: 300_000,
-      allowH2: false,
-    }));
+    // Judged again to connect: the body of a push may have come long after its request was allowed.
+    const agent = (t.agent ??= agentEpingle(
+      async () => ({ motif: null, adresses: await allowedAddresses(t, t.addresses) }),
+      { secureContext, timeout: 30_000 },
+      { headersTimeout: 300_000, bodyTimeout: 300_000, allowH2: false },
+    ));
     let sent = false;
     try {
       const method = req.method === "POST" ? "POST" : "GET";
@@ -722,7 +733,7 @@ export interface TicketOptions {
   readonly auth?: string;
   /** `auth` is only sent after a 401 of the upstream (typed credentials). */
   readonly authOnChallenge?: boolean;
-  readonly guard?: TicketGuard;
+  readonly guard: TicketGuard;
   readonly durationS?: number;
 }
 
@@ -740,7 +751,8 @@ export async function withTicket<T>(
     service: o.service,
     refs: new Set(o.refs ?? []),
     auth: o.auth ?? "",
-    guard: o.guard ?? (async () => ({ motif: null, adresses: null })),
+    guard: o.guard,
+    addresses: [],
     deadline: now() + (o.durationS ?? 600),
     refusals: [],
     actives: 0,
@@ -753,6 +765,7 @@ export async function withTicket<T>(
     return await f({ socket: name, ticket: ticketId, origin }, t.refusals, () => t.challenged);
   } finally {
     tickets.delete(ticketId);
+    t.deadline = 0;
     void t.agent?.destroy();
   }
 }

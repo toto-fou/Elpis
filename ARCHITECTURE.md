@@ -38,8 +38,9 @@ optional and linked by HTTP.
 |---|---|---|---|
 | **main** | 8001 | `apps/core/dist/main.mjs` (Node, `APP_MODE=main`) | chat, editor, sandbox, routines, static files; one process |
 | **admin** | 8002 | `apps/core/dist/main.mjs` (Node, `APP_MODE=admin`) | admin console and `/api/admin/*`; one process |
-| **toolhost** | 8765 | `apps/toolhost/dist/main.mjs` (Node) | MCP tool host (streamable HTTP `/mcp[/<family>]`, SSE), sandbox and terminal API; its own database `user_db/toolhost.db`; serves its tool families itself, including Office (Word, PowerPoint and Excel files, made in its own threads) |
+| **toolhost** | 8765 | `apps/toolhost/dist/main.mjs` (Node) | MCP tool host (streamable HTTP `/mcp[/<family>]`, SSE), sandbox and terminal API; way out of the sandboxes to the network; its own database `user_db/toolhost.db`; serves its tool families itself, including Office (Word, PowerPoint and Excel files, made in its own threads) |
 | **sandbox agent** | — (Unix socket in each sandbox) | `services/sandbox-agent/server.py` | file operations on `/work`, run by each account's container, started on demand by the tool host |
+| **network forwarder** | — (loopback of each sandbox) | `services/sandbox-agent/egress.py` | hands the connections of a sandbox, which has no network card, to the tool host; started by the tool host |
 | **browser-service** | — (Unix socket in each sandbox) | `services/browser/src/main.ts` (bundle `dist/main.mjs`) | driven browser (Node + Playwright), started by the tool host inside each account's sandbox — optional |
 | **whisper.cpp / Piper** | 8090 / 8091 (loopback) | `deploy/voice/` | speech to text and text to speech — optional |
 | **desktop-agent** | 8765 (on the controlled machine) | `desktop-agent/` | Windows (pywinauto) / Linux (AT-SPI) screen control — optional |
@@ -91,8 +92,9 @@ A chat turn, from the request to the last event:
    account-bound families (memory, tasks, skills, charts) are served
    in-process by main (`tools/mcp/en-processus.ts`).
 7. **Execution.** Shell commands run in the user's container
-   (`docker exec`, privileges lowered to UID 10001). File tools, the editor and Git
-   go through that container's agent
+   (`docker exec`, privileges lowered to UID 10001); their network connections go
+   through the tool host, which applies the account's network profile. File tools,
+   the editor and Git go through that container's agent
    (`services/sandbox-agent/`, client `apps/toolhost/src/files/`), under the same
    UID; network Git operations launched by Elpis go through the host's
    authenticating relay (`apps/toolhost/src/files/git-relay.ts`).
@@ -120,7 +122,7 @@ apps/
 packages/       TypeScript packages shared by the apps (@elpis/*)
 services/
   browser/        driven browser (Node + Playwright), runs in each sandbox
-  sandbox-agent/  agent of each sandbox container (Python standard library)
+  sandbox-agent/  agent and network forwarder of each sandbox container (Python standard library)
 desktop-agent/  screen-control agent for the controlled machines (Python); frozen
 deploy/         installer, Caddy, sandbox image, voice, systemd, remote tool host
 tools/          repository tooling (version, scope check, Tailwind generator, demo)
@@ -257,7 +259,7 @@ files of each `src`.
   - `security`: encryption, passwords, identity header, audit journal;
   - `auth`: sessions, CSRF, access guards, personal and OAuth tokens;
   - `locks`: file locks shared between processes;
-  - `sandbox`: Docker CLI, names and labels, network profiles, lifecycle lock;
+  - `sandbox`: Docker CLI, names and labels, network profiles and the relay that applies them, lifecycle lock;
   - `browser`: shared browser (sessions, destination guard, site memory, client of the browser service);
   - `mcp`: MCP client side (pool, `mcp.json` manifest, delegation);
   - `mcp-tools`: MCP server side for the tool families (toolkit, tokens, transports);
@@ -337,9 +339,9 @@ skins) and `logs/`.
 
 One Docker container **per user** (`elpis-sb-<user>`, `elpis.*`
 labels), image `elpis/sandbox`,
-the user's folder mounted on `/work`, network cut off except for an assigned
-network profile, memory / CPU / process limits, only the necessary capabilities
-(`CAPABILITIES`, without `NET_RAW` or `MKNOD`). The
+the user's folder mounted on `/work`, no network card (its connections go
+through the tool host, below), memory / CPU / process limits, only the necessary capabilities
+(`CAPABILITIES_SUDO`, without `NET_RAW` or `MKNOD`). The
 container is the security boundary: every operation on `/work` runs
 there, through its agent (below), under the container's UID, the only one to
 write there (files 0644, folders 0755). The host neither reads nor writes `/work`
@@ -360,6 +362,18 @@ without following a link and treats every response as untrusted. The tool host i
 process that runs the `docker` client or reaches a container and its sockets: the core
 (main, console, `./elpis backup`) calls its internal routes (`/api/internal/…`, service
 token and signed identity).
+
+The **network** of the containers is held by the tool host too. In each container, a
+forwarder (`services/sandbox-agent/egress.py`) hands the TCP connections and the DNS queries
+to the account's relay (`packages/sandbox/src/egress-relay.ts`), over
+`/run/elpis-net/egress.sock`. The relay judges each destination under the network profile the
+account has at that moment (`egress-rule.ts`: what no rule allows is refused), resolves the
+name, connects, and records the destination in the security journal; a change of profile cuts
+the connections it no longer allows. The rules set in the container only lead to the
+forwarder: without them, nothing leaves. The browser's relay (`packages/browser/src/relay.ts`)
+and the Git relay (`apps/toolhost/src/files/git-relay.ts`, under the profile's Git rule on top)
+follow the same rule. Diagram:
+[docs/architecture.md](docs/architecture.md#sandbox-network).
 
 ## External tools (MCP, OAuth, OpenAPI)
 
@@ -417,8 +431,9 @@ secret relay in the tool host (`packages/browser/src/relay.ts`).
   goes through the container's agent (`apps/toolhost/src/files/`), never through a host `open`,
   `readdir`, `chmod` or `rm` (exceptions, metadata only:
   `docs/sandbox-gateway.md`); no host-side `git` on a sandbox repository;
-  every container goes through network profile resolution (a profile imposed
-  by the administrator wins). Only the tool host drives Docker and the containers
+  no container has a network of its own: each of its connections goes through the
+  tool host, under the account's current network profile (one imposed by the
+  administrator wins). Only the tool host drives Docker and the containers
   (lint rule `no-restricted-imports` on `apps/core/src`,
   `apps/core/test/architecture-bacs.test.ts`).
 

@@ -164,7 +164,7 @@ host, links resolved by the agent.
 execution **in the user's Docker container** via `bash -c`.
 
 **No application policy.** The shell validation gate has been **removed**:
-the container *is* the boundary (`docker exec -u 10001:10001`, network per profile,
+the container *is* the boundary (`docker exec -u 10001:10001`, network [through the host](sandbox.md#network-path),
 only the necessary capabilities, memory/CPU/PID limits).
 All bash features are available.
 

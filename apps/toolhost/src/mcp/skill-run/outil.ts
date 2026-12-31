@@ -3,7 +3,6 @@
 import path from "node:path";
 
 import { racineTravail } from "@elpis/sandbox";
-import type { PortProfilRappel } from "@elpis/sandbox";
 import {
   estDict,
   messageErreurOs,
@@ -25,7 +24,6 @@ import type { z } from "zod";
 
 import { failureText } from "../agent-errors";
 import { uidFor, WorkChanges } from "../changes";
-import { setProfileCallback } from "../space";
 import { noteSavedOutput, plancherDebord, spillFile, spillOptions } from "../shell/budget";
 import { enveloppeAnnulee, PontExec } from "../shell/pont";
 import type { OptionsShell } from "../shell/pont";
@@ -40,7 +38,7 @@ const SKILL_RUN_DEFAULT_TIMEOUT = 60;
 const SKILL_RUN_MAX_TIMEOUT = 300;
 const SKILL_RUN_MAX_ENV = 16;
 const SKILL_ENV_VAL_CAP = 4096;
-/** Interprètes présents dans l'image du bac (pas de ruby). */
+/** Interpreters present in the sandbox image (no ruby). */
 const SKILL_INTERP: Readonly<Record<string, string>> = {
   ".py": "python3",
   ".sh": "bash",
@@ -71,7 +69,7 @@ const OUTPUT_KEYS = [
   "saved_bytes",
   "save_error",
 ] as const;
-/** `$1` = interprète, `$2` = script relatif ; archive du skill sur l'entrée standard, extraite hors de /work, script lancé depuis /work, dossier retiré même après `timeout`. */
+/** `$1` = interpreter, `$2` = relative script; archive of the skill on standard input, extracted outside /work, script launched from /work, directory removed even after `timeout`. */
 export const RUNNER =
   'i="$1"; r="$2"; shift 2; ' +
   "d=$(mktemp -d /tmp/.skill-run.XXXXXX) || exit 96; " +
@@ -89,7 +87,7 @@ export type ArgsSkillRun = Omit<z.output<typeof skillRunScriptArgumentsSchema>, 
 
 /** Tool anchors (replaced by test doubles). */
 export interface AppuisSkillRun {
-  /** Dossier des skills perso du compte : magasin protégé, sinon miroir poussé par main. */
+  /** Directory of the account's personal skills: protected store, otherwise the mirror pushed by main. */
   dossierPerso(username: string): string;
   racine(username: string): Promise<string>;
   userIdFor(username: string): Promise<number>;
@@ -101,7 +99,7 @@ export interface AppuisSkillRun {
   purger?(uid: number, username: string): Promise<void>;
 }
 
-/** `ErrEnvelope(...)` dumpé : tous les champs du modèle, dans son ordre. */
+/** Dumped `ErrEnvelope(...)`: all the fields of the model, in its order. */
 function enveloppe(error: string, message: string, o: { fix?: string; retryable?: boolean } = {}): Dict {
   return { ok: false, error, message, fix: o.fix ?? null, next_action: null, retryable: o.retryable ?? null };
 }
@@ -123,7 +121,7 @@ export function dossierPersoDuCompte(username: string): string {
   }
 }
 
-/** Environnement du script : `null` et l'enveloppe de refus, ou les variables retenues (valeurs coupées à 4 096 caractères). */
+/** Environment of the script: `null` and the refusal envelope, or the variables kept (values cut to 4,096 characters). */
 function environnement(env: Dict | null): [Dict | null, Record<string, string>] {
   const retenu = Object.create(null) as Record<string, string>;
   if (env === null) return [null, retenu];
@@ -326,12 +324,11 @@ function outilsSkillRun(a: AppuisSkillRun): ToolDefinition[] {
   ];
 }
 
-/** Famille `skill_run` de l'hôte (forme `FabriqueNative`) : même pont et même bac que le shell (profil effectif par rappel au core). */
-export function familleSkillRun(o: {
-  readonly rappel?: PortProfilRappel | null;
-  readonly journal?: Pick<Journal, "info" | "warn"> | null;
-}): { famille: string; outils: readonly ToolDefinition[] } {
-  if (o.rappel) setProfileCallback(o.rappel);
-  const pont = new PontExec({ rappel: o.rappel ?? null, journal: o.journal ?? null });
+/** `skill_run` family of the host (`FabriqueNative` shape): same bridge and same sandbox as the shell. */
+export function familleSkillRun(o: { readonly journal?: Pick<Journal, "info" | "warn"> | null }): {
+  famille: string;
+  outils: readonly ToolDefinition[];
+} {
+  const pont = new PontExec({ journal: o.journal ?? null });
   return { famille: "skill_run", outils: outilsSkillRun(appuisParDefaut(pont)) };
 }

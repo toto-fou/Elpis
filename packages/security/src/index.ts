@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/security/src/index.ts — point d'entrée de la sécurité partagée du core et du toolhost. */
+/** packages/security/src/index.ts — entry point of the security code shared by the core and the toolhost. */
 export {
   coerceToFernetKey,
   cleFernetPresente,
@@ -21,6 +21,7 @@ export {
   auditCodeExec,
   auditEvent,
   auditLogin,
+  beforeAuditStop,
   currentAuditKey,
   configureAudit,
   defaultAuditDir,
@@ -37,12 +38,13 @@ export {
   boundedText,
 } from "./audit";
 export type { AuditOutcome } from "./audit";
-export { auditLecture, auditRafale, viderRafalesAudit } from "./audit-agregat";
+export { auditLecture, auditRafale, creerAgregatAudit, viderRafalesAudit } from "./audit-agregat";
 export { verifierJournalAudit } from "./audit-verification";
 export type { ResultatVerificationAudit } from "./audit-verification";
 export * from "./interne";
 export * from "./ssrf";
 export * from "./machine";
+export * from "./relay-socket";
 export * from "./url-whatwg";
 export * from "./confinement";
 export * from "@elpis/common/marqueurs-tour";

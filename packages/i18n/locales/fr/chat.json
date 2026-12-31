@@ -511,6 +511,11 @@
         "off": "Désactiver les sous-agents",
         "open": "Ouvrir la page Agents"
       },
+      "sandbox": {
+        "desc": "Choisir le réseau ou redémarrer",
+        "actions": "Actions",
+        "edit_profiles": "Modifier les profils"
+      },
       "jobs": {
         "label": "Tâches de fond",
         "desc": "Suivre et arrêter les tâches",

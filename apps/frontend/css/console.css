@@ -831,7 +831,7 @@
 .np-chip__x:hover { background: color-mix(in srgb, #dc2626 12%, transparent); color: #dc2626; }
 .np-chip__x:focus-visible { outline: 2px solid var(--accent-ring); outline-offset: 1px; }
 
-/* Pastilles de la tête repliée : sandboxes sans sudo, domaines sans adresse, comptes du profil. */
+/* Pastille de la tête repliée : comptes du profil. */
 .np-pastille {
     display: inline-flex;
     align-items: center;
@@ -841,8 +841,6 @@
     color: var(--text-500);
     white-space: nowrap;
 }
-.np-pastille--durci { color: var(--accent-text); }
-.np-pastille--warn  { color: var(--warn-text); }
 
 /* Dépliage d'une carte : sa hauteur glisse (lignes de la grille, de 0 à celle du
    contenu) ; replié, le contenu reste hors du focus et des lecteurs d'écran. */
@@ -949,7 +947,7 @@
 }
 
 /* Graphe : la sandbox à gauche, une carte par destination à droite ; flèches
-   pleines (autorisé, relais) ou en tirets (inactif, refusé), dessinées au pas
+   pleines (autorisé, relais) ou en tirets (refusé), dessinées au pas
    des cartes (2,625 rem). */
 .np-graphe { container: np-graphe / inline-size; }
 .np-graphe__grille {
@@ -1000,7 +998,6 @@
 }
 .np-dest--partiel { border-color: var(--ok-border); border-style: dashed; }
 .np-dest--refus   { border-color: var(--danger-border); }
-.np-dest--inactif { border-color: var(--warn-border); border-style: dashed; }
 .np-dest--relais  { border-color: var(--accent-border); }
 .np-dest__nom {
     display: flex;
@@ -1018,13 +1015,11 @@
 .np-arc { fill: none; stroke-width: 1.6; }
 .np-arc--ok      { stroke: var(--ok-text); }
 .np-arc--partiel { stroke: var(--ok-text); stroke-dasharray: 9 3; }
-.np-arc--inactif { stroke: var(--warn-text); stroke-dasharray: 5 4; }
 .np-arc--refus   { stroke: var(--danger-text); stroke-dasharray: 5 4; opacity: .85; }
 /* Pointillés : un relais se distingue d'un accès direct sans la couleur (Émeraude donne la même teinte). */
 .np-arc--relais  { stroke: var(--accent-text); stroke-dasharray: 0.5 3.5; stroke-linecap: round; }
 .np-fl--ok      { fill: var(--ok-text); }
 .np-fl--partiel { fill: var(--ok-text); }
-.np-fl--inactif { fill: var(--warn-text); }
 .np-fl--refus   { fill: var(--danger-text); }
 .np-fl--relais  { fill: var(--accent-text); }
 .np-risque { color: var(--warn-text); }
@@ -1035,7 +1030,6 @@
     .np-dest { border-left-width: 3px; }
     .np-dest--ok      { border-left-color: var(--ok-text); }
     .np-dest--partiel { border-left-color: var(--ok-text); }
-    .np-dest--inactif { border-left-color: var(--warn-text); }
     .np-dest--refus   { border-left-color: var(--danger-text); }
     .np-dest--relais  { border-left-color: var(--accent-text); }
 }
@@ -1082,35 +1076,8 @@
 }
 .np-verdict--ok      { background: var(--ok-surface);     color: var(--ok-text);     border-color: var(--ok-border); }
 .np-verdict--partiel { background: var(--ok-surface);     color: var(--ok-text);     border-color: var(--ok-border); border-style: dashed; }
-.np-verdict--inactif { background: var(--warn-surface);   color: var(--warn-text);   border-color: var(--warn-border); }
 .np-verdict--refus   { background: var(--danger-surface); color: var(--danger-text); border-color: var(--danger-border); }
 .np-verdict--relais  { background: var(--accent-surface); color: var(--accent-text); border-color: var(--accent-border); }
-
-/* Règles posées : le jeu de règles qu'une sandbox créée maintenant recevrait, en lecture seule. */
-.np-regles__tete { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.375rem; }
-.np-regles__tete .np-aide { margin-top: 0; }
-.np-regles {
-    margin: 0;
-    padding: 0.5rem 0.625rem;
-    max-height: 21.25rem;
-    overflow: auto;
-    white-space: pre;
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 0.6875rem;
-    line-height: 1.5;
-    color: var(--text-800);
-    background: var(--surface);
-    border: 1px solid var(--border-soft);
-    border-radius: var(--radius-md);
-}
-.np-vide {
-    display: flex;
-    align-items: flex-start;
-    gap: 0.375rem;
-    padding: 0.625rem 0.125rem;
-    font-size: 0.75rem;
-    color: var(--text-500);
-}
 
 /* Comptes du profil (choisi, imposé, par défaut) et lien vers Utilisateurs. */
 .np-comptes {

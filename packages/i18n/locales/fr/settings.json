@@ -127,7 +127,7 @@
     },
     "sandbox": {
       "label": "Sandbox",
-      "keywords": "conteneur image quota bac"
+      "keywords": "conteneur image quota bac réseau profil internet proxy redémarrer"
     },
     "secrets": {
       "label": "Secrets",
@@ -981,7 +981,7 @@
       "help": "Repart d'une sandbox neuve ; vos fichiers restent.",
       "button": "Redémarrer",
       "confirm_title": "Redémarrer la sandbox ?",
-      "confirm_message": "Ce qui tourne s'arrête ; vos fichiers restent.",
+      "confirm_message": "Ce qui tourne s'arrête, dans toutes vos conversations ; vos fichiers restent.",
       "done": "Sandbox redémarrée."
     },
     "empty": {
@@ -1006,13 +1006,12 @@
     },
     "network_switch": {
       "title": "Passer au réseau « {{name}} » ?",
-      "message": "La sandbox redémarre avec ce réseau ; vos fichiers restent.",
+      "message": "Vaut pour tout votre compte, dès maintenant. Les connexions que ce réseau refuse sont coupées, même celles d'une tâche en cours.",
       "confirm": "Changer de réseau",
       "done": "Réseau : {{name}}"
     },
     "step": {
       "saving_network": "Enregistrement du réseau…",
-      "stopping": "Arrêt de la sandbox…",
       "creating": "Création de la sandbox…",
       "configuring_network": "Configuration du réseau…",
       "ready": "Sandbox prête",

@@ -374,7 +374,7 @@ Ces limites valent **par conteneur** : multipliez la mémoire par le nombre de p
 
 [Créer un profil réseau limité à quelques adresses](../media/help/fr/admin-network.webm)
 
-Un profil réseau dit ce qu'une sandbox peut atteindre. Chacun en choisit un dans ses paramètres, sauf si vous en imposez un depuis **Comptes**.
+Un profil réseau dit ce qu'une sandbox peut atteindre. Chacun en choisit un dans ses paramètres ou avec `/sandbox`, sauf si vous en imposez un depuis **Comptes**.
 
 | Mode | Ce qui sort |
 |---|---|

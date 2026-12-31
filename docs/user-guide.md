@@ -303,6 +303,7 @@ A message that starts with a complete command runs it when you send, even if you
 | `/secret` | Attaches secrets to the chat, or detaches them |
 | `/mcp` | Chooses the tools of the chat |
 | `/agents` | Turns subagents on or off (`on`, `off`), or opens their page (`open`) |
+| `/sandbox` | Changes the network of your sandbox, restarts it, or opens its settings |
 | `/jobs` | Lists the background tasks and stops them |
 | `/compact` | Summarizes the beginning of the chat to free up space |
 | `/new` | Starts a new chat |
@@ -1169,7 +1170,7 @@ Each account has an isolated, persistent sandbox. Your working folder there is `
 
 - **In your sandbox, you and the assistant have full rights**: `sudo` without a password, package installation, compilation. This is intended: this sandbox belongs to you alone. `sudo` is refused when your administrator has turned it off: `pip install` and `npm install -g` still work (they install under `/work`); ask your administrator for the system packages you need.
 - **The server and the other users are protected**: the sandbox is partitioned, with limits on memory, processor and processes.
-- **The network is off by default.** The administrator defines network profiles (isolated, full access, list of allowed addresses) and you choose one, unless they impose one. A `pip install` or a `git clone` that does not find its server ("could not resolve host") or whose connection is cut probably comes from that, not from an outage. Whatever the profile, `ping` and UDP do not work. The assistant knows what your sandbox really reaches: no network, only the allowed domains and ports (address ranges and DNS resolvers are only counted), or full access except what the profile refuses (cloud metadata, local network, host machine). It also knows which repositories its Git tools may reach through the Git relay, and when it has no `sudo`.
+- **The network is off by default.** The administrator defines network profiles (isolated, full access, list of allowed addresses) and you choose one, in **Settings › Sandbox** or with `/sandbox`, unless they impose one. A `pip install` or a `git clone` that does not find its server ("could not resolve host") or whose connection is cut probably comes from that, not from an outage. Whatever the profile, `ping` and UDP do not work. The assistant knows what your sandbox really reaches: no network, only the allowed domains and ports (address ranges and DNS resolvers are only counted), or full access except what the profile refuses (cloud metadata, local network, host machine). It also knows which repositories its Git tools may reach through the Git relay, and when it has no `sudo`.
 - **A disk quota applies**; the editor's gauge shows it.
 - **An inactive sandbox is stopped automatically** and restarts on your next action. Your files do not move.
 

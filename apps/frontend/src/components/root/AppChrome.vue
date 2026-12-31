@@ -129,12 +129,12 @@ function release(e: Event, id: number): void {
     </TransitionGroup>
   </div>
 
-  <!-- Generic dialog: Tab trapped inside it, focus returned to the trigger on close. -->
+  <!-- Generic dialog: Tab trapped inside it, focus returned to the trigger on close; the end of the double click or of the held key that opened it is no answer. -->
   <Transition name="modal">
     <div
       v-if="c.modalState.isOpen"
       class="fixed inset-0 z-[7000] flex items-center justify-center bg-slate-900/80 p-4"
-      @click.self="c.handleModalCancel"
+      @click.self="$event.detail > 1 || c.handleModalCancel()"
     >
       <div
         :ref="(el) => (c.modalDialogRef = el as HTMLElement | null)"
@@ -143,6 +143,7 @@ function release(e: Event, id: number): void {
         aria-labelledby="app-modal-title"
         class="bg-white rounded-2xl shadow-2xl ring-1 ring-slate-900/5 w-full max-w-md overflow-hidden"
         @keydown.tab="c.onModalTabKey"
+        @keydown.enter="$event.repeat && $event.preventDefault()"
       >
         <div class="p-6">
           <h3 id="app-modal-title" class="text-lg font-bold text-slate-800 mb-3 flex items-center gap-3">

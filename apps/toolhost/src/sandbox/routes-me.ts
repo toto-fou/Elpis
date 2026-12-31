@@ -35,16 +35,11 @@ import { redactedCause } from "../redacted-cause";
 
 const DEMON_OK_TTL_S = 30;
 const DEMON_KO_TTL_S = 5;
-const STATS_TTL_S = 8;
 let cacheDemon: { expire: number; ok: boolean; info: string } | null = null;
-const cacheStats = new Map<number, { expire: number; valeur: unknown }>();
 
-const maintenant = (): number => performance.now() / 1000;
-
-/** For the tests: daemon and statistics caches cleared. */
+/** For the tests: state of the daemon forgotten. */
 export function oublierCachesMe(): void {
   cacheDemon = null;
-  cacheStats.clear();
 }
 
 /** `require_user_id` on the host: the verified identity from the envelope. */
@@ -64,7 +59,7 @@ function reglagesDuProfil(uid: number): {
 }
 
 async function demonJoignable(sb: UserSandbox): Promise<[boolean, string]> {
-  const t = maintenant();
+  const t = performance.now() / 1000;
   if (cacheDemon !== null && t < cacheDemon.expire) return [cacheDemon.ok, cacheDemon.info];
   let r: [boolean, string];
   try {
@@ -74,15 +69,6 @@ async function demonJoignable(sb: UserSandbox): Promise<[boolean, string]> {
   }
   cacheDemon = { expire: t + (r[0] ? DEMON_OK_TTL_S : DEMON_KO_TTL_S), ok: r[0], info: r[1] };
   return r;
-}
-
-async function statsEnCache(uid: number, sb: UserSandbox): Promise<unknown> {
-  const t = maintenant();
-  const deja = cacheStats.get(uid);
-  if (deja && t < deja.expire) return deja.valeur;
-  const valeur = await sb.stats();
-  cacheStats.set(uid, { expire: t + STATS_TTL_S, valeur });
-  return valeur;
 }
 
 /** `asyncio.wait_for`: the call receives the signal (aborted on timeout, like the `CancelledError`) and the wait is handed back on timeout. */
@@ -175,7 +161,6 @@ async function meGet(requete: FastifyRequest, log: Journal): Promise<Dict> {
         image: st.image,
         started_at: st.started_at,
       };
-      if (st.running) out["stats"] = await statsEnCache(uid, sb);
     } catch (e) {
       out["container"] = estDelai(e)
         ? { exists: false, running: false, container_name: sb.containerName, pending: "container_starting" }

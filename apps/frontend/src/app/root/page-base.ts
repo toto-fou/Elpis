@@ -42,7 +42,7 @@ export function createPageBase(passwordCard: () => Ref<boolean> | undefined) {
     },
   });
 
-  /** Closes what would be painted over the sign-in card: the dialog, answered "no", and the zoomed diagrams. */
+  /** Closes what would be painted over the sign-in card: the dialog, answered "no", the zoomed diagrams, and the toasts that follow an action of the account. */
   function closeOverlays(): void {
     const dialog = modal.modalState.value;
     if (dialog.isOpen) {
@@ -50,6 +50,7 @@ export function createPageBase(passwordCard: () => Ref<boolean> | undefined) {
       dialog.isOpen = false;
     }
     attempt(closeDiagramZooms);
+    for (const toast of toasts.toasts.value) if (toast.key) toasts.removeToast(toast.id, true);
   }
 
   return {

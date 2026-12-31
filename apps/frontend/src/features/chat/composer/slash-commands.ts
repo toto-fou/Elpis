@@ -8,9 +8,12 @@ import { serverNowSeconds } from "../../../platform/clock";
 import { t } from "../../../platform/i18n";
 import type { TextKey } from "../../../platform/i18n";
 import { chatTitle } from "../../../utils/chat-title";
+import { profileName } from "../../../utils/network-profile";
 import type { RoutinesSurface } from "../../routines/routines";
 import { scopeText, secretSummary } from "../../secrets/format";
+import { accessSummary } from "../../settings/network-access";
 import { filterRail } from "../../settings/rail.ts";
+import type { SettingsSurface } from "../../settings/settings";
 import type { ToolChoice } from "../core/chat-tools.ts";
 import { isJobActive, jobDuration } from "../jobs/format.ts";
 import { EXPORT_FORMATS } from "../page/chat-menu.ts";
@@ -93,6 +96,18 @@ export interface AgentsSlash {
   toggle(on: boolean): Promise<unknown>;
 }
 
+/** `/sandbox`: the account's sandbox, as Settings read and change it. */
+export type SandboxSlash = Pick<
+  SettingsSurface,
+  | "sandboxState"
+  | "sandboxStatus"
+  | "transitionState"
+  | "netProfileMode"
+  | "loadSandboxState"
+  | "pickNetProfile"
+  | "restartSandboxContainer"
+>;
+
 /** What the commands act on: the chat as its components see it, and the pages of the application. */
 export interface SlashContext
   extends
@@ -133,7 +148,9 @@ export interface SlashContext
   readonly settings: { enable_mcp?: boolean };
   readonly jobsChat: readonly ResumeJob[];
   readonly jobsAll: readonly ResumeJob[] | null;
+  readonly user: { readonly role?: string } | null;
   readonly agents: AgentsSlash | null;
+  readonly sandbox: SandboxSlash | null;
   readonly routines: Pick<
     RoutinesSurface,
     "routines" | "loadRoutines" | "openRoutine" | "openRoutinesPage"
@@ -150,6 +167,8 @@ export interface SlashContext
   isBetaAvailable(id: BetaFeature): boolean;
   openAssistant(id: string, values: Record<string, string>): unknown;
   openSettingsTab(tab?: string): unknown;
+  /** Page of the console. */
+  goToAdmin(page: string): unknown;
   openHelp(): unknown;
 }
 
@@ -281,7 +300,68 @@ export function createCommands(
     ];
   }
 
-  /** Pages of Settings and their sections; memory and usage have their own command. */
+  /** Networks of the sandbox, its restart, and the pages that set them; `null` until its state is read. */
+  function sandboxRows(): SlashRow[] | null {
+    const { sandbox } = c;
+    if (!sandbox) return null;
+    const { network_profiles: networks, network_profile_id: used } = sandbox.sandboxState.value;
+    const { tone, label } = sandbox.sandboxStatus.value;
+    if (!networks && tone !== "danger") return null;
+    const step = sandbox.transitionState.value;
+    const running = step.active ? step.label : "";
+    const unavailable = tone === "danger" ? label : "";
+    const locked = sandbox.sandboxState.value.network_profile_locked
+      ? t("settings:sandbox.network_locked_title")
+      : "";
+    const group = t("chat:composer.slash.sandbox.actions");
+    const rows = (networks ?? []).map((p): SlashRow => {
+      const mode = sandbox.netProfileMode(p);
+      const sites = (p.domains ?? []).join(" ");
+      return {
+        key: `network:${p.id}`,
+        title: profileName(p),
+        words: `${p.id} ${mode} ${sites} ${sites.replaceAll(".", " ")}`,
+        detail: accessSummary(p),
+        note: mode,
+        group: t("settings:sandbox.network"),
+        current: p.id === used,
+        refusal: running || unavailable || locked,
+        run: () => sandbox.pickNetProfile(p.id),
+      };
+    });
+    rows.push(
+      {
+        key: "restart",
+        title: t("settings:sandbox.restart.button"),
+        words: "restart",
+        detail: t("settings:sandbox.restart.help"),
+        icon: "ph-arrows-clockwise",
+        group,
+        refusal: running || (tone === "ok" ? "" : label),
+        run: () => sandbox.restartSandboxContainer(),
+      },
+      {
+        key: "settings",
+        title: t("chat:page.sidebar.settings"),
+        words: `settings ${t("chat:composer.slash.settings.keywords")}`,
+        icon: "ph-gear",
+        group,
+        run: () => c.openSettingsTab("sandbox"),
+      },
+    );
+    if (c.user?.role === "admin")
+      rows.push({
+        key: "networks",
+        title: t("chat:composer.slash.sandbox.edit_profiles"),
+        detail: t("chat:page.sidebar.admin"),
+        icon: "ph-shield-check",
+        group,
+        run: () => c.goToAdmin("sandbox-network"),
+      });
+    return rows;
+  }
+
+  /** Pages of Settings and their sections; memory, usage and the sandbox have their own command. */
   function settingsRows(): SlashRow[] {
     const page = (id: string, row: Omit<SlashRow, "key" | "run">): SlashRow => ({
       key: id,
@@ -294,7 +374,7 @@ export function createCommands(
           title: t(label),
           icon,
           words: `${id} ${t(keywords)} ${former ? t(former) : ""}`,
-          listOnly: id === "memory" || id === "usage",
+          listOnly: ["memory", "usage", "sandbox"].includes(id),
         }),
         ...sections.map((s) =>
           page(`${id}:${s.id}`, {
@@ -554,6 +634,18 @@ export function createCommands(
           run: () => c.agents?.open(),
         },
       ],
+      gesture: "chat:composer.slash.gesture.choose",
+    },
+    {
+      name: "sandbox",
+      group: "chat:page.catalog.chat",
+      label: "settings:rail.sandbox.label",
+      desc: "chat:composer.slash.sandbox.desc",
+      keywords: "settings:rail.sandbox.keywords",
+      icon: "ph-cube",
+      hidden: () => !c.sandbox,
+      open: () => c.sandbox?.loadSandboxState(),
+      rows: sandboxRows,
       gesture: "chat:composer.slash.gesture.choose",
     },
     {

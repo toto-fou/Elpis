@@ -303,6 +303,7 @@ Un message qui commence par une commande complète la lance à l'envoi, même si
 | `/secret` | Attache des secrets à la conversation, ou les détache |
 | `/mcp` | Choisit les outils de la conversation |
 | `/agents` | Active ou coupe les sous-agents (`on`, `off`), ou ouvre leur page (`open`) |
+| `/sandbox` | Change le réseau de votre sandbox, la redémarre, ou ouvre ses paramètres |
 | `/jobs` | Liste les tâches de fond et les arrête |
 | `/compact` | Résume le début de la conversation pour libérer de la place |
 | `/new` | Démarre une nouvelle conversation |
@@ -1169,7 +1170,7 @@ Chaque compte dispose d'une sandbox isolée et persistante. Votre dossier de tra
 
 - **Dans votre sandbox, vous et l'assistant avez tous les droits** : `sudo` sans mot de passe, installation de paquets, compilation. C'est voulu : cette sandbox n'appartient qu'à vous. `sudo` est refusé quand votre administrateur l'a désactivé : `pip install` et `npm install -g` fonctionnent toujours (ils installent sous `/work`) ; demandez à votre administrateur les paquets système dont vous avez besoin.
 - **Le serveur et les autres utilisateurs sont protégés** : la sandbox est cloisonnée, avec des limites de mémoire, de processeur et de processus.
-- **Le réseau est coupé par défaut.** L'administrateur définit des profils réseau (isolé, accès complet, liste d'adresses autorisées) et vous en choisissez un, sauf s'il en impose un. Un `pip install` ou un `git clone` qui ne trouve pas son serveur (« could not resolve host ») ou dont la connexion est coupée vient probablement de là, pas d'une panne. Quel que soit le profil, `ping` et UDP ne marchent pas. L'assistant sait ce que votre sandbox joint vraiment : aucun réseau, les seuls domaines et ports permis (les plages d'adresses et les résolveurs DNS sont seulement comptés), ou un accès complet hormis ce que le profil refuse (métadonnées du cloud, réseau local, machine hôte). Il sait aussi quels dépôts ses outils Git peuvent joindre par le relais Git, et quand il n'a pas `sudo`.
+- **Le réseau est coupé par défaut.** L'administrateur définit des profils réseau (isolé, accès complet, liste d'adresses autorisées) et vous en choisissez un, dans **Paramètres › Sandbox** ou avec `/sandbox`, sauf s'il en impose un. Un `pip install` ou un `git clone` qui ne trouve pas son serveur (« could not resolve host ») ou dont la connexion est coupée vient probablement de là, pas d'une panne. Quel que soit le profil, `ping` et UDP ne marchent pas. L'assistant sait ce que votre sandbox joint vraiment : aucun réseau, les seuls domaines et ports permis (les plages d'adresses et les résolveurs DNS sont seulement comptés), ou un accès complet hormis ce que le profil refuse (métadonnées du cloud, réseau local, machine hôte). Il sait aussi quels dépôts ses outils Git peuvent joindre par le relais Git, et quand il n'a pas `sudo`.
 - **Un quota disque s'applique** ; la jauge de l'éditeur le montre.
 - **Une sandbox inactive est arrêtée automatiquement** et redémarre à votre prochaine action. Vos fichiers ne bougent pas.
 

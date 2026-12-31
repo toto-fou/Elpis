@@ -116,8 +116,6 @@ export const RESTART_SANDBOX =
 /** Start impossible because of the installation (script, network, daemon); the detail goes to the log. */
 const CANNOT_START = "The sandbox cannot start. Ask your administrator.";
 const STATUS_FORMAT = "{{.Id}}|{{.Name}}|{{.State.Running}}|{{.Config.Image}}|{{.State.StartedAt}}";
-const FORMAT_STATS =
-  '{"cpu":"{{.CPUPerc}}","mem":"{{.MemUsage}}","mem_pct":"{{.MemPerc}}",' + '"pids":"{{.PIDs}}"}';
 const RIGHTS_SCRIPT =
   'chown "$1" /work && chmod 0755 /work || exit 1; ' +
   '[ "$2" = 1 ] || exit 0; chown -R "$1" /work && chmod -R go-w /work';
@@ -1349,21 +1347,6 @@ export class UserSandbox implements BacPourAgent {
       );
     } catch (e) {
       journalDe("sandbox").warn(`[sandbox] exec ${id} not killed in ${this.containerName}: ${String(e)}`);
-    }
-  }
-
-  /** `stats`: `docker stats --no-stream` of the container, `{}` on failure. */
-  async stats(): Promise<unknown> {
-    const [rc, out] = await this.call(
-      ["stats", "--no-stream", "--format", FORMAT_STATS, this.containerName],
-      10,
-    );
-    if (rc !== 0) return {};
-    try {
-      return JSON.parse(decoderUtf8(out).trim()) as unknown;
-    } catch (e) {
-      warnThrottled("[sandbox] docker stats output unreadable", e);
-      return {};
     }
   }
 }

@@ -96,6 +96,7 @@ function hover(e: MouseEvent, row: SlashRow): void {
             role="option"
             :aria-selected="i === view.index ? 'true' : 'false'"
             :aria-checked="row.checked"
+            :aria-current="row.current ? 'true' : undefined"
             :aria-disabled="row.refusal ? 'true' : undefined"
             :title="row.refusal || row.tip || row.detail || row.title"
             :class="[i === view.index ? 'bg-blue-50' : 'text-slate-700', row.refusal ? 'opacity-50' : '']"

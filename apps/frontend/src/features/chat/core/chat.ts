@@ -608,9 +608,13 @@ export function setupChat(
     get routines() {
       return ctx.routines ?? null;
     },
+    get sandbox() {
+      return ctx.sandbox ?? null;
+    },
     isBetaAvailable: (id: BetaFeature) => ctx.isBetaAvailable?.(id) ?? true,
     openSettingsTab: (tab?: string) => ctx.openSettingsTab?.(tab),
     openHelp: () => ctx.openHelp?.(),
+    goToAdmin: (page: string) => ctx.goToAdmin?.(page),
   };
   // The models keep the looser types of their module, as for the components.
   const slashContext: SlashContext = Vue.proxyRefs(slashRefs) satisfies Omit<

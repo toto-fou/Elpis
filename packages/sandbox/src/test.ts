@@ -82,7 +82,6 @@ case "$1" in
     echo "f00dcafe"; exit 0 ;;
   rm)
     for a; do case "$a" in -*) ;; rm) ;; *) rm -f "$d/$a.run" ;; esac; done; exit 0 ;;
-  stats) echo '{"cpu":"0.50%","mem":"12MiB / 2GiB","mem_pct":"0.59%","pids":"4"}'; exit 0 ;;
   logs) echo "journal du conteneur"; exit 0 ;;
   exec)
     shift; while :; do case "$1" in -u|-e|-w) shift 2 ;; -*) shift ;; *) break ;; esac; done

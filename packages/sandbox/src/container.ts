@@ -52,13 +52,13 @@ import { getReadinessCache } from "./disponibilite";
 import { containerName, decoderRemplace, label, labelTpl } from "./docker";
 import {
   connectNetwork,
-  EGRESS_SOCKET,
   FORWARDER_DNS,
   FORWARDER_USER,
   forwarderArgs,
   liveProfile,
   routeArgs,
 } from "./egress";
+import { EGRESS_SOCKET } from "./egress-wire";
 import {
   HARDENED_CAPABILITIES,
   CAPABILITIES_SUDO,
@@ -508,11 +508,12 @@ export class UserSandbox implements BacPourAgent {
     return path.posix.join(S, NET_DIR, String(this.userId));
   }
 
-  /** Socket of a relay of this account, in a folder that is there and that its container can read. */
+  /** Socket of a relay of this account, in a folder that is there, that its container can read and where the account of the proxy adds its own. */
   relaySocket(name: string): string {
     const folder = this.netFolder();
     mkdirSync(folder, { recursive: true });
-    chmodSync(folder, 0o755);
+    chmodSync(path.dirname(folder), 0o755); // whatever the umask of this host: the proxy goes through it
+    chmodSync(folder, 0o1777);
     return path.posix.join(folder, name);
   }
 
@@ -725,6 +726,7 @@ export class UserSandbox implements BacPourAgent {
     await connectNetwork(
       this.userId,
       this.relaySocket(EGRESS_SOCKET),
+      this.cfg.image,
       () => this.setUpNetwork(st.container_id ?? this.containerName, signal),
       () => this.resumeNetwork(),
     );

@@ -1,13 +1,22 @@
 // SPDX-License-Identifier: MIT
 /** packages/sandbox/src/egress-rule.ts — what a network profile lets out of a sandbox, the same for its shell, its browser and its Git relay: the port, the name, then every address of the name; what no rule allows is refused; the verdict carries the addresses to join, never resolved again. */
-import { bareIp, dansReseau, estGlobaleIp, parseNetworks, texteIp, warnThrottled } from "@elpis/common";
+import {
+  bareIp,
+  bestEffort,
+  dansReseau,
+  estGlobaleIp,
+  parseNetworks,
+  texteIp,
+  warnThrottled,
+} from "@elpis/common";
 import type { AdresseIp, Reseau } from "@elpis/common";
 import { METADATA_RANGES } from "@elpis/common/network-ranges";
-import { hostAddressesRecent, onMachine } from "@elpis/security";
+import { hostAddressesRecent, onMachine, relaySettings } from "@elpis/security";
 import type { MachineAddresses } from "@elpis/security";
 
 import { resolveName } from "./egress-names";
 import type { NameResolver } from "./egress-names";
+import type { EgressAsk } from "./egress-relay";
 import type { ProfilReseau } from "./profils";
 
 const METADATA = parseNetworks([...METADATA_RANGES, "fd00:ec2::254", "fd20:ce::254"]);
@@ -138,5 +147,32 @@ export function egressJudge(profile: ProfileOf, o: EgressOptions = {}): EgressJu
         return no("lan", `${name} is on the local network, refused by the sandbox network`);
     }
     return { ok: true, addresses: addresses.map(texteIp), local };
+  };
+}
+
+/** What the relay of a shell asks: the verdict of `judge`, then whether the user lets an allowed connection open (`approve`); `report` gets each connection asked for, and what is refused, for the audit journal (`port` null: name looked up). What cannot be judged is refused. */
+export function egressAsk(
+  judge: EgressJudge,
+  report: (host: string, port: number | null, verdict: EgressOutcome) => void,
+  approve: (host: string, port: number, local: boolean) => Promise<boolean>,
+): EgressAsk {
+  /** Connections waiting for the user: they hold half the places of a relay at most, a program cannot tell that nobody answers. */
+  let waiting = 0;
+  const approved = async (host: string, port: number, local: boolean): Promise<boolean> => {
+    if (waiting >= relaySettings.maxConnections / 2) return false;
+    waiting += 1;
+    return approve(host, port, local).finally(() => (waiting -= 1));
+  };
+  return async (host, port, joined) => {
+    const opens = port !== null && joined === undefined;
+    const said = await bestEffort("[sandbox] destination not judged, refused", async () => {
+      const v: EgressOutcome = await judge(host, port, joined);
+      if (!v.ok || !opens || (await approved(host, port, v.local !== false))) return v;
+      return { ok: false, rule: "approval", reason: "not approved by the user" } as const;
+    });
+    // As from a DNS server that is silent: a name then gets no reply.
+    if (said === undefined) return { ok: false, rule: "dns" };
+    if (opens || !said.ok) report(host, port, said);
+    return said;
   };
 }

@@ -46,21 +46,30 @@ describes the disk: a backup does not bring it back.
 
 ### Network path
 
-A container has no network card, whatever its profile. Its connections go through the
-tool host, which judges and makes each of them ([diagram](architecture.md#sandbox-network)):
+A container has no network card, whatever its profile. The tool host judges each of its
+connections, and a proxy makes those of its programs ([diagram](architecture.md#sandbox-network)):
 
 1. The **forwarder** (`services/sandbox-agent/egress.py`, in the container, under an
    account of its own) receives the TCP connections and the DNS queries of the container.
    It gives each name an address of `198.18.0.0/15`, so that it can hand the name and the
    port asked for to the host, over `/run/elpis-net/egress.sock`: a folder of the host, one
    per account, that the container can only read.
-2. The **relay** (`packages/sandbox/src/egress-relay.ts`, in the tool host, one per
-   account) has the destination judged, connects to the judged addresses and carries the
-   bytes. Destinations, allowed or refused, go into the security journal
+2. The **proxy** (`packages/sandbox/src/egress-main.ts`) holds one relay per account
+   (`egress-relay.ts`), which asks the tool host about the destination, connects to the
+   addresses it gives and carries the bytes. Destinations, allowed or refused, go into the security journal
    ([audit-events.md](audit-events.md#sandbox-and-code-execution)).
 3. The **rule** (`packages/sandbox/src/egress-rule.ts`) looks at the port, the name, then
    every address of the name, resolved by the host (`egress-names.ts`, `dns-query.ts`). One
    refused address refuses the name. The browser's relay and the Git relay ask the same rule.
+
+The proxy runs in a container of its own, one per instance (`elpis-egress-<id>`), started by the tool host from the
+sandbox image and ended with it (`egress-proxy.ts`). It is under an account of its own (UID 10005),
+without any capability, its disk read-only: give this number to nobody on the host. It has the network
+of the host and three mounts: the
+folder of the sockets, `node` and its program (`dist/egress.mjs`). It sees neither Docker, nor a
+secret, nor a file of Elpis. The two speak over its standard input and output; the tool host reads
+what it says as coming from outside. If it ends, the connections it carried are cut, and the next use
+of a sandbox, or the next review, starts another one, which first removes what is left of it.
 
 An address passes in three cases only: the profile lists this very address; the profile lists
 its name or its network, and it is neither the Elpis machine nor cloud metadata; or the
@@ -95,8 +104,8 @@ Seen from the container:
 - Its only interface besides the loopback, `elpis0`, leads nowhere: it is there for web
   browsers, which believe they are offline without one. It needs the `dummy` module of the
   host's kernel; without it, the network works and pages read `navigator.onLine` as false.
-- Connections come from the machine of the tool host. A restart of the tool host cuts
-  them; the sandboxes left running are put back on the network as soon as it can reach
+- Connections come from the machine of the tool host. A restart of the tool host, or of the
+  proxy, cuts them; the sandboxes left running are put back on the network as soon as it can reach
   the core, programs already running included. A program that kept the address of a name has
   to look it up again.
 

@@ -31,6 +31,7 @@ export {
   sweepNetwork,
 } from "./egress";
 export type { AskedDestination } from "./egress";
+export { proxySettings } from "./egress-proxy";
 export * from "./image";
 export { agentDir, agentFingerprint, mountSettings, RELAY_DIR } from "./montages";
 export {

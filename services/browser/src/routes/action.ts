@@ -11,13 +11,12 @@ import { framePath, recordEvent } from "../recording.ts";
 import { detailsNavigation } from "../events.ts";
 import {
   offset,
+  backFromFailure,
   expandTreeItem,
   fichiersUpload,
   performDrag,
   postActionWait,
-  revertAfterFailure,
   selectOptionSmart,
-  urlAfterFailure,
   WaitAfterError,
 } from "../gestures.ts";
 import {
@@ -43,7 +42,7 @@ import {
   foundByFallback,
 } from "../locator.ts";
 import type { ResolvedTarget } from "../locator.ts";
-import { authHint, classifyNavOutcome, isErrorPage } from "../nav_util.ts";
+import { authHint, classifyNavOutcome } from "../nav_util.ts";
 import {
   errorDetails,
   interceptors,
@@ -171,15 +170,9 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
           } catch {
             landed = prevUrl;
           }
-          // On a failure Chromium shows its error page in place of the current one: the tab goes back to it.
           let restored = false;
-          if (navError) {
-            landed = await urlAfterFailure(page, prevUrl);
-            if (isErrorPage(landed) && prevUrl && prevUrl !== "about:blank" && !isErrorPage(prevUrl)) {
-              landed = await revertAfterFailure(page, landed, req.receivedAt! + 70000);
-              restored = !isErrorPage(landed);
-            }
-          }
+          if (navError)
+            ({ landed, restored } = await backFromFailure(page, prevUrl, req.receivedAt! + 70000));
           const outcome = classifyNavOutcome(targetUrl!, prevUrl, landed, navError, { restored });
           // A page in 401/407 is behind an HTTP authentication: the hint points to the attached secret (pw_session start), never to a password. Each reply also gives its status (a 404 stays a success), the final address and a doubtful certificate.
           if (outcome.httpStatus === 200)

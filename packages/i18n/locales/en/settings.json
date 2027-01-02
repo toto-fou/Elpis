@@ -1,4 +1,84 @@
 {
+  "approvals": {
+    "inside": "Work inside the sandbox needs no approval, except for access to a sensitive file, whose content goes to the model.",
+    "unattended": "With nobody to answer (routine, subagent, resumption after a background task), Ask counts as Deny.",
+    "off_hint": "Off: actions run without approval.",
+    "mode": {
+      "ask": "Ask",
+      "allow": "Allow",
+      "deny": "Deny"
+    },
+    "default": "Default mode",
+    "group": {
+      "exits": "Outside the sandbox",
+      "inside": "Files and memory"
+    },
+    "rule": {
+      "network_lan": {
+        "label": "Local network",
+        "hint": "Hosts of the private network: shell, browser and Git"
+      },
+      "network_internet": {
+        "label": "Internet",
+        "hint": "Public hosts: shell, browser and Git"
+      },
+      "git_push": {
+        "hint": "Branches and pull requests"
+      },
+      "sensitive": {
+        "label": "Sensitive files",
+        "hint": ".env, SSH keys, credentials"
+      },
+      "desktop_control": {
+        "hint": "Mouse, keyboard and commands, outside the sandbox"
+      },
+      "browser_login": {
+        "hint": "Typing of credentials from the vault"
+      },
+      "mcp_destructive": {
+        "label": "Destructive MCP tools",
+        "hint": "Marked as such by their server"
+      },
+      "memory_skills": {
+        "label": "Memory and skills",
+        "hint": "Replacement and deletion, reversible"
+      }
+    },
+    "sensitive": {
+      "add_label": "File or folder",
+      "restore": "Default list"
+    },
+    "lasting": {
+      "title": "Standing approvals",
+      "none": "No standing approval."
+    },
+    "own": {
+      "title": "Own rules",
+      "open": "Add a rule",
+      "hint": "* stands for any text. Deny wins over Ask. A script can get around a pattern.",
+      "closes": "Closes {{path}} to the assistant, scripts included. It has no sudo as long as this rule exists.",
+      "none": "No rule of your own.",
+      "kind": "Subject",
+      "value": "Pattern",
+      "action": "Action",
+      "remove_of": "Remove {{rule}}",
+      "try": "Test a command",
+      "try_none": "No rule of your own applies.",
+      "try_result": "{{action}}: {{rule}}"
+    },
+    "kind": {
+      "type": "Type",
+      "command": "Command",
+      "path": "File or folder",
+      "tool": "Tool"
+    },
+    "example": {
+      "command": "docker *",
+      "path": "/work/client/",
+      "tool": "pw_*",
+      "tried": "rm -rf build"
+    }
+  },
   "language": {
     "label": "Interface language",
     "hint": "Menus, buttons and messages of the application.",
@@ -155,7 +235,11 @@
       "label": "Archives",
       "keywords": "archived chats"
     },
-    "none_found": "No setting found"
+    "none_found": "No setting found",
+    "approvals": {
+      "label": "Approvals",
+      "keywords": "approvals permissions standing revoke ask allow deny network host internet git push desktop browser mcp destructive sensitive files beta mode manual standard auto default"
+    }
   },
   "help": {
     "show": "Show help",

@@ -42,9 +42,10 @@ export function createQuestionnaire(c: ChatCore, menuOpen: () => boolean = () =>
     return p ? (p.items[p.idx] ?? null) : null;
   });
 
-  // A pending questionnaire dies with the turn; the set-aside draft returns to the field, open or not.
+  // A pending questionnaire or approval dies with the turn (an attach replays it); the set-aside draft returns to the field, open or not.
   function resetAskUser(): void {
     f.pendingAskUser = null;
+    e.pendingApproval.value = null;
     const p = e.askUserPanel.value;
     e.askUserPanel.value = null;
     if (!p) return;

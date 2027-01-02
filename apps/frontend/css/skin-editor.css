@@ -360,6 +360,60 @@ body.elpis-dark-surface .elpis-ask-opt[aria-checked="true"] .elpis-ask-ind { bac
 @media (max-width: 640px), (pointer: coarse) { .elpis-ask-aide-clavier { display: none; } }
 .elpis-ask-opt:focus-visible, .elpis-ask-btn:focus-visible, .elpis-ask-lien:focus-visible, .elpis-ask-reprendre:focus-visible { outline: 2px solid var(--accent-ring); outline-offset: 2px; }
 
+/* Approval card of a call (top of the composer, like the questionnaire): what is asked for, the exact action, one button per answer; it folds smoothly. */
+.elpis-approval-fold { container-type: inline-size; display: grid; grid-template-rows: 1fr; transition: grid-template-rows var(--duree-longue) var(--courbe-volet), opacity var(--duree-longue) var(--courbe-volet); }
+.elpis-approval-fold > div { overflow: hidden; min-height: 0; }
+.elpis-approval-fold.is-closed { grid-template-rows: 0fr; opacity: 0; }
+.elpis-approval { display: grid; gap: 14px; padding: 16px; border-bottom: 1px solid var(--border-soft); }
+.elpis-approval-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 16px; }
+.elpis-approval-title { font-size: 15px; font-weight: 600; line-height: 22px; color: var(--text-900); overflow-wrap: anywhere; }
+.elpis-approval-rank { font-size: 12px; line-height: 22px; color: var(--text-500); font-variant-numeric: tabular-nums; }
+.elpis-approval-details { grid-column: 1 / -1; font-size: 13px; line-height: 19px; color: var(--text-500); overflow-wrap: anywhere; }
+.elpis-approval-action { margin: 0; padding: 11px 14px; max-height: 24dvh; overflow: auto; border-radius: 10px; background: rgb(15 23 42 / 0.05); font: 12.5px/1.6 "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--text-900); white-space: pre-wrap; overflow-wrap: anywhere; }
+body.elpis-dark-surface .elpis-approval-action { background: rgb(0 0 0 / 0.2); }
+.elpis-approval-action.is-shell::before { content: "$ "; color: var(--text-500); }
+.elpis-approval-action.is-marked { color: var(--text-600); }
+.elpis-approval-action .is-strong { font-weight: 600; color: var(--text-900); }
+.elpis-approval-action .is-plus { color: var(--ok-text); }
+.elpis-approval-action .is-minus { color: var(--danger-text); }
+.elpis-approval-answers { display: flex; flex-wrap: wrap; gap: 8px; }
+.elpis-approval-answer { height: 34px; padding: 0 14px; border-radius: 10px; background: var(--surface-4); color: var(--text-900); font-size: 13px; font-weight: 500; white-space: nowrap; transition: background-color var(--duree-courte) ease, opacity var(--duree-courte) ease; }
+.elpis-approval-answer:hover { background: color-mix(in srgb, var(--surface-4) 88%, var(--text-900)); }
+.elpis-approval-answer[data-answer="deny"] { margin-left: auto; }
+.elpis-approval-answer.is-main { background: var(--accent); color: var(--accent-fg); font-weight: 600; }
+.elpis-approval-answer.is-main:hover { background: var(--accent-strong); }
+.elpis-approval-answer:focus-visible, .elpis-approval-action:focus-visible { outline: 2px solid var(--accent-ring); outline-offset: 2px; }
+.elpis-approval-answers.is-answered .elpis-approval-answer:not(.is-chosen) { opacity: 0.35; }
+/* Narrow card (phone, editor open beside): two buttons per row. */
+@container (max-width: 480px) {
+    .elpis-approval-answer { flex: 1 1 40%; height: 40px; padding: 0 8px; }
+    .elpis-approval-answer[data-answer="deny"] { margin-left: 0; }
+}
+/* An approval kept: what it is for, its kind, its button. */
+.elpis-approval-grant { display: flex; align-items: center; gap: 8px; min-height: 28px; }
+.elpis-approval-grant button { display: inline-flex; padding: 4px; border-radius: 6px; color: var(--text-500); }
+.elpis-approval-grant button:hover { background: var(--surface-3); color: var(--text-900); }
+
+/* Settings › Approvals. */
+.elpis-approvals .adm-seg { border-color: transparent; background: rgb(15 23 42 / 0.05); }
+body.elpis-dark-surface .elpis-approvals .adm-seg { background: rgb(0 0 0 / 0.2); }
+.elpis-approvals .adm-seg__btn { border-left: 0; border-radius: 8px; color: var(--text-500); }
+.elpis-approvals .adm-seg__btn:hover:not(.is-active) { color: var(--text-900); }
+.elpis-approvals .adm-seg__btn.is-active { background: var(--surface); color: var(--text-900); }
+body.elpis-dark-surface .elpis-approvals .adm-seg__btn.is-active { background: var(--surface-4); }
+.elpis-approval-row { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr) 8rem 6.5rem; align-items: center; gap: 0.5rem; padding: 0 0.875rem 0.625rem; }
+.elpis-approval-row .set-input { padding: 0.3125rem 0.5rem; font-size: 0.8125rem; min-width: 0; }
+.elpis-approval-paths { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); column-gap: 1.5rem; padding: 0 0.875rem 0.5rem 2.875rem; }
+.elpis-approval-path { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; min-width: 0; font-size: 0.8125rem; color: var(--text-800); }
+@media (max-width: 640px) {
+    .elpis-approval-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    .elpis-approval-paths { padding-left: 0.875rem; }
+    /* The choice goes under the name of its rule. */
+    .elpis-approvals .set-row:has(> .adm-seg) { flex-wrap: wrap; }
+    .elpis-approvals .set-row:has(> .adm-seg) > .flex-1 { flex-basis: calc(100% - 2rem); }
+    .elpis-approvals .set-row > .adm-seg { margin-left: 2rem; }
+}
+
 /* MCP server manager (ModaleMcp and its panes): fields, status dot (shape and text), thread during a test. */
 .elpis-mcp-titre { font-family: var(--font-titre, inherit); }
 .elpis-mcp-champ { width: 100%; min-width: 0; height: 2rem; padding: 0 0.625rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); font-size: 13px; color: var(--text-700); outline: none; transition: border-color .15s ease, box-shadow .15s ease; }

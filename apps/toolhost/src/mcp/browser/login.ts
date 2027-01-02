@@ -9,7 +9,7 @@ import type { BrowserClient } from "@elpis/browser";
 import type { ContexteAppel } from "@elpis/mcp-tools";
 
 import type { ApplicableSecret } from "../../callback";
-import { openCall } from "./call";
+import { onPage } from "./call";
 import type { ServicesBrowser } from "./call";
 import { bindingLifetimeMs, bindToRelay, relayOf } from "./sandbox-service";
 import { binding } from "./bindings";
@@ -104,43 +104,44 @@ export function pwLogin(s: ServicesBrowser) {
         message: "pw_login needs the session_id of a session opened for a secret.",
         fix: 'Open the login page with pw_session(action="start", url=...) on an origin of an attached secret.',
       });
-    const o = await openCall(ctx, s, sid);
-    if (o.refus !== null) return o.refus;
-    const { client } = o.appel;
-    const link = binding(client.owner, sid);
-    if (link === undefined)
-      return refusSecret(
-        "secret_session_required",
-        "This session was not opened for a vault secret by Elpis (no attached secret covered its start URL, or it was opened before a restart): pw_login needs the TLS policy of the secret's own session.",
-        'Open the login page with pw_session(action="start", url=..., secret="<name>"), then call pw_login in that session.',
-      );
-    const requested = a.secret.trim() || null;
-    const name = requested ?? (link.kind === "web-login" ? link.secret : null);
-    const payload: Dict & { session_id: string } = { session_id: sid };
-    for (const k of TARGETS) {
-      const raw = a[k];
-      if (!raw.trim()) continue;
-      const c = target(raw);
-      if (c === null)
-        return refusSecret(
-          "secret_target_required",
-          `${k} does not designate an element a login can use.`,
-          TARGET_FIX,
-        );
-      payload[k] = c;
-    }
-    const pre = await client.req("POST", "/login_precheck", { json: payload });
-    if (!estDict(pre) || pre["ok"] !== true || typeof pre["frame_origin"] !== "string")
-      return estDict(pre)
-        ? conseilSecret(pre)
-        : errPw("secret_login_failed", "", { message: "The login fields could not be checked." });
-    const fields = Array.isArray(pre["fields"]) ? pre["fields"] : [];
-    const choice = await loginSecret(s, pre["frame_origin"], name);
-    if ("refus" in choice) return choice.refus;
-    const refusal = tlsRefusal(link, choice.secret);
-    if (refusal !== null) return refusal;
-    return loginViaRelay(s, client, link, payload, fields, pre["frame_origin"], choice.secret);
+    return onPage(ctx, s, sid, ({ client }) => login(s, client, a, sid));
   };
+}
+
+async function login(s: ServicesBrowser, client: BrowserClient, a: LoginArgs, sid: string): Promise<unknown> {
+  const link = binding(client.owner, sid);
+  if (link === undefined)
+    return refusSecret(
+      "secret_session_required",
+      "This session was not opened for a vault secret by Elpis (no attached secret covered its start URL, or it was opened before a restart): pw_login needs the TLS policy of the secret's own session.",
+      'Open the login page with pw_session(action="start", url=..., secret="<name>"), then call pw_login in that session.',
+    );
+  const requested = a.secret.trim() || null;
+  const name = requested ?? (link.kind === "web-login" ? link.secret : null);
+  const payload: Dict & { session_id: string } = { session_id: sid };
+  for (const k of TARGETS) {
+    const raw = a[k];
+    if (!raw.trim()) continue;
+    const c = target(raw);
+    if (c === null)
+      return refusSecret(
+        "secret_target_required",
+        `${k} does not designate an element a login can use.`,
+        TARGET_FIX,
+      );
+    payload[k] = c;
+  }
+  const pre = await client.req("POST", "/login_precheck", { json: payload });
+  if (!estDict(pre) || pre["ok"] !== true || typeof pre["frame_origin"] !== "string")
+    return estDict(pre)
+      ? conseilSecret(pre)
+      : errPw("secret_login_failed", "", { message: "The login fields could not be checked." });
+  const fields = Array.isArray(pre["fields"]) ? pre["fields"] : [];
+  const choice = await loginSecret(s, pre["frame_origin"], name);
+  if ("refus" in choice) return choice.refus;
+  const refusal = tlsRefusal(link, choice.secret);
+  if (refusal !== null) return refusal;
+  return loginViaRelay(s, client, link, payload, fields, pre["frame_origin"], choice.secret);
 }
 
 /** Substitute used once: letters, digits, "." and "-", the same once encoded as a form, as JSON or as multipart. */

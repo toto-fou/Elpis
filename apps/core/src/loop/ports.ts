@@ -4,6 +4,13 @@ import { randomBytes } from "node:crypto";
 
 import { bestEffortDetached, dormirMs } from "@elpis/common";
 import type { Dict } from "@elpis/common";
+import type {
+  ApprovalChatMode,
+  ApprovalCustomRule,
+  ApprovalMode,
+  ApprovalRule,
+  NamedHost,
+} from "@elpis/contracts";
 
 import { t } from "../language";
 import { ErreurPortAbsent } from "../llm/ports";
@@ -237,6 +244,45 @@ export function installerTodos(impl: PortTodos | null): void {
 
 export function portTodos(): PortTodos | null {
   return todos;
+}
+
+/** Approvals: the account's rules and default mode (as stored), the mode of a chat, what the cards allowed for it or for the account. */
+export interface ApprovalPort {
+  /** The account's settings (`uid` null: the defaults), whether the beta feature is on for it, and the chat's state (`chatId` null: none). */
+  state(uid: number | null, chatId: string | null): Promise<ApprovalState>;
+  /** Keeps what a card allowed for the rest of the chat, or (`chatId` null) for every chat of the account. */
+  keep(uid: number, chatId: string | null, keys: readonly string[]): Promise<unknown>;
+  /** Forgets one of them; false when the chat is not this account's. */
+  revoke(uid: number, chatId: string | null, key: string): Promise<boolean>;
+  /** The rule each host falls under for the sandbox of the account, or its `browser`; null where its network refuses the host by itself. */
+  networkRules(
+    uid: number,
+    hosts: readonly NamedHost[],
+    browser: boolean,
+  ): Promise<readonly (NetworkRule | null)[]>;
+}
+
+export type NetworkRule = "network_lan" | "network_internet";
+
+/** What the approvals of a batch read in one call; `grants` holds what the chat and the account keep allowed. */
+export interface ApprovalState {
+  readonly enabled: boolean;
+  readonly rules: Readonly<Record<ApprovalRule, ApprovalMode>>;
+  readonly mode: ApprovalChatMode;
+  readonly custom: readonly ApprovalCustomRule[];
+  readonly sensitive: readonly string[];
+  readonly sensitiveMode: ApprovalMode;
+  readonly grants: readonly string[];
+}
+
+let approvals: ApprovalPort | null = null;
+
+export function installApprovals(impl: ApprovalPort | null): void {
+  approvals = impl;
+}
+
+export function approvalPort(): ApprovalPort | null {
+  return approvals;
 }
 
 /** Événements de jobs d'une conversation joints au prochain résultat d'outil d'un tour actif (JB-07). */

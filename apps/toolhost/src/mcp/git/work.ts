@@ -324,6 +324,7 @@ export function gitSubmit(
 ): Promise<Dict> {
   return guard(async () => {
     if (!a.title.trim()) return gitError("title_required", "PR title is required (max 256 chars).");
+    c.pushes = true;
     const title = safeSlice(a.title.trim(), 0, 256);
     const rp = await safeRepo(c.space, a.repo);
     const pol = await repoPolicy(c, rp, true);

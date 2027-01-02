@@ -1,15 +1,16 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/chat/core/stream-view.ts — generation stream view (ported from `handleStreamEvent` in `app-chat.js`): each event applied to the streaming assistant message (text, reasoning, tools, sub-agents, compaction, images, end of turn). */
-import { schemaMetaOutils } from "@elpis/contracts";
+import { approvalScopeSchema, schemaMetaOutils } from "@elpis/contracts";
 import { t } from "../../../platform/i18n";
 import { safely, log } from "../../../platform/log";
-import { asString, isObject } from "../../../utils/json-read";
+import { asArray, asString, asStringArray, isObject } from "../../../utils/json-read";
 import { nextTick } from "vue";
 
 import { decodeText } from "../../editor/reading";
 import { revokeBlob } from "../message/web-captures";
 import { readTaskSummary } from "../tools/task-summary";
 import { resultIsError, shellFieldsFromResult } from "../tools/segments";
+import { concludeApproval } from "./approval";
 import { endTurn } from "./turn-end";
 import { streamInstant } from "./state";
 import { compactionSkipLabel } from "./formats";
@@ -388,6 +389,7 @@ export function createStreamView(c: ChatCore) {
 
   function onFinal(turn: Turn): void {
     const d = turn.data;
+    e.pendingApproval.value = null;
     l.stopThinkFlush();
     l.stopPreContentFlush();
     if (f.ctxLive && f.ctxLive.base > 0) f.lastCtxUsed = f.ctxLive.base;
@@ -666,7 +668,8 @@ export function createStreamView(c: ChatCore) {
       ...st,
       result: d.result,
       status: "done",
-      _is_error: error,
+      // A long result comes cut and cannot be read: its call already said how it ended.
+      _is_error: error || (st.status === "done" && !!st._is_error),
     };
     if (typeof d["duration_ms"] === "number") update.durationMs = d["duration_ms"];
     // Terminal console filled from the result when nothing was streamed.
@@ -696,7 +699,7 @@ export function createStreamView(c: ChatCore) {
     const running = (s: ChatStep): boolean => s.status === "running";
     const i = lastStep(
       steps,
-      (s) => !!d.call_id && s.callId === d.call_id && running(s),
+      (s) => !!d.call_id && s.callId === d.call_id && (running(s) || (s.status === "done" && !s.result)),
       (s) => s.name === (d.name || "") && running(s),
       running,
     );
@@ -891,29 +894,31 @@ export function createStreamView(c: ChatCore) {
     void nextTick(() => l.scrollToBottom());
   }
 
-  // Running step targeted by a progress or a log: by its call_id if given, else the last one of that name.
-  function stepInProgress(steps: readonly ChatStep[], d: StreamData): number {
-    const name = d.name || "";
-    const aims = d.call_id ? (s: ChatStep) => s.callId === d.call_id : (s: ChatStep) => s.name === name;
-    for (let i = steps.length - 1; i >= 0; i--) {
-      const s = steps[i];
-      if (s && s.status === "running" && aims(s)) return i;
-    }
-    return -1;
+  /** Changes the running step a frame is about: the one of its call_id if given, else the last one of that name. */
+  function updateRunning({ data: d, msgs, idx }: Turn, change: (s: ChatStep) => Partial<ChatStep>): void {
+    const cur = msgs[idx];
+    if (!cur) return;
+    const steps = stepsOf(cur);
+    const aimed = (s: ChatStep): boolean => (d.call_id ? s.callId === d.call_id : s.name === (d.name || ""));
+    const i = lastStep(steps, (s) => s.status === "running" && aimed(s));
+    const s = steps[i];
+    if (!s) return;
+    steps[i] = { ...s, ...change(s) };
+    l.patch(idx, { toolSteps: steps });
+  }
+
+  /** A call of a batch is over before its result, which comes with the others. */
+  function onToolDone(turn: Turn): void {
+    const { state, duration_ms: ms } = turn.data;
+    const end = { status: "done", _is_error: state !== "done", denied: state === "denied" };
+    updateRunning(turn, () => ({ ...end, durationMs: countOr(ms, 0) }));
   }
 
   function onToolProgress(turn: Turn): void {
     const d = turn.data;
-    const cur = turn.msgs[turn.idx];
-    if (!cur) return;
-    const steps = stepsOf(cur);
-    const i = stepInProgress(steps, d);
-    const s = steps[i];
-    if (!s) return;
     const total = typeof d["total"] === "number" && d["total"] > 0 ? d["total"] : null;
     const progression = Number(d["progress"]);
-    steps[i] = {
-      ...s,
+    updateRunning(turn, () => ({
       progressInfo: {
         value: progression || 0,
         total,
@@ -921,27 +926,18 @@ export function createStreamView(c: ChatCore) {
         message: asString(d["message"]),
         at: streamInstant(f),
       },
-    };
-    l.patch(turn.idx, { toolSteps: steps });
+    }));
   }
 
   function onToolLog(turn: Turn): void {
     const d = turn.data;
-    const cur = turn.msgs[turn.idx];
-    if (!cur) return;
-    const steps = stepsOf(cur);
-    const i = stepInProgress(steps, d);
-    const s = steps[i];
-    if (!s) return;
-    const before = s.logs || [];
     const line = {
       level: asString(d["level"]) || "info",
       message: asString(d["message"]),
       logger: asString(d["logger"]),
       at: streamInstant(f),
     };
-    steps[i] = { ...s, logs: before.length >= 50 ? [...before.slice(-49), line] : [...before, line] };
-    l.patch(turn.idx, { toolSteps: steps });
+    updateRunning(turn, (s) => ({ logs: [...(s.logs || []).slice(-49), line] }));
   }
 
   const shellStepIndex = (steps: ChatStep[], d: StreamData): number =>
@@ -1146,6 +1142,46 @@ export function createStreamView(c: ChatCore) {
     turn.toast(message, alert ? "warning" : "info", { duration: alert ? 12000 : 7000 });
   }
 
+  /** The step `callId` waits for the user's answer, or no longer does. */
+  function markPending(turn: Turn, callId: string, pending: boolean): void {
+    const cur = turn.msgs[turn.idx];
+    const steps = cur ? stepsOf(cur) : [];
+    // A connection asked for by a command: `<call>#<n>`.
+    const k = steps.findIndex((s) => s.callId === callId.split("#")[0]);
+    const s = steps[k];
+    if (!s || !!s.approvalPending === pending) return;
+    steps[k] = { ...s, approvalPending: pending };
+    l.patch(turn.idx, { toolSteps: steps });
+  }
+
+  /** Call waiting for the user: the card above the composer and the state of its step. */
+  function onApprovalRequest(turn: Turn): void {
+    const d = turn.data;
+    const callId = asString(d.call_id);
+    const chatId = d.chat_id || r.currentChatId.value || f.streamingForChatId;
+    if (!chatId || !callId) return;
+    markPending(turn, callId, true);
+    const scopes = approvalScopeSchema.array().safeParse(d["scopes"]);
+    e.pendingApproval.value = {
+      chatId,
+      callId,
+      tool: asString(d["tool"]),
+      reasons: asStringArray(d["reasons"]),
+      ports: asArray(d["ports"]).filter((n) => typeof n === "number"),
+      args: isObject(d.args) ? d.args : {},
+      step: countOr(d["step"], 1),
+      steps: countOr(d["steps"], 1),
+      scopes: scopes.success && scopes.data.length > 0 ? scopes.data : ["once"],
+      answer: null,
+    };
+  }
+
+  function onApprovalResult(turn: Turn): void {
+    const callId = asString(turn.data.call_id);
+    markPending(turn, callId, false);
+    concludeApproval(e, callId, f.replaying);
+  }
+
   /** Applies a stream event to the streaming assistant message (legacy turn view). */
   async function handleStreamEvent(data: StreamData): Promise<void> {
     const toast: Toast = f.replaying ? nothing : ctx.showToast;
@@ -1213,8 +1249,14 @@ export function createStreamView(c: ChatCore) {
         return data.reset ? onDeltaReset(turn) : onDelta(turn);
       case "tool_call":
         return onToolCall(turn);
+      case "approval_request":
+        return onApprovalRequest(turn);
+      case "approval_result":
+        return onApprovalResult(turn);
       case "tool_result":
         return onToolResult(turn);
+      case "tool_done":
+        return onToolDone(turn);
       case "tool_progress":
         return onToolProgress(turn);
       case "tool_log":

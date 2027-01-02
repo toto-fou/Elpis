@@ -129,6 +129,7 @@ the orchestrator: it imports them.
 | `reprise.ts`, `reprise-raisonnement.ts` | automatic resumes | `ResumeState` (`take`, `restore`, `resetChain`, `plan`) |
 | `dispatch-outils.ts` | tool call execution | `openNativeRound`, `classifyTextReply`, `relaunchUnparsedCall`, `openTextRound`, `runToolBatch → BatchOutcome` (refusal outside the scope of a run with a frozen catalog, parent context passed to `task`), `ChannelSpec` (`NATIF`, `TEXTE`), `CycleGuard`, `TruncationGuard`, a single call (`executeSingleToolCall`) |
 | `execution-outils.ts` | batch scheduling | `executeToolBatch`: serial for mutating tools, bounded parallel otherwise, model order preserved |
+| `approvals.ts`, `network-approvals.ts` | approvals | `planApprovals`: per call, run, refuse, or wait for the user's answer (`answerApproval`); `NetworkGate`: the connections of its commands; see [Approvals](tools.md#approvals) |
 | `sortie.ts` | run outputs | `finishOk`, `finishOnLimit`, `finishOnError` |
 | `travail.ts` | run working messages | `travailCanonique`: replayable form of the current messages (`OptionsRun.exposerTravail`) |
 | `contrat-resultat.ts` | tool failures | `resultIsError`, `resultIsToolFailure` |
@@ -190,8 +191,8 @@ lost in the reasoning is relaunched, a bounded number of times
   | `fatal` | failure after recoveries (`error`, `errKind`) | `finishOnError` |
 
 - **`runToolBatch` → `BatchOutcome`.** The core shared by both channels:
-  cancellation, `tool_call` events, batch execution (`executeToolBatch`,
-  serial or parallel), post-processing in model order, anti-loop
+  cancellation, `tool_call` events, the user's approval of the calls that need it (`planApprovals`),
+  batch execution (`executeToolBatch`, serial or parallel), post-processing in model order, anti-loop
   (`CycleGuard`). It completes the working list in place and reports whether at least
   one call succeeded and whether a persistent action loop was stopped.
 - **`ChannelSpec`: `NATIF` and `TEXTE`.** What deliberately differs between

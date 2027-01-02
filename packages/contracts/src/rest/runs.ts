@@ -3,6 +3,7 @@
 import { z } from "zod";
 
 import { entier, horodatage } from "./commun";
+import { approvalAnswerSchema } from "./reglages";
 
 const champsExecution = {
   id: z.string(),
@@ -124,6 +125,13 @@ export const schemaCorpsAnnulation = z.object({
 });
 export const schemaReponseAnnulation = z.object({ status: z.literal("cancelled") });
 export const schemaCorpsAnnulationTache = z.object({ child_id: z.string() });
+/** Answer to a call waiting for the user; `comment`: with a refusal, what to do instead. */
+export const approvalBodySchema = z.object({
+  chat_id: z.string(),
+  call_id: z.string(),
+  answer: approvalAnswerSchema,
+  comment: z.string().trim().optional(),
+});
 export const schemaReponseAnnulationTache = z.object({ status: z.literal("cancelled"), active: z.boolean() });
 
 /** An absent or empty `chat_id` answers `no_chat`. */

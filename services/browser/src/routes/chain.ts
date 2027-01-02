@@ -7,7 +7,7 @@ import { screenshotOnFailure } from "../captures.ts";
 import type { ServiceContext } from "../context.ts";
 import { recordEvent } from "../recording.ts";
 import { NAVIGATING_GESTURES, navigationFields, followNavigation } from "../gesture_util.ts";
-import { postActionWait, selectOptionSmart } from "../gestures.ts";
+import { backFromFailure, postActionWait, selectOptionSmart } from "../gestures.ts";
 import type { PostActionWait, ChosenOption } from "../gestures.ts";
 import { smartClick } from "../interaction.ts";
 import {
@@ -33,7 +33,7 @@ import {
 import type { CodedError } from "../request.ts";
 import { hasTarget, errorCode, describeLocator, paramsOf, withoutAnsi } from "../result_util.ts";
 import type { TargetParams } from "../result_util.ts";
-import { refusalMessage, urlRefusal } from "../url_guard.ts";
+import { hostOf, isLoopback, refusalMessage, urlRefusal } from "../url_guard.ts";
 import { networkQuiet, tolerated } from "../best-effort.ts";
 
 /** Step of /chain: gesture (`type`, or `action`), target (`ref`, `by_*`, fallback `selector`) and options of the gesture. */
@@ -57,9 +57,10 @@ interface ChainStep extends TargetParams {
   wait_after?: PostActionWait;
 }
 
-/** Body of /chain. */
+/** Body of /chain; `sites`: those the user let open, without `www.`, absent when they are not asked. */
 interface ChainBody {
   actions?: ChainStep[];
+  sites?: string[];
   stop_on_error?: boolean;
   screenshot_on_fail?: boolean;
 }
@@ -115,7 +116,7 @@ export function registerChainRoutes(app: Application, ctx: ServiceContext) {
     downloadTracking,
     async (req: Request<ChainBody>, res: Response): Promise<Response | void> => {
       const { page } = req.session!;
-      const { actions = [], stop_on_error = true, screenshot_on_fail = true } = req.body;
+      const { actions = [], sites, stop_on_error = true, screenshot_on_fail = true } = req.body;
 
       if (!Array.isArray(actions) || actions.length === 0)
         return res.status(400).json({ error: "actions[] required (array of action objects)" });
@@ -191,6 +192,17 @@ export function registerChainRoutes(app: Application, ctx: ServiceContext) {
         try {
           let result: StepResult;
 
+          const host = hostOf(page.url());
+          if (
+            sites &&
+            actType !== "goto" &&
+            host &&
+            !isLoopback(host) &&
+            !sites.includes(host.replace(/^www\./, ""))
+          )
+            throw codedError("site_not_approved", `The page is now on ${host}, another site.`, {
+              fix: "Call pw_chain again from this step: the user is asked about that site first.",
+            });
           switch (actType) {
             case "click":
             case "smart_click":
@@ -324,7 +336,14 @@ export function registerChainRoutes(app: Application, ctx: ServiceContext) {
             case "goto": {
               const _pattern = urlRefusal(act.url);
               if (_pattern) throw new Error(refusalMessage(act.url, _pattern));
-              await page.goto(act.url!, { waitUntil: "domcontentloaded", timeout: 30000 });
+              const before = page.url();
+              try {
+                await page.goto(act.url!, { waitUntil: "domcontentloaded", timeout: 30000 });
+              } catch (e) {
+                // Left on the error page of the browser, the next goto would be interrupted by it.
+                await backFromFailure(page, before, (req.receivedAt || startMs) + CHAIN_BUDGET_MS);
+                throw e;
+              }
               await networkQuiet(page, 2000);
               result = { success: true, action: "goto", url: page.url() };
               break;

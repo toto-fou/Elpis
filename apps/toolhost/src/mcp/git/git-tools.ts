@@ -263,7 +263,7 @@ export const gitSubmitTool = publishedTool({
   arguments: gitSubmitArgumentsSchema,
   description: "v15 — Push current branch + open a PR/MR. Atomic ship-for-review.",
   hints: ["openWorld"],
-  policy: POLICY,
+  policy: { ...POLICY, confirm: { rule: "git_push" } },
   result: results(
     success("Result of git_submit (push branch + open PR/MR upstream).", {
       repo: maybe(text()),

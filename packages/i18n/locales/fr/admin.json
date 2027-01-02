@@ -818,7 +818,8 @@
       "office": "Aperçu Office"
     },
     "beta": {
-      "title": "Fonctionnalités bêta"
+      "title": "Fonctionnalités bêta",
+      "approvals_help": "Autorisation de l'utilisateur avant une action hors sandbox, l'accès à un fichier sensible ou l'application d'une règle personnelle. Désactivée par défaut : chaque compte l'active dans Paramètres › Autorisations."
     },
     "server": {
       "restart": {

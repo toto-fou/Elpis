@@ -38,7 +38,7 @@ optional and linked by HTTP.
 |---|---|---|---|
 | **main** | 8001 | `apps/core/dist/main.mjs` (Node, `APP_MODE=main`) | chat, editor, sandbox, routines, static files; one process |
 | **admin** | 8002 | `apps/core/dist/main.mjs` (Node, `APP_MODE=admin`) | admin console and `/api/admin/*`; one process |
-| **toolhost** | 8765 | `apps/toolhost/dist/main.mjs` (Node) | MCP tool host (streamable HTTP `/mcp[/<family>]`, SSE), sandbox and terminal API; way out of the sandboxes to the network; its own database `user_db/toolhost.db`; serves its tool families itself, including Office (Word, PowerPoint and Excel files, made in its own threads) |
+| **toolhost** | 8765 | `apps/toolhost/dist/main.mjs` (Node) | MCP tool host (streamable HTTP `/mcp[/<family>]`, SSE), sandbox and terminal API; judges the connections of the sandboxes, makes those of their browser and of Git, and runs the proxy of their shells; its own database `user_db/toolhost.db`; serves its tool families itself, including Office (Word, PowerPoint and Excel files, made in its own threads) |
 | **sandbox agent** | — (Unix socket in each sandbox) | `services/sandbox-agent/server.py` | file operations on `/work`, run by each account's container, started on demand by the tool host |
 | **network forwarder** | — (loopback of each sandbox) | `services/sandbox-agent/egress.py` | hands the connections of a sandbox, which has no network card, to the tool host; started by the tool host |
 | **browser-service** | — (Unix socket in each sandbox) | `services/browser/src/main.ts` (bundle `dist/main.mjs`) | driven browser (Node + Playwright), started by the tool host inside each account's sandbox — optional |
@@ -366,10 +366,11 @@ token and signed identity).
 The **network** of the containers is held by the tool host too. In each container, a
 forwarder (`services/sandbox-agent/egress.py`) hands the TCP connections and the DNS queries
 to the account's relay (`packages/sandbox/src/egress-relay.ts`), over
-`/run/elpis-net/egress.sock`. The relay judges each destination under the network profile the
-account has at that moment (`egress-rule.ts`: what no rule allows is refused), resolves the
-name, connects, and records the destination in the security journal; a change of profile cuts
-the connections it no longer allows. The rules set in the container only lead to the
+`/run/elpis-net/egress.sock`. That relay runs in the proxy, a container under an account of its
+own (`egress-proxy.ts`): it asks the tool host about each destination, connects and carries. The
+tool host judges it under the network profile the account has at that moment (`egress-rule.ts`:
+what no rule allows is refused), resolves the name and records it in the security journal; a
+change of profile cuts the connections it no longer allows. The rules set in the container only lead to the
 forwarder: without them, nothing leaves. The browser's relay (`packages/browser/src/relay.ts`)
 and the Git relay (`apps/toolhost/src/files/git-relay.ts`, under the profile's Git rule on top)
 follow the same rule. Diagram:

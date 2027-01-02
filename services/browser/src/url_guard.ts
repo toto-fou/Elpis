@@ -27,10 +27,18 @@ export const refusalMessage = (url: unknown, reason: string): string =>
   `URL: ${String(url || "").slice(0, 200)}. ` +
   "The browser reaches only http(s) sites allowed by the sandbox network profile and sites served inside the sandbox (localhost).";
 
-/** Judge of the local relay: the sandbox loopback is reached directly, without DNS; everything else goes to the host relay (`upstream`), which resolves, judges and injects the secrets. */
-export const checkSandbox: Verifier = async (host) => {
+/** Whether a host, by address or by name, is the loopback of the sandbox. */
+export function isLoopback(host: string): boolean {
   const type = net.isIP(host);
-  if (type ? !LOOPBACK.check(host, type === 4 ? "ipv4" : "ipv6") : !/(^|\.)localhost$/i.test(host))
-    return { ok: true, upstream: true };
-  return { ok: true, adresse: type ? host : "127.0.0.1" };
-};
+  return type ? LOOPBACK.check(host, type === 4 ? "ipv4" : "ipv6") : /(^|\.)localhost$/i.test(host);
+}
+
+/** Host that serves a page (`blob:` included), "" for a page nobody serves. */
+export const hostOf = (url: string): string =>
+  (URL.parse(URL.parse(url)?.origin ?? "")?.hostname ?? "").replace(/^\[|\]$/g, "").replace(/\.+$/, "");
+
+/** Judge of the local relay: the sandbox loopback is reached directly, without DNS; everything else goes to the host relay (`upstream`), which resolves, judges and injects the secrets. */
+export const checkSandbox: Verifier = async (host) =>
+  isLoopback(host)
+    ? { ok: true, adresse: net.isIP(host) ? host : "127.0.0.1" }
+    : { ok: true, upstream: true };

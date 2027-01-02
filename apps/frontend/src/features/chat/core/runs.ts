@@ -511,6 +511,7 @@ export function createRuns(c: ChatCore, session: SessionManager) {
     l.abandonStream({ thinking: true, narration: true });
     e.abortController.value = null;
     e.pendingWrite.value = null;
+    e.pendingApproval.value = null;
     f.streamingForChatId = null;
     if (f.currentRun === run) f.currentRun = null;
     r.isStreaming.value = false;

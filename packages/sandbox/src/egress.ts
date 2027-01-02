@@ -1,19 +1,17 @@
 // SPDX-License-Identifier: MIT
-/** packages/sandbox/src/egress.ts — network of the containers of this host: they have none of their own; each account gets a relay under its network profile, read live, and its container the route and the forwarder that lead to it. */
+/** packages/sandbox/src/egress.ts — network of the containers of this host: they have none of their own; each account gets a relay of the proxy, which asks here what its network profile, read live, lets out, and its container the route and the forwarder that lead to it. */
 import { bestEffort, inParallel, inTurn } from "@elpis/common";
 import type { Places } from "@elpis/common";
 import { avecIdentite, beforeAuditStop, creerAgregatAudit, resolveUsername } from "@elpis/security";
 
-import { egressRelay } from "./egress-relay";
-import type { EgressRelay } from "./egress-relay";
-import { egressJudge } from "./egress-rule";
-import type { EgressVerdict } from "./egress-rule";
+import { proxiedRelay, stopProxy } from "./egress-proxy";
+import type { ProxiedRelay } from "./egress-proxy";
+import { egressAsk, egressJudge } from "./egress-rule";
+import type { EgressOutcome } from "./egress-rule";
 import { AGENT_MOUNT, agentDir } from "./montages";
 import { chargerConfigBac, closedProfile, profilParId } from "./profils";
 import type { ProfilReseau } from "./profils";
 
-/** Name of the relay's socket in the folder of the account (`/run/elpis-net` of the container). */
-export const EGRESS_SOCKET = "egress.sock";
 /** Account of the forwarder in the container: neither the one of the commands nor the one of the browser, which can thus not stop it. */
 export const FORWARDER_USER = "10003:10003";
 /** Address of the forwarder's DNS server, given to every container. */
@@ -69,6 +67,27 @@ export function setProfileSource(s: ProfileSource): void {
   source = s;
 }
 
+/** A destination its profile allows, asked for by a way out of a sandbox; `covered`: part of what the user already let through (a site its browser opened, a push). */
+export interface AskedDestination {
+  readonly host: string;
+  readonly port: number;
+  readonly local: boolean;
+  readonly by: "shell" | "browser" | "git";
+  readonly covered?: boolean;
+}
+/** The say of the user in the destinations of the sandboxes. */
+export interface NetworkApproval {
+  /** Something may have to be asked for this account. */
+  asks(userId: number): boolean;
+  /** The user, or their rules, let the sandbox join it. */
+  approved(userId: number, d: AskedDestination): Promise<boolean>;
+}
+let approval: NetworkApproval = { asks: () => false, approved: async () => true };
+export function setNetworkApproval(a: NetworkApproval): void {
+  approval = a;
+}
+export const networkApproval = (): NetworkApproval => approval;
+
 interface Reading {
   readonly at: number;
   /** Profile id and time of the core's last answer; `null` when it is too old. */
@@ -112,7 +131,7 @@ const destinations = creerAgregatAudit({
 beforeAuditStop(() => destinations.vider());
 
 /** Writes a destination asked by a sandbox, its browser included, in the security journal. */
-export function reportEgress(userId: number, host: string, port: number | null, v: EgressVerdict): void {
+export function reportEgress(userId: number, host: string, port: number | null, v: EgressOutcome): void {
   destinations.signaler(`${userId} ${host} ${port} ${v.ok}`, {
     userId,
     username: resolveUsername(userId),
@@ -122,7 +141,7 @@ export function reportEgress(userId: number, host: string, port: number | null, 
 }
 
 interface Exit {
-  readonly relay: EgressRelay;
+  readonly relay: ProxiedRelay;
   /** Puts the container on the network again if it still runs, for the programs in it; throws when Docker does not say. `null` once it is found stopped, until its next use. */
   again: (() => Promise<boolean>) | null;
   /** Passes of `sweepNetwork` that found it without its network. */
@@ -132,28 +151,34 @@ const exits = new Map<number, Exit>();
 const turns = new Map<number, Places>();
 
 const hasNetwork = (p: ProfilReseau): boolean => p.mode !== "none";
-const leadsOut = (relay: EgressRelay): boolean => relay.listening() && relay.served();
+const leadsOut = (relay: ProxiedRelay): boolean => relay.listening() && relay.served();
 
-/** Puts a running container on the network of its account: relay listening on `file`, then `setUp` (its route and its forwarder) unless it is served. */
+/** Puts a running container on the network of its account: relay listening on `file`, held by the proxy (started from `image`), then `setUp` (its route and its forwarder) unless it is served. */
 export function connectNetwork(
   userId: number,
   file: string,
+  image: string,
   setUp: () => Promise<void>,
   again: () => Promise<boolean>,
 ): Promise<void> {
   return inTurn(turns, userId, async () => {
     let exit = exits.get(userId);
     if (exit === undefined) {
-      const judge = egressJudge(() => liveProfile(userId));
-      const relay = egressRelay(file, judge, reportEgress.bind(null, userId));
-      exits.set(userId, (exit = { relay, again, missed: 0 }));
+      const ask = egressAsk(
+        egressJudge(() => liveProfile(userId)),
+        reportEgress.bind(null, userId),
+        (host, port, local) => approval.approved(userId, { host, port, local, by: "shell" }),
+      );
+      exits.set(userId, (exit = { relay: proxiedRelay(userId, file, ask), again, missed: 0 }));
     }
     const { relay } = exit;
     exit.again = again;
     if (await networkInPlace(userId)) return;
     // The relay outlives this call: it must not carry its identity.
-    if (!relay.listening()) await avecIdentite(null, relay.open);
-    if (!relay.served()) await setUp();
+    if (!relay.listening()) await avecIdentite(null, () => relay.open(image));
+    if (relay.served()) return;
+    await setUp();
+    await relay.review(); // its answer comes after what the proxy says of the forwarder
   });
 }
 
@@ -183,7 +208,7 @@ async function putBack(userId: number, exit: Exit): Promise<void> {
   if (leadsOut(relay)) exit.missed = 0;
 }
 
-/** What nothing announces (config.json, account deleted, core silent, forwarder killed): open connections judged again, then the containers that lack their network put back on it, a few at a time: one that hangs does not hold up the others; an account at rest costs nothing. */
+/** What nothing announces (config.json, account deleted, core silent, forwarder killed): open connections judged again, then the containers that lack their network put back on it, a few at a time: one that hangs does not hold up the others; an account at rest costs next to nothing. */
 export async function sweepNetwork(): Promise<void> {
   await inParallel([...exits.values()], 4, ({ relay }) =>
     bestEffort("[sandbox] open connections not judged again", () => relay.review()),
@@ -193,9 +218,9 @@ export async function sweepNetwork(): Promise<void> {
   );
 }
 
-/** Every relay closed (shutdown). */
+/** Every relay closed, with the proxy (shutdown). */
 export function closeNetwork(): void {
-  for (const exit of exits.values()) exit.relay.close();
+  stopProxy();
   exits.clear();
   readings.clear();
 }

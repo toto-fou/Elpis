@@ -15,6 +15,7 @@ import {
   UTF8,
 } from "@elpis/common";
 import { config } from "@elpis/config";
+import { networkApproval } from "@elpis/sandbox";
 import { RelayRefused } from "@elpis/sandbox/shared";
 import { AgentError, pull, remoteUrl, runNetwork } from "../../files";
 import type { CallbackAccount, GitResult, GitSource, NetworkOptions, PullMode } from "../../files";
@@ -193,6 +194,8 @@ export class GitAccount {
   private knownId: number | null = null;
   /** The last network operation of the call was given a stored token. */
   credentialed = false;
+  /** The call is a push: its own rule covers its server. */
+  pushes = false;
 
   constructor(username: string, space: Space, source: GitAccount["source"], caller: GitCaller = NO_CALLER) {
     this.username = username;
@@ -331,7 +334,11 @@ async function networkEnvelope(
 ): Promise<Dict> {
   try {
     const onCredential = (found: boolean): void => void (c.credentialed = found);
-    const own = { account: c.callbackAccount(await c.uid()), source: c.source, onCredential };
+    const uid = await c.uid();
+    // A push the user let through covers the server of one of their Git accounts, not any other its remote names.
+    const approve = (host: string, port: number, local: boolean): Promise<boolean> =>
+      networkApproval().approved(uid, { host, port, local, by: "git", covered: c.pushes && c.credentialed });
+    const own = { account: c.callbackAccount(uid), source: c.source, onCredential, approve };
     const r = await run({ ...own, timeoutS: timeout, maxOut: MAX_OUT * 4 });
     return envelope(cmd, rel, r, timeout, MAX_OUT);
   } catch (e) {

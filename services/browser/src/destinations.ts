@@ -5,6 +5,7 @@ import type { BrowserContext, Page } from "playwright";
 
 import { refusalMessage } from "./url_guard.ts";
 import { noteFailure, tolerated } from "./best-effort.ts";
+import { watchTabs } from "./own_code.ts";
 
 /** The 403 of a direct navigation that is refused. */
 export function replyRefusal(res: Response, url: unknown, reason: string): Response {
@@ -28,9 +29,10 @@ function pageGuard(page: Page): void {
   });
 }
 
-/** Guard of a new context: forbidden schemes brought back to a blank page (the network goes through the relay). */
+/** Guard of a new context: forbidden schemes brought back to a blank page, tabs opened by code of the agent told apart (the network goes through the relay). */
 export async function installGuard(context: BrowserContext): Promise<void> {
   context.on("page", pageGuard);
+  watchTabs(context);
 }
 
 // A desktop Chrome: the headless shell would announce itself as "HeadlessChrome".

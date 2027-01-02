@@ -7,12 +7,11 @@ import {
   closeNetwork,
   definirFabriqueAgent,
   networkSettings,
-  setProfileSource,
+  proxySettings,
 } from "@elpis/sandbox";
 import { reloadConfig } from "@elpis/config";
 import { AgentClient } from "./files";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-import { Agent } from "undici";
 
 import { fermerBaseHote, ouvrirBaseHote } from "./base-hote";
 import { applyEnvironment } from "./config";
@@ -25,7 +24,7 @@ import { NATIVE_FACTORIES } from "./mcp/registry";
 import { engine } from "./office/engine/pool";
 import { drainSheetBuilds } from "./office/previews/sheets";
 import { reviewNetworks } from "./sandbox/internal";
-import { CallbackClient } from "./callback";
+import { connectCore } from "./callback";
 
 const SIGNALS: readonly NodeJS.Signals[] = ["SIGTERM", "SIGINT", "SIGHUP"];
 
@@ -61,10 +60,9 @@ async function serveNatives(
   factories: Readonly<Record<string, FabriqueNative>>,
   o: StdioOptions,
 ): Promise<number> {
-  const agent = new Agent({ connect: { timeout: 5_000 }, keepAliveTimeout: 4_000 });
-  const callback = new CallbackClient({ appUrl: tc.app_url, jeton: tc.token, journal: o.journal, agent });
+  const { agent, callback } = connectCore(tc, o.journal, () => false);
   definirFabriqueAgent((bac) => new AgentClient(bac));
-  if (callback.enabled) setProfileSource((uid) => callback.networkProfileOf(uid));
+  proxySettings.host = ` ${process.pid}`;
   const sweep = setInterval(() => void reviewNetworks(), networkSettings.liveMs);
   await ouvrirBaseHote(createJournal);
   const { serveur: server } = creerServeurNatif(

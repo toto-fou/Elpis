@@ -9,7 +9,7 @@ never touches the contents of `/work` itself, apart from the exceptions below.
 | Caller | Path | Boundary |
 |---|---|---|
 | `execute_shell`, terminal | `docker exec`, UID 10001 | kernel / container |
-| their network connections | forwarder of the container, then sandbox relay of the tool host ([sandbox.md](sandbox.md#network-path)) | network profile of the account |
+| their network connections | forwarder of the container, then the proxy, which asks the tool host ([sandbox.md](sandbox.md#network-path)) | network profile of the account |
 | file tools; editor (tree, read, write, search, previews, imports) | container agent | container |
 | Git tools, editor Git panel | container agent (`git`) | container |
 | Git network operations started by Elpis (`clone`, `fetch`, `pull`, `push`, `ls-remote`) | agent, then host relay | ticket per operation |

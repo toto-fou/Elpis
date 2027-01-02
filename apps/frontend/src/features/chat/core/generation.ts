@@ -165,14 +165,18 @@ export function createGeneration(c: ChatCore, session: SessionManager) {
     startGenTicker();
   }
 
-  /** Creates the chat server-side if it does not exist (the armed plan mode is sealed in the same call). */
+  /** Creates the chat server-side if it does not exist (the armed plan mode and the chosen approval mode are sealed in the same call). */
   async function ensureServerChat(source: string, run: Pick<ReadRun, "detached">): Promise<string | false> {
     if (r.currentChatId.value) return r.currentChatId.value;
     const wanted = r.chatProject?.value ?? null;
     const thread = f.knownRuns;
     const res = await ctx.http.post(
       "/api/saved/chats/new",
-      { plan_mode: !!e.planMode.value, project_id: wanted },
+      {
+        plan_mode: !!e.planMode.value,
+        project_id: wanted,
+        ...(e.approvalMode.value ? { approval_mode: e.approvalMode.value } : {}),
+      },
       schemaReponseNouveauChat,
     );
     if (res.type !== "ok" || !res.value.id) return false;
@@ -527,6 +531,7 @@ export function createGeneration(c: ChatCore, session: SessionManager) {
     if (f.ctxLive) clearLiveCtx();
     l.abandonStream({ thinking: true, narration: true });
     f.pendingAskUser = null;
+    e.pendingApproval.value = null;
     // Detached run followed on the displayed conversation: the "running" state stays (Stop button offered).
     const tracker =
       !!e.followedRunChatId.value && String(e.followedRunChatId.value) === String(r.currentChatId.value);

@@ -111,6 +111,7 @@ export const grepDoneSchema = z.object({
   hits_truncated: z.boolean(),
   skipped_large: count,
   skipped_binary: count,
+  skipped_unreadable: count.optional(),
   timed_out: z.boolean().optional(),
 });
 export type GrepSummary = z.infer<typeof grepDoneSchema>;

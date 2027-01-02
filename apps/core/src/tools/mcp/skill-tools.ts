@@ -41,7 +41,7 @@ Save one after working out a non-trivial procedure likely to recur (deploy, buil
 \`files\` writes bundled files (content) or removes them (content: null), e.g. scripts/run.sh, references/notes.md: read them with skill_read_file, run scripts with skill_run_script.
 The skill appears in your skills index from the next message.`,
   hints: [],
-  policy: POLICY,
+  policy: { ...POLICY, confirm: { rule: "memory_skills", when: { mode: ["update", "restore"] } } },
   result: results(
     success("Result of skill_save.", {
       name: text().describe("Id of the skill, as skill_get takes it."),
@@ -71,7 +71,7 @@ export const skillDeleteTool = publishedTool({
   description:
     "Delete one of YOUR personal skills (its files and sub-skills too). Its last version is kept: skill_save(name, mode='restore') brings it back. A shared skill cannot be deleted here; when your personal skill overrode a shared one, the shared one applies again.",
   hints: ["destructive"],
-  policy: POLICY,
+  policy: { ...POLICY, confirm: { rule: "memory_skills" } },
   result: results(
     success("Result of skill_delete.", {
       name: text().describe("Id of the deleted skill."),

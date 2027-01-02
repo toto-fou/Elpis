@@ -615,6 +615,7 @@ export async function* runTurn(
           compactionThreshold: plan.compactionThreshold,
           compactionMaxRounds: plan.compactionMaxRounds,
           pruneKeys: plan.prunedKeys,
+          askApprovals: plan.origin !== "job_wake",
           denyToolNames: plan.denyTools,
           readOnly: plan.planMode,
           userSuffixRoom: SUFFIXE_LLM_MAX - (suffixeTour ? suffixeTour.length + 2 : 0),

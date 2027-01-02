@@ -5,8 +5,9 @@ import { setTimeout as pause } from "node:timers/promises";
 import type { EvenementSysteme } from "@elpis/contracts";
 
 import type { Journal } from "../journal";
+import { waitingChats } from "../loop/approvals";
 import { closeAdmission } from "../turn/admission";
-import { stopAllTurns, verrousChat } from "../turn/etat";
+import { stopAllTurns, stopTurn, verrousChat } from "../turn/etat";
 
 /** Told to the pages, which count it down. */
 const CEILING_MS = 120_000;
@@ -22,7 +23,11 @@ export async function drainReplies(
   const running = (): number => verrousChat.countHeld("gen");
   const settle = async (ms: number): Promise<void> => {
     const limit = performance.now() + ms;
-    while (running() > 0 && performance.now() < limit) await pause(PAUSE_MS);
+    while (running() > 0 && performance.now() < limit) {
+      // Nothing ends a turn that waits for its user.
+      for (const { uid, chatId } of waitingChats()) stopTurn(uid, chatId, "process stopping");
+      await pause(PAUSE_MS);
+    }
   };
   if (running()) {
     log.info(`${running()} reply(ies) in progress: the stop waits for them (up to ${ceilingMs / 1000} s)`);

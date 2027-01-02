@@ -3,6 +3,7 @@
 import { z } from "zod";
 
 import { dictionnaire, entier, horodatage } from "./commun";
+import { approvalChatModeSchema } from "./reglages";
 
 export const schemaResumeChat = z.object({
   id: z.string(),
@@ -54,11 +55,16 @@ export const schemaChat = z.object({
   wake_disabled: z.boolean().optional(),
   /** Ids des secrets attachés à la conversation (`meta_json.secrets`), hérités par ses sous-agents ; absent si jamais réglé. */
   secrets: z.array(entier).optional(),
+  /** Approval mode chosen for the chat; absent: the account's default (`approval_mode_default`). */
+  approval_mode: approvalChatModeSchema.optional(),
+  /** What the cards allowed for the rest of the chat; absent: nothing. */
+  approval_grants: z.array(z.string()).optional(),
 });
 
 export const schemaCorpsNouveauChat = z.object({
   plan_mode: z.boolean().optional(),
   project_id: z.string().nullable().optional(),
+  approval_mode: approvalChatModeSchema.optional(),
 });
 export const schemaReponseNouveauChat = z.object({
   id: z.string(),
@@ -70,6 +76,7 @@ export const schemaCorpsRenommage = z.object({ title: z.string() });
 export const schemaCorpsOutilsChat = z.object({ tools: z.array(z.string()) });
 export const schemaCorpsModePlan = z.object({ plan_mode: z.boolean() });
 export const schemaReponseModePlan = z.object({ ok: z.literal(true), plan_mode: z.boolean() });
+export const chatApprovalModeBodySchema = z.object({ approval_mode: approvalChatModeSchema });
 
 export const schemaCorpsIdsChats = z.object({ ids: z.array(z.string()).max(10_000) });
 export const schemaReponseSuppressions = z.object({ ok: z.literal(true), deleted: entier });

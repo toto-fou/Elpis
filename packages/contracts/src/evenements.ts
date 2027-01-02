@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/src/evenements.ts — payloads of the 46 events of the NDJSON stream, taken from their emitters. */
+/** packages/contracts/src/evenements.ts — payloads of the 48 events of the NDJSON stream, taken from their emitters. */
 import { z } from "zod";
 
 import { schemaMetaOutils } from "./rest/chats";
 import { schemaOrigineTour, schemaResumeReveil } from "./rest/jobs";
+import { approvalScopeSchema } from "./rest/reglages";
 import type { StreamEventType } from "./stream-events.gen";
 
 const entier = z.number().int();
@@ -223,12 +224,34 @@ export const SCHEMAS_EVENEMENTS = {
     screenshot_step: z.union([entier, z.string()]).optional(),
     screenshot_session: z.string().optional(),
   }),
+  /** A call of a batch of several is over, or was not run (`denied`); the results come together, in the order of the model. */
+  tool_done: ev("tool_done", {
+    call_id: z.string(),
+    state: z.enum(["done", "failed", "denied"]),
+    duration_ms: entier,
+  }),
   tool_progress: ev("tool_progress", {
     name: z.string(),
     call_id: z.string().optional(),
     progress: z.number(),
     total: z.number().nullable(),
     message: z.string(),
+  }),
+  /** One call waits for the user (`<call>#<n>`: a connection a running command asks for): `reasons` are the keys an approval is kept as (`network_lan:<host>`, `git_push:<repository>`…), `ports` those of the hosts among them, `args` those of the call (`commands`: a connection several running commands may ask for), `scopes` the approvals the card offers, `step` of `steps` its place in the batch. */
+  approval_request: ev("approval_request", {
+    call_id: z.string(),
+    tool: z.string(),
+    reasons: z.array(z.string()),
+    ports: z.array(entier),
+    args: dict,
+    scopes: z.array(approvalScopeSchema),
+    step: entier,
+    steps: entier,
+  }),
+  /** The user's answer; `expired`: the batch stopped first, the card of a connection is withdrawn. */
+  approval_result: ev("approval_result", {
+    call_id: z.string(),
+    decision: z.enum(["allow", "deny", "expired"]),
   }),
   tool_log: ev("tool_log", {
     name: z.string(),

@@ -254,7 +254,7 @@ La conversation repart de ce message : tout ce qui le suivait est remplacé par 
 Vous pouvez aussi **glisser des fichiers** depuis votre poste et les déposer sur la conversation.
 
 | Type | Limite | Ce que l'assistant reçoit |
-|---|---|---|
+| ------------------------------------------------------- | ------------------------- | ----------------------------------------------------- |
 | Texte, code | 100 Ko | Le contenu, inséré dans le message |
 | Image | 15 Mo | L'image, si le modèle sait lire les images |
 | PDF, Word, Excel, PowerPoint, texte plus long, archive… | La place de votre sandbox | L'emplacement du fichier, qu'il ouvre avec ses outils |
@@ -293,7 +293,7 @@ Dans une liste à cases (skills, secrets, outils), `Espace` ou un clic coche et 
 Un message qui commence par une commande complète la lance à l'envoi, même si vous avez fermé le menu. Tout autre texte part tel quel.
 
 | Commande | Effet |
-|---|---|
+| ----------- | ---------------------------------------------------------------------------- |
 | `/skills` | Épingle un ou plusieurs skills au prochain message |
 | `/prompt` | Insère un prompt sauvegardé ou reçu |
 | `/template` | Insère un template de prompt, après avoir rempli ses champs |
@@ -336,7 +336,7 @@ Laissez le pointeur sur la ligne : une infobulle détaille l'entrée (déjà en 
 Si votre administrateur a installé le moteur vocal, Paramètres › **Chat** › **Voix** propose :
 
 | Réglage | Effet |
-|---|---|
+| ------------------------- | --------------------------------------------------------------- |
 | **Dictée** | Un bouton micro s'ajoute dans la barre de saisie |
 | **Réponse vocale** | Les réponses sont lues à voix haute pendant qu'elles s'écrivent |
 | **Lire entre les outils** | Lit aussi ce que l'assistant annonce avant chaque appel d'outil |
@@ -432,6 +432,29 @@ Quand il lui manque des précisions, l'assistant peut poser plusieurs questions 
 - Répondre à une seule question suffit pour envoyer.
 - Le questionnaire reste disponible en mode plan. Il n'existe ni dans une routine ni pour un sous-agent.
 
+### Autoriser une action
+
+Avant d'agir hors de votre sandbox (joindre une machine du réseau local, envoyer du code sur un serveur Git, utiliser votre poste), l'assistant attend votre autorisation. Dans la sandbox, il travaille librement, sauf pour ouvrir un fichier sensible, dont le contenu part vers le modèle. Cette fonctionnalité est en bêta, désactivée par défaut : activez-la dans Paramètres › **Autorisations**.
+
+La demande s'ouvre dans la barre de saisie : ce qui est demandé, puis l'action exacte.
+
+1. **Autoriser une fois** vaut pour cette demande.
+2. **Cette conversation** vaut jusqu'à la fin de la conversation.
+3. **Toujours autoriser** vaut dans toutes vos conversations. Ce choix n'est proposé que pour le réseau, un push Git, un outil MCP, la mémoire ou un skill.
+4. **Refuser** : l'assistant continue sans cette action. Pour lui dire quoi faire à la place, écrivez dans la barre de saisie, puis `Entrée`.
+
+À savoir :
+
+- Au clavier : les chiffres choisissent dans l'ordre des boutons tant que la barre de saisie est vide, `Échap` refuse.
+- La demande attend votre réponse, même après un rechargement de la page.
+- L'assistant lance souvent plusieurs actions ensemble. Votre réponse ne vaut que pour ce que la demande montre : les autres ont la leur, ou avancent si vos règles les autorisent. Chaque étape indique son état.
+- La puce **Standard** de la barre de saisie choisit le mode de la conversation. **Manuel** demande à chaque action, hors lecture ; **Standard** suit vos règles ; **Auto** ne demande que pour les fichiers sensibles. Il liste aussi ce que la conversation autorise déjà : la croix révoque.
+- Paramètres › **Autorisations** règle le mode par défaut, la règle de chaque domaine (**Demander**, **Autoriser** ou **Interdire**), vos règles personnelles, et liste les autorisations permanentes.
+- **Réseau local** et **Internet** valent pour les commandes, le navigateur et Git. Un site autorisé vient avec ce qu'il charge depuis Internet ; un lien vers un autre site demande une autorisation pour celui-là.
+- Pour interdire un fichier ou un dossier à l'assistant, ajoutez une règle **Fichier ou dossier** sur **Interdire** avec son chemin complet, par exemple `/work/client`. Il lui est fermé, scripts compris, et il n'a plus `sudo` tant que la règle existe ; vos pages et votre terminal gardent l'accès. Si un terminal était déjà ouvert, fermez son onglet et rouvrez-en un. Avec `*`, ou sur **Demander**, la règle vérifie seulement les chemins que la commande nomme.
+- Dans un dépôt Git, interdisez le dépôt entier, ou un fichier que Git ignore. La page Git ne lit pas un autre chemin interdit : elle l'affiche comme modifié.
+- Dans une routine, un sous-agent ou une reprise après une tâche de fond, personne ne peut répondre : ce qui demanderait est refusé.
+
 ### Demander un plan avant d'agir
 
 [Activer le mode plan et recevoir un plan](../media/help/fr/chat-plan-mode.webm)
@@ -518,7 +541,7 @@ Pour retrouver une image ou une vidéo :
 Dans l'espace d'édition, les outils sont à gauche et leurs réglages à droite :
 
 | Outil | Effet |
-|---|---|
+| ------------ | -------------------------------------------------------- |
 | **Recadrer** | Garde une partie de l'image, librement ou dans un format |
 | **Pivoter** | Quarts de tour, miroir, redressement |
 | **Ajuster** | Luminosité, contraste, saturation |
@@ -892,7 +915,7 @@ Les interrupteurs sont propres à chaque conversation et enregistrés avec elle.
 Activer une catégorie donne à l'assistant tous ses outils.
 
 | Catégorie | Ce que l'assistant peut faire |
-|---|---|
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Fichiers** | Lire, écrire et modifier les fichiers de votre sandbox, les lister, les déplacer, parcourir la structure d'un code |
 | **Terminal** | Exécuter des commandes dans votre sandbox, y compris des tâches longues en arrière-plan |
 | **Git** | Cloner un dépôt, consulter son état, créer une branche, commiter, pousser et ouvrir une demande de fusion |
@@ -1098,7 +1121,7 @@ Pour enregistrer vos changements dans l'historique du dépôt :
 3. Cliquez sur **Commit**. `Ctrl+Entrée` dans le message fait de même.
 
 | Besoin | Dans la vue Git |
-|---|---|
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Dépôt et branche** | Deux menus en tête : changer de dépôt ; changer de branche (**Locales**, **Distantes**) ou en créer une (**Nouvelle branche**) |
 | **Synchroniser** | **Actualiser**, **Pull**, **Push** ; sous « ⋯ » : **Fetch**, **Pull (rebase)**, **Push (force)**, **Remote...** |
 | **Fusionner** | **Merge** d'une branche locale ou distante, avec un aperçu avant fusion, et **Rebase** ; en cas de conflit, voir sous le tableau |
@@ -1263,7 +1286,7 @@ Si l'assistant rédige la routine sans pouvoir l'enregistrer, vérifiez que **Cr
 Le nom et la tâche sont obligatoires. Les onglets contiennent :
 
 | Onglet | Contenu |
-|---|---|
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | **Tâche** | **Nom**, **Tâche à exécuter**, **Prompt système** (optionnel) |
 | **Planification** | Fréquence, **Webhook**, **Enchaînement** |
 | **Modèle et outils** | **Serveur** et **Modèle**, **Mode réflexion (thinking)**, **Outils locaux** (les catégories du panneau MCP), **Serveurs externes**, **Skills attachés à la tâche** |
@@ -1404,7 +1427,7 @@ Dans **Global**, un groupe **Learned** peut apparaître. Ce sont des brouillons 
 Les skills sont la mémoire des procédures. Ils complètent deux autres mémoires :
 
 | Mémoire | Contenu |
-|---|---|
+| ------------------------------------- | ---------------------------------------------------------------- |
 | [La mémoire](#la-mémoire) | Des **faits** : votre profil, votre environnement, vos décisions |
 | La liste de tâches d'une conversation | Les **étapes** du travail en cours |
 | **Les skills** | **Comment faire** une tâche précise |
@@ -1571,7 +1594,7 @@ Deux façons de ne pas partir de zéro :
 ### Choisir une variable
 
 | Variable | Ce que la fenêtre demande |
-|---|---|
+| ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
 | **Texte court** | Un champ d'une ligne |
 | **Texte long** | Un champ de plusieurs lignes |
 | **Liste de choix** | Une valeur, parmi celles que vous avez écrites |
@@ -1604,7 +1627,7 @@ Une variable mal écrite est surlignée dans le texte et expliquée sous le cont
 La liste et la fiche écrivent le texte pour vous. Vous pouvez aussi l'écrire : `{{nom}}`, sans espace dans le nom. Les options se placent **après une barre verticale**, séparées par des deux-points.
 
 | Dans le contenu | Effet |
-|---|---|
+| ---------------------------------------------------------------------------------------- | ---------------------------------- |
 | `{{client}}` | Texte court |
 | `{{notes \| textarea}}` | Texte long |
 | `{{ton \| select:options=["neutre","formel"]}}` | Liste de choix |
@@ -1695,7 +1718,7 @@ Le rail range les onglets en quatre groupes ; chaque onglet est détaillé dans 
 - **Mon compte** : **Profil** (photo et mot de passe, voir plus bas) et **Utilisation**.
 - **Interface** : **Apparence** (voir [Apparence](#apparence)) ; **Langue**, celle des menus, des boutons et des messages, et de cette aide ; **Chat**, avec trois parties : **Conversation** (**Prompt système**, **Largeur** du fil, **Terminal en direct**, réveil des tâches de fond, **Notifications système**, **Effacer les conversations**), **Affichage** et **Voix** ; **Fonctionnalités**, avec **Modules**, **Images** et **Éditeur de code**.
 - **Assistant** : **Modèles IA**, **Prompts**, **Skills**, **Mémoire** et **Compaction**. Voir [Modèles et fournisseurs](#modèles-et-fournisseurs), [Les prompts](#les-prompts), [Les skills](#les-skills), [La mémoire](#la-mémoire) et [Le contexte de la conversation](#le-contexte-de-la-conversation).
-- **Outils et données** : **Sandbox** (voir [La sandbox et l'éditeur de code](#la-sandbox-et-léditeur-de-code)), **Secrets**, avec **Secrets web**, **Comptes Git** et **Jetons MCP** (voir [Secrets et comptes Git](#secrets-et-comptes-git)), et **Archives** (voir [Les conversations](#les-conversations)).
+- **Outils et données** : **Sandbox** (voir [La sandbox et l'éditeur de code](#la-sandbox-et-léditeur-de-code)), **Secrets**, avec **Secrets web**, **Comptes Git** et **Jetons MCP** (voir [Secrets et comptes Git](#secrets-et-comptes-git)), **Autorisations** (voir [Autoriser une action](#autoriser-une-action)) et **Archives** (voir [Les conversations](#les-conversations)).
 
 Paramètres › **Fonctionnalités** › **Modules** active ou coupe **MCP** (tous les outils de l'assistant), **Images**, **Sandbox** (le panneau de code) et **Créer des routines** (l'assistant peut enregistrer une routine, toujours en pause, après votre accord). Une partie dont la fonction est coupée ou indisponible reste listée avec un cadenas, et dit pourquoi.
 
@@ -2037,7 +2060,7 @@ Toute l'application se pilote au clavier. Cette page réunit les touches utiles,
 Ces touches valent partout dans l'application.
 
 | Touche | Effet |
-|---|---|
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------ |
 | `Ctrl+Maj+O` | Nouveau chat, tant qu'aucune fenêtre n'est ouverte. Dans l'éditeur de code, cette combinaison ouvre **Aller au symbole** |
 | `Échap` | Ferme, dans l'ordre : une demande de confirmation, un menu, une fenêtre, un panneau, puis la page ouverte |
 | `Échap` | Arrête aussi la dictée et la lecture à voix haute |
@@ -2046,7 +2069,7 @@ Ces touches valent partout dans l'application.
 ### Dans la barre de saisie
 
 | Touche | Effet |
-|---|---|
+| -------------------------------------------- | ---------------------------------------------------------------------------------------------- |
 | `Entrée` | Envoyer. Pendant une réponse, `Entrée` passe à la ligne : envoyez une fois la réponse finie |
 | `Maj+Entrée` | Passer à la ligne |
 | `/` au début de la saisie ou après un espace | Ouvrir le menu des commandes |
@@ -2060,7 +2083,7 @@ Ces touches valent partout dans l'application.
 ### Dans la conversation
 
 | Touche | Effet |
-|---|---|
+| ------------------------ | ----------------------------------------------------------- |
 | `Ctrl+Entrée` | Envoyer le message que vous êtes en train de corriger |
 | `Échap` | Annuler la correction |
 | Double-clic sur le titre | Renommer la conversation ; `Entrée` valide, `Échap` annule |
@@ -2074,7 +2097,7 @@ Ces touches valent partout dans l'application.
 Ces touches valent pour tous les menus : **+**, **Plus**, le menu du compte, le menu **Conversation**, la liste des modèles.
 
 | Touche | Effet |
-|---|---|
+| -------------------- | ---------------------------------------------------------------------------------------------------- |
 | `↑` `↓` | Ligne précédente ou suivante |
 | `Début`, `Fin` | Première ou dernière ligne |
 | `Entrée` ou `Espace` | Choisir |
@@ -2084,7 +2107,7 @@ Ces touches valent pour tous les menus : **+**, **Plus**, le menu du compte, le 
 ### Dans l'aide
 
 | Touche | Effet |
-|---|---|
+| -------- | ------------------------------------------------------------------- |
 | `Entrée` | Dans **Rechercher dans l'aide** : ouvre la première section trouvée |
 | `Échap` | Ferme l'aide |
 
@@ -2095,7 +2118,7 @@ Ces touches valent pour tous les menus : **+**, **Plus**, le menu du compte, le 
 #### Se déplacer
 
 | Touche | Effet |
-|---|---|
+| ---------------- | ------------------------------------------------------- |
 | `Ctrl+P` | Ouvrir un fichier par son nom, les plus récents d'abord |
 | `Ctrl+Maj+F` | Rechercher dans le contenu des fichiers |
 | `Alt+L` | Montrer le fichier ouvert dans l'arbre |
@@ -2107,7 +2130,7 @@ Ces touches valent pour tous les menus : **+**, **Plus**, le menu du compte, le 
 #### Écrire
 
 | Touche | Effet |
-|---|---|
+| ------------ | -------------------------------------------------------------------- |
 | `Ctrl+S` | Enregistrer le fichier |
 | `Ctrl+Alt+S` | Tout enregistrer |
 | `Maj+Alt+F` | Mettre en forme le document |
@@ -2121,7 +2144,7 @@ Ces touches valent pour tous les menus : **+**, **Plus**, le menu du compte, le 
 #### Onglets, panneaux et arbre des fichiers
 
 | Touche | Effet |
-|---|---|
+| -------------------------- | ------------------------------------------------------------- |
 | `Alt+W` | Fermer l'onglet |
 | `Alt+PgSuiv`, `Alt+PgPréc` | Onglet suivant, onglet précédent |
 | `Ctrl+Maj+T` | Rouvrir le dernier onglet fermé |
@@ -2271,7 +2294,7 @@ La connexion avec le serveur s'est coupée. L'application réessaie deux fois. S
 #### Interrompue, suivi d'une cause
 
 | Cause affichée | Que faire |
-|---|---|
+| ---------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
 | **connexion perdue**, **serveur injoignable**, **délai dépassé** | Cliquez sur **Reprendre** (ou **Réessayer**) une fois la connexion revenue |
 | **modèle en chargement** | Attendez quelques secondes, puis **Reprendre** |
 | **moteur occupé**, **trop de requêtes** | D'autres demandes sont en cours : patientez, puis **Reprendre** |

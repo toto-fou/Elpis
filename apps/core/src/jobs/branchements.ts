@@ -9,6 +9,7 @@ import { installerJobsActifs } from "../context/ports";
 import type { CycleDeVie } from "../cycle";
 import { annulerEnFond } from "../tools/builtin/task/fond";
 import { installerTachesFond } from "../tools/ports";
+import { stopTurn } from "../turn/etat";
 import { installerJobsTour } from "../turn/ports-jobs";
 import { hoteJobsParDefaut } from "./hote";
 import type { PortHoteJobs } from "./hote";
@@ -27,7 +28,11 @@ export function installerServiceJobs(service: ServiceJobs | null): void {
       ? null
       : {
           epargnees: (x, uid) => chatsAvecJobActif(x, uid),
-          apresSuppression: (uid, ids) => service.apresSuppression(uid, ids),
+          apresSuppression: (uid, ids) => {
+            // A card would wait for ever in a chat that is gone.
+            for (const id of ids) stopTurn(uid, id, "chat deleted");
+            return service.apresSuppression(uid, ids);
+          },
         },
   );
 }

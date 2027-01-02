@@ -10,6 +10,7 @@ import ImageCropper from "../common/ImageCropper.vue";
 import SkillsTab from "../skills/SkillsTab.vue";
 import AppearanceTab from "./tabs/AppearanceTab.vue";
 import LanguageTab from "./tabs/LanguageTab.vue";
+import ApprovalsTab from "./tabs/ApprovalsTab.vue";
 import ArchivesTab from "./tabs/ArchivesTab.vue";
 import ChatTab from "./tabs/ChatTab.vue";
 import CompactionTab from "./tabs/CompactionTab.vue";
@@ -154,6 +155,8 @@ watchEffect(() => {
                 <PromptsTab v-if="settings.settingsTab === 'prompts'" />
 
                 <ArchivesTab v-if="settings.settingsTab === 'archives'" />
+
+                <ApprovalsTab v-if="settings.settingsTab === 'approvals'" />
 
                 <SandboxTab v-if="settings.settingsTab === 'sandbox'" />
               </template>

@@ -149,7 +149,17 @@ ignored (one info line from the tool host at start).
   `browser.url_allowlist` for the local network). A change of profile cuts the open connections,
   which the browser opens again under the new one. Egress therefore leaves from the host, like
   that of the commands ([sandbox.md](sandbox.md#network-path)). The service itself only checks
-  the form of an address before a navigation (http, https, ws, wss, `about:blank`).
+  the form of an address before a navigation (http, https, ws, wss, `about:blank`). Its local proxy
+  takes the connections of its own user alone.
+- **Approvals.** When a network rule asks ([tools.md](tools.md#approvals)), the user is asked by
+  site. The address given to a tool asks before it is opened; the page a link or a redirect led to
+  asks before a tool acts on it or says what it shows (`onPage`), and until then only `goto`, `back`,
+  `forward` and the tabs can be used (`site_not_approved`; a `pw_chain` stops there). What an open
+  site loads from the internet comes with it; a host of the local network always asks. When code of
+  the assistant runs in the pages (`services/browser/src/own_code.ts`: a script of `pw_page eval`, a
+  page served by the sandbox, a response of `pw_mock`), the service says so to the relay
+  (`proxy-elpis-sites-only: 0`) and each new host asks. The sites let open hold for as long as the
+  browser of the account runs.
 
 **Secret relay.** A session opened for a vault secret binds the secret's origins to the relay.
 A session used with a vault secret (opened for one, or used for a login) saves no cookies or storage and records no HAR or trace.

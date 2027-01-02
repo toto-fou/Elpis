@@ -4,7 +4,7 @@ import type { IncomingMessage, Server } from "node:http";
 import type { Duplex } from "node:stream";
 
 import { warnThrottled } from "@elpis/common";
-import { agentFor, estErreurAgent } from "@elpis/sandbox";
+import { agentFor, bacDuCompte, estErreurAgent } from "@elpis/sandbox";
 import { auditRafale, avecIdentite, IDENTITY_HEADER, verify } from "@elpis/security";
 
 import type { Famille } from "./app";
@@ -97,10 +97,10 @@ export function createWebServersFamily(): Famille {
   return {
     nom: "web-servers",
     routes: [
-      // A stopped sandbox runs no server: an empty list, not an error.
+      // A stopped sandbox runs no server: an empty list, not an error. Only the assistant's agent may name its programs.
       route("GET", "/api/sandbox/web-servers", async (req, reply) => {
         try {
-          const agent = (await agentFor(uidDe(req))) as AgentClient;
+          const agent = (await bacDuCompte(uidDe(req))).agent as AgentClient;
           return jsonReply(reply, { servers: await agent.ports() });
         } catch (e) {
           if (!estErreurAgent(e)) throw e;

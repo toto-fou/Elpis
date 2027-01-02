@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/app/root/keyboard.ts — keyboard of the chat page: large windows that hold the focus, Esc cascade (topmost window first, the page last) and Ctrl+Shift+O. */
+/** apps/frontend/src/app/root/keyboard.ts — keyboard of the chat page: large windows that hold the focus, Esc cascade (topmost window first, the page last), Ctrl+Shift+O, and the approval card's keys while nothing has the focus. */
 import { computed } from "vue";
 import type { Ref } from "vue";
 
@@ -168,6 +168,7 @@ export function createKeyboard(s: KeyboardState) {
     flagLayer(() => c?.showSamplingPanel),
     flagLayer(() => c?.showMcpPanel),
     flagLayer(() => c?.showComposerPlus),
+    flagLayer(() => c?.showApprovalMenu),
     flagLayer(() => c?.showModelManager),
     flagLayer(() => s.showNotifPanel),
     flagLayer(() => r?.showSharedPrompts),
@@ -189,6 +190,13 @@ export function createKeyboard(s: KeyboardState) {
 
   /** Closes the topmost window, panel or menu over the page; true if there was one. */
   const closeTopLayer = (byKey: boolean): boolean => layers.some((close) => close(byKey));
+
+  /** Key of the approval card waiting in the chat shown, while nothing has the focus (else the composer gets it). */
+  const approvalKey = (e: KeyboardEvent): boolean =>
+    s.currentView.value === "chat" &&
+    !ed?.editorFullscreen.value &&
+    e.target === document.body &&
+    !!c?.approvalKeydown(e);
 
   /** Esc: closes the topmost element and stops; true if it was consumed. */
   function escape(e: KeyboardEvent): boolean {
@@ -220,7 +228,7 @@ export function createKeyboard(s: KeyboardState) {
       ed.exitEditorFullscreen();
       return true;
     }
-    return false;
+    return approvalKey(e);
   }
 
   /** Ctrl/Cmd+Shift+O: new chat (Ctrl+N belongs to the browser); in Monaco it is "Go to symbol". */
@@ -241,7 +249,10 @@ export function createKeyboard(s: KeyboardState) {
       !s.modalState.value.isOpen &&
       !s.contextMenu.value.isOpen,
     escape,
-    other: newChatKey,
+    other: (e) => {
+      newChatKey(e);
+      if (!largeModalOpen.value && !s.modalState.value.isOpen && !s.contextMenu.value.isOpen) approvalKey(e);
+    },
   });
 
   return { onGlobalKeydown, largeModalOpen, closeTopLayer };

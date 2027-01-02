@@ -57,9 +57,8 @@ export function attachedImages(messages: readonly Dict[]): AttachedImages {
 function relayedPath(name: string): string {
   if (name.startsWith(CAPTURES)) return name;
   try {
-    return (
-      FILES + lexicalRel("/work", name, { allowRoot: false }).split("/").map(encodeURIComponent).join("/")
-    );
+    const rel = lexicalRel("/work", name, { allowRoot: false });
+    return `${FILES}${rel.split("/").map(encodeURIComponent).join("/")}?assistant`;
   } catch (e) {
     if (e instanceof SandboxPathError) throw invalid(`Not a file of the sandbox: ${name}`);
     throw e;

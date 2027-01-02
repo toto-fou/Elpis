@@ -9,7 +9,8 @@ import { compactionSummary, useTurn } from "../../../features/chat/message/turn-
 import type { MessageEntry } from "../../../features/chat/message/types";
 import { fmtDuration } from "../../../features/chat/tools/format";
 import { lastLines } from "../../../features/chat/tools/output";
-import type { ToolStep } from "../../../features/chat/tools/types";
+import { stepInFront, stepSign } from "../../../features/chat/tools/step-sign";
+import type { StepSign } from "../../../features/chat/tools/step-sign";
 import { stepText } from "../../../features/chat/tools/verbs";
 import { t } from "../../../platform/i18n";
 
@@ -56,7 +57,7 @@ function toggleBlock(): void {
   thread.setMsgUi(props.entry, { _threadOpen: { ...openMap.value, bloc: !open.value } });
 }
 
-const liveStep = computed(() => [...steps.value].reverse().find((e) => e.step.status === "running") ?? null);
+const liveStep = computed(() => stepInFront(steps.value));
 const failures = computed(() => steps.value.filter((e) => e.step._is_error).length);
 
 const title = computed(() => {
@@ -76,17 +77,14 @@ const titleDuration = computed(() => {
   return ms > 0 ? fmtDuration(ms) : "";
 });
 
-function pillClass(s: ToolStep): string {
-  if (s.status === "running") return "border-blue-200 bg-blue-50 text-blue-700";
-  if (s._is_error) return "border-red-200 bg-red-50 text-red-700";
-  return "border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300";
-}
-function pillIcon(s: ToolStep): string {
-  if (s.status === "running") return "ph-spinner-gap animate-spin";
-  if (s._is_error) return "ph-x";
-  if (s.status === "stopped") return "ph-stop-circle text-slate-400";
-  return "ph-check text-emerald-600";
-}
+const QUIET_PILL = "border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300";
+const PILLS: Readonly<Record<StepSign, { box: string; icon: string }>> = {
+  pending: { box: "border-amber-200 bg-amber-50 text-amber-700", icon: "ph-shield-warning" },
+  running: { box: "border-blue-200 bg-blue-50 text-blue-700", icon: "ph-spinner-gap animate-spin" },
+  failed: { box: "border-red-200 bg-red-50 text-red-700", icon: "ph-x" },
+  stopped: { box: QUIET_PILL, icon: "ph-stop-circle text-slate-400" },
+  done: { box: QUIET_PILL, icon: "ph-check text-emerald-600" },
+};
 const stepDetail = (list: readonly NumberedStep[]): NumberedStep | null =>
   list.find((e) => e.flat === detail.value) ?? null;
 </script>
@@ -189,13 +187,17 @@ const stepDetail = (list: readonly NumberedStep[]): NumberedStep | null =>
                 <button
                   type="button"
                   class="inline-flex items-center gap-1.5 h-6 px-2 rounded-md border text-[12px] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 max-w-full"
-                  :class="pillClass(e.step)"
+                  :class="PILLS[stepSign(e.step)].box"
                   :title="e.step.name"
                   :aria-expanded="detail === e.flat ? 'true' : 'false'"
                   data-pastille-etape
                   @click="toggleDetail(e.flat)"
                 >
-                  <i class="ph shrink-0 text-[13px]" :class="pillIcon(e.step)" aria-hidden="true"></i>
+                  <i
+                    class="ph shrink-0 text-[13px]"
+                    :class="PILLS[stepSign(e.step)].icon"
+                    aria-hidden="true"
+                  ></i>
                   <span class="truncate">{{ stepText(e.step) }}</span>
                   <span v-if="e.step.status === 'running'" class="shrink-0 tabular-nums"
                     >· {{ duration(e.step) }}</span

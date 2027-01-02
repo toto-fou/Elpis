@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/admin/config.ts — instance configuration (config.json) in the console: load with defaults, field-by-field save (PATCH) and conflict resume, logos, desktop machines, install commands, home screen mascots. */
 import { BETA_FEATURE_IDS, schemaConflitConfig, schemaReponseFichierConfig } from "@elpis/contracts";
+import type { BetaFeature } from "@elpis/contracts";
 import { DEFAULT_INSTANCE_LANGUAGE } from "@elpis/i18n";
 import { shallowRef } from "vue";
 import type { Ref } from "vue";
@@ -114,7 +115,10 @@ const FORM_DEFAULTS = {
     },
     oauth: { enabled: true, dcr_enabled: true, access_ttl_s: 3600, refresh_days: 30 },
   },
-  features: { office_preview: true, ...Object.fromEntries(BETA_FEATURE_IDS.map((f) => [f, true])) },
+  features: {
+    office_preview: true,
+    ...(Object.fromEntries(BETA_FEATURE_IDS.map((f) => [f, true])) as Record<BetaFeature, boolean>),
+  },
   skins: { user_custom: true, user_max: 10 },
   /** Interface language of the instance and whether languages in progress are offered. */
   i18n: { default_language: DEFAULT_INSTANCE_LANGUAGE, preview: false },

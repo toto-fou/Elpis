@@ -73,14 +73,20 @@ async function accountDir(ctx: FilesContext, uid: number): Promise<string> {
   return path.basename(path.dirname(await ctx.bac.racine(uid)));
 }
 
-/** The preview of a file of an account, made when the cache does not hold it. */
-async function previewOf(ctx: FilesContext, uid: number, file: string, view: string | null) {
+/** The preview of a file of an account, made when the cache does not hold it; `assistant`: for it, within what it can read. */
+async function previewOf(
+  ctx: FilesContext,
+  uid: number,
+  file: string,
+  view: string | null,
+  assistant = false,
+) {
   const kind = kindOf(file);
   if (kind === null) throw new PreviewError("unsupported", 415, "Format not supported");
   if (kind !== "pdf" && !featureEnabled("office_preview"))
     throw new PreviewError("disabled", 403, "Office preview turned off");
   const root = await ctx.bac.racine(uid);
-  const agent = await ctx.bac.agent(uid).catch((e: unknown) => {
+  const agent = await ctx.bac.agent(uid, { assistant }).catch((e: unknown) => {
     throw estErreurAgent(e) ? agentRefusal(e) : e;
   });
   return prepare({ uid, userDir: path.basename(path.dirname(root)), root, path: file, view, agent });
@@ -144,7 +150,7 @@ async function look(ctx: FilesContext, request: FastifyRequest, reply: FastifyRe
   try {
     const { run } = ctx.bac;
     if (!run) throw new PreviewError("unavailable", 503, "no sandbox");
-    const { key, kind, pages } = await previewOf(ctx, uid, asked.path, "pages");
+    const { key, kind, pages } = await previewOf(ctx, uid, asked.path, "pages", true);
     const file = pdfFile(await accountDir(ctx, uid), key);
     if (file === null) throw new PreviewError("changed", 409, "gone");
     const made = await lookAt(file, {

@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: MIT -->
-<!-- apps/frontend/src/components/chat/page/SendButtons.vue — composer Stop or Send button; Next / Send answers during the questionnaire. -->
+<!-- apps/frontend/src/components/chat/page/SendButtons.vue — composer Stop or Send button; Next / Send answers during the questionnaire; sends the instruction written for an approval card. -->
 <script setup lang="ts">
 import { computed } from "vue";
 
@@ -36,10 +36,26 @@ const last = computed(
       <i class="ph ph-arrow-elbow-down-left" aria-hidden="true"></i>
     </button>
     <button
+      v-else-if="comp.hasInstruction"
+      type="button"
+      :title="t('chat:approval.instruction.send')"
+      :aria-label="t('chat:approval.instruction.send')"
+      class="h-8 w-8 flex items-center justify-center rounded-lg transition-colors bg-blue-600 text-white hover:bg-blue-700"
+      data-send-instruction
+      @click="comp.answerApproval('deny')"
+    >
+      <i class="ph ph-paper-plane-right text-sm"></i>
+    </button>
+    <button
       v-else-if="comp.isStreaming"
       :title="t('chat:page.send.stop')"
       :aria-label="t('chat:page.send.stop')"
-      class="h-8 w-8 flex items-center justify-center bg-red-50 text-red-600 rounded-lg hover:bg-red-600 hover:text-white transition-colors border border-red-200"
+      class="h-8 w-8 flex items-center justify-center rounded-lg transition-colors border"
+      :class="
+        comp.pendingApproval
+          ? 'bg-slate-100 text-slate-700 border-transparent hover:bg-slate-200'
+          : 'bg-red-50 text-red-600 border-red-200 hover:bg-red-600 hover:text-white'
+      "
       @click="comp.stopGeneration"
     >
       <i class="ph ph-stop-circle text-lg"></i>

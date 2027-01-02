@@ -7,6 +7,7 @@ import type { ResumeJob } from "@elpis/contracts";
 import { t } from "../../../platform/i18n.ts";
 import { useChatPreferences } from "../../settings/chat-display.ts";
 import { fmtCompaction, fmtDuration } from "../tools/format.ts";
+import { stepTime } from "../tools/step-sign.ts";
 import type { ToolStep } from "../tools/types.ts";
 import { THREAD_DOMAIN_KEY, PAGE_DOMAIN_KEY, useDomain } from "../page/domains.ts";
 import { turnCaptures, viewerCaptures } from "./turn-captures.ts";
@@ -114,12 +115,7 @@ export function useTurn(entry: () => MessageEntry) {
     return linked ? { key: b.key, url: c.url, pending: c.pending } : null;
   });
 
-  /** Time of a step: since its start while it runs, then its own. */
-  function duration(s: ToolStep): string {
-    if (s.status === "running")
-      return typeof s.startedAt === "number" ? fmtDuration(now.value - s.startedAt) : "";
-    return typeof s.durationMs === "number" ? fmtDuration(s.durationMs) : "";
-  }
+  const duration = (s: ToolStep): string => stepTime(s, now.value);
 
   function toggle(key: string): void {
     thread.setMsgUi(entry(), { _threadOpen: { ...openMap.value, [key]: !openMap.value[key] } });

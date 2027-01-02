@@ -10,7 +10,9 @@ import {
   ENTRY_FORMAT,
   ACCOUNT_PATH,
   NPM_PREFIX,
+  OWN_HOME,
   racineTravail,
+  SYSTEM_PATH,
 } from "@elpis/sandbox";
 import { HttpError, isErrno, warnThrottled } from "@elpis/common";
 import { envInt, safeSandboxName } from "@elpis/config";
@@ -38,6 +40,8 @@ export const TERM_BOOTSTRAP =
   TERM_RCFILE +
   "; " +
   "exec /bin/bash";
+/** The same with the start-up files of the image alone: HOME is then out of /work, where the assistant writes. */
+const OWN_BOOTSTRAP = "umask 0022; exec /bin/bash";
 export const PTY_EXEC_USER = "10001:10001";
 const PATH_ENFANT = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin";
 /** Above 65 535 the winsize packing overflows: no resize. */
@@ -71,14 +75,15 @@ export function ptyMaxParCompte(env: NodeJS.ProcessEnv = process.env): number {
   return envInt(env, "PTY_MAX_PER_USER") ?? MAX_SESSIONS_PER_USER + 2;
 }
 
-/** `_build_pty_docker_cmd`: `docker exec -it` argv of the terminal, under the account's UID, with no root step. */
-export function construireCommandePty(conteneur: string): string[] {
+/** `_build_pty_docker_cmd`: `docker exec -it` argv of the terminal, under the account's UID, with no root step; another `user` than the assistant's opens what is closed to it, and starts nothing it wrote. */
+export function construireCommandePty(conteneur: string, user = PTY_EXEC_USER): string[] {
+  const own = user !== PTY_EXEC_USER;
   return [
     "docker",
     "exec",
     "-it",
     "--user",
-    PTY_EXEC_USER,
+    user,
     "--workdir",
     "/work",
     "-e",
@@ -88,7 +93,8 @@ export function construireCommandePty(conteneur: string): string[] {
     "-e",
     "LC_ALL=C.UTF-8",
     "-e",
-    `PATH=${ACCOUNT_PATH}`,
+    `PATH=${own ? SYSTEM_PATH : ACCOUNT_PATH}`,
+    ...(own ? ["-e", `HOME=${OWN_HOME}`] : []),
     "-e",
     `NPM_CONFIG_PREFIX=${NPM_PREFIX}`,
     "-e",
@@ -100,8 +106,14 @@ export function construireCommandePty(conteneur: string): string[] {
     conteneur,
     "/bin/sh",
     "-c",
-    TERM_BOOTSTRAP,
+    own ? OWN_BOOTSTRAP : TERM_BOOTSTRAP,
   ];
+}
+
+/** How to enter a sandbox: with `no-new-privileges` required (`hardened`), and under another user than the default when something is closed to the assistant. */
+export interface SandboxEntry {
+  readonly hardened: boolean;
+  readonly user?: string;
 }
 
 /** Reader of a PTY: data, end of the shell, replacement by a more recent connection. */
@@ -318,13 +330,13 @@ export class Terminaux {
   private readonly journal: Journal;
   private readonly lanceur: LanceurPty;
   private readonly maxParCompte: number;
-  private readonly reconcilier: (uid: number, username: string) => Promise<boolean>;
+  private readonly reconcilier: (uid: number, username: string) => Promise<SandboxEntry>;
 
   constructor(o: {
     journal: Journal;
     lanceur?: LanceurPty;
     maxParCompte?: number;
-    reconcilier?: (uid: number, username: string) => Promise<boolean>;
+    reconcilier?: (uid: number, username: string) => Promise<SandboxEntry>;
   }) {
     this.journal = o.journal;
     this.lanceur = o.lanceur ?? lanceurNodePty;
@@ -371,16 +383,16 @@ export class Terminaux {
     const racine = await racineTravail(nom);
     const conteneur = containerName(safeSandboxName(nom));
     if (!(await enMarche(conteneur))) throw new HttpError(503, { ...CONTAINER_NOT_READY });
-    let durci: boolean;
+    let bac: SandboxEntry;
     try {
-      durci = await this.reconcilier(uid, nom);
+      bac = await this.reconcilier(uid, nom);
     } catch (e) {
       this.journal.warn(
         `[pty] terminal refused in ${conteneur}: container not brought up to date (${e instanceof Error ? e.message : String(e)})`,
       );
       throw new HttpError(503, { ...CONTAINER_NOT_READY });
     }
-    const sure = await entreeSure(conteneur, durci);
+    const sure = await entreeSure(conteneur, bac.hardened);
     if (sure !== true) {
       this.journal.warn(
         `[pty] terminal refused in ${conteneur}: ` +
@@ -391,7 +403,7 @@ export class Terminaux {
       });
     }
     if (this.marque(uid, cle) !== marque) throw new Error("terminal closed while it was created");
-    const argv = construireCommandePty(conteneur);
+    const argv = construireCommandePty(conteneur, bac.user);
     const mien = this.duCompte(uid);
     if (mien.length >= this.maxParCompte) {
       const victime = mien.reduce((a, b) => (b.lastIo < a.lastIo ? b : a));
@@ -465,11 +477,12 @@ async function enMarche(conteneur: string): Promise<boolean> {
   }
 }
 
-/** Account's container brought up to date with the settings (sudo, image, network) before entering it; returns the expected hardening. */
-async function reconcilierBac(uid: number, username: string): Promise<boolean> {
+/** Account's container brought up to date with the settings (sudo, image, network) before entering it. */
+async function reconcilierBac(uid: number, username: string): Promise<SandboxEntry> {
   const bac = await bacDuCompte(uid, username);
   await bac.ensureRunning();
-  return bac.hardened;
+  const user = bac.ownUser();
+  return { hardened: bac.hardened, ...(user === bac.accountUser() ? {} : { user }) };
 }
 
 /** Direct entry allowed in this container (`isEntryAllowed` of @elpis/sandbox; `durci`: no-new-privileges required); `null`: inspection impossible. */

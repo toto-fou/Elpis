@@ -4,6 +4,7 @@
 import { computed, onMounted } from "vue";
 
 import AssistantButton from "../../common/AssistantButton.vue";
+import SegmentedChoice from "../../common/SegmentedChoice.vue";
 import EditorChoice from "../EditorChoice.vue";
 import { useSettingsDomain } from "../../../features/settings/domain";
 import { currentSection } from "../../../features/settings/sections";
@@ -24,16 +25,18 @@ const section = computed(() => currentSection(settings, "appearance"));
 /** A single skin offered (the one the administrator enforces) is no choice. */
 const skinChoice = computed(() => settings.APP_SKINS.length > 1);
 const motion = computed(() => readMotionChoice(settings.settings.ui_motion));
-const MOTIONS: readonly { v: MotionChoice; l: TextKey }[] = [
-  { v: "system", l: "settings:appearance.system" },
-  { v: "full", l: "settings:appearance.motion.full" },
-  { v: "reduced", l: "settings:appearance.motion.reduced" },
-];
-const MODES = [
-  { v: "system", l: "settings:appearance.system" },
-  { v: "light", l: "settings:appearance.mode.light" },
-  { v: "dark", l: "settings:appearance.mode.dark" },
-] as const satisfies readonly { v: string; l: TextKey }[];
+const MOTIONS = ["system", "full", "reduced"] as const;
+const MOTION_LABELS = {
+  system: "settings:appearance.system",
+  full: "settings:appearance.motion.full",
+  reduced: "settings:appearance.motion.reduced",
+} as const satisfies Record<MotionChoice, TextKey>;
+const MODES = ["system", "light", "dark"] as const;
+const MODE_LABELS = {
+  system: "settings:appearance.system",
+  light: "settings:appearance.mode.light",
+  dark: "settings:appearance.mode.dark",
+} as const satisfies Record<(typeof MODES)[number], TextKey>;
 onMounted(() => void settings.loadPersonalSkins());
 </script>
 
@@ -56,20 +59,13 @@ onMounted(() => void settings.loadPersonalSkins());
             {{ t("settings:appearance.mode.label") }}
           </div>
         </div>
-        <div class="adm-seg" role="radiogroup" aria-labelledby="set-theme-mode-lbl">
-          <button
-            v-for="m in MODES"
-            :key="m.v"
-            type="button"
-            role="radio"
-            :aria-checked="settings.themeMode === m.v ? 'true' : 'false'"
-            class="adm-seg__btn"
-            :class="settings.themeMode === m.v ? 'is-active' : ''"
-            @click="settings.applyThemeMode(m.v)"
-          >
-            {{ t(m.l) }}
-          </button>
-        </div>
+        <SegmentedChoice
+          :options="MODES"
+          :label="(v) => t(MODE_LABELS[v])"
+          labelledby="set-theme-mode-lbl"
+          :model-value="settings.themeMode"
+          @update:model-value="settings.applyThemeMode"
+        />
       </div>
       <div class="set-row">
         <i class="ph ph-wave-sine text-slate-400 text-lg w-5" aria-hidden="true"></i>
@@ -82,20 +78,13 @@ onMounted(() => void settings.loadPersonalSkins());
             {{ t("settings:appearance.motion.label") }}
           </div>
         </div>
-        <div class="adm-seg" role="radiogroup" aria-labelledby="set-mouvement-lbl">
-          <button
-            v-for="m in MOTIONS"
-            :key="m.v"
-            type="button"
-            role="radio"
-            :aria-checked="motion === m.v ? 'true' : 'false'"
-            class="adm-seg__btn"
-            :class="motion === m.v ? 'is-active' : ''"
-            @click="settings.settings.ui_motion = m.v"
-          >
-            {{ t(m.l) }}
-          </button>
-        </div>
+        <SegmentedChoice
+          :options="MOTIONS"
+          :label="(v) => t(MOTION_LABELS[v])"
+          labelledby="set-mouvement-lbl"
+          :model-value="motion"
+          @update:model-value="(v: MotionChoice) => (settings.settings.ui_motion = v)"
+        />
       </div>
       <div v-if="!skinChoice" class="set-row" data-skin-enforced>
         <i class="ph ph-palette text-slate-400 text-lg w-5" aria-hidden="true"></i>

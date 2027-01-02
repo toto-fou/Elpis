@@ -4,6 +4,7 @@ import type { Application, Request, Response } from "express";
 
 import type { ServiceContext, Session, Simulation } from "../context.ts";
 import { compilerMotif } from "../motif.ts";
+import { simulates } from "../own_code.ts";
 import { interceptors } from "../request.ts";
 import { handleExpected, tolerated } from "../best-effort.ts";
 
@@ -40,6 +41,7 @@ type CheckedMock =
 async function ensureMockHandler(session: Session) {
   if (session._mockHandlerRegistered) return;
   const { context } = session;
+  simulates(context);
   session._mocks = session._mocks || [];
   // Use context.route so it covers all pages in the session (incl. new tabs).
   await context.route("**/*", async (route, request) => {

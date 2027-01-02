@@ -25,6 +25,7 @@ import ComposerPins from "./ComposerPins.vue";
 import ChatThread from "./ChatThread.vue";
 import CompactionInfo from "./CompactionInfo.vue";
 import SlashMenu from "./SlashMenu.vue";
+import ApprovalCard from "./ApprovalCard.vue";
 import QuestionnaireFooter from "./QuestionnaireFooter.vue";
 import QuestionnaireChip from "./QuestionnaireChip.vue";
 import AssistantQuestionnaire from "./AssistantQuestionnaire.vue";
@@ -134,7 +135,7 @@ function onFiles(e: Event): void {
         <div
           class="elpis-compose-card relative bg-white/90 backdrop-blur-xl rounded-2xl shadow-xl border border-slate-200 focus-within:border-slate-300 transition-colors flex flex-col"
           :class="{ 'elpis-ask-ouvert': questionnaireOpen }"
-          @keydown="comp.askUserKeydown"
+          @keydown="(ev) => comp.askUserKeydown(ev) || comp.approvalKeydown(ev)"
         >
           <!-- Mascot perch (src/components/mascot): it comes to sleep on the bar after three minutes without a gesture. -->
           <PerchedMascot
@@ -146,6 +147,7 @@ function onFiles(e: Event): void {
             :asleep="p.perchAsleep"
           />
           <ActivityDock />
+          <ApprovalCard />
           <AssistantQuestionnaire />
           <ComposerPins />
           <AttachmentChips

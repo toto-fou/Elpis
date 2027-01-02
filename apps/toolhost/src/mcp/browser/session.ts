@@ -232,8 +232,8 @@ async function startSession(
     const f = viewportSize(a.viewport);
     if (f !== null) body["viewport"] = f;
   }
-  body["locale"] = a.locale || regionalTag(configFile().i18n.default_language);
-  for (const k of ["timezone", "color_scheme"] as const) if (a[k]) body[k] = a[k];
+  body["default_locale"] = regionalTag(configFile().i18n.default_language);
+  for (const k of ["locale", "timezone", "color_scheme"] as const) if (a[k]) body[k] = a[k];
   if (scope === "isolee") body["group"] = pwOwner(username);
   if (a.touch !== null) body["touch"] = a.touch;
   for (const k of ["isolated", "trace", "record_video"] as const)

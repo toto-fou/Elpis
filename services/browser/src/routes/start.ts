@@ -39,6 +39,8 @@ interface StartBody {
   device?: string;
   viewport?: { width: number; height: number };
   locale?: string;
+  /** Language of a new session whose start names none. */
+  default_locale?: string;
   timezone?: string;
   color_scheme?: "light" | "dark" | "no-preference";
   touch?: boolean;
@@ -188,6 +190,7 @@ export function registerStartRoutes(app: Application, ctx: ServiceContext) {
         device,
         viewport,
         locale,
+        default_locale: defaultLocale,
         timezone,
         color_scheme,
         touch,
@@ -299,7 +302,7 @@ export function registerStartRoutes(app: Application, ctx: ServiceContext) {
         ...preset,
         userAgent: preset.userAgent || USER_AGENT,
         viewport: viewport || preset.viewport || { width: 1920, height: 1080 },
-        locale: locale || "en-US",
+        locale: locale || defaultLocale || "en-US",
         timezoneId: timezone || "Europe/Paris",
         colorScheme: color_scheme || undefined, // 'light' | 'dark' | 'no-preference'
         ignoreHTTPSErrors: tls !== "strict",

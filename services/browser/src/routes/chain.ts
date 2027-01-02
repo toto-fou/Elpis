@@ -7,7 +7,7 @@ import { screenshotOnFailure } from "../captures.ts";
 import type { ServiceContext } from "../context.ts";
 import { recordEvent } from "../recording.ts";
 import { NAVIGATING_GESTURES, navigationFields, followNavigation } from "../gesture_util.ts";
-import { postActionWait, selectOptionSmart } from "../gestures.ts";
+import { backFromFailure, postActionWait, selectOptionSmart } from "../gestures.ts";
 import type { PostActionWait, ChosenOption } from "../gestures.ts";
 import { smartClick } from "../interaction.ts";
 import {
@@ -324,7 +324,14 @@ export function registerChainRoutes(app: Application, ctx: ServiceContext) {
             case "goto": {
               const _pattern = urlRefusal(act.url);
               if (_pattern) throw new Error(refusalMessage(act.url, _pattern));
-              await page.goto(act.url!, { waitUntil: "domcontentloaded", timeout: 30000 });
+              const before = page.url();
+              try {
+                await page.goto(act.url!, { waitUntil: "domcontentloaded", timeout: 30000 });
+              } catch (e) {
+                // Left on the error page of the browser, the next goto would be interrupted by it.
+                await backFromFailure(page, before, (req.receivedAt || startMs) + CHAIN_BUDGET_MS);
+                throw e;
+              }
               await networkQuiet(page, 2000);
               result = { success: true, action: "goto", url: page.url() };
               break;

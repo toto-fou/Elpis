@@ -5,6 +5,7 @@ import type { Locator, Page } from "playwright";
 
 import type { ServiceContext } from "./context.ts";
 import { locatorFromParams, smartResolveLocator } from "./locator.ts";
+import { isErrorPage } from "./nav_util.ts";
 import { codedError } from "./request.ts";
 import type { TargetParams } from "./result_util.ts";
 import { networkQuiet, noteFailure, tolerated } from "./best-effort.ts";
@@ -251,12 +252,20 @@ export async function urlAfterFailure(page: Page, before: string): Promise<strin
   }
 }
 
-// Back to the page before a failed goto, once the error page of the browser has loaded: final address of the tab.
-export async function revertAfterFailure(page: Page, errorUrl: string, expiry: number): Promise<string> {
+/** After a failed goto the browser shows its error page in place of `before`: the tab goes back to it, until `expiry`; final address, and whether it is back. */
+export async function backFromFailure(
+  page: Page,
+  before: string,
+  expiry: number,
+): Promise<{ landed: string; restored: boolean }> {
+  const errorUrl = await urlAfterFailure(page, before);
+  if (!isErrorPage(errorUrl) || !before || before === "about:blank" || isErrorPage(before))
+    return { landed: errorUrl, restored: false };
   await page.waitForLoadState("load", { timeout: 1000 }).catch(tolerated("gestes.waitForLoadState"));
   const timeout = Math.max(1000, Math.min(15000, expiry - Date.now()));
   await page.goBack({ waitUntil: "domcontentloaded", timeout }).catch(tolerated("gestes.goBack"));
-  return urlAfterFailure(page, errorUrl);
+  const landed = await urlAfterFailure(page, errorUrl);
+  return { landed, restored: !isErrorPage(landed) };
 }
 
 /** A requested `wait_after` that did not hold; the action itself had already been performed. */

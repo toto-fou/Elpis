@@ -9,7 +9,6 @@ import type { createHelp } from "../settings/help";
 import type { createLanguageSettings } from "../settings/language";
 import type { AppSettings } from "../settings/types";
 import type { SurfaceAdmin } from "./console";
-import type { setupAdminRuns } from "./runs";
 import type { setupAdminSkins } from "./skins";
 
 /** Root keys read by the console templates. */
@@ -17,9 +16,8 @@ interface AdminRoot {
   user: { username: string; role?: string; avatar?: string | null; [key: string]: unknown };
   settings: AppSettings;
   showSidebar: boolean;
-  showNewUserModal: boolean;
-  newUserForm: { username: string; password: string; role: string };
-  createUserAdmin(): unknown;
+  /** The application's logo: the administrator's, otherwise Elpis'. */
+  appLogo: string;
   mainAppUrl: string;
   goToMainApp(): unknown;
   logout(): unknown;
@@ -31,7 +29,6 @@ type Surface<T> = ShallowUnwrapRef<Omit<T, `_${string}`>>;
 
 export type AdminDomain = Surface<SurfaceAdmin> &
   Surface<ReturnType<typeof setupAdminSkins>> &
-  Surface<ReturnType<typeof setupAdminRuns>> &
   Surface<ReturnType<typeof createAppearance>> &
   Surface<ReturnType<typeof createLanguageSettings>> &
   Surface<ReturnType<typeof createHelp>> &

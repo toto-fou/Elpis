@@ -5,7 +5,7 @@ import { computed, nextTick, ref, useId, useTemplateRef, watch } from "vue";
 
 import { loadSummary } from "../../../features/chat/models/engine-load";
 import { HEADER_DOMAIN_KEY, MODELS_DOMAIN_KEY, useDomain } from "../../../features/chat/page/domains";
-import { containsFocus, focusFirst, navigateMenu } from "../../../features/chat/page/menu-keyboard";
+import { containsFocus, focusFirst, navigateMenu } from "../../../utils/menu-keyboard";
 import {
   buildGroups,
   filterGroups,
@@ -40,7 +40,9 @@ let actionsAnchor: HTMLElement | null = null;
 const effortOpen = ref(false);
 
 const groups = computed(() => buildGroups(mod));
-const search = computed(() => groups.value.reduce((n, g) => n + g.rows.length, 0) > SEARCH_THRESHOLD);
+const search = computed(
+  () => mod.modelChoice && groups.value.reduce((n, g) => n + g.rows.length, 0) > SEARCH_THRESHOLD,
+);
 const visible = computed(() => (search.value ? filterGroups(groups.value, filter.value) : groups.value));
 const rows = computed(() => visible.value.flatMap((g) => g.rows));
 const activeKey = computed(() => {
@@ -116,7 +118,7 @@ function toggle(): void {
   if (!mod.showModelManager) return;
   filter.value = "";
   active.value = "";
-  void nextTick(() => field.value?.focus());
+  void nextTick(() => (mod.modelChoice ? field.value : pop.value?.querySelector("button"))?.focus());
 }
 
 // Closed (choice, Escape, outside click) while focus was in it: it returns to the button.
@@ -328,6 +330,7 @@ const ITEM =
         </div>
 
         <div
+          v-if="mod.modelChoice"
           :id="listId"
           role="listbox"
           :aria-label="t('chat:page.model_menu.models_label')"
@@ -475,7 +478,7 @@ const ITEM =
           </div>
         </TransitionMenu>
 
-        <div class="border-t border-slate-100 p-1">
+        <div class="p-1" :class="{ 'border-t border-slate-100': mod.modelChoice }">
           <div v-if="mod.reasoningEffortValues.length" class="relative" data-effort-menu>
             <button
               ref="effortButton"
@@ -548,6 +551,7 @@ const ITEM =
         </div>
 
         <div
+          v-if="gauge || mod.modelChoice"
           class="flex items-center gap-2 px-3 py-1.5 border-t border-slate-100 bg-slate-50 rounded-b-xl text-xs text-slate-500"
           :title="gauge ? cachedTitle : undefined"
           data-cache-moteur
@@ -573,6 +577,7 @@ const ITEM =
           </template>
           <span v-else class="flex-1"></span>
           <button
+            v-if="mod.modelChoice"
             type="button"
             :aria-label="t('chat:page.model_menu.refresh')"
             :title="t('chat:page.model_menu.refresh')"

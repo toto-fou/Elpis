@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/src/rest/admin-comptes.ts — console: accounts, groups, access to the LLM engines, sandbox quota and network, issued access, OAuth clients. */
+/** packages/contracts/src/rest/admin-comptes.ts — console: accounts, groups, accesses given to an account, OAuth clients. */
 import { z } from "zod";
 
 import { dictionnaire, entier, horodatage } from "./commun";
@@ -10,6 +10,7 @@ export const schemaCorpsCreationCompte = z.object({
   username: z.string(),
   password: z.string(),
   role: schemaRole.optional(),
+  group_ids: z.array(entier).optional(),
 });
 export const schemaCorpsRoleCompte = z.object({ role: schemaRole });
 /** `role` is returned as received. */
@@ -29,7 +30,6 @@ export const schemaReponseSuppressionCompte = z.object({
   ok: z.literal(true),
   sandbox_deleted: z.boolean(),
   sandbox_error: z.string().optional(),
-  /** Tool hosts where the account's site credentials were not purged. */
 });
 
 export const schemaProfilReseau = z.object({
@@ -45,15 +45,9 @@ export const schemaProfilReseau = z.object({
   block_metadata: z.boolean().optional(),
   block_lan: z.boolean().optional(),
   block_host: z.boolean().optional(),
-  /** Git rule of the profile: `all` (absent), `servers` (`git_servers`: `host[:port][/organization]`) or `accounts`. */
+  /** Git rule of the profile: `all` (absent), `servers` (`git_servers`: `host[:port][/organization]`), `accounts` or `none`. */
   git_access: z.string().optional(),
   git_servers: z.array(z.string()).optional(),
-});
-export const schemaMachineBureau = z.object({
-  name: z.string(),
-  os: z.string(),
-  access: z.string(),
-  allowed_users: z.array(z.string()),
 });
 export const schemaCompteConsole = z.object({
   id: entier,
@@ -63,77 +57,22 @@ export const schemaCompteConsole = z.object({
   avatar: z.string().nullable(),
   suspended_at: horodatage,
   suspended_by: z.string().nullable(),
+  /** 0: never signed in. */
+  last_login_at: horodatage,
   group_names: z.string(),
   group_ids: z.array(entier),
-  sandbox_quota_mb: entier,
-  network_profile_id: z.string(),
-  forced_network_profile_id: z.string(),
   sandbox_used_mb: z.number(),
+  /** Its files on the server. */
+  sandbox_dir: z.string(),
   /** Linked external identity, `null` for a local account. */
   identity: schemaIdentiteCompte.nullable().default(null),
   /** False for an account without a local password (it signs in through its provider). */
   has_local_password: z.boolean().default(true),
   /** True when the role comes from this account's provider: it cannot be changed by hand. */
   role_managed: z.boolean().default(false),
-  llm_engine_keys: z.array(z.string()).nullable(),
-  llm_can_manage_models: z.boolean().nullable(),
-  llm_effective_engine_keys: z.array(z.string()).nullable(),
-  llm_engine_source: z.string(),
-  llm_effective_can_manage_models: z.boolean(),
-  llm_manage_source: z.string(),
 });
 export type CompteConsole = z.infer<typeof schemaCompteConsole>;
-export const schemaReponseComptesConsole = z.object({
-  users: z.array(schemaCompteConsole),
-  network_profiles: z.array(schemaProfilReseau),
-  desktop_targets: z.array(schemaMachineBureau),
-});
-export const schemaCorpsMachinesCompte = z.object({ targets: z.array(z.string()) });
-export const schemaReponseMachinesCompte = z.object({
-  ok: z.literal(true),
-  changed: z.array(z.unknown()),
-  desktop_targets: z.array(schemaMachineBureau),
-});
-
-export const schemaMoteurChoisissable = z.object({
-  key: z.string(),
-  label: z.string(),
-  kind: z.string(),
-  provider_type: z.string(),
-  enabled: z.boolean(),
-});
-export const schemaReponseMoteursChoisissables = z.object({ engines: z.array(schemaMoteurChoisissable) });
-
-/** `null`: inherited value (no setting of its own). */
-export const schemaCorpsAccesLlm = z.object({
-  engine_keys: z.array(z.string()).nullable().optional(),
-  can_manage_models: z.boolean().nullable().optional(),
-});
-export const schemaAccesLlmCompte = z.object({
-  engine_keys: z.array(z.string()).nullable(),
-  can_manage_models: z.boolean().nullable(),
-  effective_engine_keys: z.array(z.string()).nullable(),
-  engine_source: z.string(),
-  effective_can_manage_models: z.boolean(),
-  manage_source: z.string(),
-});
-export const schemaReponseAccesLlmCompteEcrit = schemaAccesLlmCompte.extend({ ok: z.literal(true) });
-export const schemaAccesLlmGroupe = z.object({
-  engine_keys: z.array(z.string()).nullable(),
-  can_manage_models: z.boolean().nullable(),
-});
-export const schemaReponseAccesLlmGroupeEcrit = schemaAccesLlmGroupe.extend({ ok: z.literal(true) });
-
-/** `quota_mb`: -1 restores the global quota. */
-export const schemaCorpsQuotaBac = z.object({ quota_mb: entier });
-export const schemaReponseQuotaBac = z.object({ ok: z.literal(true), quota_mb: entier });
-/** `profile_id` empty, `null` or absent removes the forced profile. */
-export const schemaCorpsProfilReseau = z.object({ profile_id: z.string().nullable().optional() });
-export const schemaReponseProfilReseau = z.object({
-  ok: z.literal(true),
-  forced_network_profile_id: z.string(),
-  network_profile_id: z.string(),
-});
+export const schemaReponseComptesConsole = z.object({ users: z.array(schemaCompteConsole) });
 
 export const schemaReponseAccesCompte = z.object({
   tokens: z.array(
@@ -169,8 +108,6 @@ export const schemaGroupeConsole = z.object({
   description: z.string().nullable(),
   created_at: horodatage,
   member_count: entier,
-  llm_engine_keys: z.array(z.string()).nullable(),
-  llm_can_manage_models: z.boolean().nullable(),
 });
 export const schemaReponseGroupesConsole = z.object({ groups: z.array(schemaGroupeConsole) });
 export const schemaCorpsGroupe = z.object({ name: z.string(), description: z.string().optional() });

@@ -32,18 +32,13 @@ export function createAxMemory({ http, ctx }: AxMemoryDeps) {
   const axTreeLoading: Ref<Record<string, boolean>> = ref({});
   const axLoading = ref(false);
 
-  /** False when the list could not be read (said to the user). */
-  async function loadAxSites(): Promise<boolean> {
+  /** Reads the list; whoever asks says why it could not. */
+  async function readAxSites() {
     axLoading.value = true;
     try {
       const r = await http.get("/api/ax/sites", objectSchema);
-      if (r.type !== "ok") {
-        const text = t("chat:modals.ax.unavailable");
-        reportFailure(ctx.showToast, r, text, { network: text });
-        return false;
-      }
-      axSites.value = asObjectArray(r.value["sites"]) as unknown as SiteAx[];
-      return true;
+      if (r.type === "ok") axSites.value = asObjectArray(r.value["sites"]) as unknown as SiteAx[];
+      return r;
     } finally {
       axLoading.value = false;
     }
@@ -71,17 +66,22 @@ export function createAxMemory({ http, ctx }: AxMemoryDeps) {
     }
   }
 
-  return { axSites, axExpanded, axTrees, axTreeLoading, axLoading, loadAxSites, toggleAxSite };
+  return { axSites, axExpanded, axTrees, axTreeLoading, axLoading, readAxSites, toggleAxSite };
 }
 
 /** The chat's window, opened from the MCP panel. */
 export function createAxWindow(deps: AxMemoryDeps) {
   const memory = createAxMemory(deps);
   const showAxModal = ref(false);
+  async function loadAxSites(): Promise<void> {
+    const r = await memory.readAxSites();
+    const text = t("chat:modals.ax.unavailable");
+    if (r.type !== "ok") reportFailure(deps.ctx.showToast, r, text, { network: text });
+  }
   async function openAxModal(): Promise<void> {
     showAxModal.value = true;
-    await memory.loadAxSites();
+    await loadAxSites();
   }
-  return { ...memory, showAxModal, openAxModal };
+  return { ...memory, loadAxSites, showAxModal, openAxModal };
 }
 export type AxWindow = ReturnType<typeof createAxWindow>;

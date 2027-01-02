@@ -74,7 +74,8 @@ interface ImageCall {
   readonly image: string | null;
 }
 
-const refusal = (error: string): string => JSON.stringify({ ok: false, error });
+/** Refusal the model reads, with the structured code the tool call metrics classify. */
+const refusal = (error: string, code: string): string => JSON.stringify({ ok: false, error, code });
 
 /** `generate_image` and `edit_image` built for a turn, none when the engine is not ready; calls and new images are counted BEFORE the wait (parallel calls included). */
 export function buildImageBuiltinTools(o: ImageToolOptions): Record<string, OutilIntegre> {
@@ -94,16 +95,18 @@ export function buildImageBuiltinTools(o: ImageToolOptions): Record<string, Outi
   const run = async (call: ImageCall): Promise<string> => {
     const prompt = call.prompt.trim();
     const live = getImageConfig();
-    if (!imageReady(live)) return refusal("Image engine disabled.");
+    if (!imageReady(live)) return refusal("Image engine disabled.", "image_engine_unavailable");
     used.calls += 1;
     if (used.calls > live.tool_max_calls)
       return refusal(
         `Limit reached: at most ${live.tool_max_calls} image calls per turn. Show the user what you have.`,
+        "image_call_limit",
       );
     const left = effectiveMaxN(live) - used.images;
     if (call.image === null && left <= 0)
       return refusal(
         `Limit reached: at most ${effectiveMaxN(live)} new images per turn. Show the user what you have.`,
+        "image_count_limit",
       );
     const n = Math.max(1, Math.min(call.n, left));
     if (call.image === null) used.images += n;
@@ -135,7 +138,7 @@ export function buildImageBuiltinTools(o: ImageToolOptions): Record<string, Outi
       if (call.image === null) used.images -= n;
       if (e.detail) log.warn(`tool: ${e.message} (${e.detail})`);
       await emit({ type: "image_error", source: "tool", ...e.payload() });
-      return refusal(e.message);
+      return refusal(e.message, `image_${e.code}`);
     }
     const images = (
       Array.isArray(o.sink["images"]) ? o.sink["images"] : (o.sink["images"] = [])

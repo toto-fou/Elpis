@@ -104,7 +104,8 @@ links (`packages/security/src/confinement.ts`).
 - What the assistant is told (`<runtime_context>`,
   `apps/core/src/context/reseau.ts`): the sandbox's real network (none; the
   allowed domains and ports, with the number of address ranges and DNS
-  resolvers; or full access minus the profile's protections; on both, TCP over
+  resolvers; or full access minus the profile's protections, with what its groups
+  open all the same; on both, TCP over
   IPv4 only for the shell, where every port looks open, and the browser relay's
   own refusals) and the
   profile's Git rule, with the refusals this relay applies on a protected

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/files/quota.ts — quota du bac d'un compte (routes_files.py `_user_quota_mb`, `_import_capacity`, `_user_quota_bytes` ; routes/_helpers.py `_quota_lock_for`) : réglage du compte rappelé au core, verrou par compte, capacité d'un import ; alerte et refus de remplissage (harnais N-08). */
+/** apps/toolhost/src/files/quota.ts — quota of an account's sandbox: account setting asked back from the core, per-account lock, capacity of an import; disk filling warning and refusal. */
 import { statfsSync } from "node:fs";
 
 import { sandboxUsageBytes, seuilsDisque } from "@elpis/sandbox";
@@ -11,15 +11,16 @@ import type { FilesCallback } from "./common";
 import { redactedCause } from "../redacted-cause";
 
 const MIO = 1024 * 1024;
+export type QuotaSource = Pick<FilesCallback, "accountQuota">;
 const verrous = new Map<number, Places>();
 
-/** `_quota_lock_for` : contrôle de capacité puis écriture sérialisés par compte (un seul process sert le bac : pas de `flock`). */
+/** Capacity check then write, serialised per account (a single process serves the sandbox: no `flock`). */
 export function sousVerrouQuota<T>(uid: number, f: () => Promise<T>): Promise<T> {
   return inTurn(verrous, uid, f);
 }
 
-/** `_user_quota_mb` : surcharge du compte, sinon `app.sandbox_quota_mb` ; 0 = illimité ; surcharge inconnue (core injoignable) : 503. */
-export async function quotaMb(rappel: Pick<FilesCallback, "accountQuota">, uid: number): Promise<number> {
+/** Quota of the account in megabytes, 0 without limit; without a core, that of config.json; unknown (core unreachable): 503. */
+export async function quotaMb(rappel: QuotaSource, uid: number): Promise<number> {
   const compte = await rappel.accountQuota(uid);
   if (compte === undefined) throw new HttpError(503, "Account quota unavailable (core unreachable)");
   return compte !== null ? compte : configFile().app.sandbox_quota_mb;
@@ -36,7 +37,7 @@ export async function quotaOctetsImport(rappel: FilesCallback, uid: number): Pro
   }
 }
 
-/** `_disk_free_bytes` : espace libre (non root) du volume de `racine`, 0 si la mesure échoue. */
+/** Free (non root) space of the volume of `racine`, 0 if the measurement fails. */
 export function espaceLibre(racine: string): number {
   try {
     const st = statfsSync(racine);
@@ -47,7 +48,7 @@ export function espaceLibre(racine: string): number {
   }
 }
 
-/** Remplissage (%) du volume de `racine` : (total − libre) / total, `null` si la mesure échoue. */
+/** Fill level (%) of the volume of `racine`: (total − free) / total, `null` if the measurement fails. */
 export function remplissageVolume(racine: string): number | null {
   try {
     const st = statfsSync(racine);
@@ -58,10 +59,10 @@ export function remplissageVolume(racine: string): number | null {
   }
 }
 
-/** Fraîcheur (s) de l'usage qui confirme un refus (sans `du` à chaque appel) ; attente (ms) bornée de chaque mesure du quota. */
+/** Freshness (s) of the usage that confirms a refusal (no `du` on each call); bounded wait (ms) for each quota measurement. */
 export const reglagesRemplissage = { fraicheurRefusS: 5, attenteQuotaMs: 400 };
 
-/** `p` s'il aboutit dans `ms`, sinon `null` (la mesure finit et remplit le cache) ; une panne donne `null`. */
+/** `p` if it settles within `ms`, else `null` (the measurement finishes and fills the cache); a failure gives `null`. */
 export function bornee<T>(p: Promise<T | null>, ms: number): Promise<T | null> {
   const mesure = p.catch((e: unknown) => {
     warnThrottled("files: bounded measurement failed", redactedCause(e));
@@ -73,7 +74,7 @@ export function bornee<T>(p: Promise<T | null>, ms: number): Promise<T | null> {
 const CONSEIL =
   "Free some space: delete old logs in /work/.tool-output/, large build artifacts or downloads.";
 
-/** Remplissage (%) du quota effectif du compte et ce quota en Mo, usage du cache de la jauge (`maxAgeS` : plus récent) ; `null` si illimité. */
+/** Fill level (%) of the account's effective quota and that quota in MB, usage from the gauge's cache (`maxAgeS`: fresher); `null` if unlimited. */
 async function remplissageQuota(
   rappel: Pick<FilesCallback, "accountQuota">,
   uid: number,
@@ -86,7 +87,7 @@ async function remplissageQuota(
   return [(usage * 100) / (qMb * MIO), qMb];
 }
 
-/** Constats en anglais (compte ou volume de `racine` à `seuilPct` % ou plus) : volume d'abord, sans attente ; quota borné, confirmé par un usage récent si `confirmer` (le cache fait foi si la mesure fraîche tarde). */
+/** Findings in English (account or volume of `racine` at `seuilPct` % or more): volume first, no wait; quota bounded, confirmed by a recent usage if `confirmer` (the cache stands if the fresh measurement is late). */
 async function constatsRemplissage(
   rappel: Pick<FilesCallback, "accountQuota"> | null,
   uid: number,
@@ -108,7 +109,7 @@ async function constatsRemplissage(
   return constats;
 }
 
-/** Alerte de remplissage en anglais au seuil d'alerte (`executors.disk.warn_pct` par défaut), `null` sinon ; jamais d'erreur. */
+/** Filling warning in English at the warning threshold (`executors.disk.warn_pct` by default), `null` otherwise; never an error. */
 export async function alerteRemplissage(
   rappel: Pick<FilesCallback, "accountQuota"> | null,
   uid: number,
@@ -122,7 +123,7 @@ export async function alerteRemplissage(
     : null;
 }
 
-/** Motif de refus en anglais au seuil de refus (`executors.disk.refuse_pct` par défaut), confirmé par un usage récent ; `null` sinon, jamais d'erreur. */
+/** Refusal reason in English at the refusal threshold (`executors.disk.refuse_pct` by default), confirmed by a recent usage; `null` otherwise, never an error. */
 export async function refusRemplissage(
   rappel: Pick<FilesCallback, "accountQuota"> | null,
   uid: number,
@@ -136,7 +137,7 @@ export async function refusRemplissage(
     : null;
 }
 
-/** `_import_capacity` : capacité offerte à un import (`fresh` : usage exact, sans le cache de la jauge). */
+/** Capacity offered to an import (`fresh`: exact usage, without the gauge's cache). */
 export async function capaciteImport(rappel: FilesCallback, uid: number, racine: string, fresh: boolean) {
   const qMb = await quotaMb(rappel, uid);
   const maxPct = sandboxImportMaxPct();

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/loop/ports.ts — dépendances de la boucle pas encore portées (contexte d'usage et métriques B1-32, contrôle du raisonnement) et identifiants aléatoires : interfaces et pose. */
+/** apps/core/src/loop/ports.ts — dependencies of the loop set from outside (usage context and metrics, reasoning control) and random identifiers: interfaces and installers. */
 import { randomBytes } from "node:crypto";
 
 import { bestEffortDetached, dormirMs } from "@elpis/common";
@@ -10,6 +10,7 @@ import type {
   ApprovalMode,
   ApprovalRule,
   NamedHost,
+  ToolFailureCause,
 } from "@elpis/contracts";
 
 import { t } from "../language";
@@ -17,7 +18,7 @@ import { ErreurPortAbsent } from "../llm/ports";
 import { LLMFailure } from "../llm/reprises";
 import type { OutilIntegre } from "../tools/catalogue";
 
-/** `shared_infra.observability.usage_ctx` : compte de l'appelant courant (`current_usage_ctx().user_id`), `null` s'il est inconnu. */
+/** Account of the current caller, `null` if it is unknown. */
 interface PortContexteUsage {
   utilisateurCourant(): number | null;
 }
@@ -33,7 +34,7 @@ export function contexteUsage(): PortContexteUsage {
   return portContexteUsage;
 }
 
-/** `shared_infra.llm.reasoning_control` : complétion en cours d'un chat, pour « Répondre maintenant » depuis n'importe quel worker. */
+/** Running completion of a chat, for "Answer now" from any worker. */
 export interface PortControleRaisonnement {
   noteCompletion(chatId: string, completionId: string, model: string, engineKey: string): void;
   clearCompletion(chatId: string): void;
@@ -50,7 +51,7 @@ export function controleRaisonnement(): PortControleRaisonnement {
   return portControleRaisonnement;
 }
 
-/** `shared_infra.db.log_metric(event_type, value, tags, user_id)` : best-effort, absent = métrique omise ; sans `userId`, le compte se déduit de `tags.user`. */
+/** Records a metric, best effort: absent = metric dropped; without `userId`, the account is taken from `tags.user`. */
 type JournaliserMetrique = (
   type: string,
   valeur: number,
@@ -64,7 +65,7 @@ export function installerMetriquesBoucle(f: JournaliserMetrique | null): void {
   metriques = f;
 }
 
-/** Métrique en arrière-plan (l'écriture en base ne retarde jamais la boucle) ; un échec est tracé (limité). */
+/** Metric in the background (the database write never delays the loop); a failure is logged (throttled). */
 export function logMetric(
   type: string,
   valeur: number,
@@ -76,7 +77,7 @@ export function logMetric(
   bestEffortDetached("[loop] metric write", () => ecrire(type, valeur, tags, userId));
 }
 
-/** `secrets.token_hex(n)` : 2n caractères hexadécimaux ; remplaçable par une suite déterministe (tests, goldens). */
+/** 2n random hexadecimal characters; can be replaced by a deterministic sequence (tests). */
 let generateurHex: ((n: number) => string) | null = null;
 
 export function installerTokenHex(f: ((n: number) => string) | null): void {
@@ -96,17 +97,17 @@ export interface PortExecutionCourante {
 
 let executionCourante: (() => PortExecutionCourante | null) | null = null;
 
-/** Accesseur de l'exécution courante (`current_run`), relu à chaque mesure. */
+/** Accessor of the current run, read again at each measurement. */
 export function installerExecutionCourante(f: (() => PortExecutionCourante | null) | null): void {
   executionCourante = f;
 }
 
-/** Exécution courante, `null` hors exécution suivie ou port absent. */
+/** Current run, `null` outside a tracked run or without the port. */
 export function executionEnCours(): PortExecutionCourante | null {
   return executionCourante?.() ?? null;
 }
 
-/** `asyncio.sleep` de la boucle (pauses de relance) : remplaçable par une attente instantanée (goldens). */
+/** The loop's sleep (retry pauses): can be replaced by an instant wait (tests). */
 let attente: ((s: number, signal?: AbortSignal) => Promise<void>) | null = null;
 
 export function installerDormir(f: ((s: number, signal?: AbortSignal) => Promise<void>) | null): void {
@@ -117,7 +118,7 @@ export function dormir(s: number, signal?: AbortSignal): Promise<void> {
   return attente ? attente(s, signal) : dormirMs(s * 1000, signal);
 }
 
-/** Captures et trames (`_desktop_session`, `_pw_session`, `_vision`, `tools/image_tool`) : branchées avec B1-19c ; absentes, rien n'est enrichi. */
+/** Captures and frames of the desktop, browser and vision tools; absent, nothing is enriched. */
 export interface PortVisionBureau {
   extractDesktopFrame(
     toolName: string,
@@ -131,7 +132,7 @@ export interface PortVisionBureau {
     toolArgs: unknown,
     resultStr: unknown,
   ): { url: string; step: unknown; session_id: unknown } | null;
-  /** Nom de la capture de la vision rendue par `pw_page inspect` (`vision_<sid>_<n>.jpg`), sinon `null`. */
+  /** Name of the vision capture returned by `pw_page inspect` (`vision_<sid>_<n>.jpg`), else `null`. */
   extractPwVisionCapture(toolName: string, toolArgs: unknown, resultStr: unknown): string | null;
   pwVerbOf(toolName: string, toolArgs: unknown): string;
   trackPwSessionOwnership(
@@ -173,7 +174,7 @@ export function imageViewer(): ImageViewer | null {
   return viewer;
 }
 
-/** Ligne `tool_call_metrics` (observabilité, B1-32) : le compte est résolu par l'implémentation. */
+/** `tool_call_metrics` row (observability): the implementation resolves the account. */
 export interface LigneMetriqueOutil {
   username: string;
   run_id: string;
@@ -182,9 +183,14 @@ export interface LigneMetriqueOutil {
   duration_ms: number;
   error_short: string | null;
   category: string;
+  /** Third-party server of the tool. */
+  server_name?: string | null;
   call_id?: unknown;
   started_at?: number;
   exit_code?: number | null;
+  /** Cause of a failure (`""`: succeeded, cancelled, or a command that exited non-zero) and the code the tool returned. */
+  cause?: ToolFailureCause | "";
+  error_code?: string;
   args_bytes?: number;
   result_bytes?: number;
 }
@@ -199,7 +205,7 @@ export function metriqueOutil(): ((ligne: LigneMetriqueOutil) => unknown) | null
   return metriquesOutils;
 }
 
-/** `usage_ctx.record_turn_usage` : UNE ligne de registre par tour (B1-32) ; best-effort, absent = rien d'enregistré. */
+/** ONE usage ledger row per turn; best effort, absent = nothing recorded. */
 export interface UsageTour {
   model: string;
   path: string;
@@ -212,9 +218,9 @@ export interface UsageTour {
   iterations: number;
   status: string;
   errorKind?: string;
-  /** `usage_scope` du tour : `title`, `compression`, `image_prompt`… (absent = scope courant). */
+  /** Usage scope of the turn: `title`, `compression`, `image_prompt`… (absent = current scope). */
   scope?: string;
-  /** Requêtes abouties du tour dont le moteur a rapporté le cache, et celles servies en partie par lui (absentes : appel unique). */
+  /** Successful requests of the turn for which the engine reported the cache, and those it served in part (absent: single call). */
   cacheReportedCalls?: number;
   cacheHitCalls?: number;
 }
@@ -231,7 +237,7 @@ export function recordTurnUsage(u: UsageTour): void {
   bestEffortDetached("[loop] turn usage record", () => enregistrer(u));
 }
 
-/** Liste de tâches persistée du chat (`chat.store.get_chat_todos`, compte résolu par l'implémentation). */
+/** The chat's persisted todo list (the implementation resolves the account). */
 export interface PortTodos {
   todosDuChat(username: string, chatId: string): Promise<readonly unknown[] | null>;
 }
@@ -285,11 +291,11 @@ export function approvalPort(): ApprovalPort | null {
   return approvals;
 }
 
-/** Événements de jobs d'une conversation joints au prochain résultat d'outil d'un tour actif (JB-07). */
+/** Job events of a chat, appended to the next tool result of an active turn. */
 interface PortJobsBoucle {
-  /** Drapeau mémoire : vrai s'il y a peut-être des événements non livrés (aucune requête sinon). */
+  /** In-memory flag: true if there may be undelivered events (no query otherwise). */
   enAttente(uid: number, chatId: string): boolean;
-  /** Prise atomique, texte `<job_event>` à suffixer au résultat ; `null` sans événement. */
+  /** Atomic take: the `<job_event>` text to append to the result; `null` without an event. */
   prendrePourResultat(uid: number, chatId: string): Promise<string | null>;
 }
 
@@ -303,7 +309,7 @@ export function portJobsBoucle(): PortJobsBoucle | null {
   return jobsBoucle;
 }
 
-/** `run_scope` + `usage_scope` de l'observabilité (B1-32) : exécution et registre d'usage rattachés à un sous-agent. */
+/** Run and usage scope of observability: the run and the usage ledger are attached to a sub-agent. */
 export interface PorteeExecution {
   genre: string;
   userId: number | null;
@@ -321,19 +327,19 @@ export function installerPorteeExecution(
   porteeExecution = f;
 }
 
-/** Exécute `fn` dans la portée ; sans port, `fn` seule. */
+/** Runs `fn` in the scope; without a port, `fn` alone. */
 export function dansPorteeExecution<T>(p: PorteeExecution, fn: () => Promise<T>): Promise<T> {
   return porteeExecution ? porteeExecution(p, fn) : fn();
 }
 
-/** Le compte est-il suspendu ? Relu par la boucle à chaque étape ; absent, aucun contrôle. */
+/** Is the account suspended? Read again by the loop at each step; absent, no check. */
 let compteSuspenduPort: ((uid: number) => Promise<boolean>) | null = null;
 
 export function installerCompteSuspendu(f: ((uid: number) => Promise<boolean>) | null): void {
   compteSuspenduPort = f;
 }
 
-/** L'état du compte est illisible : le tour s'arrête sur une erreur générique (fail closed), jamais sur un Stop silencieux. */
+/** The account's state is unreadable: the turn stops on a generic error (fail closed), never on a silent Stop. */
 export class EtatCompteIllisible extends LLMFailure {
   override name = "EtatCompteIllisible";
 
@@ -347,7 +353,7 @@ export class EtatCompteIllisible extends LLMFailure {
   }
 }
 
-/** Vrai si le compte est suspendu ; faux sans port ni compte ; lève `EtatCompteIllisible` (erreur journalisée) si la lecture échoue. */
+/** True if the account is suspended; false without a port or an account; throws `EtatCompteIllisible` (error logged) if the read fails. */
 export async function compteSuspenduLu(
   userId: number | null | undefined,
   avertir: (message: string) => void,

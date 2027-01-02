@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/admin/journaux.ts — fin du journal JSONL commun, filtrée (access_logging.read_recent_events). */
+/** apps/core/src/admin/journaux.ts — end of the shared JSONL log, filtered. */
 import { readFile } from "node:fs/promises";
 
 import { estDict, isErrno, UTF8, warnThrottled } from "@elpis/common";
@@ -12,7 +12,7 @@ interface FiltresJournal {
   readonly sinceTs: number | null;
 }
 
-/** `bytes.splitlines()` : coupe sur `\n`, `\r\n` et `\r`. */
+/** Splits on `\n`, `\r\n` and `\r`. */
 function lignes(octets: Buffer): Buffer[] {
   const out: Buffer[] = [];
   let debut = 0;
@@ -43,7 +43,7 @@ function timestampField(rec: unknown): number | null {
   return typeof v === "number" ? v : null;
 }
 
-/** `read_recent_events` : journal courant puis `.1`, du plus récent au plus ancien, rendu dans l'ordre chronologique. */
+/** Current log then `.1`, from newest to oldest, returned in chronological order. */
 export async function lireEvenementsRecents(chemin: string, f: FiltresJournal): Promise<unknown[]> {
   const services = f.services?.length ? new Set(f.services.map((s) => s.toLowerCase())) : null;
   const niveaux = f.levels?.length ? new Set(f.levels.map((l) => l.toUpperCase())) : null;
@@ -67,6 +67,7 @@ export async function lireEvenementsRecents(chemin: string, f: FiltresJournal): 
         warnThrottled("[admin] log line skipped", new Error("not valid JSON"));
         continue;
       }
+      if (!estDict(rec)) continue;
       const service = services ? textField(rec, "service") : "";
       const level = niveaux ? textField(rec, "level") : "";
       const category = categories ? textField(rec, "category") : "";

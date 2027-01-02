@@ -33,7 +33,7 @@ import type { Dict } from "@elpis/common";
 import { configFile } from "@elpis/config";
 
 import { journal } from "../journal";
-import { cheminExecution } from "../llm/acces-moteurs";
+import { runtimePath } from "../runtime-files";
 import { verrousChat } from "./etat";
 import { countOf, wholeNumber } from "./fields";
 
@@ -92,7 +92,7 @@ export function heureJournal(): number {
 
 /** `RUN_DIR`: override of the channel, else `ELPIS_RUNTIME_DIR/chat_runs`, else the historical path. */
 export function runDir(): string {
-  return reglages.dossier ?? cheminExecution("chat_runs", "ELPIS_CHAT_RUNS_DIR", "/tmp/elpis_chat_runs");
+  return reglages.dossier ?? runtimePath("chat_runs", "ELPIS_CHAT_RUNS_DIR", "/tmp/elpis_chat_runs");
 }
 
 /** Merge key of two consecutive events (`null`: never merged). */

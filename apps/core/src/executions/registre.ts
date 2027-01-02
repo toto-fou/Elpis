@@ -21,7 +21,7 @@ import { timingsSchema } from "./run-schema";
 const log = journal("uvicorn.error");
 
 export const KINDS = ["chat", "routine", "subagent", "compaction", "image"] as const;
-/** Source d'usage (`usage_events.source`) du propriétaire de chaque genre ; un tour « Images » pose lui-même son issue. */
+/** Usage sources (`usage_events.source`) of the owner of each kind; an "Images" turn sets its outcome itself. */
 const SOURCES: Readonly<Record<string, readonly string[]>> = {
   chat: ["chat"],
   routine: ["routine", "webhook"],
@@ -31,7 +31,7 @@ const SOURCES: Readonly<Record<string, readonly string[]>> = {
 };
 const FICHIERS_MAX = 10000;
 const TEXTE_MAX = 191;
-/** Une exécution « running » plus vieille que ceci est tenue pour perdue par l'entretien. */
+/** A "running" run older than this is taken as lost by the maintenance. */
 const RUNNING_STALE_S = 24 * 3600;
 /** The columns a run is read with: those of its REST row. */
 const RUN_COLUMNS = Object.keys(schemaLigneExecution.shape).join(", ");
@@ -40,12 +40,12 @@ let horloge: () => number = () => Date.now() / 1000;
 let base: Executeur | null = null;
 let dormir: (s: number, signal: AbortSignal) => Promise<void> = pauseSeconds;
 
-/** Base où s'écrivent les lignes (`null` : aucune écriture, mesures en mémoire seulement). */
+/** Database the rows are written to (`null`: no write, measures in memory only). */
 export function installerBaseExecutions(x: Executeur | null): void {
   base = x;
 }
 
-/** Tests : horloge logique et attente des relances. */
+/** Tests: logical clock and wait of the retries. */
 export function reglerExecutionsPourTests(o: {
   horloge?: (() => number) | null;
   dormir?: ((s: number, signal: AbortSignal) => Promise<void>) | null;
@@ -71,7 +71,7 @@ export class Execution {
   readonly routine_id: number | null;
   readonly parent_id: string;
   readonly model: string;
-  /** Moteur réellement visé : un run de routine le pose à sa fin (`e.engine = current_engine().key`). */
+  /** Engine actually reached: a routine run sets it at its end. */
   engine: string;
   readonly started_at: number = horloge();
   ended_at: number | null = null;
@@ -153,7 +153,7 @@ export class Execution {
     if (status !== "success") this.tool_errors += 1;
   }
 
-  /** Fichiers modifiés (`files` d'un `tool_result`) : chemins distincts. */
+  /** Modified files (`files` of a `tool_result`): distinct paths. */
   addFiles(files: Iterable<unknown> | null | undefined): void {
     for (const f of files ?? []) {
       const p = f !== null && typeof f === "object" && !Array.isArray(f) ? (f as Dict)["path"] : f;
@@ -161,7 +161,7 @@ export class Execution {
     }
   }
 
-  /** Pose l'issue (la première l'emporte) : celle donnée, sinon celle du dernier tour LLM de la source du propriétaire, sinon `ok`. */
+  /** Sets the outcome (the first one wins): the one given, else that of the last LLM turn of the owner's source, else `ok`. */
   finish(status?: string | null, errorKind = ""): void {
     if (this.status !== "running") return;
     this.status = status || this.statutLlm || "ok";
@@ -208,7 +208,7 @@ export class Execution {
     };
   }
 
-  /** Ligne écrite sans l'attendre, dans l'ordre des appels ; la finale est retentée (base occupée). */
+  /** Row written without waiting for it, in call order; the final one is retried (database busy). */
   ecrire(finale = false): void {
     const ligne = this.row();
     const essais = finale ? 3 : 1;
@@ -220,19 +220,25 @@ export class Execution {
     });
   }
 
-  /** Tests et arrêt : écritures en cours terminées. */
+  /** Tests and shutdown: pending writes done. */
   ecrituresTerminees(): Promise<void> {
     return this.ecritures;
   }
 }
 
 const courante = new AsyncLocalStorage<Execution>();
+const running = new Set<Execution>();
+
+/** The runs in progress in this process, oldest first. */
+export function runningRuns(): Execution[] {
+  return [...running];
+}
 
 export function currentRun(): Execution | null {
   return courante.getStore() ?? null;
 }
 
-/** Écrit la ligne (création ou mise à jour) ; best-effort. */
+/** Writes the row (creation or update); best-effort. */
 export async function upsertRun(row: Record<string, Valeur>, x: Executeur | null = base): Promise<boolean> {
   if (x === null) return false;
   try {
@@ -269,7 +275,7 @@ export async function getRun(x: Executeur, runId: string): Promise<Dict | null> 
   return d;
 }
 
-/** Supprime les exécutions commencées il y a plus de `retentionDays` jours (`<= 0` : rien) ; best-effort. */
+/** Deletes the runs started more than `retentionDays` days ago (`<= 0`: nothing); best-effort. */
 export async function purgeRuns(x: Executeur, retentionDays: number): Promise<number> {
   if (retentionDays <= 0) return 0;
   try {
@@ -281,7 +287,7 @@ export async function purgeRuns(x: Executeur, retentionDays: number): Promise<nu
   }
 }
 
-/** Exécutions restées « running » plus de `maxAgeS` : « lost » ; best-effort, rend le nombre. */
+/** Runs still "running" after more than `maxAgeS`: "lost"; best-effort, returns the count. */
 export async function markLostRuns(x: Executeur, maxAgeS: number = RUNNING_STALE_S): Promise<number> {
   try {
     const maintenant = horloge();
@@ -301,7 +307,7 @@ interface OptionsPortee {
   userId?: number | null;
   chatId?: string;
   routineId?: number | null;
-  /** `undefined` : l'exécution englobante. */
+  /** `undefined`: the enclosing run. */
   parentId?: string | null;
   model?: string;
   engine?: string;
@@ -311,7 +317,7 @@ function estDelai(e: unknown): boolean {
   return e instanceof Error && e.name === "TimeoutError";
 }
 
-/** `run_scope` : exécution courante pour la durée de `fn` ; issue posée par une erreur qui traverse, ligne écrite au début et à la fin. */
+/** Current run for the duration of `fn`; outcome set by an error passing through, row written at the start and at the end. */
 export async function runScope<T>(
   kind: string,
   o: OptionsPortee,
@@ -329,6 +335,7 @@ export async function runScope<T>(
     model: o.model ?? "",
     engine: o.engine ?? "",
   });
+  running.add(e);
   try {
     return await courante.run(e, async () => {
       e.ecrire();
@@ -340,6 +347,7 @@ export async function runScope<T>(
     else e.finish("error");
     throw err;
   } finally {
+    running.delete(e);
     e.finish();
     e.ecrire(true);
   }

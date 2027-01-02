@@ -22,12 +22,12 @@ async function words(file: string): Promise<string[][]> {
   return (text ?? "").split("\n").map((l) => l.replace(/#.*/u, "").trim().split(/\s+/u));
 }
 
-/** Addresses of the name in the hosts file; a loopback one (`127.0.1.1 <this machine>` on Debian) only means the machine to itself: the DNS servers know the others. */
+/** Addresses of the name in the hosts file; a loopback one (`127.0.1.1 <this machine>` on Debian) only means the machine to itself, `localhost` apart: the DNS servers know the others. */
 async function fromHosts(name: string): Promise<string[]> {
   const lines = await words("/etc/hosts");
   return lines.flatMap(([text = "", ...names]) => {
     const ip = names.some((n) => n.toLowerCase() === name) ? bareIp(text) : null;
-    return ip === null || estBoucleIp(ip) ? [] : [text];
+    return ip === null || (estBoucleIp(ip) && name !== "localhost") ? [] : [text];
   });
 }
 

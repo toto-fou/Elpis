@@ -1,15 +1,13 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/admin/executeurs.ts — sandbox settings seen and validated by the console, containers of the accounts listed by the tool host. */
-import type { StoredSettings } from "@elpis/auth";
+import { getAllUsersWithGroups } from "@elpis/auth";
 import {
   bareIp,
   dansReseau,
   estDict,
   HttpError,
-  parseNetwork,
   parseNetworks,
   safeSlice,
-  trimEndChars,
   warnThrottled,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
@@ -21,24 +19,27 @@ import {
   configBacDepuis,
   DEFAULT_IMAGE,
   diskThresholdsFrom,
-  DOMAIN_RE,
   effectiveImage,
   gitRuleFrom,
-  ipv4Canonique,
-  networkProfileFrom,
+  groupAddress,
+  networkGroupsOf,
   PROFILE_ID_RE,
   resolveurValide,
   RUN_SPEC,
-  serveurGitCanonique,
 } from "@elpis/sandbox/shared";
+import { gitServerOf } from "@elpis/common/repo-url";
 import { configFileOf, UNREADABLE } from "@elpis/config";
-import type { ExecutorsSection, NetworkProfileEntry } from "@elpis/config";
-import type { ReglagesJobs } from "@elpis/contracts";
+import type { ExecutorsSection, NetworkGroupEntry, NetworkProfileEntry } from "@elpis/config";
+import { rulesOf } from "@elpis/contracts";
+import type { CompteProfilReseau, ReglagesJobs } from "@elpis/contracts";
+import type { Base } from "@elpis/db";
 
+import { everyRule, imposedNetwork, networkProfileId } from "../accounts/rights";
 import { t } from "../language";
 import { assainirReglagesJobs, reglagesJobsDepuis } from "../jobs/reglages";
 import {
   readExecutorSettings,
+  readGroups,
   readProfileBody,
   readProfileEntries,
   readProfileHead,
@@ -60,7 +61,7 @@ const ETAT_CHARGEMENT_IMAGE = {
   archive_path: null,
   progress_msg: "",
 };
-const INDICE_HOTE = "Ask your administrator to check the tool host.";
+const INDICE_HOTE = "Check that the tool host is running.";
 
 /** `NetworkProfile.to_dict()` of the default profile ("isolated"). */
 function profilIsoleDict(): Dict {
@@ -68,9 +69,8 @@ function profilIsoleDict(): Dict {
     id: "isolated",
     name: "Fully isolated",
     mode: "none",
-    ips: [],
+    groups: [],
     description: "No network access. Highest security.",
-    domains: [],
     ports: [],
     dns: [],
   };
@@ -78,22 +78,30 @@ function profilIsoleDict(): Dict {
 
 const SILENT = (): void => undefined;
 
-/** A profile entry as the editor shows it: the forms the config schema reads (protections as the sandbox reads them, Git rule as applied); the built-in isolated profile shows its fixed network. */
+/** A group entry as the console shows it, its addresses in the form they are saved in. */
+function groupForConsole({ id, name, addresses }: NetworkGroupEntry): Dict {
+  return {
+    id,
+    name: name === UNREADABLE ? id : name,
+    addresses: addresses.map((x) => groupAddress(x)?.value ?? x),
+  };
+}
+
+/** A profile entry as the console shows it: the forms the config schema reads (protections as the sandbox reads them, Git rule as applied); without a network, no group is linked, and the built-in isolated profile never has one. */
 function profileForConsole(entry: NetworkProfileEntry): Dict {
-  const applied = networkProfileFrom(entry, SILENT);
-  if (applied?.id === "isolated") return { ...applied };
+  const isIsolated = entry.id === "isolated";
+  const mode = isIsolated || !MODES.includes(entry.mode) ? "none" : entry.mode;
   return {
     id: entry.id,
     name: entry.name === UNREADABLE ? entry.id : entry.name,
-    mode: entry.mode,
-    ips: [...entry.ips],
+    mode,
+    groups: mode === "none" ? [] : [...entry.groups],
     description: entry.description,
-    domains: [...entry.domains],
-    ports: [...entry.ports],
-    dns: [...entry.dns],
-    block_metadata: entry.block_metadata,
-    block_lan: entry.block_lan,
-    block_host: entry.block_host,
+    ports: isIsolated ? [] : [...entry.ports],
+    dns: isIsolated ? [] : [...entry.dns],
+    block_metadata: !isIsolated && entry.block_metadata,
+    block_lan: !isIsolated && entry.block_lan,
+    block_host: !isIsolated && entry.block_host,
     ...gitRuleFrom(entry, entry.id, SILENT),
   };
 }
@@ -101,7 +109,8 @@ function profileForConsole(entry: NetworkProfileEntry): Dict {
 /** `GET /api/admin/executors`: the executors settings as the sandbox reads them (`section` and `jobs` are the typed readings of config.json), and the effective image. */
 export function vueExecuteurs(section: ExecutorsSection, jobs: ReglagesJobs): Dict {
   const applied = configBacDepuis(section, SILENT);
-  const profils = section.network_profiles.map(profileForConsole);
+  const network = networkGroupsOf(section, SILENT);
+  const profils = network.profiles.map(profileForConsole);
   // The console posts the options back: they are shown as stored (blank items dropped) unless the sandbox refuses part of them.
   const storedItems =
     section.extra_run_args === UNREADABLE ? null : section.extra_run_args.filter((x) => x.trim() !== "");
@@ -112,6 +121,7 @@ export function vueExecuteurs(section: ExecutorsSection, jobs: ReglagesJobs): Di
       limits: { ...section.limits },
       force_user_docker: section.force_user_docker,
       idle_kill_hours: section.idle_kill_hours,
+      network_groups: network.groups.map(groupForConsole),
       network_profiles: profils.length > 0 ? profils : [profilIsoleDict()],
       exec_user: applied.exec_user,
       runtime: applied.runtime,
@@ -124,36 +134,51 @@ export function vueExecuteurs(section: ExecutorsSection, jobs: ReglagesJobs): Di
   };
 }
 
-/** Validation of an `allowlist_ip` profile: IP/CIDR, domains, ports and resolvers, with their limits. */
-function validerListeBlanche(
+/** Address of a group in the form it is saved in; one that opens more than it seems is saved with a warning. */
+function checkedAddress(text: string, group: string, warnings: string[]): string {
+  const address = groupAddress(text);
+  if (address === null)
+    throw new HttpError(
+      400,
+      `Group ${group}: invalid address ${JSON.stringify(text)} (site name, IPv4 address or IPv4 network)`,
+    );
+  const ip = bareIp(address.value);
+  if (address.value === "0.0.0.0/0")
+    warnings.push(t("server:sandbox_warning.whole_internet", { group, address: address.value }));
+  else if (ip !== null && METADATA.some((r) => dansReseau(ip, r)))
+    warnings.push(t("server:sandbox_warning.metadata", { group, address: address.value }));
+  return address.value;
+}
+
+/** Groups of a `POST /api/admin/executors`, checked, with warnings that do not block; `null` when the body does not name them. */
+export function checkedGroups(body: Dict, warnings: string[]): Dict[] | null {
+  const groups = readGroups(body);
+  if (groups !== null && groups.length > 40) throw new HttpError(400, "Too many groups (max 40)");
+  const seen = new Set<string>();
+  return (
+    groups?.map((g) => {
+      const id = safeSlice(g.id, 0, 32);
+      const name = safeSlice(g.name, 0, 60);
+      const named = JSON.stringify(name || id);
+      if (!id || !name) throw new HttpError(400, `Group ${named}: missing id or name`);
+      if (!PROFILE_ID_RE.test(id)) throw new HttpError(400, `invalid group id: ${JSON.stringify(id)}`);
+      if (seen.has(id)) throw new HttpError(400, `duplicate group id: ${JSON.stringify(id)}`);
+      seen.add(id);
+      const addresses = [...new Set(g.addresses.map((x) => checkedAddress(x, named, warnings)))];
+      if (addresses.length > 100) throw new HttpError(400, `Group ${named}: too many addresses (max 100)`);
+      return { id, name, addresses };
+    }) ?? null
+  );
+}
+
+/** Ports and resolvers of a profile, checked, with their limits. */
+function portsAndResolvers(
   pid: string,
-  ips: readonly string[],
-  domaines: readonly string[],
-  portsBruts: readonly unknown[],
-  dns: readonly string[],
-  avertissements: string[],
-): number[] {
+  { ports: written, dns }: ProfileBody,
+): { ports: number[]; dns: string[] } {
   const p = JSON.stringify(pid);
-  if (ips.length === 0 && domaines.length === 0)
-    throw new HttpError(400, `Profile ${p}: allowlist_ip without IP or domain`);
-  for (const ip of ips) {
-    const net = parseNetwork(ip);
-    if (net === null)
-      throw new HttpError(400, `Profile ${p}: invalid IP ${JSON.stringify(ip)} (use an IP or CIDR)`);
-    if (net.version !== 4)
-      throw new HttpError(400, `Profile ${p}: ${JSON.stringify(ip)} is an IPv6 (IPv4 or IPv4 CIDR only)`);
-    const exact = bareIp(ip);
-    if (net.masque === 0n)
-      avertissements.push(t("server:sandbox_warning.whole_internet", { profile: p, address: ip }));
-    else if (exact !== null && METADATA.some((r) => dansReseau(exact, r)))
-      avertissements.push(t("server:sandbox_warning.metadata", { profile: p, address: ip }));
-  }
-  if (ips.length > 64) throw new HttpError(400, `Profile ${p}: too many IPs (max 64)`);
-  for (const dom of domaines)
-    if (!DOMAIN_RE.test(dom)) throw new HttpError(400, `Profile ${p}: invalid domain ${JSON.stringify(dom)}`);
-  if (domaines.length > 32) throw new HttpError(400, `Profile ${p}: too many domains (max 32)`);
   const ports: number[] = [];
-  for (const x of portsBruts) {
+  for (const x of (written ?? []).filter((x) => typeof x !== "string" || x.trim() !== "")) {
     const port = wholeNumber(x);
     if (port === undefined) throw new HttpError(400, `Profile ${p}: invalid port ${JSON.stringify(x)}`);
     if (!(port >= 1 && port <= 65535))
@@ -161,21 +186,24 @@ function validerListeBlanche(
     ports.push(port);
   }
   if (ports.length > 32) throw new HttpError(400, `Profile ${p}: too many ports (max 32)`);
-  for (const ip of dns)
-    if (resolveurValide(ip) === null)
+  const resolvers = dns.map((ip) => {
+    const v = resolveurValide(ip);
+    if (v === null)
       throw new HttpError(400, `Profile ${p}: invalid DNS resolver ${JSON.stringify(ip)} (IPv4 expected)`);
-  if (dns.length > 4) throw new HttpError(400, `Profile ${p}: too many resolvers (max 4)`);
-  return ports;
+    return v;
+  });
+  if (resolvers.length > 4) throw new HttpError(400, `Profile ${p}: too many resolvers (max 4)`);
+  return { ports, dns: resolvers };
 }
 
-/** Git rule of a profile as entered in the console: `git_access` among the three (absent or `null`: the listed servers, as at read time), servers as a list and in canonical form, 32 at most. */
+/** Git rule of a profile sent by the console: `git_access` among the four (absent or `null`: none, as when read), servers as a list in their form, 32 at most, kept under another rule. */
 function regleGitSaisie(pid: string, p: ProfileBody): Dict {
-  const acces = p.git_access ?? "servers";
+  const acces = p.git_access ?? "none";
   if (typeof acces !== "string" || !(ACCES_GIT as readonly string[]).includes(acces))
-    throw new HttpError(400, `Profile ${JSON.stringify(pid)}: invalid git_access (all, servers or accounts)`);
+    throw new HttpError(400, `Profile ${JSON.stringify(pid)}: invalid git_access (${ACCES_GIT.join(", ")})`);
   const serveurs: string[] = [];
   for (const brut of p.git_servers) {
-    const v = serveurGitCanonique(brut);
+    const v = gitServerOf(brut);
     if (v === null)
       throw new HttpError(
         400,
@@ -185,19 +213,21 @@ function regleGitSaisie(pid: string, p: ProfileBody): Dict {
   }
   if (serveurs.length > 32)
     throw new HttpError(400, `Profile ${JSON.stringify(pid)}: too many Git servers (max 32)`);
-  return { git_access: acces, git_servers: acces === "servers" ? serveurs : [] };
+  return { git_access: acces, git_servers: serveurs };
 }
 
+type CheckedProfile = Dict & { readonly id: string; readonly groups: readonly string[] };
+
 /** Network profiles of a `POST /api/admin/executors`: validated, "isolated" re-anchored on "none", non-blocking warnings. */
-export function profilsAssainis(nouveau: Dict, avertissements: string[]): Dict[] {
-  const sortie: Dict[] = [];
+export function profilsAssainis(nouveau: Dict, avertissements: string[]): CheckedProfile[] {
+  const sortie: CheckedProfile[] = [];
   const vus = new Set<string>();
   for (const [index, entry] of readProfileEntries(nouveau).entries()) {
     if (!estDict(entry)) continue;
     const head = readProfileHead(entry, index);
     const pid = safeSlice(head.id, 0, 32);
     const nom = safeSlice(head.name, 0, 60);
-    if (!pid || !nom) continue;
+    if (!pid || !nom) throw new HttpError(400, `Profile ${JSON.stringify(pid || nom)}: missing id or name`);
     const p = readProfileBody(pid, entry);
     if (!PROFILE_ID_RE.test(pid))
       throw new HttpError(
@@ -213,16 +243,9 @@ export function profilsAssainis(nouveau: Dict, avertissements: string[]): Dict[]
       avertissements.push(t("server:sandbox_warning.isolated_mode"));
       mode = "none";
     }
-    let ips = p.ips;
-    let domaines = p.domains.map((x) => trimEndChars(x.toLowerCase(), "."));
-    let dns = p.dns;
-    const portsBruts = (p.ports ?? []).filter((x) => typeof x !== "string" || x.trim() !== "");
-    let ports: number[] = [];
-    if (mode === "allowlist_ip") {
-      ports = validerListeBlanche(pid, ips, domaines, portsBruts, dns, avertissements);
-      ips = ips.map((x) => ipv4Canonique(x) ?? x);
-      dns = dns.map((x) => resolveurValide(x) ?? x);
-    } else [ips, domaines, dns] = [[], [], []];
+    const groups = mode === "none" ? [] : [...new Set(p.groups.map((g) => safeSlice(g, 0, 32)))];
+    if (mode === "allowlist_ip" && groups.length === 0)
+      throw new HttpError(400, `Profile ${JSON.stringify(pid)}: allowlist_ip without a group`);
     // Only an open profile has protections.
     const protections =
       mode === "bridge"
@@ -232,10 +255,8 @@ export function profilsAssainis(nouveau: Dict, avertissements: string[]): Dict[]
       id: pid,
       name: nom,
       mode,
-      ips,
-      domains: domaines,
-      ports,
-      dns,
+      groups,
+      ...(pid === "isolated" ? { ports: [], dns: [] } : portsAndResolvers(pid, p)),
       description: safeSlice(p.description, 0, 200),
       ...protections,
       ...regleGitSaisie(pid, p),
@@ -253,8 +274,13 @@ const BORNES: readonly [string, number, number][] = [
   ["timeout_s", 5, 7200],
 ];
 
-/** Rest of the validation, against the current `executors` section (`cur`): an advanced field missing from the POST is kept, and so is the third-party image. */
-export function configAssainie(nouveau: Dict, cur: unknown, profils: Dict[]): Dict {
+/** Rest of the validation, against the current `executors` section (`cur`): an advanced field missing from the POST is kept, and so are the groups (`null`) and the third-party image. */
+export function configAssainie(
+  nouveau: Dict,
+  cur: unknown,
+  profils: readonly CheckedProfile[],
+  groupes: readonly Dict[] | null = null,
+): Dict {
   if (cur !== undefined && cur !== null && !estDict(cur))
     throw new Error("the executors section of config.json is not an object");
   const stored = configFileOf({ executors: cur }).executors;
@@ -311,6 +337,11 @@ export function configAssainie(nouveau: Dict, cur: unknown, profils: Dict[]): Di
   if (extra.length > 32) throw new HttpError(400, "extra_run_args: too many arguments (max 32)");
   const refuses = allowedRunArgs(extra).refused;
   if (refuses.length > 0) throw new HttpError(400, `extra_run_args refused: ${refuses.join(", ")}`);
+  const known = new Set((groupes ?? stored.network_groups).map((g) => g.id));
+  for (const { id, groups } of profils)
+    for (const g of groups)
+      if (!known.has(g))
+        throw new HttpError(400, `Profile ${JSON.stringify(id)}: unknown group ${JSON.stringify(g)}`);
   const limites: Record<string, number> = { ...settings.limits };
   const assainie: Dict = {
     limits: limites,
@@ -320,6 +351,7 @@ export function configAssainie(nouveau: Dict, cur: unknown, profils: Dict[]): Di
     runtime,
     extra_run_args: extra,
     allow_sudo: sudo,
+    network_groups: groupes ?? storedRaw("network_groups") ?? [],
     network_profiles: profils,
   };
   // A stored value the sandbox cannot read is written back as stored when the request does not name the key.
@@ -357,19 +389,24 @@ export async function conteneursPerimes(acteur: Acteur | undefined, sudo: boolea
   }
 }
 
-/** Accounts and the network profile of their sandbox (`profilDe`, that of the containers) with its origin: imposed, chosen, otherwise the isolated profile, which is also the fallback for a profile that no longer exists. */
-export function comptesDesProfils(
-  comptes: readonly { id: number; username: string; reglages: StoredSettings }[],
-  profils: readonly { id: string }[],
-  profilDe: (reglages: StoredSettings) => string,
-): Dict[] {
-  return comptes.map((c) => {
-    const voulu = profilDe(c.reglages);
-    const connu = profils.some((p) => p.id === voulu);
-    let origine = "default";
-    if (connu && c.reglages.forced_network_profile_id.trim()) origine = "forced";
-    else if (connu && c.reglages.network_profile_id.trim()) origine = "chosen";
-    return { user_id: c.id, username: c.username, profile_id: connu ? voulu : "isolated", origin: origine };
+/** The network profile of the sandbox of each account and where it comes from: its rules, its own choice, else the isolated profile; an account whose profile is gone is listed there, apart. */
+export async function profileAccounts(
+  base: Base,
+  profiles: readonly { id: string }[],
+): Promise<CompteProfilReseau[]> {
+  const rules = await everyRule(base);
+  return (await getAllUsersWithGroups(base)).map((account) => {
+    const reach = rulesOf(rules, account);
+    const chosen = account.settings.network_profile_id;
+    const wanted = networkProfileId(reach, chosen);
+    const known = profiles.some((profile) => profile.id === wanted);
+    const origin = imposedNetwork(reach) ? "forced" : chosen.trim() ? "chosen" : "default";
+    return {
+      user_id: account.id,
+      username: account.username,
+      profile_id: known ? wanted : "isolated",
+      origin: known ? origin : "gone",
+    };
   });
 }
 

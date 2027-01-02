@@ -90,6 +90,7 @@ const r = createRoot({
     projects: ({ http, refs, ctx }, chat) =>
       createProjects(refs, {
         http,
+        isAvailable: () => ctx.isBetaAvailable("projects"),
         chats: chat()?.chats,
         showToast: ctx.showToast,
         openPrompt: ctx.openPrompt,

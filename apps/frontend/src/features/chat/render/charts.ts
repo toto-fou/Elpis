@@ -1,28 +1,14 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/chat/render/charts.ts — chat charts (`chart_<type>` tools) with ECharts: light/dark colour tokens, formatting set client-side, card (morph, table, PNG, enlarge), KPI and escaped HTML tables. */
-import { findLanguage } from "@elpis/i18n";
-
+import { chartLocale, echarts } from "../../../platform/echarts.ts";
+import type { EchartsChart } from "../../../platform/echarts.ts";
 import { formatDate, formatNumber } from "../../../platform/format.ts";
 import { formatValue, HEIGHT, prepare, TOKENS, themeObject } from "./chart-option.ts";
 import type { ChartFormats, RawOption, RenderOptions, Table, Tokens } from "./chart-option.ts";
-import { activeLanguage, t } from "../../../platform/i18n.ts";
+import { t } from "../../../platform/i18n.ts";
 import type { TextKey } from "../../../platform/i18n.ts";
 import { safely, log } from "../../../platform/log";
 import { addLayer } from "../../../utils/layers";
-
-interface EchartsChart {
-  setOption(option: unknown, opts?: { notMerge?: boolean }): void;
-  resize(): void;
-  getWidth(): number;
-  getHeight(): number;
-  dispose(): void;
-  getDataURL(opts: { type: string; pixelRatio: number; backgroundColor: string }): string;
-}
-
-interface Echarts {
-  registerTheme(name: string, theme: unknown): void;
-  init(el: HTMLElement, theme: string, opts: { renderer: string; locale: string }): EchartsChart;
-}
 
 interface Host extends HTMLElement {
   __raw?: RawOption;
@@ -63,8 +49,6 @@ const KIND_LABELS = {
   kpi: "chat:charts.kind.kpi",
   table: "chat:charts.kind.table",
 } as const satisfies Record<string, TextKey>;
-
-const echarts = (): Echarts | undefined => (globalThis as { echarts?: Echarts }).echarts;
 
 export function darkSurface(): boolean {
   try {
@@ -259,7 +243,7 @@ export function render(host: Host, raw: RawOption, opts: RenderOptions = {}): Ec
   host.style.height = String(opts.height || el.height || HEIGHT[el.kind || ""] || 320) + "px";
   const chart = e.init(host, darkSurface() ? "elpis-dark" : "elpis-light", {
     renderer: "canvas",
-    locale: findLanguage(activeLanguage.value)?.echarts ?? "EN",
+    locale: chartLocale(),
   });
   chart.setOption(prepare(raw, opts, tokens(), FORMATS));
   host.__chart = chart;

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/llm/providers/decouverte.ts — découverte des modèles et test de connexion d'un connecteur (OpenAI-compatible ou Anthropic), sans jamais rendre la clé. */
+/** apps/core/src/llm/providers/decouverte.ts — model discovery and connection test of a connector (OpenAI-compatible or Anthropic), without ever returning the key. */
 import type { Dict } from "@elpis/common";
+import type { ReponseTestConnecteurLlm } from "@elpis/contracts";
 
 import { journal } from "../../journal";
 import { LlmTarget } from "../cible";
@@ -9,14 +10,12 @@ import { t } from "../../language";
 import { motifCle } from "../cle-coffre";
 import { parseId } from "../identifiers";
 import { getLlmClient } from "../client-http";
-import { engineForTarget } from "../moteurs";
-import { sonderMoteur } from "../sonde-moteur";
 import { apiRoot, buildHeaders } from "./anthropic";
 import { headers as enTetesOpenai, modelsUrl } from "./openai-compat";
 
 const log = journal("discovery");
 
-/** Catalogue Anthropic semé : repli si `GET /v1/models` échoue. */
+/** Seeded Anthropic catalogue: fallback when `GET /v1/models` fails. */
 export const ANTHROPIC_CATALOG: readonly string[] = [
   "claude-opus-4-8",
   "claude-opus-4-7",
@@ -29,7 +28,7 @@ export const ANTHROPIC_CATALOG: readonly string[] = [
 const FREE_MODEL_SUFFIX = "-free";
 const FREE_MODEL_PROVIDERS: readonly string[] = ["opencode"];
 
-/** Sous-ensemble GRATUIT des modèles d'un fournisseur (convention `-free` d'OpenCode Zen). */
+/** FREE subset of a provider's models (OpenCode Zen's `-free` convention). */
 export function freeModels(providerType: string | null | undefined, modelIds: readonly string[]): string[] {
   if (!FREE_MODEL_PROVIDERS.includes(providerType || "")) return [];
   return modelIds.filter((m) => m.endsWith(FREE_MODEL_SUFFIX));
@@ -46,7 +45,7 @@ function texte(row: Dict, cle: string, defaut = ""): string {
   return typeof v === "string" && v !== "" ? v : defaut;
 }
 
-/** Ligne de connecteur → cible (non par défaut). */
+/** Connector row → target (not the default). */
 function rowToTarget(row: Dict): LlmTarget {
   const id = parseId(Object.hasOwn(row, "id") ? row["id"] : null);
   return new LlmTarget({
@@ -60,20 +59,20 @@ function rowToTarget(row: Dict): LlmTarget {
   });
 }
 
-/** `[url des modèles, en-têtes]` selon le dialecte du connecteur. */
+/** `[models URL, headers]` according to the connector's dialect. */
 function modelsUrlAndHeaders(row: Dict): [string, Record<string, string>] {
   const t = rowToTarget(row);
   if (t.wire === "anthropic") return [apiRoot(t) + "/v1/models", buildHeaders(t)];
   return [modelsUrl(t), enTetesOpenai(t)];
 }
 
-/** `{models, free}` : liste ordonnée (gratuits en tête) et sous-ensemble gratuit. */
+/** `{models, free}`: ordered list (free ones first) and free subset. */
 export function decorate(row: Dict, ids: readonly string[]): Dict {
   const pt = texte(row, "provider_type");
   return { models: ordonner(pt, ids), free: freeModels(pt, ids) };
 }
 
-/** Modèles d'un connecteur `{ok, models, status, error?}` ; replis : liste saisie à la main, puis catalogue Anthropic ; clé du coffre inutilisable : aucun appel. */
+/** Models of a connector `{ok, models, status, error?}`; fallbacks: list typed by hand, then the Anthropic catalogue; unusable vault key: no call. */
 export async function fetchModels(row: Dict, options: { timeout?: number } = {}): Promise<Dict> {
   const erreurCle = texte(row, "key_error");
   if (erreurCle) return { ok: false, status: 0, models: [], error: motifCle(erreurCle) };
@@ -115,11 +114,29 @@ export async function fetchModels(row: Dict, options: { timeout?: number } = {})
   }
 }
 
-/** Connection test (lists the models; `sonde`: report of the profile, except generic): `{ok, status, models_count, error?, hint?, sonde?}`, never the key; an unusable vault key fails without a call. */
+/** What the list of models says of the connection: whether it works, else why and what to check. */
+export function connectionVerdict(listed: Dict): ReponseTestConnecteurLlm {
+  const status = Number(listed["status"] ?? 0);
+  const refused = status === 401 || status === 403;
+  const verdict: ReponseTestConnecteurLlm = {
+    ok: listed["ok"] === true && !refused,
+    status,
+    models_count: Array.isArray(listed["models"]) ? listed["models"].length : 0,
+  };
+  if (listed["fallback"]) verdict.fallback = String(listed["fallback"]);
+  if (verdict.ok) return verdict;
+  verdict.error = String(listed["error"] || t("server:connector_test.failed"));
+  if (refused) verdict.hint = t("server:connector_test.key_refused", { status });
+  else if (status === 0) verdict.hint = t("server:connector_test.no_answer");
+  else if (status === 404) verdict.hint = t("server:connector_test.not_found");
+  return verdict;
+}
+
+/** Connection test (lists the models), never the key; an unusable vault key fails without a call. */
 export async function testConnector(
   row: Dict,
-  options: { timeout?: number; sonde?: boolean } = {},
-): Promise<Dict> {
+  options: { timeout?: number } = {},
+): Promise<ReponseTestConnecteurLlm> {
   const erreurCle = texte(row, "key_error");
   if (erreurCle)
     return {
@@ -129,23 +146,5 @@ export async function testConnector(
       error: t("server:connector_test.key_unusable"),
       hint: motifCle(erreurCle),
     };
-  const res = await fetchModels(row, options);
-  const statut = res["status"];
-  const sortie: Dict = {
-    ok: res["ok"] === true && statut !== 401 && statut !== 403,
-    status: statut,
-    models_count: Array.isArray(res["models"]) ? res["models"].length : 0,
-  };
-  if (res["fallback"]) sortie["fallback"] = res["fallback"];
-  if (!sortie["ok"]) {
-    sortie["error"] = res["error"] || t("server:connector_test.failed");
-    if (statut === 401 || statut === 403) sortie["hint"] = t("server:connector_test.key_refused");
-    else if (statut === 0 || statut === null || statut === undefined)
-      sortie["hint"] = t("server:connector_test.no_answer");
-    else if (statut === 404) sortie["hint"] = t("server:connector_test.not_found");
-  }
-  const cible = rowToTarget(row);
-  if (options.sonde && cible.wire !== "anthropic" && cible.profil.type !== "generic")
-    sortie["sonde"] = await sonderMoteur(engineForTarget(cible), { generation: true, modele: cible.model });
-  return sortie;
+  return connectionVerdict(await fetchModels(row, options));
 }

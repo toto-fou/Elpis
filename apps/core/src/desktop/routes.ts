@@ -3,13 +3,14 @@
 import { getUser, getUsernameById } from "@elpis/auth";
 import { HttpError, statIfPresent } from "@elpis/common";
 import { config, configView, getDesktopTargets } from "@elpis/config";
-import { activeDesktopTargetBodySchema } from "@elpis/contracts";
+import { activeDesktopTargetBodySchema, covers } from "@elpis/contracts";
 import type { Base } from "@elpis/db";
 import { parseBody, reponseFichier } from "@elpis/http";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 
 import { urlDeBase } from "../accounts/aides";
+import { rightOf } from "../accounts/rights";
 import { requestAccountId } from "../accounts/routes";
 import {
   agentArchive,
@@ -26,6 +27,7 @@ import {
   rechargerCibles,
   setActiveTarget,
 } from "../bureau";
+import type { ComptesBureau } from "../bureau";
 import type { CoreModule } from "../core-module";
 import { journal } from "../journal";
 import { routesOf } from "../routes";
@@ -125,11 +127,21 @@ export function createDesktopRoutes(deps: DesktopRoutesDeps): Famille {
   };
 }
 
-/** Desktop ports: primitives on the targets' agents, the anchor store and the administrator accounts read from the database. */
+/** The machines an account drives, by its rights. */
+export function desktopAccounts(base: Base): ComptesBureau {
+  return {
+    async machines(username) {
+      const open = await rightOf(base, Number((await getUser(base, username))?.id ?? 0), "machines");
+      return (machine) => covers(open, machine);
+    },
+  };
+}
+
+/** Desktop ports: primitives on the targets' agents, the anchor store and the machines of an account. */
 function installDesktopPorts(base: Base): void {
   installerPrimitivesBureau(PRIMITIVES_AGENT);
   installerAncres(ancresDeLaBase(base));
-  installerComptesBureau({ estAdmin: async (name) => (await getUser(base, name))?.is_admin === 1 });
+  installerComptesBureau(desktopAccounts(base));
 }
 
 export const module: CoreModule = {

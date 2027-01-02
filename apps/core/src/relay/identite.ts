@@ -9,13 +9,14 @@ import {
   storedSettingsFromText,
 } from "@elpis/auth";
 import type { DependancesAuth } from "@elpis/auth";
-import { chargerConfigBac, resolveNetworkProfileIdFromSettings } from "@elpis/sandbox/shared";
+import { chargerConfigBac } from "@elpis/sandbox/shared";
 import { HttpError, UTF8 } from "@elpis/common";
 import { premierEntete } from "@elpis/http";
 import { creerIdentite, IDENTITY_HEADER, sign, verify } from "@elpis/security";
 import type { Identity } from "@elpis/security";
 import type { FastifyRequest } from "fastify";
 
+import { accountRules, imposedNetwork, networkProfileId } from "../accounts/rights";
 import { base } from "../base";
 import { jetonServiceDuManifeste } from "../identity/service-token";
 import { journal } from "../journal";
@@ -39,15 +40,16 @@ export async function identiteRelais(uid: number, options: OptionsIdentite = {})
   if (options.tolererSuspension !== true && compteSuspendu(ligne))
     throw new HttpError(401, "session revoked or expired");
   const nom = typeof ligne?.username === "string" && ligne.username ? ligne.username : `user_${uid}`;
-  const reglages = storedSettingsFromText(ligne?.settings_json, uid, () =>
+  const { network_profile_id: chosen } = storedSettingsFromText(ligne?.settings_json, uid, () =>
     journal("users").error(corruptSettingsMessage(uid)),
   );
+  const rules = await accountRules(base(), uid, ligne);
   return creerIdentite({
     user_id: uid,
     username: nom,
     is_admin: ligne?.is_admin === 1,
-    network_profile_id: resolveNetworkProfileIdFromSettings(reglages),
-    forced_network_profile_id: reglages.forced_network_profile_id.trim(),
+    network_profile_id: networkProfileId(rules, chosen),
+    forced_network_profile_id: imposedNetwork(rules),
   });
 }
 
@@ -104,10 +106,10 @@ export async function enregistrerChoixBac(
       const reglages = reglagesDepuis(ligne.settings_json, () =>
         journal("users").error(corruptSettingsMessage(uid)),
       );
-      const impose = storedSettingsFromText(ligne.settings_json, uid).forced_network_profile_id.trim();
+      const impose = imposedNetwork(await accountRules(x, uid));
       if (impose && impose !== profil) return refus();
       reglages["sandbox_mode"] = "docker";
-      reglages["network_profile_id"] = profil;
+      if (!impose) reglages["network_profile_id"] = profil;
       await x.run("UPDATE users SET settings_json=? WHERE id=?", [reglagesEnJson(reglages), uid]);
     });
   } catch (e) {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/types/env.d.ts — types of modules without a declaration (Vite, SFC, vendor map, the console's field index, DOMPurify 3.1, the French texts of ECharts). */
+/** apps/frontend/src/types/env.d.ts — types of modules without a declaration (Vite, SFC, vendor map, DOMPurify 3.1, the French texts of ECharts). */
 /// <reference types="vite/client" />
 
 declare module "*.vue" {
@@ -11,12 +11,6 @@ declare module "*.vue" {
 declare module "virtual:elpis-vendor" {
   const map: Readonly<Record<string, string>>;
   export default map;
-}
-
-declare module "virtual:admin-fields" {
-  import type { AdminField } from "../../admin-fields.mts";
-  import type { TextKey } from "../platform/i18n";
-  export const ADMIN_FIELDS: readonly Readonly<AdminField<TextKey>>[];
 }
 
 declare module "dompurify" {

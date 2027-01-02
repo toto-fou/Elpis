@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/admin/routes-identite.ts — console › connexion d'entreprise (admins seulement) : réglages `auth`, fournisseurs d'identité, secret, activation et extinction. */
+/** apps/core/src/admin/routes-identite.ts — console › SSO (admins only): `auth` settings, identity providers, secret, turning on and off. */
 import { createHash } from "node:crypto";
 
 import type { DependancesAuth } from "@elpis/auth";
@@ -61,9 +61,9 @@ interface DependancesAdminIdentite {
   readonly base: Base;
   readonly auth: Pick<DependancesAuth, "attributsCookie" | "maintenant">;
   readonly journal: Journal;
-  /** Flux ouverts d'un compte coupés dans tous les process (`session_revoked`). */
+  /** Open streams of an account cut in every process (`session_revoked`). */
   readonly revoquer: (uid: number) => Promise<unknown>;
-  /** Résolution, juge et bornes du test (tests seulement). */
+  /** Resolution, judge and limits of the test (tests only). */
   readonly essai?: OptionsEssai;
 }
 
@@ -74,7 +74,7 @@ const SANS_CACHE = { "cache-control": "no-store" };
 
 const route = routesOf(["admin"], "admin");
 
-/** Section `auth` du fichier (créée vide si absente) rangée dans `cfg`, `providers` toujours une liste. */
+/** `auth` section of the file (created empty when absent) stored in `cfg`, `providers` always a list. */
 function sectionAEcrire(cfg: Dict): { section: Dict; providers: unknown[] } {
   const brute = cfg["auth"];
   const section: Dict = estDict(brute) ? brute : {};
@@ -83,7 +83,7 @@ function sectionAEcrire(cfg: Dict): { section: Dict; providers: unknown[] } {
   return { section, providers: section["providers"] as unknown[] };
 }
 
-/** Vrai si toutes les identités restantes de l'identifiant portent l'ancre que donnent les réglages du nouveau fournisseur (aucune : vrai). */
+/** True when all the remaining identities of this id carry the anchor that the new provider's settings give (none: true). */
 async function identitesDeMemeAncre(x: Executeur, f: Fournisseur): Promise<boolean> {
   const ancres = await x.valeurs<[string]>(
     "SELECT DISTINCT issuer FROM user_identities WHERE provider_id=?",
@@ -97,7 +97,7 @@ function positionDuFournisseur(providers: readonly unknown[], id: string): numbe
   return providers.findIndex((p) => estDict(p) && p["id"] === id);
 }
 
-/** Fournisseur du fichier lu strictement ; 404 s'il n'existe pas, 409 s'il ne se lit pas. */
+/** Provider of the file read strictly; 404 when it does not exist, 409 when it cannot be read. */
 function fournisseurDuFichier(providers: readonly unknown[], id: string): { f: Fournisseur; i: number } {
   const i = positionDuFournisseur(providers, id);
   if (i < 0) throw new HttpError(404, "Provider not found.");
@@ -110,7 +110,7 @@ function fournisseurDuFichier(providers: readonly unknown[], id: string): { f: F
   }
 }
 
-/** Fournisseur réduit pour le journal : le PEM devient sa longueur et son empreinte. */
+/** Provider reduced for the log: the PEM becomes its length and fingerprint. */
 function pourJournal(f: Fournisseur | null): Dict {
   if (f === null) return {};
   const pem =
@@ -120,11 +120,15 @@ function pourJournal(f: Fournisseur | null): Dict {
   return { ...f, ca_pem: pem } as unknown as Dict;
 }
 
+/** What became of the settings of a provider, by their key in config.json. */
+const providerChanges = (id: string, before: Dict, after: Dict) =>
+  diffConfig(before, after).changes.map((c) => ({ ...c, path: `auth.providers.${id}.${c.path}` }));
+
 export function creerFamilleAdminIdentite(dep: DependancesAdminIdentite): Famille {
   const { base } = dep;
   const maintenant = (): number => (dep.auth.maintenant ? dep.auth.maintenant() : Date.now() / 1000);
 
-  /** Réglages, état de chaque fournisseur et prérequis, tels que la console les lit. */
+  /** Settings, state of each provider and prerequisites, as the console reads them. */
   async function vue(x: Executeur): Promise<Record<string, unknown>> {
     const r = lireReglagesAuth();
     const securise = connexionSecurisee(dep.auth.attributsCookie().https_only === true);
@@ -161,7 +165,7 @@ export function creerFamilleAdminIdentite(dep: DependancesAdminIdentite): Famill
     };
   }
 
-  /** Publie la coupure de ces comptes huit par huit, après la réponse : la coupure elle-même est déjà écrite. */
+  /** Publishes the cut of these accounts eight by eight, after the response: the cut itself is already written. */
   async function publierCoupures(uids: readonly number[]): Promise<void> {
     for (let i = 0; i < uids.length; i += 8)
       await Promise.all(
@@ -175,7 +179,7 @@ export function creerFamilleAdminIdentite(dep: DependancesAdminIdentite): Famill
       );
   }
 
-  /** Écriture sous le verrou d'écriture de la base puis celui de config.json : l'invariant gardé et l'action se décident au même instant. */
+  /** Write under the database write lock then the config.json one: the kept invariant and the action are decided at the same instant. */
   async function ecrire<T>(f: (x: Executeur, cfg: Dict) => Promise<T>, ecrireFichier = true): Promise<T> {
     return base.ecriture((x) =>
       sousVerrouConfigJson(async () => {
@@ -211,12 +215,12 @@ export function creerFamilleAdminIdentite(dep: DependancesAdminIdentite): Famill
         { public_url: nouveaux.public_url, local: nouveaux.local },
       ] as [Dict, Dict];
     });
-    const changes = diffConfig(avant, apres).changes;
+    const { changes } = diffConfig({ auth: avant }, { auth: apres });
     if (changes.length) auditer(req, "admin.auth.settings", { changes });
     return vue(base);
   }
 
-  /** 400 si une correspondance nouvelle vise un groupe Elpis qui n'existe pas. */
+  /** 400 when a new mapping targets an Elpis group that does not exist. */
   async function exigerGroupesElpis(
     x: Executeur,
     nouveau: Fournisseur,
@@ -299,7 +303,7 @@ export function creerFamilleAdminIdentite(dep: DependancesAdminIdentite): Famill
       providers[i] = nouveau;
       return [actuel, nouveau];
     });
-    const changes = diffConfig(pourJournal(avant), pourJournal(apres)).changes;
+    const changes = providerChanges(id, pourJournal(avant), pourJournal(apres));
     if (changes.length) auditer(req, "admin.auth.provider.update", { provider_id: id, changes });
     return vue(base);
   }
@@ -367,7 +371,10 @@ export function creerFamilleAdminIdentite(dep: DependancesAdminIdentite): Famill
       if (!e.tested) throw new HttpError(409, "A successful test on the current settings is required.");
       providers[i] = { ...f, enabled: true };
     });
-    auditer(req, "admin.auth.provider.enable", { provider_id: id });
+    auditer(req, "admin.auth.provider.enable", {
+      provider_id: id,
+      changes: providerChanges(id, { enabled: false }, { enabled: true }),
+    });
     return vue(base);
   }
 
@@ -382,13 +389,17 @@ export function creerFamilleAdminIdentite(dep: DependancesAdminIdentite): Famill
       return couperSessionsDesFournisseurs(x, [id], maintenant());
     });
     void publierCoupures(comptes);
-    auditer(req, "admin.auth.provider.disable", { provider_id: id, sessions_cut: comptes.length });
+    auditer(req, "admin.auth.provider.disable", {
+      provider_id: id,
+      sessions_cut: comptes.length,
+      changes: providerChanges(id, { enabled: true }, { enabled: false }),
+    });
     return vue(base);
   }
 
   let testsEnCours = 0;
 
-  /** Secret enregistré d'un SSO pour un test : seulement sous les adresses et l'autorité de certification du fournisseur ENREGISTRÉ. */
+  /** Stored SSO secret for a test: only under the addresses and certificate authority of the STORED provider. */
   async function secretOidcEnregistre(f: Fournisseur): Promise<string | null> {
     const enregistre = lireReglagesAuth().providers.find((p) => p.id === f.id);
     if (enregistre === undefined || enregistre.ca_pem !== f.ca_pem) return null;
@@ -396,7 +407,7 @@ export function creerFamilleAdminIdentite(dep: DependancesAdminIdentite): Famill
     return secretFournisseur(base, f);
   }
 
-  /** Test d'un fournisseur sous le plafond de deux à la fois pour l'instance : 429 au-delà, le créneau n'étant rendu qu'à la fin réelle du travail ; toujours 200 avec le résultat. */
+  /** Test of a provider under the cap of two at a time for the instance: 429 beyond, the slot given back only when the work really ends; always 200 with the result. */
   async function tester(req: FastifyRequest, rep: FastifyReply): Promise<unknown> {
     const corps = parseBody(req, schemaCorpsEssaiFournisseur);
     if (testsEnCours >= TESTS_MAX)

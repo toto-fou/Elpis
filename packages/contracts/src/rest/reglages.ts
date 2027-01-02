@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/src/rest/reglages.ts — réglages du compte (`/api/settings`), avatars, modèles de sous-agents, aide en ligne. */
+/** packages/contracts/src/rest/reglages.ts — account settings (`/api/settings`), avatars, sub-agent templates, online help. */
 import { LANGUAGES } from "@elpis/i18n";
 import { z } from "zod";
 
@@ -14,7 +14,11 @@ export interface BetaDefinition {
 export type BetaRegistry = Readonly<Record<string, BetaDefinition>>;
 
 /** Features in beta: the admin makes each one available (`features.<id>` of config.json, on by default), each account turns it on or off (`beta_features`, else `accountDefault`); add `<id>: { accountDefault: boolean }` to enter beta, remove the line to leave. */
-export const BETA_FEATURES = { approvals: { accountDefault: false } } as const satisfies BetaRegistry;
+export const BETA_FEATURES = {
+  /** In use before it had a switch: on for every account. */
+  projects: { accountDefault: true },
+  approvals: { accountDefault: false },
+} as const satisfies BetaRegistry;
 export type BetaFeature = keyof typeof BETA_FEATURES;
 export const BETA_FEATURE_IDS = Object.keys(BETA_FEATURES) as [BetaFeature, ...BetaFeature[]];
 
@@ -131,7 +135,7 @@ const reglagesEcrivables = {
   editor_auto_save: z.string(),
   editor_persist_tabs: z.boolean(),
   editor_follow_active: z.boolean(),
-  /** Éditeur : selon le skin (défaut, classique si le skin n'a pas de editeur.css) ou classique. */
+  /** Editor: following the skin (default, classic if the skin has no editeur.css) or classic. */
   editor_ui: z.enum(["skin", "classic"]),
   chat_width: z.unknown(),
   thinking_mode: z.unknown(),
@@ -143,7 +147,7 @@ const reglagesEcrivables = {
   skin: z.string(),
   skin_palette: z.string(),
   welcome_mascot: z.string(),
-  /** Mascotte à l'accueil : absent ou faux = logo ; un skin qui apporte la sienne l'affiche tant que ce n'est pas faux. */
+  /** Mascot on the welcome screen: absent or false = logo; a skin that brings its own shows it as long as this is not false. */
   welcome_mascot_on: z.boolean(),
   welcome_mascot_anime: z.boolean(),
   memory_enabled: z.boolean(),
@@ -160,26 +164,26 @@ const reglagesEcrivables = {
   compression_max_rounds: z.number(),
   image_enabled: z.boolean(),
   image_tool_enabled: z.boolean(),
-  /** « Créer des routines » : outil routine_save du modèle ; absent = vrai. */
+  /** "Create routines": the model's routine_save tool; absent = true. */
   routine_tool_enabled: z.boolean(),
   image_prefs: dictionnaire,
-  /** Défaut du compte de « Ne pas me réveiller » (tâches de fond) : absent = vrai (réveil actif). */
+  /** Account default of "Do not wake me" (background tasks): absent = true (wake-up on). */
   jobs_wake: z.boolean(),
-  /** « Captures d'étape du navigateur » : une capture après chaque action du navigateur, montrée dans le fil ; absent = faux (aucune). */
+  /** "Browser step screenshots": a screenshot after each browser action, shown in the thread; absent = false (none). */
   web_step_screenshots: z.boolean(),
   /** Layout of a turn in the thread: timeline (default), work in a block, terminal log, classic. */
   chat_workflow: z.enum(["classic", "work_block", "timeline", "terminal"]),
-  /** Contexte dans la rangée du composeur : jetons utilisés / fenêtre (défaut), bloc qui se remplit, pourcentage, anneau. */
+  /** Context in the composer row: tokens used / window (default), a block that fills up, percentage, ring. */
   context_display: z.enum(["tokens", "fill", "percent", "ring"]),
-  /** Réflexions dans le fil : repliées (défaut), dépliées, masquées. */
+  /** Reasoning in the thread: collapsed (default), expanded, hidden. */
   thinking_display: z.enum(["collapsed", "expanded", "hidden"]),
-  /** Métriques du pied de réponse : complètes (défaut), essentielles, masquées. */
+  /** Metrics in the answer footer: full (default), essential, hidden. */
   footer_metrics: z.enum(["full", "essential", "hidden"]),
-  /** Densité du fil : confortable (défaut), compacte. */
+  /** Thread density: comfortable (default), compact. */
   thread_density: z.enum(["comfortable", "compact"]),
-  /** Animations de l'interface : suivre le poste (défaut), complètes, réduites. */
+  /** Interface animations: follow the computer (default), full, reduced. */
   ui_motion: z.enum(["system", "full", "reduced"]),
-  /** Réglages du panneau Génération (échantillonnage, longueur, réflexion, tours d'outils), communs à tous les chats du compte. */
+  /** Settings of the Generation panel (sampling, length, reasoning, tool rounds), common to all the account's chats. */
   sampling_override: dictionnaire,
   /** Settings › Approvals: Ask, Allow or Deny, per rule. */
   tool_approvals: approvalRulesSchema,
@@ -216,7 +220,7 @@ export const schemaMascotteCatalogue = z.object({
   label: z.string(),
   apercu: z.literal(false).optional(),
 });
-/** Document lu : réglages enregistrés, défauts du serveur (toujours présents) et valeurs calculées ; les clés inconnues déjà stockées passent telles quelles. */
+/** Document as read: stored settings, server defaults (always present) and computed values; unknown keys already stored pass through as they are. */
 export const schemaReglages = reglagesFacultatifs
   .required({
     mcp_servers: true,
@@ -265,8 +269,9 @@ export const schemaReglages = reglagesFacultatifs
     mascottes_catalogue: z.array(schemaMascotteCatalogue),
     mascottes_on: z.boolean(),
     sandbox_path_display: z.string(),
-    /** Set by the server (configuration, network profile): a PUT carrying them is ignored. */
+    /** Set by the server (rights of the account, network profile): a PUT carrying them is ignored. */
     enable_model_selector: z.boolean(),
+    office_preview: z.boolean(),
     /** Mode of each rule for an account that has not chosen (`tools.confirm`). */
     tool_approvals_defaults: z.record(z.enum(APPROVAL_RULES), approvalModeSchema),
     /** What the cards allowed for every chat; revoked one by one (`DELETE /api/chat/approval-grants`). */
@@ -281,7 +286,7 @@ export const schemaReglages = reglagesFacultatifs
   .loose();
 
 export const schemaReponseAvatar = z.object({ ok: z.literal(true), avatar: z.string() });
-/** `read_only_default` et `read_only_forced` : réglages de l'administrateur pour ce type (case cochée et grisée si imposée). */
+/** `read_only_default` and `read_only_forced`: the administrator's settings for this type (box ticked and greyed out if imposed). */
 export const schemaModeleAgent = z.object({
   name: z.string(),
   summary: z.string(),
@@ -291,12 +296,12 @@ export const schemaModeleAgent = z.object({
   read_only_default: z.boolean(),
   read_only_forced: z.boolean(),
 });
-/** `read_only_policy` et `thinking_policy` : réglages de l'administrateur par type, `custom` valant pour les agents personnels ; `user_browser_session_allowed` : faux, la case « session web » est grisée (absent : permise). */
+/** `read_only_policy` and `thinking_policy`: the administrator's settings per type, `custom` standing for personal agents; `user_browser_session_allowed`: false, the "web session" box is greyed out (absent: allowed). */
 export const schemaReponseModelesAgents = z.object({
   templates: z.array(schemaModeleAgent),
   read_only_policy: schemaLectureSeuleAgents,
   thinking_policy: schemaReflexionAgents,
   user_browser_session_allowed: z.boolean().optional(),
 });
-/** Guide utilisateur en Markdown ; un guide absent ou illisible répond 503. */
+/** User guide in Markdown; a missing or unreadable guide answers 503. */
 export const schemaReponseAide = z.object({ content: z.string() });

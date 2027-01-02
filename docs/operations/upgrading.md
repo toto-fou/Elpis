@@ -17,11 +17,15 @@ enough. What changes:
   outside `/work` is lost;
 - the commands of a sandbox open TCP connections over IPv4 only: `ping` and UDP no longer
   work;
-- `sudo` depends only on **Sudo** (Admin console › Sandbox › Limits & policy › Advanced),
+- `sudo` depends only on **Sudo** (Admin console › Sandbox › Resources › Advanced),
   whatever the network profile;
+- the sites and addresses a network profile lists become a group of destinations, common to every
+  profile and named after it (Admin console › Sandbox › Network). It is saved in that form at the
+  next change. After a return to 0.5.4, such a profile then lets nothing out until its lists are
+  written again, and one that refuses the Git repositories reaches the servers left in its list;
 - the connections leave from the machine of the tool host: firewall rules written on the
-  `br-elpis-sb` interface no longer match anything. Remove them, and tick what the open
-  profiles must refuse (Admin console › Sandbox › Network);
+  `br-elpis-sb` interface no longer match anything. Remove them, and check what the open
+  profiles reach (Admin console › Sandbox › Network › Other destinations);
 - names are resolved by that machine: a `--dns` option in the `docker run` flags is ignored;
 - the Docker network `elpis-sandbox` is no longer used. Remove it if you wish:
   `docker network rm elpis-sandbox`;
@@ -33,8 +37,8 @@ enough. What changes:
   network of a list, `192.168.0.0/16` for example, no longer opens the machine it contains. Add
   its address if the sandboxes use a service on it;
 - **Local network** covers every address that is not on the internet, public addresses of the
-  network the Elpis machine is on included. To reach a neighbour that has one, use an
-  allowlist profile that holds its address;
+  network the Elpis machine is on included. To reach a neighbour that has one, put its address
+  in a group;
 - under a profile without network or with a list, the Git tools no longer reach the Elpis machine
   itself. For a Git server installed on it, add its address to the Git servers of the profile;
 - a third-party sandbox image must provide `/usr/bin/env`, `/usr/bin/python3` and, for every
@@ -46,12 +50,25 @@ the console hold everything they need.
 - `network_mode` and `network_allowlist`, the settings from before the profiles, are no longer
   read: the sandboxes are then isolated. Write a profile instead;
 - in a profile, a missing `block_metadata`, `block_lan` or `block_host` is on, a missing
-  `git_access` allows the servers of `git_servers` only, and a key Elpis does not know closes the profile (one
+  `git_access` refuses the repositories, and a key Elpis does not know closes the profile (one
   that starts with `_` is a comment). Two profiles under the same `id` are both closed;
 - an account whose profile was deleted reaches nothing, repositories included, until it is given
   another one;
 - while the file does not read, its last version stays in force. If it does not read when Elpis
   starts, no sandbox starts.
+
+The rights of the accounts and groups are one table
+(Admin console › Users › Groups and rights, [Rights](../configuration/rights.md)):
+
+- the servers, network profiles, quotas and machines already set on a group or an account are
+  kept as they were;
+- after a return to 0.5.4, the changes made since to the rights of a group or an account are lost,
+  and those made to a feature open to some groups only leave it to administrators. Upgraded again,
+  the instance takes back the rights it had before that return: check them;
+- an account whose stored settings do not read has no sandbox network until a profile is given to
+  it;
+- `app.enable_model_selector`, which had no effect, is no longer read: each account chooses its
+  model unless **Model choice** is refused.
 
 ## Upgrading to 0.5.0
 
@@ -182,7 +199,7 @@ Two settings change meaning when moving to 0.1.0:
 - **Cloud providers for accounts**: without `llm.allowed_provider_types`,
   non-administrator accounts can no longer connect a cloud provider, and their
   personal cloud connectors stop serving. To keep them, check the wanted types
-  in Admin console › Users & access › Default permissions › Allowed providers (details:
+  in Admin console › Users › Groups and rights › Personal keys (details:
   docs/configuration/llm-engine.md). Shared connectors and
   administrators' connectors do not change.
 - **Rollbacks to Python**: `ELPIS_TOOLHOST=python`, `ELPIS_APPMCP=python` and

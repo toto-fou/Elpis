@@ -1,6 +1,6 @@
 # Image generation
 
-A single engine, set in Admin console › Models & services › Images
+A single engine, set in Admin console › Models › Images
 (`config.json › image`, re-read live):
 
 | Engine | API | Queue and stop |
@@ -25,9 +25,8 @@ A single engine, set in Admin console › Models & services › Images
   startup, then removed from `config.json` and `config.json.bak`; if it cannot be decrypted it
   stays there, reported as `stale` and in the log, until it is entered again. Edit it here rather
   than in the secrets lists: among tokens, only this instance secret takes an origins scope.
-- **Access**: `enabled` and an address; `groups` (ids, empty = everyone,
-  administrators always allowed) is checked on every turn and on every
-  call of the image tools. Each account can then turn off
+- **Access**: `enabled` and an address; the `images` [right](rights.md) of the account is
+  checked on every turn and on every call of the image tools. Each account can then turn off
   "Images" and "Images by the model" in its Settings.
 - **Creation** (Studio): `POST /api/images/generate` takes the description, the size and the
   options, and streams NDJSON events. The images belong to no conversation.

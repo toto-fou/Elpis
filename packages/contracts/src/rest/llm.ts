@@ -8,7 +8,7 @@ import { schemaChargeMoteur, schemaEtatModeles, schemaMoteurDeclare } from "../s
 
 const entierNul = entier.nullable();
 
-/** Clé d'un connecteur inutilisable : clé du coffre indisponible, secret indéchiffrable ou supprimé, ancienne clé illisible ou pas encore rangée dans le coffre. */
+/** Unusable key of a connector: vault key unavailable, secret undecryptable or deleted, former key unreadable or not yet stored in the vault. */
 export const ERREURS_CLE_CONNECTEUR = [
   "vault_unavailable",
   "undecryptable",
@@ -18,7 +18,7 @@ export const ERREURS_CLE_CONNECTEUR = [
 ] as const;
 export type ErreurCleConnecteur = (typeof ERREURS_CLE_CONNECTEUR)[number];
 
-/** Connecteur sans sa clé : `has_key` vrai seulement pour une clé du coffre déchiffrable, sinon `key_error` dit pourquoi ; les trois limites sont `null` en découverte automatique. */
+/** Connector without its key: `has_key` true only for a decryptable vault key, otherwise `key_error` says why; the three limits are `null` with automatic discovery. */
 export const schemaConnecteurLlm = z.object({
   id: entier,
   owner_user_id: entierNul,
@@ -66,7 +66,7 @@ export const schemaCorpsCreationConnecteurLlm = z.object({
   models_json: z.string().optional(),
 });
 export const schemaReponseConnecteurCree = z.object({ ok: z.literal(true), id: entier });
-/** Une clé vide laisse la clé enregistrée inchangée. */
+/** An empty key leaves the stored key unchanged. */
 export const schemaCorpsMajConnecteurLlm = z.object({
   label: z.string().optional(),
   default_model: z.string().optional(),
@@ -75,7 +75,7 @@ export const schemaCorpsMajConnecteurLlm = z.object({
   api_key: z.string().optional(),
 });
 
-/** Sonde d'un moteur d'après son profil : adresses attendues, version, modèle servi, contexte, métriques, conseils (drapeau exact). */
+/** Probe of an engine according to its profile: expected addresses, version, served model, context, metrics, advice (with the exact flag). */
 export const schemaRapportMoteur = z.object({
   cle: z.string(),
   type: z.string(),
@@ -124,11 +124,11 @@ export type RapportMoteur = z.infer<typeof schemaRapportMoteur>;
 
 /** Name of each address read on a model server, in the console and in the core's advice. */
 export const ADDRESS_ROLES: Readonly<Record<RapportMoteur["adresses"][number]["role"], TextKey>> = {
-  health: "admin:engines.capabilities.address.health",
-  models: "admin:engines.capabilities.address.models",
-  version: "admin:engines.capabilities.address.version",
-  metrics: "admin:engines.capabilities.address.metrics",
-  tokenization: "admin:engines.capabilities.address.tokenization",
+  health: "admin:engines.addresses.health",
+  models: "admin:engines.addresses.models",
+  version: "admin:engines.addresses.version",
+  metrics: "admin:engines.addresses.metrics",
+  tokenization: "admin:engines.addresses.tokenization",
 };
 
 export const schemaReponseTestConnecteurLlm = z.object({
@@ -138,10 +138,10 @@ export const schemaReponseTestConnecteurLlm = z.object({
   fallback: z.string().optional(),
   error: z.string().optional(),
   hint: z.string().optional(),
-  sonde: schemaRapportMoteur.optional(),
 });
+export type ReponseTestConnecteurLlm = z.infer<typeof schemaReponseTestConnecteurLlm>;
 
-/** Modèles d'un connecteur : liste ordonnée (gratuits en tête) ; `fallback` signale une liste saisie à la main ou le catalogue du fournisseur. */
+/** Models of a connector: ordered list (free ones first); `fallback` flags a list typed by hand or the provider's catalogue. */
 export const schemaReponseModelesConnecteur = z.object({
   connector_id: entier,
   default_model: z.string(),
@@ -161,12 +161,14 @@ export const schemaReponseModelesConnecteur = z.object({
   charge: schemaChargeMoteur.optional(),
 });
 
-/** Catalogue du serveur intégré (état poussé aussi par SSE) ou d'un serveur nommé (`engine`, `router`, `can_manage`) ; `allowed: false` si le compte n'y a pas droit. */
+/** Catalogue of the built-in server (state also pushed over SSE) or of a named server (`engine`, `router`, `can_manage`); `allowed: false` if the account has no right to it. */
 export const schemaCatalogueModeles = schemaEtatModeles.extend({
   engine: z.string().optional(),
   router: z.boolean().optional(),
   can_manage: z.boolean().optional(),
   allowed: z.boolean().optional(),
+  /** Model of the console, for the accounts that choose none. */
+  default_model: z.string().optional(),
 });
 
 export const schemaCorpsChargementModele = z.object({
@@ -194,7 +196,7 @@ export const schemaReponseInfill = z.looseObject({
   error: z.string().optional(),
 });
 
-/** Décomposition des paramètres d'échantillonnage d'un modèle (panneau Sampling) ; vue dégradée sans accès `/props`. */
+/** Breakdown of a model's sampling parameters (Sampling panel); degraded view without access to `/props`. */
 export const schemaParametresEffectifs = z.looseObject({
   model_id: z.string().nullable(),
   task: z.string(),
@@ -215,10 +217,10 @@ export const schemaParametresEffectifs = z.looseObject({
     max_tool_iterations: z.number().optional(),
     thinking_budget_tokens: z.number().optional(),
   }),
-  /** Réglages du panneau que le moteur n'applique pas, et son nom pour le dire. */
+  /** Panel settings that the engine does not apply, and its name to say so. */
   ignored_keys: z.array(z.string()).optional(),
   engine_label: z.string().optional(),
-  /** Fenêtre du modèle (0 si inconnue), réserve de sortie, marge et point de compaction du compte (`null` : compaction coupée). */
+  /** Model window (0 if unknown), output reserve, margin and the account's compaction point (`null`: compaction off). */
   context_window: z
     .object({
       ctx_size: entier,

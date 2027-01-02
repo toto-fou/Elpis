@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/sandbox/driver.ts — sandbox driver of the core: the sandbox of a remote host is set aside by that host, the local container and /work by the host of this machine, never by Docker in the core. */
 import { bestEffort, estDict, groupeDonnees, warnThrottled } from "@elpis/common";
+import { schemaReponseConteneurs } from "@elpis/contracts";
+import type { Executeur } from "@elpis/db";
 
 import { ClientHttp, delais } from "../llm/client-http";
 import { hostFromSpec, isLoopback, lireHotes, sandboxHostFor } from "../relay/hotes";
@@ -130,6 +132,24 @@ export async function purgeAccountOnHosts(uid: number, username: string): Promis
     }
   });
   return (await Promise.all(attempts)).filter((m): m is string => m !== null);
+}
+
+/** How many sandboxes run and the memory they take; `null` without a tool host. The host answers for an account: the first administrator. */
+export async function runningSandboxes(x: Executeur): Promise<{ count: number; memoryMb: number } | null> {
+  const host = await sandboxHostFor(null, false);
+  if (!host?.token) return null;
+  const [admin] = await x.valeurs("SELECT MIN(id) FROM users WHERE is_admin = 1");
+  const reply = await callHost(
+    host,
+    Number(admin?.[0]),
+    undefined,
+    "GET",
+    "/api/internal/sandboxes/containers",
+    { timeoutS: 30, allowSuspended: true },
+  );
+  const running = schemaReponseConteneurs.parse(reply).containers.filter((c) => c.state === "running");
+  const bytes = running.reduce((sum, c) => sum + (c.memory_bytes ?? 0), 0);
+  return { count: running.length, memoryMb: bytes / 1024 ** 2 };
 }
 
 /** Sandbox port answered by the tool hosts: `P` of a remote host set aside, restored or deleted by that host, the one of this machine too when its host alone writes the sandboxes folder; otherwise the container and /work of the local leftover by the host of this machine; the network profile by the host of the account; only hosts touch Docker. */

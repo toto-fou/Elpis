@@ -20,27 +20,10 @@ import { togglePin, homonymHints, positionMenu } from "./tabs";
 import type { FileMeta, EditorTab } from "./tabs";
 import { withAdvice } from "./failure";
 import { docxSchema } from "./sandbox-schemas";
+import { copyText } from "../../utils/clipboard";
 import type { FilePlace } from "../../utils/pure-utils";
 
 const sandboxUrl = (endpoint: string): string => "/api/sandbox/" + endpoint;
-
-/** Copy outside a secure context (HTTP on a LAN IP): `navigator.clipboard` is absent there. */
-function copyFallback(text: string): boolean {
-  try {
-    const ta = document.createElement("textarea");
-    ta.value = text;
-    ta.style.cssText = "position:fixed;left:-9999px;top:0;opacity:0";
-    document.body.appendChild(ta);
-    ta.focus();
-    ta.select();
-    const ok = document.execCommand("copy");
-    document.body.removeChild(ta);
-    return ok;
-  } catch (err) {
-    log.debug("[editor] clipboard fallback failed:", err);
-    return false;
-  }
-}
 
 export function setupEditorTabs(
   e: EditorState,
@@ -221,17 +204,11 @@ export function setupEditorTabs(
     }
   }
   const tabHints = computed(() => homonymHints(openTabs.value));
-  function copyTabPath(path: string): void {
+  async function copyTabPath(path: string): Promise<void> {
     closeTabCtxMenu();
     if (!path) return;
-    const ok = (): void => showToast(t("editor:tabs.path_copied", { path }));
-    const failed = (): void => {
-      if (copyFallback(path)) ok();
-      else showToast(t("editor:tabs.copy_failed"), "error");
-    };
-    if (navigator.clipboard && window.isSecureContext)
-      navigator.clipboard.writeText(path).then(ok).catch(failed);
-    else failed();
+    if (await copyText(path)) showToast(t("editor:tabs.path_copied", { path }));
+    else showToast(t("editor:tabs.copy_failed"), "error");
   }
 
   // Previous / next (Alt+← / Alt+→).

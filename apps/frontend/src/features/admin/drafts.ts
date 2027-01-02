@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/admin/drafts.ts — page inputs saved outside the bar (key, password, remote backup), declared so leaving the page does not lose them silently. */
+/** apps/frontend/src/features/admin/drafts.ts — inputs of a page that belong to no block of settings (key, password, remote backup): the save bar counts them, and leaving the page does not lose them silently. */
 import { reactive } from "vue";
+
+import type { PageId } from "./registry";
 
 export interface Draft {
   readonly id: string;
-  readonly page: string;
+  readonly page: PageId;
   readonly label: string;
   inProgress(): boolean;
   save(): Promise<boolean>;
@@ -13,7 +15,7 @@ export interface Draft {
 
 const declares = reactive<Record<string, Draft>>({});
 
-/** Declares (or replaces) a draft saved outside the bar. */
+/** Declares (or replaces) a draft. */
 export function declareDraft(b: Draft): void {
   declares[b.id] = b;
 }

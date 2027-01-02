@@ -9,11 +9,17 @@ type Refus = ReturnType<typeof protectionsDe>[number];
 /** Git relay rule: all repositories, chosen servers (none: Git refused), repositories of the account's verified Git accounts. */
 type RegleRelaisGit = { acces: "all" } | { acces: "servers"; serveurs: string[] } | { acces: "accounts" };
 
-/** What the shell and browser of the sandbox reach (nothing, the allowlist, everything but the ticked protections), Git relay rule; addresses and resolvers of the list counted, never named. */
+/** What the groups of the profile list: sites named, address ranges counted, never named. */
+interface Destinations {
+  domaines: string[];
+  adresses: number;
+}
+
+/** What the shell and browser of the sandbox reach (nothing, the allowlist, everything but the ticked protections outside the list), Git relay rule; resolvers counted, never named. */
 type CapaciteReseau = { git: RegleRelaisGit } & (
   | { niveau: "none" }
-  | { niveau: "limited"; domaines: string[]; adresses: number; ports: number[]; dns: number }
-  | { niveau: "full"; refus: Refus[] }
+  | ({ niveau: "limited"; ports: number[]; dns: number } & Destinations)
+  | ({ niveau: "full"; refus: Refus[] } & Destinations)
 );
 
 const NOMS_REFUS: Readonly<Record<Refus, string>> = {
@@ -51,25 +57,42 @@ export function capaciteReseau(p: ProfilEffectif): CapaciteReseau {
     block_host: p.block_host === true,
   };
   const git: RegleRelaisGit =
-    p.git_access === "servers"
-      ? { acces: "servers", serveurs: tries(p.git_servers) }
+    p.git_access === "servers" || p.git_access === "none"
+      ? { acces: "servers", serveurs: p.git_access === "none" ? [] : tries(p.git_servers) }
       : p.git_access === "accounts"
         ? { acces: "accounts" }
         : { acces: "all" };
+  const listees: Destinations = { domaines: tries(p.domains), adresses: tries(p.ips).length };
   if (p.mode === "allowlist_ip")
     return {
       git,
       niveau: "limited",
-      domaines: tries(p.domains),
-      adresses: tries(p.ips).length,
+      ...listees,
       ports: [...new Set(p.ports ?? [])].sort((a, b) => a - b),
       dns: tries(p.dns).length,
     };
-  if (p.mode === "bridge") return { git, niveau: "full", refus: protectionsDe(coches) };
+  if (p.mode === "bridge") return { git, niveau: "full", refus: protectionsDe(coches), ...listees };
   return { git, niveau: "none" };
 }
 
 const nom = (n: number, un: string, plusieurs: string): string => (n > 1 ? plusieurs : un);
+
+/** Beyond this, the sites are counted: the list is read again at every turn. */
+const SITES_NOMMES = 32;
+
+/** Listed sites and address ranges, empty without any. */
+function cibles({ domaines, adresses }: Destinations): string {
+  const reste = domaines.length - SITES_NOMMES;
+  const noms = domaines.slice(0, SITES_NOMMES).join(", ") + (reste > 0 ? ` (and ${reste} more)` : "");
+  return [
+    domaines.length ? `the ${nom(domaines.length, "domain", "domains")} ${noms}` : "",
+    adresses
+      ? `${adresses} ${nom(adresses, "address range", "address ranges")} set by the administrator`
+      : "",
+  ]
+    .filter((x) => x !== "")
+    .join(" and ");
+}
 
 function phraseReseau(c: CapaciteReseau): string {
   if (c.niveau === "none")
@@ -79,19 +102,14 @@ function phraseReseau(c: CapaciteReseau): string {
     if (refus.length === 0)
       return `full. The shell and the browser have open network access; ${SHELL}. ${NAVIGATEUR}`;
     const liste = refus.length > 1 ? `${refus.slice(0, -1).join(", ")} and ${refus.at(-1)!}` : refus[0]!;
-    return `full. The shell and the browser have open network access, except to ${liste}: a connection there is refused (expected, not a bug); ${SHELL}. ${NAVIGATEUR}`;
+    const permises = cibles(c) && `, apart from ${cibles(c)}`;
+    return `full. The shell and the browser have open network access, except to ${liste}: a connection there is refused (expected, not a bug)${permises}; ${SHELL}. ${NAVIGATEUR}`;
   }
-  const cibles = [
-    c.domaines.length ? `the ${nom(c.domaines.length, "domain", "domains")} ${c.domaines.join(", ")}` : "",
-    c.adresses
-      ? `${c.adresses} ${nom(c.adresses, "address range", "address ranges")} set by the administrator`
-      : "",
-  ].filter((x) => x !== "");
   const ports = c.ports.length
     ? `on TCP ${nom(c.ports.length, "port", "ports")} ${c.ports.join(", ")}`
     : "on every port";
-  const atteint = cibles.length
-    ? `The shell and the browser reach only ${cibles.join(" and ")}, ${ports}; ${SHELL}.`
+  const atteint = cibles(c)
+    ? `The shell and the browser reach only ${cibles(c)}, ${ports}; ${SHELL}.`
     : "No destination is listed.";
   const dns =
     c.dns && c.adresses

@@ -112,6 +112,8 @@ interface CtxRoutines {
   showToast(message: string, type?: string): void;
   openConfirm(heading: string, bodyText: string, danger?: boolean, label?: string): Promise<boolean>;
   engineModels?: (connector: EntityId | null) => ModelEntry[] | null | undefined;
+  /** Server of a new routine; `null`: the main one. */
+  firstEngine?: () => EntityId | null;
   openFile?: (filePath: string) => unknown;
 }
 
@@ -486,7 +488,7 @@ export function createRoutines(api: RoutinesApi, refs: RefsRoutines, ctx: CtxRou
   }
 
   function startCreateRoutine(): void {
-    routineForm.value = emptyForm();
+    routineForm.value = { ...emptyForm(), connector_id: ctx.firstEngine?.() ?? null };
     schedule.value = defaultSchedule();
     selectedRoutineId.value = null;
     routineRuns.value = [];

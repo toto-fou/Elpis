@@ -8,6 +8,7 @@ import { ouvrirFlux } from "@elpis/http";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import type { z } from "zod";
 
+import { rightOf } from "../accounts/rights";
 import { journal } from "../journal";
 import { useLlmTarget } from "../llm/cible";
 import type { LlmTarget } from "../llm/cible";
@@ -16,7 +17,6 @@ import { usageScope } from "../observability/usage-contexte";
 import { watchSession } from "../relay/session-watch";
 import type { SessionWatch } from "../relay/session-watch";
 import { ENTETES_NDJSON } from "../turn/ndjson";
-import { userAllowed } from "./acces";
 import { httpErrorOf, ImageError } from "./base";
 import type { ImageRequest, InfoProgres } from "./base";
 import { getImageConfig, imageReady } from "./config";
@@ -61,7 +61,7 @@ export async function openEngine(base: Base, uid: number): Promise<ConfigImage> 
   const cfg = getImageConfig();
   if (!imageReady(cfg))
     throw new HttpError(503, { code: "unavailable", message: "No image engine is configured." });
-  if (!(await userAllowed(base, uid, cfg)))
+  if (!(await rightOf(base, uid, "images")))
     throw new HttpError(403, { code: "forbidden", message: "Image generation is not open to your account." });
   return cfg;
 }

@@ -9,7 +9,6 @@ import {
   messageErreurOs,
   statIfPresent,
   warnThrottled,
-  trimEndChars,
   UTF8,
   errorMessage,
 } from "@elpis/common";
@@ -23,12 +22,11 @@ import type { ConfigChange } from "@elpis/contracts";
 import {
   cheminCopieConfigJson,
   config,
-  CONFIG_ILLISIBLE,
   invalidateConfigCache,
+  llamaChatUrl,
   markCompressionCurrent,
   reloadCompressionConfigFromDisk,
   sousVerrouConfigJson,
-  writeConfigJson,
   writeTextAtomic,
 } from "@elpis/config";
 import { parseBody, parseParams, textParam } from "@elpis/http";
@@ -69,6 +67,7 @@ import { sectionDict } from "./securite";
 import type { Journal } from "../journal";
 import { estErreurOs } from "../ops/erreurs-os";
 import { cheminLisible, diffConfig } from "./config-diff";
+import { modifierConfigJson } from "./config-sous-verrou";
 import { routesOf } from "../routes";
 import type { Famille } from "../routes";
 import type { CoreModule } from "../core-module";
@@ -106,7 +105,7 @@ function champsCompression(c: typeof config = config): Dict {
   };
 }
 
-/** config.json.bak : copie de config.json au propriétaire seul (0600), nouveau fichier renommé sans suivre de lien. */
+/** config.json.bak: owner-only copy (0600) of config.json, a new file renamed without following a link. */
 function copierConfigJson(chemin: string): void {
   if (statIfPresent(chemin) !== undefined)
     ecrireSecret(cheminCopieConfigJson(chemin), readFileSync(chemin), 0o600);
@@ -141,7 +140,6 @@ const unmatchedReply = (unmatched: readonly UnmatchedMask[]): Dict => ({
 
 /** Outcome of a PATCH under the lock: unreadable file, conflicts, installation-managed keys, masks without a stored value, items of a list holding a secret, or the number of fields written. */
 type IssuePatch =
-  | ["illisible"]
   | ["conflit", Dict[]]
   | ["gere", string[]]
   | ["unmatched", UnmatchedMask[]]
@@ -168,18 +166,11 @@ export function creerFamilleAdminConfig(dep: DependancesAdminConfig): Famille {
     const corps = parseBody(req, schemaCorpsCompressionConfig);
     recharger("reload before POST failed");
     const c = { ...config };
-    const avant = champsCompression();
     c.COMPRESSION_ENABLED = corps.enabled ?? c.COMPRESSION_ENABLED;
     c.COMPRESSION_KEEP_RECENT = bounded(corps.keep_recent_turns, 2, 50, c.COMPRESSION_KEEP_RECENT);
     c.COMPRESSION_KEEP_BRIDGE = bounded(corps.keep_bridge_turns, 0, 20, c.COMPRESSION_KEEP_BRIDGE);
     c.COMPRESSION_EXTERNAL_MODEL = (corps.external_model ?? "").trim();
-    let url = (corps.endpoint_url ?? "").trim();
-    if (url) {
-      const bas = url.toLowerCase();
-      if (!bas.includes("/v1/chat/completions") && !bas.includes("/chat/completions"))
-        url = `${trimEndChars(url, "/")}/v1/chat/completions`;
-    }
-    c.COMPRESSION_ENDPOINT_URL = url;
+    c.COMPRESSION_ENDPOINT_URL = llamaChatUrl(corps.endpoint_url ?? "");
     c.COMPRESSION_ENDPOINT_MODEL = (corps.endpoint_model ?? "").trim();
     c.COMPRESSION_ENDPOINT_TIMEOUT_SEC = bounded(
       corps.endpoint_timeout_sec,
@@ -187,7 +178,7 @@ export function creerFamilleAdminConfig(dep: DependancesAdminConfig): Famille {
       600,
       c.COMPRESSION_ENDPOINT_TIMEOUT_SEC,
     );
-    c.COMPRESSION_MAX_PER_CHAT = bounded(corps.max_per_chat, 0, 10, c.COMPRESSION_MAX_PER_CHAT);
+    c.COMPRESSION_MAX_PER_CHAT = bounded(corps.max_per_chat, 0, 64, c.COMPRESSION_MAX_PER_CHAT);
     c.COMPACTION_BUFFER_TOKENS = Math.max(
       0,
       bounded(corps.buffer_tokens, 0, 1_000_000, c.COMPACTION_BUFFER_TOKENS),
@@ -206,37 +197,23 @@ export function creerFamilleAdminConfig(dep: DependancesAdminConfig): Famille {
       const v = bounded(corps.threshold_tokens, 0, 4_000_000, c.COMPACTION_THRESHOLD_TOKENS);
       c.COMPACTION_THRESHOLD_TOKENS = v <= 0 ? 0 : Math.max(2_048, v);
     }
-    try {
-      await sousVerrouConfigJson(() => {
-        const cfg = readConfigToRewrite();
-        const llm = sectionDict(cfg, "llm");
-        const comp = sectionDict(llm, "compression");
-        const champs = champsCompression(c);
-        for (const cle of [
-          "enabled",
-          "keep_recent_turns",
-          "keep_bridge_turns",
-          "external_model",
-          "endpoint_url",
-          "endpoint_model",
-          "endpoint_timeout_sec",
-          "max_per_chat",
-        ])
-          comp[cle] = champs[cle];
-        for (const morte of MORTES) delete comp[morte];
-        const compaction = sectionDict(llm, "compaction");
-        for (const cle of ["buffer_tokens", "partial_target_ratio", "threshold_pct", "threshold_tokens"])
-          compaction[cle] = champs[cle];
-        writeConfigJson(cfg);
+    const { buffer_tokens, partial_target_ratio, threshold_pct, threshold_tokens, ...compression } =
+      champsCompression(c);
+    const saved = await modifierConfigJson((cfg) => {
+      const llm = sectionDict(cfg, "llm");
+      Object.assign(sectionDict(llm, "compression"), compression);
+      for (const morte of MORTES) delete sectionDict(llm, "compression")[morte];
+      Object.assign(sectionDict(llm, "compaction"), {
+        buffer_tokens,
+        partial_target_ratio,
+        threshold_pct,
+        threshold_tokens,
       });
-      markCompressionCurrent();
-    } catch (e) {
-      if (e instanceof HttpError) throw e;
-      dep.journal.warn(`[admin] persist compression_config failed: ${errorMessage(e)}`);
-    }
+    });
+    markCompressionCurrent();
     for (const k of Object.keys(c))
       if (k.startsWith("COMPRESSION_") || k.startsWith("COMPACTION_")) (config as Dict)[k] = (c as Dict)[k];
-    auditer(req, "admin.config.compression", { ...diffConfig(avant, champsCompression()) });
+    auditer(req, "admin.config.compression", { ...saved });
     return champsCompression();
   }
 
@@ -349,19 +326,7 @@ export function creerFamilleAdminConfig(dep: DependancesAdminConfig): Famille {
     const chemin = config.CONFIG_JSON_PATH;
     let ecrits: ReturnType<typeof diffConfig> = { changes: [] };
     const issue = await sousVerrouConfigJson((): IssuePatch => {
-      let disque: unknown = {};
-      let texte = "{}";
-      if (statIfPresent(chemin) !== undefined) {
-        try {
-          texte = UTF8.strict.decode(readFileSync(chemin)) || "{}";
-          disque = JSON.parse(texte);
-        } catch (e) {
-          if (e instanceof SyntaxError) return ["illisible"];
-          throw e;
-        }
-        if (!estDict(disque)) disque = {};
-      }
-      const d = disque as Dict;
+      const d = readConfigToRewrite();
       const items = lus.filter(([p]) => isThroughSecretList(d, p)).map(([p]) => p.join("."));
       if (items.length) return ["item", items];
       const sections = lus.filter(([p]) => replacesMaskedValues(d, p)).map(([p]) => p.join("."));
@@ -394,19 +359,16 @@ export function creerFamilleAdminConfig(dep: DependancesAdminConfig): Famille {
       if (unmatched.length) return ["unmatched", unmatched];
       const geres = cheminsGeresChanges(vise, d);
       if (geres.length) return ["gere", geres];
-      // Copie relue avant modification : le journal compare les deux configs entières, secrets masqués à toute profondeur.
-      const relu: unknown = JSON.parse(texte);
-      const avant = estDict(relu) ? relu : {};
+      const before = structuredClone(d);
       lus.forEach(([parties, c], i) => {
         if (c.delete === true) removePath(d, parties);
         else plant(d, parties, values[i]);
       });
-      ecrits = diffConfig(avant, d);
+      ecrits = diffConfig(before, d);
       copierConfigJson(chemin);
       writeTextAtomic(chemin, `${JSON.stringify(d, null, 2)}\n`);
       return ["ok", lus.length];
     });
-    if (issue[0] === "illisible") throw new HttpError(500, CONFIG_ILLISIBLE);
     if (issue[0] === "gere")
       return rep.code(400).send({ detail: refusGereInstallation(issue[1]), paths: issue[1] });
     if (issue[0] === "item")

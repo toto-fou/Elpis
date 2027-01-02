@@ -1,17 +1,20 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/admin/routes-executeurs.ts — `/api/admin` of the executors and tool hosts: sandbox settings, Docker health, containers of the accounts, GC; placements and migration between hosts. */
-import { getUsernameById, storedSettingsFromText } from "@elpis/auth";
+import { getUsernameById } from "@elpis/auth";
+import { browserJudge } from "@elpis/browser/shared";
 import {
   allowedRunArgs,
   chargerConfigBac,
   effectiveImage,
+  egressJudge,
   checkMounts,
-  resolveNetworkProfileIdFromSettings,
+  networkProfilesFrom,
 } from "@elpis/sandbox/shared";
-import { configFile } from "@elpis/config";
+import { configFile, parseConfigFile } from "@elpis/config";
 import { estBoucleIp, HttpError, texteIp, warnThrottled, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { schemaCorpsExecuteurs, schemaCorpsPlacement } from "@elpis/contracts";
+import { networkTestBodySchema, schemaCorpsExecuteurs, schemaCorpsPlacement } from "@elpis/contracts";
+import type { NetworkTestReply } from "@elpis/contracts";
 import type { Base } from "@elpis/db";
 import { intParam, parseBody, parseParams } from "@elpis/http";
 import { hostAddresses } from "@elpis/security";
@@ -21,12 +24,13 @@ import type { FastifyRequest } from "fastify";
 import { modifierConfigJson } from "./config-sous-verrou";
 import {
   actionConteneur,
-  comptesDesProfils,
+  checkedGroups,
   configAssainie,
   conteneursPerimes,
   controleSante,
   gcIdleContainers,
   listerConteneurs,
+  profileAccounts,
   profilsAssainis,
   vueExecuteurs,
 } from "./executeurs";
@@ -72,18 +76,20 @@ const acteurDe = (req: FastifyRequest): Acteur | undefined => req.utilisateur;
 async function enregistrer(req: FastifyRequest): Promise<Dict> {
   const { executors: nouveau } = parseBody(req, schemaCorpsExecuteurs);
   const avertissements: string[] = [];
+  const groupes = checkedGroups(nouveau, avertissements);
   const profils = profilsAssainis(nouveau, avertissements);
   await exigerMontages(nouveau["extra_run_args"]);
   let assainie: Dict = {};
-  await modifierConfigJson((cfg) => {
+  const saved = await modifierConfigJson((cfg) => {
     assainie = configAssainie(
       nouveau,
       Object.hasOwn(cfg, "executors") ? cfg["executors"] : undefined,
       profils,
+      groupes,
     );
     cfg["executors"] = assainie;
   });
-  auditer(req, "admin.executors.update", { force_user_docker: assainie["force_user_docker"] });
+  auditer(req, "admin.executors.update", { ...saved });
   const perimes = await conteneursPerimes(acteurDe(req), chargerConfigBac().allow_sudo);
   return { ok: true, config: assainie, warnings: avertissements, stale_containers: perimes };
 }
@@ -126,25 +132,62 @@ function hotesDistants(adresses: readonly string[]): boolean {
 async function etat(dep: DependancesAdminExecuteurs, req: FastifyRequest): Promise<Dict> {
   const cfg = chargerConfigBac();
   const perimes = await conteneursPerimes(acteurDe(req), cfg.allow_sudo);
-  const lignes = await dep.base.all<{ id: number; username: string; settings_json: unknown }>(
-    "SELECT id, username, settings_json FROM users ORDER BY username ASC",
-  );
-  const comptes = comptesDesProfils(
-    lignes.map((l) => ({
-      id: l.id,
-      username: l.username,
-      reglages: storedSettingsFromText(l.settings_json, l.id),
-    })),
-    cfg.network_profiles,
-    (reglages) => resolveNetworkProfileIdFromSettings(reglages),
-  );
   const machine = await machineVue(dep);
   return {
     ok: true,
     stale_containers: perimes,
-    accounts: comptes,
+    accounts: await profileAccounts(dep.base, cfg.network_profiles),
     machine,
     remote_toolhosts: hotesDistants(machine?.addresses ?? []),
+  };
+}
+
+/** Port of a destination written without one, by its scheme. */
+const SCHEME_PORTS: Readonly<Record<string, number>> = {
+  "https:": 443,
+  "wss:": 443,
+  "http:": 80,
+  "ws:": 80,
+  "ftp:": 21,
+  "ssh:": 22,
+  "git:": 9418,
+};
+
+/** What the host would answer to a sandbox and to its browser for a destination, under a profile and groups being edited and read as config.json would be; and the groups that open it, linked or not, one that held it included (the last one). */
+async function networkTest(dep: DependancesAdminExecuteurs, req: FastifyRequest): Promise<NetworkTestReply> {
+  const body = parseBody(req, networkTestBodySchema);
+  const written = body.destination.trim();
+  const url = URL.parse(written.includes("://") ? written : `https://${written}`);
+  const port = url?.port ? Number(url.port) : SCHEME_PORTS[url?.protocol ?? ""];
+  if (!url?.hostname || !port) throw new HttpError(400, "unreadable destination");
+  const host = url.hostname.toLowerCase().replace(/^\[|\]$|\.+$/gu, "");
+  const named = { id: "edited", name: "edited" };
+  const { dns } = body.profile;
+  const tried = [...body.groups, { id: "+", name: "+", addresses: [host] }];
+  const { file } = parseConfigFile({
+    executors: {
+      network_groups: tried,
+      network_profiles: [
+        { ...body.profile, ...named },
+        ...tried.map((g) => ({ ...named, mode: "allowlist_ip", groups: [g.id], dns })),
+      ],
+    },
+  });
+  const [profile, ...alone] = networkProfilesFrom(file.executors, () => undefined);
+  if (profile === undefined) throw new HttpError(400, "unreadable profile");
+  const options = dep.machine === undefined ? {} : { machine: dep.machine };
+  const [shell, browser, ...groups] = await Promise.all([
+    egressJudge(() => profile, options)(host, port),
+    browserJudge(() => profile, options)(host, port),
+    ...alone.map((group) => egressJudge(() => group, options)(host, port)),
+  ]);
+  return {
+    host,
+    port,
+    refusal: shell.ok ? null : shell.rule,
+    browser: browser.ok,
+    groups: body.groups.flatMap((g, i) => (groups[i]?.ok === true ? [g.id] : [])),
+    addable: groups.at(-1)?.ok === true,
   };
 }
 
@@ -246,6 +289,7 @@ export function creerFamilleAdminExecuteurs(dep: DependancesAdminExecuteurs): Fa
       route("POST", "/api/admin/executors", (req) => enregistrer(req)),
       route("GET", "/api/admin/executors/healthcheck", (req) => sante(req)),
       route("GET", "/api/admin/executors/status", (req) => etat(dep, req)),
+      route("POST", "/api/admin/executors/network-test", (req) => networkTest(dep, req)),
       route("GET", "/api/admin/sandbox/containers", (req) => listerConteneurs(acteurDe(req))),
       route("POST", "/api/admin/sandbox/containers/:user_id/stop", (req) => actionBac(dep, req, "stop")),
       route("DELETE", "/api/admin/sandbox/containers/:user_id", (req) => actionBac(dep, req, "destroy")),

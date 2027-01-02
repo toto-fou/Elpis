@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/contracts/src/index.ts — shared contracts: NDJSON stream, error shapes, REST (session, chats, runs), system SSE, terminal WebSocket. */
-export * from "./acces-moteurs";
+export * from "./rights";
 export * from "./app-pages";
 export * from "./approvals/command-types";
 export * from "./capacites-agent";
@@ -33,9 +33,12 @@ export * from "./rest/identite";
 export * from "./rest/admin-runs";
 export * from "./rest/admin-securite";
 export * from "./rest/admin-comptes";
-export * from "./rest/admin-vue";
+export * from "./rest/admin-rights";
+export * from "./rest/admin-overview";
 export * from "./rest/admin-config";
-export * from "./rest/admin-metriques";
+export * from "./rest/admin-metrics";
+export * from "./rest/admin-folders";
+export * from "./rest/admin-history";
 export * from "./rest/git";
 export * from "./rest/ax";
 export * from "./rest/chats";
@@ -49,7 +52,7 @@ export * from "./rest/notifications";
 export * from "./rest/webhooks";
 export * from "./rest/prompts";
 export * from "./rest/reglages";
-export { DECALAGE_MAX, schemaOk } from "./rest/commun";
+export { schemaOk } from "./rest/commun";
 export { nestedDeeperThan } from "./rest/nesting";
 export * from "./rest/registre";
 export * from "./rest/toolhost-registry";

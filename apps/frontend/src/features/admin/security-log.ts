@@ -404,10 +404,9 @@ export function createSecurityLog(b: BaseAdmin) {
     if (adjacent) selection.value = adjacent;
   }
 
-  /** Check of the displayed period: one at a time on the server side (429), result according to the four statuses. */
-  async function checkIntegrity(): Promise<void> {
+  /** Check of the displayed period, or of the days given: one at a time on the server side (429), result according to the four statuses. */
+  async function checkIntegrity(days = periodDays(period(), now())): Promise<void> {
     if (!isAdmin() || verification.value?.status === "running") return;
-    const days = periodDays(period(), now());
     if ("error" in days) {
       verification.value = { status: "error", message: days.error };
       return;

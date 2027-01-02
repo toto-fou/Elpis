@@ -7,20 +7,20 @@ import { publierVersMain } from "../events/canal";
 import type { AppelInterne } from "../events/canal";
 import type { SystemEvents } from "../events/systeme";
 import { traitementImages } from "../images/ports";
-import { portAccesMoteurs } from "./acces-moteurs";
 import { installerRelaisModeles, peutVoirModeles } from "./cache-modeles";
 import { detectLlamaCapabilities } from "./capacites";
 import { portConnecteurs } from "./connecteurs";
+import { engineAccessPort } from "./engine-access";
 import { installerAccesMoteurs, installerConnecteurs, installerDiffusion, installerImages } from "./ports";
 
 /** Encrypted connectors and access policies read in `base`, vision captures downscaled by @elpis/images. */
 export function brancherLlm(base: Executeur): void {
   installerConnecteurs(portConnecteurs(base));
-  installerAccesMoteurs(portAccesMoteurs(base));
+  installerAccesMoteurs(engineAccessPort(base));
   installerImages(traitementImages);
 }
 
-/** Diffusions du moteur sur le bus du process ; dans l'admin (`versMain`), seul main émet les `model_status` (relayés par le canal) et le relais lui fait rafraîchir son état. */
+/** Engine broadcasts on the process bus; in the admin (`versMain`), only main emits the `model_status` (relayed by the channel) and the relay has it refresh its state. */
 export function brancherDiffusionLlm(options: { systemEvents: SystemEvents; versMain?: AppelInterne }): void {
   const { systemEvents, versMain } = options;
   installerDiffusion({

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/admin/account-linking.ts — console › SSO OpenID Connect: prepared links (card "Accounts to link", chosen provider) and detaching an account. */
+/** apps/frontend/src/features/admin/account-linking.ts — console › Single sign-on: accounts to link to the source on screen, and detaching an account. */
 import { schemaReponseRattachementsPrepares } from "@elpis/contracts";
 import type { CompteConsole, RattachementPrepare } from "@elpis/contracts";
 import type { Ref } from "vue";
@@ -18,14 +18,13 @@ export function createAccountLinking(b: BaseAdmin, identity: ReturnType<typeof c
   const { vue, ctx, e, links, http } = b;
   const { computed, ref, watch } = vue;
   const { showToast } = ctx;
-  const { authState } = identity;
+  const { authState, authProvider } = identity;
 
-  // ── Prepared links (SSO provider) ─────────────────────────────
+  // ── Accounts to link to the source on screen ─────────────────────
   const prelinks: Ref<RattachementPrepare[]> = ref([]);
   const prelinksError = ref("");
   const prelinksBusy = ref(false);
   const prelinkForm = ref(emptyPrelinkForm());
-  const prelinkChoice = ref("");
   let prelinkSequence = 0;
 
   const prelinkAccounts = computed<CompteConsole[]>(() => e.usersList.value.filter((u) => !u.identity));
@@ -34,25 +33,7 @@ export function createAccountLinking(b: BaseAdmin, identity: ReturnType<typeof c
   );
   const prelinkAdmin = computed(() => [1, 2].includes(Number(prelinkAccount.value?.is_admin)));
 
-  const providers = computed(() => authState.value?.providers ?? []);
-  /** Provider of the card on the SSO page: the choice, or the only one registered; `null` otherwise. */
-  const prelinkId = computed<string | null>(() => {
-    if (e.adminTab.value !== "oidc") return null;
-    const list = providers.value;
-    if (list.some((p) => p.id === prelinkChoice.value)) return prelinkChoice.value;
-    return list.length === 1 ? (list[0]?.id ?? null) : null;
-  });
-  const prelinkProvider = computed({
-    get: (): string => prelinkId.value ?? "",
-    set: (v: string) => {
-      prelinkChoice.value = v;
-    },
-  });
-  /** Why the card is greyed out (empty text: available). */
-  const prelinkReason = computed(() => {
-    if (providers.value.length === 0) return t("admin:sso.attach.no_source");
-    return prelinkId.value === null ? t("admin:sso.attach.choose_source") : "";
-  });
+  const prelinkId = computed(() => authProvider.value?.id ?? null);
 
   async function prelinksLoad(): Promise<void> {
     const id = prelinkId.value;
@@ -69,7 +50,7 @@ export function createAccountLinking(b: BaseAdmin, identity: ReturnType<typeof c
     } else prelinksError.value = serverError(r) ?? "";
   }
 
-  // Another provider: list and form restart from zero; state re-read (save, activation): list re-read.
+  // Another source: list and form restart from zero; state re-read (save, activation): list re-read.
   watch([prelinkId, authState], ([id], [before]) => {
     if (id !== before) {
       prelinkSequence += 1;
@@ -94,10 +75,10 @@ export function createAccountLinking(b: BaseAdmin, identity: ReturnType<typeof c
     return prelinkId.value !== null && f.user_id > 0 && f.expected.trim() !== "";
   });
 
-  async function prelinkAdd(): Promise<void> {
+  async function prelinkAdd(): Promise<boolean> {
     const id = prelinkId.value;
     const f = prelinkForm.value;
-    if (id === null || prelinksBusy.value || !prelinkReady.value) return;
+    if (id === null || prelinksBusy.value || !prelinkReady.value) return false;
     const admin = prelinkAdmin.value;
     if (
       admin &&
@@ -108,8 +89,8 @@ export function createAccountLinking(b: BaseAdmin, identity: ReturnType<typeof c
         t("admin:sso.attach.link"),
       ))
     )
-      return;
-    await whileBusy(prelinksBusy, async () => {
+      return false;
+    return whileBusy(prelinksBusy, async () => {
       prelinksError.value = "";
       const r = await http.post(`${BASE}/${encodeURIComponent(id)}/prelinks`, {
         user_id: f.user_id,
@@ -119,11 +100,12 @@ export function createAccountLinking(b: BaseAdmin, identity: ReturnType<typeof c
       });
       if (r.type !== "ok") {
         prelinksError.value = serverError(r) ?? "";
-        return;
+        return false;
       }
       prelinkForm.value = emptyPrelinkForm();
       showToast(t("admin:sso.attach.link_prepared"), "success");
       await prelinksLoad();
+      return true;
     });
   }
 
@@ -187,8 +169,6 @@ export function createAccountLinking(b: BaseAdmin, identity: ReturnType<typeof c
     prelinksError,
     prelinksBusy,
     prelinkForm,
-    prelinkProvider,
-    prelinkReason,
     prelinkAccounts,
     prelinkAdmin,
     prelinkReady,

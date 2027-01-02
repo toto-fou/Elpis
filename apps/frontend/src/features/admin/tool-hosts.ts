@@ -10,9 +10,9 @@ import { ref } from "vue";
 import type { Ref } from "vue";
 
 import type { HttpClient } from "../../platform/http/client";
-import { valueOrNull } from "../../platform/http/result";
 import { t } from "../../platform/i18n";
 import type { PageDialogs } from "../../utils/dialogs";
+import { pageReader } from "./load-tracking";
 
 export function setupAdminToolHosts(ctx: PageDialogs | null | undefined, http: HttpClient) {
   const toast = (m: string, type?: string): void => ctx?.showToast?.(m, type);
@@ -20,18 +20,24 @@ export function setupAdminToolHosts(ctx: PageDialogs | null | undefined, http: H
   const toolhostMoveTarget: Ref<Record<string, string>> = ref({});
   const toolhostBusy = ref(false);
 
-  async function loadToolhosts(): Promise<void> {
-    toolhosts.value = valueOrNull(await http.get("/api/admin/toolhosts", schemaReponseHotesOutils));
-  }
+  const loadToolhosts = pageReader(
+    http,
+    "loadToolhosts",
+    "/api/admin/toolhosts",
+    schemaReponseHotesOutils,
+    (reply) => (toolhosts.value = reply),
+  );
 
   async function action(userId: string | number, migrate: boolean): Promise<void> {
     const host = toolhostMoveTarget.value[userId];
     if (!host || toolhostBusy.value) return;
+    const placed = toolhosts.value?.placements.find((p) => String(p.user_id) === String(userId));
+    const name = placed?.username || `#${userId}`;
     const ok = await ctx?.openConfirm?.(
       migrate ? t("admin:sandbox.hosts.migrate_title") : t("admin:sandbox.hosts.reassign_confirm_title"),
       migrate
-        ? t("admin:sandbox.hosts.migrate_body", { userId, host })
-        : t("admin:sandbox.hosts.assign_body", { userId, host }),
+        ? t("admin:sandbox.hosts.migrate_body", { name, host })
+        : t("admin:sandbox.hosts.assign_body", { name, host }),
       migrate,
       migrate ? t("admin:sandbox.hosts.migrate") : t("admin:sandbox.hosts.assign"),
     );

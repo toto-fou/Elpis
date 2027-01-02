@@ -6,7 +6,8 @@ import type { Ref } from "vue";
 
 import { asObject } from "../../utils/json-read";
 import { isHttpUrl } from "../../utils/safe-url";
-import { objectSchema, reportFailure, reportReadFailure, send, whileBusy } from "./failure";
+import { objectSchema, reportFailure, send, whileBusy } from "./failure";
+import { pageReader } from "./load-tracking";
 import type { BaseAdmin } from "./state";
 import { writePath } from "./state";
 import { t } from "../../platform/i18n";
@@ -25,11 +26,13 @@ export function createSecurity(b: BaseAdmin) {
   const httpsBusy = ref(false);
   const httpsRedirectUrl = ref("");
 
-  async function loadSecurityOverview(): Promise<void> {
-    const r = await http.get("/api/admin/security/sessions", schemaConsoleSessionsResponse);
-    if (r.type === "ok") securityOverview.value = r.value;
-    else reportReadFailure(ctx, r, t("admin:security.sessions.unavailable"));
-  }
+  const loadSecurityOverview = pageReader(
+    http,
+    "loadSecurityOverview",
+    "/api/admin/security/sessions",
+    schemaConsoleSessionsResponse,
+    (reply) => (securityOverview.value = reply),
+  );
 
   /** Global confirmation: all signed-in users (except the operator) are signed out on their next request. */
   async function revokeAllSessions(): Promise<void> {
@@ -51,11 +54,13 @@ export function createSecurity(b: BaseAdmin) {
     });
   }
 
-  async function loadHttpsStatus(): Promise<void> {
-    const r = await http.get("/api/admin/security/https", schemaHttpsStatusResponse);
-    if (r.type === "ok") httpsStatus.value = r.value;
-    else reportReadFailure(ctx, r, t("admin:security.https.status_unavailable"));
-  }
+  const loadHttpsStatus = pageReader(
+    http,
+    "loadHttpsStatus",
+    "/api/admin/security/https",
+    schemaHttpsStatusResponse,
+    (reply) => (httpsStatus.value = reply),
+  );
 
   /** Realigns the local form copy with what the switch just wrote on the server. */
   function realignHttpsForm(active: boolean): void {
@@ -112,12 +117,10 @@ export function createSecurity(b: BaseAdmin) {
     });
   }
 
-  /** Listen outside HTTPS (`security.listen`): written on the server, then restart; the server refuses "local" from the network. */
-  async function setListen(listen: string, ev?: Event): Promise<void> {
+  /** Who can reach the application without HTTPS: written on the server, then a restart. */
+  async function setListen(listen: string): Promise<void> {
     const status = httpsStatus.value;
     if (!status || httpsBusy.value || listen === status.listen) return;
-    const target =
-      ev?.target instanceof HTMLSelectElement || ev?.target instanceof HTMLInputElement ? ev.target : null;
     const local = listen === "local";
     const confirmed = await openConfirm(
       local ? t("admin:security.https.listen_local_title") : t("admin:security.https.listen_lan_title"),
@@ -125,12 +128,8 @@ export function createSecurity(b: BaseAdmin) {
       true,
       local ? t("admin:security.https.restrict") : t("common:actions.open"),
     );
-    if (!confirmed) {
-      if (target) target.value = status.listen;
-      return;
-    }
-    httpsBusy.value = true;
-    try {
+    if (!confirmed) return;
+    await whileBusy(httpsBusy, async () => {
       const r = await http.post("/api/admin/security/listen", { listen }, objectSchema);
       if (r.type === "ok" && httpsStatus.value) {
         httpsStatus.value = { ...httpsStatus.value, listen };
@@ -143,10 +142,7 @@ export function createSecurity(b: BaseAdmin) {
         });
         await loadHttpsStatus();
       }
-    } finally {
-      httpsBusy.value = false;
-      if (target && httpsStatus.value) target.value = httpsStatus.value.listen;
-    }
+    });
   }
 
   return {

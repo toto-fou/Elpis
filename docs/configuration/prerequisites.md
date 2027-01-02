@@ -62,8 +62,8 @@ cells; `office_export` refuses a workbook of over 100,000.
   installed". Chinese, Japanese and Korean text is not
   drawn.
 - Settings: `config.json › office_preview` (`max_mb` per format,
-  `xlsx_max_rows`, `cache_mb`, `cache_user_mb`, `cache_ttl_days`); admin
-  switch "Office preview" (`features.office_preview`). Cache:
+  `xlsx_max_rows`, `cache_mb`, `cache_user_mb`, `cache_ttl_days`); who gets it
+  is the right "Office preview" ([Rights](rights.md)). Cache:
   `user_sandboxes/.office-cache` (pruned by maintenance).
 
 ## Network of a sandbox

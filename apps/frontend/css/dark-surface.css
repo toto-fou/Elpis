@@ -129,8 +129,8 @@ body.elpis-dark-surface .diff-download-btn:active {
     background: #3c3c3c;
 }
 
-/* Inline code outside Markdown (tooltips, panels) */
-body.elpis-dark-surface code:not(pre code):not(.markdown-body code) {
+/* Inline code outside Markdown (tooltips, panels); a page of the console writes it plain, as in light */
+body.elpis-dark-surface code:not(pre code, .markdown-body code, .adm-page code) {
     background: var(--code-inline-bg);
     color: var(--code-inline-fg);
     border-color: var(--code-inline-border);

@@ -150,6 +150,7 @@ export interface SlashContext
       ModelsDomain,
       | "pickLocalModel"
       | "pickConnectorModel"
+      | "modelChoice"
       | "reasoningEffortValues"
       | "samplingOverride"
       | "pickReasoningEffort"
@@ -559,6 +560,7 @@ export function createCommands(
       desc: "chat:composer.slash.model.desc",
       keywords: "chat:composer.slash.model.keywords",
       icon: "ph-cpu",
+      hidden: () => !c.modelChoice,
       state: () => readableName(c.selectedModel),
       open: () => c.loadModels(),
       rows: modelRows,

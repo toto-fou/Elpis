@@ -266,10 +266,8 @@ body.elpis-skin-alize.elpis-app-dark {
 body.elpis-skin-alize ::selection { background: var(--az-selection); }
 
 /* ── The shell: the rail straight on the background, a single sheet ─────── */
-body.elpis-skin-alize aside.adm-rail { border-right-width: 0; }
 @media (min-width: 1024px) {
-    body.elpis-skin-alize aside.elpis-rail:not([inert]) + .flex-1,
-    body.elpis-skin-alize aside.adm-rail + .adm-main {
+    body.elpis-skin-alize aside.elpis-rail:not([inert]) + .flex-1 {
         margin: 0.625rem 0.625rem 0.625rem 0;
         border-radius: 1.125rem;
         overflow: clip;
@@ -283,7 +281,6 @@ body.elpis-skin-alize .elpis-rail-row[aria-current]:not(.elpis-bubble *) {
     border-radius: 20px 0 0 20px / 13px 0 0 13px;
     background-color: var(--surface);
 }
-body.elpis-skin-alize .adm-nav :is(.adm-nav__entry, .adm-nav__sub)[aria-current="page"],
 body.elpis-skin-alize [data-rail-parametres] nav button[aria-current="page"] {
     position: relative;
     width: 100%;
@@ -293,8 +290,8 @@ body.elpis-skin-alize [data-rail-parametres] nav button[aria-current="page"] {
 }
 body.elpis-skin-alize [data-rail-parametres] nav button[aria-current="page"] { color: var(--text-900); }
 body.elpis-skin-alize [data-rail-parametres] nav button[aria-current="page"] > i { color: var(--accent-text); }
-body.elpis-skin-alize :is(.elpis-rail-row:not(.elpis-bubble *), .adm-nav__entry, .adm-nav__sub, [data-rail-parametres] nav button)[aria-current]::before,
-body.elpis-skin-alize :is(.elpis-rail-row:not(.elpis-bubble *), .adm-nav__entry, .adm-nav__sub, [data-rail-parametres] nav button)[aria-current]::after {
+body.elpis-skin-alize :is(.elpis-rail-row:not(.elpis-bubble *), [data-rail-parametres] nav button)[aria-current]::before,
+body.elpis-skin-alize :is(.elpis-rail-row:not(.elpis-bubble *), [data-rail-parametres] nav button)[aria-current]::after {
     content: "";
     position: absolute;
     right: 0;
@@ -304,7 +301,7 @@ body.elpis-skin-alize :is(.elpis-rail-row:not(.elpis-bubble *), .adm-nav__entry,
     background: radial-gradient(circle at 0 0, transparent 0.72rem, var(--surface) 0.75rem);
     pointer-events: none;
 }
-body.elpis-skin-alize :is(.elpis-rail-row:not(.elpis-bubble *), .adm-nav__entry, .adm-nav__sub, [data-rail-parametres] nav button)[aria-current]::after {
+body.elpis-skin-alize :is(.elpis-rail-row:not(.elpis-bubble *), [data-rail-parametres] nav button)[aria-current]::after {
     top: 100%;
     bottom: auto;
     background: radial-gradient(circle at 0 100%, transparent 0.72rem, var(--surface) 0.75rem);
@@ -597,18 +594,7 @@ body.elpis-skin-alize .elpis-sous-menu { border-bottom-color: var(--border-soft)
 }
 
 /* ── Console ────────────────────────────────────────────────────────────── */
-body.elpis-skin-alize .adm-main { background: var(--surface); }
-body.elpis-skin-alize .adm-page-head { background: var(--surface); border-bottom: 0; }
+body.elpis-skin-alize .adm-main { --adm-ground: var(--surface); }
 body.elpis-skin-alize .adm-page { gap: 2.5rem; }
-body.elpis-skin-alize .adm-card { border: 0; border-radius: 0; background: transparent; overflow: visible; }
+body.elpis-skin-alize .adm-card { --adm-card: var(--adm-ground); border: 0; border-radius: 0; overflow: visible; }
 body.elpis-skin-alize .adm-card__head { gap: 0.25rem; padding-inline: 0; border-bottom: 0; }
-body.elpis-skin-alize .adm-rail__foot { border-top-color: transparent; }
-body.elpis-skin-alize .adm-me__avatar { background: var(--surface); color: var(--text-800); }
-body.elpis-skin-alize .adm-nav-arbre__recherche { border-color: transparent; background: var(--surface); }
-body.elpis-skin-alize aside.elpis-slide-panel .adm-nav-arbre__recherche input { background: transparent; }
-body.elpis-skin-alize .adm-nav {
-    padding-right: 0;
-    scrollbar-width: none;
-}
-body.elpis-skin-alize .adm-nav :is(.adm-nav__entry, .adm-nav__sub) { margin-right: 0.625rem; }
-body.elpis-skin-alize .adm-nav__sub { height: 2rem; }

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/loop/appels-uniques.ts — appels LLM uniques sans outils (E23) : résumé du compresseur, titre d'un chat neuf, enrichissement d'un prompt d'image. */
+/** apps/core/src/loop/appels-uniques.ts — single LLM calls without tools: the compressor's summary, the title of a new chat, the enrichment of an image prompt. */
 import { config } from "@elpis/config";
 import {
   CancelledError,
@@ -15,7 +15,7 @@ import type { Dict } from "@elpis/common";
 import { inertTag } from "../context/compresseur";
 import type { LlamaChatFn } from "../context/compresseur";
 import type { SlotAffinity } from "../llm/constantes";
-import { llmErrorUserMessage, LLMFailure } from "../llm/reprises";
+import { llmErrorKind, llmErrorUserMessage, LLMFailure } from "../llm/reprises";
 import { cacheReported, readReportedTimings, readReportedUsage } from "../llm/usage";
 import { journal } from "../journal";
 import { t } from "../language";
@@ -32,7 +32,7 @@ interface OptionsAppelUnique extends Omit<OptionsFlux, "samplingTask"> {
   usageScope?: string;
 }
 
-/** Un appel sans outils (profil `chat`) : `[raisonnement, contenu, méta]` ; une panne rend « ⚠ Erreur LLM: … » sans lever, l'annulation remonte. */
+/** A call without tools (`chat` profile): `[reasoning, content, meta]`; a failure returns "⚠ LLM error: …" without throwing, cancellation propagates. */
 export async function llamaChatStreamTokens(
   messages: readonly unknown[],
   o: OptionsAppelUnique = {},
@@ -64,7 +64,7 @@ export async function llamaChatStreamTokens(
       durationMs: Math.trunc(performance.now() - debut),
       iterations: 0,
       status: "error",
-      errorKind: cause instanceof Error ? cause.name : "unknown",
+      errorKind: llmErrorKind(cause),
       ...(o.usageScope ? { scope: o.usageScope } : {}),
     });
     return [
@@ -126,7 +126,7 @@ export async function llamaChatStreamTokens(
   return [pensee, contenu, meta];
 }
 
-/** `llama_chat` : `[contenu, méta]`. */
+/** `[content, meta]`. */
 export async function llamaChat(
   messages: readonly unknown[],
   o: OptionsAppelUnique = {},
@@ -135,16 +135,16 @@ export async function llamaChat(
   return [contenu, meta];
 }
 
-/** Résumé de compaction pour B1-18 : appel unique dans le slot déjà tenu par l'appelant, sur l'affinité de slot du run s'il en a une (sous-agent : sans elle, le serveur choisit et peut prendre le slot du parent ou d'un frère). */
+/** Compaction summary: a single call in the slot the caller already holds, on the run's slot affinity if it has one (sub-agent: without it, the server chooses and may take the slot of the parent or of a sibling). */
 export function compactionAvecSlot(slot: SlotAffinity = {}): LlamaChatFn {
   return (messages, o) => llamaChat(messages, { ...o, ...slot });
 }
 
 export const llamaChatCompaction: LlamaChatFn = compactionAvecSlot();
 
-/** Délai de la génération du titre (`asyncio.wait_for(…, timeout=45.0)`). */
+/** Timeout of the title generation. */
 export const TITLE_TIMEOUT_S = 45.0;
-/** Titre d'un modèle qui réfléchit malgré `enable_thinking: false` (gabarit sans interrupteur) : réflexion coupée à 64 jetons, place gardée pour la réponse. */
+/** Title from a model that reasons despite `enable_thinking: false` (chat template with no switch): reasoning cut at 64 tokens, room kept for the answer. */
 export const TITLE_REASONING_BUDGET = 64;
 export const TITLE_MAX_TOKENS = 128;
 

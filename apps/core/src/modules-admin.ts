@@ -10,12 +10,15 @@ import { module as adminAccounts } from "./admin/routes-comptes";
 import { module as adminConfig } from "./admin/routes-config";
 import { module as adminCycle } from "./admin/routes-cycle";
 import { module as adminExecutors } from "./admin/routes-executeurs";
+import { module as adminFolders } from "./admin/routes-folders";
+import { module as adminHistory } from "./admin/routes-history";
 import { module as adminIdentity } from "./admin/routes-identite";
 import { module as adminSso } from "./admin/routes-identite-oidc";
 import { module as adminImages } from "./admin/routes-images";
 import { module as adminIntegrations } from "./admin/routes-integrations";
 import { module as adminLlm } from "./admin/routes-llm";
 import { module as adminAttachment } from "./admin/routes-rattachement";
+import { module as adminRights } from "./admin/routes-rights";
 import { module as adminRoutines } from "./admin/routes-routines";
 import { module as adminRuns } from "./admin/routes-runs";
 import { module as adminBackup } from "./admin/routes-sauvegarde";
@@ -29,8 +32,9 @@ import { module as identity } from "./identity/routes";
 import { module as llmPorts } from "./llm/branchement";
 import { module as ax } from "./memory/http-routes";
 import { module as observabilityPorts } from "./observability/branchements";
-import { module as metricsEngine } from "./observability/demarrage";
+import { module as metricsEngine } from "./observability/engine";
 import { module as journalFeed } from "./observability/journal-feed";
+import { module as metricsFigures } from "./observability/metrics-routes";
 import { module as metrics } from "./observability/routes";
 import { module as internalRestart } from "./ops/restart-routes";
 import { module as accountsWork } from "./ops/tool-host-work";
@@ -39,6 +43,7 @@ import { module as secrets } from "./secrets/routes";
 import { module as settings } from "./settings";
 import { module as skillsAccounts } from "./skills/ports";
 import { module as toolCategories } from "./tools/categories";
+import { module as mcpLibrary } from "./tools/mcp/library";
 
 /** The order is the mount order of the route families and, within each boot stage, the wiring order. */
 export const MODULES: readonly CoreModule[] = [
@@ -49,6 +54,7 @@ export const MODULES: readonly CoreModule[] = [
   journalFeed, // wire-only, "jobs" stage: before the LLM ports that log
   llmPorts,
   mcpVault,
+  mcpLibrary,
   ax,
   skillsAccounts,
   events,
@@ -60,6 +66,7 @@ export const MODULES: readonly CoreModule[] = [
   accountsWork,
   secrets,
   adminAccounts,
+  adminRights,
   adminIdentity,
   adminAttachment,
   adminSso,
@@ -73,11 +80,14 @@ export const MODULES: readonly CoreModule[] = [
   adminRoutines,
   adminIntegrations,
   metrics,
+  metricsFigures,
   internalRestart,
   adminCycle,
   adminSkins,
   adminAudit,
   adminRuns,
+  adminFolders,
+  adminHistory,
   adminBackup,
   adminDatabase,
 ];

@@ -6,10 +6,7 @@ import { contracts } from "../contrat";
 export const routes = contracts("ax", {
   "GET /api/ax/sites": ax.schemaReponseSitesAx,
   "GET /api/ax/sites/:site/tree-ascii": ax.schemaReponseArbreAsciiAx,
-  "DELETE /api/ax/sites/:site": ax.schemaReponseSuppressionSiteAx,
-  "DELETE /api/ax/sites/:site/credentials": ax.schemaReponseIdentifiantsAx,
-  "POST /api/ax/sites/:site/mark-stale": ax.schemaReponsePerimeAx,
   "POST /api/ax/bulk-delete": [ax.schemaReponseSuppressionLotAx, ax.schemaCorpsLotAx],
   "POST /api/ax/bulk-mark-stale": [ax.schemaReponsePerimeLotAx, ax.schemaCorpsLotAx],
-  "DELETE /api/ax/all": ax.schemaReponseSuppressionSiteAx,
+  "DELETE /api/ax/all": ax.schemaReponseSuppressionToutAx,
 });

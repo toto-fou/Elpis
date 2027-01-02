@@ -3,7 +3,7 @@
 <script setup lang="ts">
 import { useTemplateRef } from "vue";
 
-import { trackNarrow } from "../../../features/chat/page/width";
+import { trackNarrow } from "../../../features/common/width";
 import SendButtons from "./SendButtons.vue";
 import ModelMenu from "./ModelMenu.vue";
 import InputTools from "./InputTools.vue";

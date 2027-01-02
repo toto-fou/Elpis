@@ -1,59 +1,20 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/tools/mcp/routes.ts — `/api/mcp`: tool categories, servers of the manifest, shared library (written by admins, stdio refused), "Test" button. */
-import { ligneUtilisateur, readUserSettings } from "@elpis/auth";
-import { schemaCorpsServeurPartage, schemaCorpsTestMcp } from "@elpis/contracts";
-import type { CorpsServeurPartage } from "@elpis/contracts";
-import { bestEffort, estDict, fixedText, HttpError, safeSlice } from "@elpis/common";
+/** apps/core/src/tools/mcp/routes.ts — tool categories and servers of the manifest as the accounts see them, tools warmed up at start, in-process server of the account tools. */
 import type { Dict } from "@elpis/common";
 import type { Base } from "@elpis/db";
-import {
-  AUTH_MODES,
-  course,
-  createShared,
-  DEFAULT_HEADER_NAME,
-  deleteShared,
-  etatSansSecret,
-  getShared,
-  headerNameOk,
-  HTTP_TYPES,
-  InvalidPair,
-  invaliderMcp,
-  listShared,
-  load as chargerManifeste,
-  mergePersonalMcp,
-  personalToConfig,
-  rawShared,
-  readStoredServer,
-  readStoredServers,
-  resolveConfig,
-  sanitizePairs,
-  secretsPartage,
-  secretsPerso,
-  SERVER_TYPES,
-  sharedId,
-  signalBorne,
-  UrlNotAllowed,
-  STDIO_REFUSE,
-  StdioRefused,
-  updateShared,
-} from "@elpis/mcp";
-import type { ChampsPartage, ClientMcp, McpConfig, EtatSecrets } from "@elpis/mcp";
+import { load as loadManifest } from "@elpis/mcp";
 import type { FastifyRequest } from "fastify";
 
-import { requestActor } from "../../audit-log/auditer";
-import { t } from "../../language";
-import { getCategories, toolInfo } from "../categories";
-import { friendlyMcpError, maskAddress, resolveMcpClient } from "./clients";
-import { routesOf } from "../../routes";
-import type { Famille } from "../../routes";
-import { refusMcpEnHttp } from "../../secrets/mcp";
 import { requestAccountId } from "../../accounts/routes";
-import { parseBody, parseInput, parseParams, textParam } from "@elpis/http";
 import type { CoreModule } from "../../core-module";
 import type { CycleDeVie } from "../../cycle";
-import { prewarmMcpTools } from "./clients";
 import { comptesMemoire } from "../../memory";
 import { outilsMemoire } from "../../memory/mcp";
+import { routesOf } from "../../routes";
+import { getCategories, toolInfo } from "../categories";
+import { dependancesTodo } from "../todo";
+import { outilsTodo } from "../todo/mcp";
+import { prewarmMcpTools } from "./clients";
 import {
   creerServeurEnProcessus,
   enregistrerFamillesEnProcessus,
@@ -63,34 +24,21 @@ import {
 } from "./en-processus";
 import { familleChart } from "./famille-chart";
 import { outilsSkill } from "./famille-skill";
-import { dependancesTodo } from "../todo";
-import { outilsTodo } from "../todo/mcp";
-
-interface DependancesMcp {
-  readonly base: Base;
-}
-
-/** Time given to the test of a server ("Test" button); the tests change it. */
-export const reglagesMcp = { delaiEssaiMs: 20_000 };
-
-export { STDIO_REFUSE };
-
-// ── Catalogue: categories and servers of the manifest ───────────────────────
 
 function categories(req: FastifyRequest): Dict {
   requestAccountId(req);
-  const out = getCategories().map((c) => {
-    const d: Dict = {};
-    for (const [k, v] of Object.entries(c)) if (k !== "tools") d[k] = v;
-    d["tools"] = c.tools.map((n) => toolInfo(n));
-    return d;
-  });
-  return { ok: true, categories: out };
+  return {
+    ok: true,
+    categories: getCategories().map(({ tools, ...c }) => ({
+      ...c,
+      tools: tools.map((name) => toolInfo(name)),
+    })),
+  };
 }
 
-function serveursDuManifeste(req: FastifyRequest): Dict {
+function manifestServers(req: FastifyRequest): Dict {
   requestAccountId(req);
-  const servers = chargerManifeste()
+  const servers = loadManifest()
     .externals()
     .map((e) => ({
       name: e.name,
@@ -99,260 +47,6 @@ function serveursDuManifeste(req: FastifyRequest): Dict {
       default_on: e.default_on_self,
     }));
   return { ok: true, servers };
-}
-
-// ── Shared library ───────────────────────────────────────────────────────────
-
-async function estAdmin(dep: DependancesMcp, uid: number): Promise<boolean> {
-  return (await ligneUtilisateur(dep.base, uid))?.is_admin === 1;
-}
-
-/** Body checked and normalised; stdio refused when it is written (the core starts no command). */
-export function champsPartage(data: CorpsServeurPartage): ChampsPartage {
-  const name = safeSlice((data.name ?? "").trim(), 0, 120);
-  const type = (data.type || "sse").trim().toLowerCase();
-  if (!(SERVER_TYPES as readonly string[]).includes(type))
-    throw new HttpError(400, "type must be 'sse' or 'http'");
-  if (type === "stdio") throw new HttpError(400, STDIO_REFUSE);
-  const url = safeSlice((data.url ?? "").trim(), 0, 2000);
-  const command = safeSlice((data.command ?? "").trim(), 0, 2000);
-  if ((HTTP_TYPES as readonly string[]).includes(type) && !url)
-    throw new HttpError(400, "URL required for an SSE/HTTP server");
-  const mode = (data.auth_mode ?? "").trim().toLowerCase();
-  if (!(AUTH_MODES as readonly string[]).includes(mode))
-    throw new HttpError(400, "auth_mode must be '', 'basic', 'bearer', 'raw' or 'header'");
-  let authUser = safeSlice((data.auth_user ?? "").trim(), 0, 200);
-  if (mode === "header") {
-    authUser = authUser || DEFAULT_HEADER_NAME;
-    if (!headerNameOk(authUser)) throw new HttpError(400, `Invalid header name: ${authUser}`);
-  }
-  let headers: unknown[];
-  let env: unknown[];
-  try {
-    headers = sanitizePairs(data.headers ?? [], "headers", true);
-    env = sanitizePairs(data.env ?? [], "env", true);
-  } catch (e) {
-    if (e instanceof InvalidPair)
-      throw new HttpError(400, `Name refused (reserved or malformed): ${e.message}`);
-    throw e;
-  }
-  return {
-    name,
-    type,
-    url,
-    command,
-    auth_mode: mode,
-    auth_user: authUser,
-    auth_secret: data.auth_secret ?? "",
-    headers,
-    env,
-    enabled: data.enabled ?? true,
-  };
-}
-
-async function listerPartages(dep: DependancesMcp, req: FastifyRequest): Promise<Dict> {
-  const admin = await estAdmin(dep, requestAccountId(req));
-  return { ok: true, servers: await listShared(dep.base, { admin }), can_publish: admin };
-}
-
-/** Refusal of the vault or former Fernet key missing, as an HTTP error; the rest goes up. */
-function refusEcriture(e: unknown): unknown {
-  return refusMcpEnHttp(e) ?? e;
-}
-
-async function publier(dep: DependancesMcp, req: FastifyRequest): Promise<Dict> {
-  const p = champsPartage(parseBody(req, schemaCorpsServeurPartage));
-  if (!p.name) throw new HttpError(400, "Name required");
-  let id: number;
-  try {
-    id = await createShared(dep.base, p, requestActor(req));
-  } catch (e) {
-    throw refusEcriture(e);
-  }
-  await invaliderMcp({ type: "partage", avant: null });
-  return { ok: true, server: await getShared(dep.base, id, { admin: true }) };
-}
-
-function idPartage(req: FastifyRequest): number {
-  const { server_id } = parseParams(req, { path: { server_id: textParam() } }).path;
-  const rid = sharedId(server_id);
-  if (rid === null) throw new HttpError(400, "Invalid id");
-  return rid;
-}
-
-async function modifierPartage(dep: DependancesMcp, req: FastifyRequest): Promise<Dict> {
-  const rid = idPartage(req);
-  const p = champsPartage(parseBody(req, schemaCorpsServeurPartage));
-  if (!p.name) throw new HttpError(400, "Name required");
-  const avant = await resolveConfig(dep.base, rid);
-  let ok: boolean;
-  try {
-    ok = await updateShared(dep.base, rid, p, requestActor(req));
-  } catch (e) {
-    throw refusEcriture(e);
-  }
-  if (!ok) throw new HttpError(404, "Server not found");
-  await invaliderMcp({ type: "partage", avant });
-  return { ok: true, server: await getShared(dep.base, rid, { admin: true }) };
-}
-
-async function retirerPartage(dep: DependancesMcp, req: FastifyRequest): Promise<Dict> {
-  const rid = idPartage(req);
-  const avant = await resolveConfig(dep.base, rid);
-  let ok: boolean;
-  try {
-    ok = await deleteShared(dep.base, rid, requestActor(req));
-  } catch (e) {
-    throw refusEcriture(e);
-  }
-  if (!ok) throw new HttpError(404, "Server not found");
-  await invaliderMcp({ type: "partage", avant });
-  return { ok: true };
-}
-
-// ── "Test" button ────────────────────────────────────────────────────────────
-
-/** The client's "MCP HTTP <url> — …" envelope hides the cause that the friendly error mapper reads. */
-function causeDeConnexion(e: unknown): unknown {
-  return e instanceof Error && e.message.startsWith("MCP HTTP ") && e.cause !== undefined ? e.cause : e;
-}
-
-/** Throw-away connection outside the pool, list of the tools, 20 s at most; never throws. */
-async function sonderMcp(cfg: McpConfig): Promise<Dict> {
-  let client: ClientMcp | null;
-  try {
-    client = resolveMcpClient(cfg);
-  } catch (e) {
-    return { ok: false, error: friendlyMcpError(e) };
-  }
-  if (client === null) return { ok: false, error: t("server:mcp_error.incomplete") };
-  const borne = signalBorne(undefined, reglagesMcp.delaiEssaiMs);
-  const debut = performance.now();
-  try {
-    await course(client.connecter(borne.signal), borne.signal);
-    const outils = await course(client.listerOutils(borne.signal), borne.signal);
-    return {
-      ok: true,
-      tools: outils.map((t) => (typeof t["name"] === "string" ? t["name"] : "?")),
-      ms: Number(fixedText(performance.now() - debut, 0)),
-    };
-  } catch (e) {
-    if (borne.signal.reason === borne.delai) return { ok: false, error: t("server:mcp_error.test_timeout") };
-    return { ok: false, error: friendlyMcpError(causeDeConnexion(e)) };
-  } finally {
-    borne.liberer();
-    await bestEffort("[mcp] connection test client close failed", () => client.fermer());
-  }
-}
-
-/** Header and variable pairs of a personal draft, read as the console writes them for a shared server. */
-const DRAFT_PAIRS = schemaCorpsServeurPartage.pick({ headers: true, env: true });
-
-/** Text field of a stored or drafted server; any other value reads as absent. */
-function textField(s: Dict, key: string): string {
-  const v = Object.hasOwn(s, key) ? s[key] : undefined;
-  return typeof v === "string" ? v : "";
-}
-
-/** Id of a stored personal server as the interface sends it back: its text, or its number written out. */
-function storedId(s: Dict): string | null {
-  const id = Object.hasOwn(s, "id") ? s["id"] : undefined;
-  if (typeof id === "string") return id;
-  return typeof id === "number" ? String(id) : null;
-}
-
-/** Target of a server (normalised type, address or command): the "Test" button never sends the saved secrets of a server to another target. */
-function cibleServeur(s: Dict): string {
-  const brut = (textField(s, "type") || "sse").trim().toLowerCase();
-  const type = (SERVER_TYPES as readonly string[]).includes(brut) ? brut : "sse";
-  return `${type}\u0000${safeSlice(textField(s, type === "stdio" ? "command" : "url"), 0, 2000)}`;
-}
-
-async function tester(dep: DependancesMcp, req: FastifyRequest): Promise<Dict> {
-  const uid = requestAccountId(req);
-  const data = parseBody(req, schemaCorpsTestMcp);
-  const rid = sharedId(data.id);
-  const partage = rid !== null || data.shared === true;
-  let ancien: Dict | null;
-  let etat: EtatSecrets = etatSansSecret();
-  let brouillon: Dict;
-  let admin: boolean;
-  let url: unknown = null;
-  if (partage) {
-    if (!(await estAdmin(dep, uid))) throw new HttpError(403, "Admin required");
-    admin = true;
-    const p = champsPartage(parseInput("body", schemaCorpsServeurPartage, data));
-    url = p.url;
-    ancien = rid !== null ? await rawShared(dep.base, rid) : null;
-    if (ancien !== null && cibleServeur(ancien) !== cibleServeur({ type: p.type, url: p.url })) ancien = null;
-    if (ancien !== null) etat = await secretsPartage(dep.base, ancien);
-    brouillon = { ...p, id: "t" };
-  } else {
-    const reglages = await readUserSettings(dep.base, uid);
-    const sid = data.id ?? "";
-    const liste = reglages.mcp_servers;
-    ancien = null;
-    for (const s of Array.isArray(liste) ? liste : []) {
-      if (estDict(s) && storedId(s) === sid) {
-        ancien = s;
-        break;
-      }
-    }
-    brouillon = { ...data, id: "t" };
-    if (ancien !== null && cibleServeur(ancien) !== cibleServeur(brouillon)) ancien = null;
-    if (ancien !== null) {
-      const parsed = readStoredServer(ancien);
-      etat =
-        parsed === null
-          ? { valeur: { auth: "", headers: [], env: [] }, erreur: "undecryptable" }
-          : await secretsPerso(dep.base, uid, parsed);
-    }
-    admin = await estAdmin(dep, uid);
-    if ((data.type ?? "").trim().toLowerCase() === "stdio") throw new HttpError(400, STDIO_REFUSE);
-    parseInput("body", DRAFT_PAIRS, data);
-  }
-  const anciens = readStoredServers(
-    ancien !== null && Object.keys(ancien).length > 0 ? [{ ...ancien, id: "t" }] : [],
-  );
-  let fusion: Awaited<ReturnType<typeof mergePersonalMcp>>;
-  try {
-    fusion = await mergePersonalMcp(anciens, [brouillon], {
-      confiance: admin,
-      secrets: new Map([["t", etat]]),
-    });
-  } catch (e) {
-    if (e instanceof StdioRefused) throw new HttpError(400, e.message);
-    if (e instanceof UrlNotAllowed) throw new HttpError(403, e.message);
-    throw e;
-  }
-  const premier = fusion[0];
-  if (premier === undefined) throw new HttpError(400, "Empty configuration");
-  if (premier.valeur === null) return { ok: false, error: t("server:mcp_error.secret_unusable") };
-  const stored = readStoredServer(premier.entree);
-  const resultat = await sonderMcp(
-    stored === null ? {} : await personalToConfig(stored, { confiance: admin, secrets: premier.valeur }),
-  );
-  if (partage && typeof resultat["error"] === "string")
-    resultat["error"] = maskAddress(resultat["error"], url);
-  return resultat;
-}
-
-const mainSession = routesOf(["main"], "session");
-const mainAdmin = routesOf(["main"], "admin");
-
-function creerFamilleMcp(dep: DependancesMcp): Famille {
-  return {
-    nom: "mcp",
-    routes: [
-      mainSession("GET", "/api/mcp/categories", (req) => categories(req)),
-      mainSession("GET", "/api/mcp/manifest-servers", (req) => serveursDuManifeste(req)),
-      mainSession("GET", "/api/mcp/shared-servers", (req) => listerPartages(dep, req)),
-      mainAdmin("POST", "/api/mcp/shared-servers", (req) => publier(dep, req)),
-      mainAdmin("PUT", "/api/mcp/shared-servers/:server_id", (req) => modifierPartage(dep, req)),
-      mainAdmin("DELETE", "/api/mcp/shared-servers/:server_id", (req) => retirerPartage(dep, req)),
-      mainSession("POST", "/api/mcp/test", (req) => tester(dep, req)),
-    ],
-  };
 }
 
 /** MCP tools warmed up in the background when main starts; `MCP_PREWARM=0` turns it off. */
@@ -371,10 +65,18 @@ function brancherPrechauffageMcp(cycle: CycleDeVie, env: NodeJS.ProcessEnv = pro
   );
 }
 
+const session = routesOf(["main"], "session");
+
 export const module: CoreModule = {
   name: "mcp",
   wire: { scheduler: (ctx) => brancherPrechauffageMcp(ctx.cycle) },
-  routes: (ctx) => creerFamilleMcp({ base: ctx.base }),
+  routes: () => ({
+    nom: "mcp",
+    routes: [
+      session("GET", "/api/mcp/categories", categories),
+      session("GET", "/api/mcp/manifest-servers", manifestServers),
+    ],
+  }),
 };
 
 /** Families of the account (chart, memory, skill, todo) registered on the in-process MCP server, which serves the `inprocess` entries of the manifest (default); an entry with a URL is served by that remote server. */

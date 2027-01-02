@@ -47,7 +47,6 @@
   },
   "devDependencies": {
     "@elpis/toolhost": "*",
-    "@elpis/web": "*",
     "find-my-way": "9.11.0"
   }
 }

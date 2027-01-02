@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/src/rest/admin-routines.ts — console Routines: who may use routines, slots, wait, public webhooks, denied tool categories (`routines` section of config.json), and every account's routines. */
+/** packages/contracts/src/rest/admin-routines.ts — console Routines: slots, wait, public webhooks, denied tool categories (`routines` section of config.json), and every account's routines. */
 import { z } from "zod";
 
 import { entier, horodatage } from "./commun";
@@ -9,8 +9,6 @@ export const ROUTINE_SLOTS_BOUNDS = [1, 50] as const;
 export const ROUTINE_WAIT_MINUTES_BOUNDS = [0, 120] as const;
 
 export const routinesSettingsSchema = z.strictObject({
-  /** Groups allowed to create and run routines; empty: every account. Administrators always may. */
-  groups: z.array(entier).max(200),
   slots_per_account: entier.min(ROUTINE_SLOTS_BOUNDS[0]).max(ROUTINE_SLOTS_BOUNDS[1]),
   wait_max_minutes: entier.min(ROUTINE_WAIT_MINUTES_BOUNDS[0]).max(ROUTINE_WAIT_MINUTES_BOUNDS[1]),
   public_webhooks: z.boolean(),
@@ -19,7 +17,11 @@ export const routinesSettingsSchema = z.strictObject({
 });
 export type RoutinesSettings = z.infer<typeof routinesSettingsSchema>;
 
-export const routinesSettingsResponseSchema = z.object({ config: routinesSettingsSchema });
+/** `categories`: the tool categories that can be denied. */
+export const routinesSettingsResponseSchema = z.object({
+  config: routinesSettingsSchema,
+  categories: z.array(z.object({ name: z.string(), label: z.string() })),
+});
 export const routinesSettingsBodySchema = z.object({ routines: routinesSettingsSchema });
 export const routinesSettingsSavedSchema = z.object({ ok: z.literal(true), config: routinesSettingsSchema });
 

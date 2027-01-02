@@ -72,8 +72,8 @@ Response headers useful for diagnosis: `X-Elpis-Voice`,
 
 The token lives in `/opt/elpis-voice/tts/token.env`, never in the unit:
 `systemctl cat` is readable by everyone. **It is generated at installation
-and must be copied** into Elpis's admin console (Models & services › Voice › Synthesis ›
-Token) — without it, every sentence answers "Token rejected by the voice engine".
+and must be copied** into Elpis's admin console (Models › Voice › Read-aloud
+token) — without it, every sentence answers "Token rejected by the voice engine".
 Delete this file for a service open on the local network.
 
 ```bash

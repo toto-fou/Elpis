@@ -1,266 +1,176 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/admin/runs.ts — console › Monitoring › Runs: cost per account and filterable list (`/api/admin/runs*`). */
-import { schemaReponseExecutionsConsole, schemaReponseExecutionsParCompte } from "@elpis/contracts";
-import type { ExecutionListee } from "@elpis/contracts";
-import { ref } from "vue";
-import type { Ref } from "vue";
+/** apps/frontend/src/features/admin/runs.ts — console › Activity › Runs: the runs of the period on screen, sorted and searched by the server, and where the time of each one went. */
+import { runListSchema, schemaChronologie } from "@elpis/contracts";
+import type { ListedRun } from "@elpis/contracts";
+import { computed, proxyRefs, ref, watch } from "vue";
+import type { z } from "zod";
 
 import { formatNumber } from "../../platform/format";
-import { PER_PAGE, clampPage, sortParams, sortBy } from "./pagination";
-import type { Sort } from "./pagination";
-import { writePeriod, readPeriod, validPeriod } from "./period";
-import { loadFailed, loadSucceeded } from "./load-tracking";
 import type { HttpClient } from "../../platform/http/client";
-import { fmtTokenCount, rowBreakdown } from "../../utils/pure-utils";
-import type { TokenRow } from "../../utils/pure-utils";
 import { t } from "../../platform/i18n";
+import { createFeed, createFolds, holds, settled, spanAddress } from "./activity";
+import type { Activity, PeriodRead } from "./activity";
+import { glued, percent, tokens } from "./figures";
+import { measureRow, originsNamed } from "./measure-rows";
+import { replyCause, RUN_ROWS } from "./measures";
 
-type AccountRuns = (typeof schemaReponseExecutionsParCompte)["_output"]["items"][number];
+export type RunTimeline = z.infer<typeof schemaChronologie>;
+export type Outcome = "" | "failed" | "stopped";
+export type RunSort =
+  | "started_at"
+  | "username"
+  | "kind"
+  | "model"
+  | "duration"
+  | "input_tokens"
+  | "output_tokens"
+  | "tool_calls"
+  | "status";
 
-const NO_FILTER = {
-  userId: null as number | null,
-  username: "",
-  kind: "",
-  status: "",
-  q: "",
-  /** A specific run (arrival from a tool call). */
-  runId: "",
-};
+const PAGE = 40;
+/** Columns of words: a first click sorts them from A to Z, the others from the largest. */
+const WORDS: ReadonlySet<RunSort> = new Set<RunSort>(["username", "kind", "model", "status"]);
 
-const DEFAULT_SORT: Sort = { col: "started_at", dir: "desc" };
-const SEARCH_DELAY_MS = 300;
+export interface Step {
+  readonly name: string;
+  readonly seconds: number;
+  readonly detail: string;
+  readonly failed?: boolean;
+}
 
-export function setupAdminRuns(http: HttpClient) {
-  const admRunsScope = ref(readPeriod());
-  const admRunsLoading = ref(false);
-  const admRunsLastUpdate: Ref<number | null> = ref(null);
-  const admRunsFailure = ref(false);
-  const admRunsAccounts: Ref<AccountRuns[]> = ref([]);
-  const admRunsItems: Ref<ExecutionListee[]> = ref([]);
-  const admRunsFilter = ref({ ...NO_FILTER });
-  const admRunsSort: Ref<Sort> = ref({ ...DEFAULT_SORT });
-  const admRunsPage = ref(1);
-  const admRunsPerPage = PER_PAGE;
-  const admRunsTotal = ref(0);
-  /** Run to highlight after an arrival from a tool call. */
-  const admRunsHighlighted = ref("");
-  let accountsSeq = 0;
-  let listSeq = 0;
-  /** The displayed total no longer matches the filters until a `count=1` response has been applied. */
-  let staleTotal = false;
-  let active = 0;
-  let accountsFailure = false;
-  let listFailure = false;
-  let timer: ReturnType<typeof setTimeout> | null = null;
+const isFailure = (status: string): boolean => status !== "success" && status !== "ok";
 
-  function qs(withTotal: boolean): string {
-    const f = admRunsFilter.value;
-    const p = ["hours=" + admRunsScope.value, "limit=" + admRunsPerPage];
-    p.push("offset=" + (admRunsPage.value - 1) * admRunsPerPage);
-    p.push(...sortParams(admRunsSort.value, DEFAULT_SORT));
-    if (f.runId) p.push("run_id=" + encodeURIComponent(f.runId));
-    if (f.q.trim()) p.push("q=" + encodeURIComponent(f.q.trim()));
-    if (f.userId !== null) p.push("user_id=" + encodeURIComponent(f.userId));
-    if (f.kind) p.push("kind=" + encodeURIComponent(f.kind));
-    if (f.status) p.push("status=" + encodeURIComponent(f.status));
-    if (!withTotal) p.push("count=0");
-    return p.join("&");
+/** How a run spent its time: the model's share as its engine measured it, each tool, then what is left. */
+export function stepsOf({ run, events }: RunTimeline, failure: string): Step[] {
+  const written = run.decode_ms / 1000;
+  const thought = run.output_tokens ? run.thinking_tokens / run.output_tokens : 0;
+  const count = (n: number): string => t("admin:runs.tokens", { count: n, n: formatNumber(n) });
+  const tools = events.flatMap((event): Step[] => {
+    if (event.type !== "tool") return [];
+    const { tool_name: name, duration_ms: ms, status, error_short: error, exit_code: code } = event;
+    const exit = code ? t("admin:runs.exit_code", { code }) : "";
+    const detail = isFailure(status) && error ? error : [event.argument, exit].filter(Boolean).join(" · ");
+    return [{ name, seconds: ms / 1000, detail, failed: isFailure(status) }];
+  });
+  const context = t("admin:runs.context_detail", {
+    tokens: glued(tokens(run.input_tokens)),
+    share: glued(percent(run.input_tokens ? (100 * run.cache_read_tokens) / run.input_tokens : 0)),
+  });
+  const known: Step[] = [
+    { name: t("admin:runs.context"), seconds: run.prefill_ms / 1000, detail: context },
+    { name: t("admin:metrics.thinking"), seconds: written * thought, detail: count(run.thinking_tokens) },
+    ...tools,
+    {
+      name: t("admin:metrics.answer"),
+      seconds: written * (1 - thought),
+      detail: count(run.output_tokens - run.thinking_tokens),
+    },
+  ].filter(({ seconds }) => seconds > 0);
+  const spent = known.reduce((sum, { seconds }) => sum + seconds, 0);
+  const left = (run.ended_at ?? Date.now() / 1000) - run.started_at - spent;
+  // An engine that measures nothing leaves its own time in what is left.
+  const measured = run.prefill_ms + run.decode_ms > 0;
+  const name = measured ? t("admin:runs.waiting") : t("admin:runs.model");
+  const detail = failure || (measured ? "" : context);
+  const rest = { name, seconds: Math.max(left, 0), detail, failed: !!failure };
+  // A run that failed at once still says why.
+  return left > 0.05 || failure ? [...known, rest] : known;
+}
+
+/** How a run ended, for its mark and in words. */
+export function endOf({ status, cause }: Pick<ListedRun, "status" | "cause">): {
+  state: "ok" | "running" | "off" | "down";
+  text: string;
+} {
+  if (status === "ok") return { state: "ok", text: t("admin:runs.end.ok") };
+  if (status === "running") return { state: "running", text: t("admin:runs.end.running") };
+  if (status === "cancelled") return { state: "off", text: t("admin:runs.end.stopped") };
+  if (status === "tool_limit") return { state: "off", text: t("admin:metrics.replies_limited") };
+  return { state: "down", text: cause === "lost" ? t("admin:runs.end.lost") : replyCause(cause) };
+}
+
+interface Read extends PeriodRead {
+  readonly items: readonly ListedRun[];
+  readonly total: number;
+}
+
+export function createRuns(http: HttpClient, { activity, readSeries, boardOf }: Activity) {
+  const search = ref("");
+  const query = settled(search);
+  const outcome = ref<Outcome>("");
+  const sort = ref<{ readonly by: RunSort; readonly down: boolean }>({ by: "started_at", down: true });
+  const limit = ref(PAGE);
+
+  const feed = createFeed("loadRuns", async (): Promise<Read | null> => {
+    const { span, slot } = activity;
+    const address = spanAddress("/api/admin/runs", span, {
+      slot,
+      q: query.value,
+      origins: originsNamed(holds(query.value)).join(),
+      outcome: outcome.value,
+      sort: sort.value.by,
+      dir: sort.value.down ? "desc" : "asc",
+      limit: limit.value,
+    });
+    const [series, list] = await Promise.all([
+      readSeries(span, ["runs", "runs_failed"]),
+      http.get(address, runListSchema),
+    ]);
+    return series && list.type === "ok" ? { span, slot, series, ...list.value } : null;
+  });
+  watch([query, outcome, sort, limit], activity.reload);
+  // A list asked for differently starts again from its first runs.
+  watch([() => activity.span, () => activity.slot, query, outcome, sort], () => (limit.value = PAGE), {
+    flush: "sync",
+  });
+
+  function sortBy(by: RunSort): void {
+    const { by: before, down } = sort.value;
+    sort.value = { by, down: by === before ? !down : !WORDS.has(by) };
   }
 
-  /** Accounts of the period: heavy aggregate, restarted on entering the tab, on period change and on Refresh only (`frais`: the server ignores its cache). */
-  async function loadAccounts(fresh: boolean): Promise<void> {
-    const me = ++accountsSeq;
-    loadingStart();
-    try {
-      const ra = await http.get(
-        `/api/admin/runs/accounts?hours=${admRunsScope.value}${fresh ? "&fresh=1" : ""}`,
-        schemaReponseExecutionsParCompte,
-      );
-      if (me !== accountsSeq) return;
-      if (ra.type === "ok") admRunsAccounts.value = ra.value.items;
-      accountsFailure = ra.type !== "ok";
-      summary();
-    } finally {
-      loadingEnd();
-    }
+  const folds = createFolds(async (id): Promise<RunTimeline | null> => {
+    const r = await http.get(`/api/admin/runs/${encodeURIComponent(id)}/timeline`, schemaChronologie);
+    return r.type === "ok" ? r.value : null;
+  });
+
+  /** Shows one run wherever it stands: a search for a whole id finds it in every period. */
+  function find(id: string): void {
+    activity.filters = {};
+    activity.slot = null;
+    outcome.value = "";
+    search.value = query.value = id;
+    folds.open(id);
   }
 
-  /** List of the runs; the total is asked again (`avecTotal`) only if the filters or the period change. */
-  async function loadRunList(withTotal = true): Promise<void> {
-    const me = ++listSeq;
-    loadingStart();
-    admRunsScope.value = readPeriod();
-    if (withTotal) staleTotal = true;
-    try {
-      const rl = await http.get(`/api/admin/runs?${qs(withTotal)}`, schemaReponseExecutionsConsole);
-      if (me !== listSeq) return;
-      if (rl.type === "ok") {
-        admRunsItems.value = rl.value.items;
-        if (rl.value.total !== null) {
-          admRunsTotal.value = rl.value.total;
-          staleTotal = false;
-        }
-        const page = clampPage(admRunsPage.value, admRunsTotal.value, admRunsPerPage);
-        if (rl.value.total !== null && page !== admRunsPage.value) {
-          admRunsPage.value = page;
-          void loadRunList();
-        } else if (rl.value.total === null && admRunsPage.value > 1 && rl.value.items.length === 0) {
-          // Page emptied by a purge: the total is asked again to land on an existing page.
-          void loadRunList();
-        }
-      }
-      listFailure = rl.type !== "ok";
-      summary();
-    } finally {
-      loadingEnd();
-    }
-  }
-
-  function loadingStart(): void {
-    active += 1;
-    admRunsLoading.value = true;
-  }
-  function loadingEnd(): void {
-    active -= 1;
-    if (active <= 0) admRunsLoading.value = false;
-  }
-  function summary(): void {
-    admRunsFailure.value = accountsFailure || listFailure;
-    if (!admRunsFailure.value) {
-      loadSucceeded("loadAdminRuns");
-      admRunsLastUpdate.value = Date.now();
-    } else loadFailed("loadAdminRuns", t("admin:common.server_no_answer"), loadAdminRuns);
-  }
-
-  /** Entering the tab, period, Refresh (`frais`): accounts and list. */
-  async function loadAdminRuns(fresh = false): Promise<void> {
-    admRunsScope.value = readPeriod();
-    await Promise.all([loadAccounts(fresh), loadRunList()]);
-  }
-
-  function setAdmRunsScope(h: number): void {
-    admRunsScope.value = validPeriod(h);
-    writePeriod(admRunsScope.value);
-    admRunsPage.value = 1;
-    void loadAdminRuns();
-  }
-
-  function setAdmRunsFilter(patch?: Partial<typeof NO_FILTER>): void {
-    admRunsFilter.value = { ...admRunsFilter.value, ...patch };
-    admRunsPage.value = 1;
-    void loadRunList();
-  }
-
-  /** Free search on the server side, started 300 ms after the last keystroke. */
-  function searchRuns(q: string): void {
-    admRunsFilter.value = { ...admRunsFilter.value, q };
-    if (timer !== null) clearTimeout(timer);
-    timer = setTimeout(() => {
-      timer = null;
-      admRunsPage.value = 1;
-      void loadRunList();
-    }, SEARCH_DELAY_MS);
-  }
-
-  function clearRunFilters(): void {
-    if (timer !== null) clearTimeout(timer);
-    timer = null;
-    admRunsHighlighted.value = "";
-    setAdmRunsFilter(NO_FILTER);
-  }
-
-  function sortRuns(col: string): void {
-    admRunsSort.value = sortBy(admRunsSort.value, col);
-    admRunsPage.value = 1;
-    void loadRunList(staleTotal);
-  }
-
-  function setAdmRunsPage(page: number): void {
-    admRunsPage.value = clampPage(page, admRunsTotal.value, admRunsPerPage);
-    void loadRunList(staleTotal);
-  }
-
-  /** Prepares the list to show a run (arrival from a tool call); the displayed tab loads it. */
-  function showRun(runId: string): void {
-    admRunsFilter.value = { ...NO_FILTER, runId };
-    admRunsPage.value = 1;
-    admRunsHighlighted.value = runId;
-  }
-
-  function toggleAdmRunsAccount(a: AccountRuns | null): void {
-    if (a && admRunsFilter.value.userId !== a.user_id) {
-      setAdmRunsFilter({ userId: a.user_id, username: a.username || "#" + a.user_id });
-    } else setAdmRunsFilter({ userId: null, username: "" });
-  }
-
-  function admRunsIn(r: TokenRow): string {
-    const b = rowBreakdown(r);
-    return (
-      fmtTokenCount(b.input) + (b.cache ? " · " + t("admin:runs.cache_share", { pct: b.cache_pct }) : "")
-    );
-  }
-
-  function admRunsOut(r: TokenRow): string {
-    const b = rowBreakdown(r);
-    return (
-      fmtTokenCount(b.output) +
-      (b.thinking ? " · " + t("admin:runs.thinking_share", { n: fmtTokenCount(b.thinking) }) : "")
-    );
-  }
-
-  function admRunsTokensTitle(r: TokenRow): string {
-    const b = rowBreakdown(r);
-    return (
-      t("admin:runs.tokens_title_in", {
-        input: formatNumber(b.input),
-        cache: formatNumber(b.cache),
-        fresh: formatNumber(b.input_new),
-      }) +
-      (b.tools ? t("admin:runs.tokens_title_tools", { tools: formatNumber(b.tools) }) : "") +
-      "\n" +
-      t("admin:runs.tokens_title_out", {
-        output: formatNumber(b.output),
-        thinking: formatNumber(b.thinking),
-        response: formatNumber(b.response),
-      })
-    );
-  }
-
-  function admRunsDuration(ms: unknown): string {
-    const n = Math.round(Number(ms) || 0);
-    if (n < 1000) return n + " ms";
-    if (n < 60000)
-      return formatNumber(n / 1000, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + " s";
-    if (n < 3600000) return Math.floor(n / 60000) + " min " + Math.round((n % 60000) / 1000) + " s";
-    return Math.floor(n / 3600000) + " h " + Math.round((n % 3600000) / 60000) + " min";
-  }
-
-  return {
-    admRunsScope,
-    admRunsLastUpdate,
-    admRunsFailure,
-    admRunsLoading,
-    admRunsAccounts,
-    admRunsItems,
-    admRunsFilter,
-    admRunsSort,
-    admRunsPage,
-    admRunsPerPage,
-    admRunsTotal,
-    admRunsHighlighted,
-    loadAdminRuns,
-    loadRunList,
-    searchRuns,
-    clearRunFilters,
-    sortRuns,
-    setAdmRunsPage,
-    showRun,
-    setAdmRunsScope,
-    setAdmRunsFilter,
-    toggleAdmRunsAccount,
-    admRunsDuration,
-    admRunsIn,
-    admRunsOut,
-    admRunsTokensTitle,
-  };
+  const read = feed.data;
+  const { board, behind, moment } = boardOf(read);
+  const runs = proxyRefs({
+    board,
+    behind,
+    moment,
+    search,
+    outcome,
+    sort,
+    folds,
+    items: computed(() => read.value?.items ?? []),
+    total: computed(() => read.value?.total ?? 0),
+    /** Runs of the period or of its slot, whatever the search. */
+    all: computed(() => {
+      const of = read.value?.series.measures.runs;
+      const slot = read.value?.slot ?? null;
+      return (slot === null ? of?.total : of?.slots[slot]) ?? 0;
+    }),
+    rows: computed(() => {
+      const series = read.value?.series;
+      return series ? RUN_ROWS.map((m) => measureRow(m, series)) : [];
+    }),
+    /** Runs the next step adds to the list. */
+    left: computed(() => Math.min(PAGE, (read.value?.total ?? 0) - (read.value?.items.length ?? 0))),
+    more: (): void => void (limit.value += PAGE),
+    sortBy,
+    find,
+    endOf,
+  });
+  return { runs, runsFeed: feed, loadRuns: feed.load };
 }

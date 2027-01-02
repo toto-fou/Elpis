@@ -77,7 +77,7 @@ now knows `task` only through its own bound (`bornesDuLot`) and the refusal of a
   (`browser_session: "isolated"`): fresh context, empty profile (no cookie or account credential),
   its own tabs. An agent's "My web session" checkbox (Agents page, `user_browser_session` of its
   `custom_agents` entry, `AgentSpec.userBrowser`) gives it the account's signed-in session, unless
-  the administrator forbids it (Admin console › Subagents › Browser, `agents.user_browser_session_allowed`);
+  the administrator forbids it (Admin console › Assistant › Subagents, `agents.user_browser_session_allowed`);
   read at launch, kept on resume, prohibition reread at each launch. Isolation is
   enforced by the tool host: it talks to the browser service of the account's sandbox under a **derived owner**
   (`pwOwnerEnfant`, prefix `s_`, `ownerOf` in `apps/toolhost/src/mcp/browser/call.ts`);

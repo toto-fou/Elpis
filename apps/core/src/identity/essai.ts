@@ -41,7 +41,7 @@ export interface ResultatEssai {
 }
 
 export interface ContexteEssai {
-  /** `auth.public_url` enregistrée (vide si absente ou non https). */
+  /** Stored `auth.public_url` (empty when absent or not https). */
   readonly publicUrl: string;
   readonly cookieSecure: boolean;
   readonly adminsLocaux: number;
@@ -51,20 +51,20 @@ export interface OptionsEssai {
   readonly sortant?: OutboundOptions;
   readonly maintenant?: () => number;
   readonly delaiGlobalMs?: number;
-  /** Adresses de cette machine ; celles de ses interfaces non bouclées par défaut. */
+  /** Addresses of this machine; by default those of its non-loopback interfaces. */
   readonly adressesLocales?: () => readonly string[];
-  /** Lecture du secret client enregistré ; sans elle, un test OIDC n'a pas l'étape du secret. */
+  /** Reading of the stored client secret; without it, an OIDC test has no secret step. */
   readonly oidc?: Pick<ContexteEtapesOidc, "secretEnregistre">;
 }
 
 interface TestLance {
-  /** Résultat rendu au plus tard à l'échéance globale. */
+  /** Result delivered at the global deadline at the latest. */
   readonly resultat: Promise<ResultatEssai>;
-  /** Fin réelle du travail (résolutions et connexions comprises), jamais rejetée. */
+  /** Real end of the work (resolutions and connections included), never rejected. */
   readonly termine: Promise<void>;
 }
 
-/** Juge appelé une fois par `hôte:port` (ce que l'étape « adresse » affiche est ce que les connexions utilisent), qui ne démarre ni ne rend rien une fois l'échéance levée. */
+/** Judge called once per `host:port` (what the "address" step shows is what the connections use), which neither starts nor returns anything once the deadline has fired. */
 function jugeUnique(base: JugeHote, signal: AbortSignal): JugeHote {
   const vus = new Map<string, Promise<VerdictHote>>();
   return async (hote, port) => {
@@ -106,7 +106,7 @@ function motifRefus(motif: string): string {
   return t("server:sign_in_check.address_refused", { ip: ip === undefined ? "" : ` (${ip})` });
 }
 
-/** Résolution, adresse et TLS d'une adresse ; une étape en échec saute les suivantes. */
+/** Resolution, address and TLS of an address; a failed step skips the following ones. */
 async function etapesAdresse(
   etapes: EtapeEssai[],
   cible: string,
@@ -170,7 +170,7 @@ async function etapesAdresse(
   }
 }
 
-/** Découverte OIDC, écart d'horloge d'après l'en-tête `Date` de la même réponse, puis les étapes OIDC propres au fournisseur. */
+/** OIDC discovery, clock skew from the `Date` header of the same answer, then the OIDC steps specific to the provider. */
 async function etapesDecouverte(
   etapes: EtapeEssai[],
   f: Fournisseur,
@@ -259,11 +259,11 @@ function prerequis(c: ContexteEssai): EtapeEssai {
 
 const CLES_D_ETAT = ["has_secret", "tested", "active", "identities", "secret_entered"];
 
-/** Réglages du formulaire : l'état affiché (secret, test, activité, identités) et l'indication d'un secret saisi retirés, les valeurs de départ comblées. */
+/** Settings of the form, without the state it shows (secret, trial, activity, identities); a provider is tried before its client is known. */
 function reglagesDuFormulaire(brut: unknown): unknown {
   if (!estDict(brut) || brut["type"] !== "oidc") return brut;
   const sans = Object.fromEntries(Object.entries(brut).filter(([k]) => !CLES_D_ETAT.includes(k)));
-  return fusionner(defautsFournisseur(), sans);
+  return fusionner(defautsFournisseur(), { ...sans, client_id: sans["client_id"] || "not-typed-yet" });
 }
 
 async function corps(
@@ -307,7 +307,7 @@ async function corps(
     );
 }
 
-/** Lance le test d'un fournisseur sans jamais lever : `resultat` part au plus tard à l'échéance globale, qui arrête aussi le travail (plus aucune résolution ni connexion ne démarre) ; `termine` n'est tenu qu'à la fin réelle du travail. */
+/** Starts the test of a provider without ever throwing: `resultat` is delivered at the global deadline at the latest, which also stops the work (no more resolution or connection starts); `termine` settles only at the real end of the work. */
 export function lancerTest(
   reglages: unknown,
   contexte: ContexteEssai,

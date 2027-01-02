@@ -12,7 +12,7 @@ import {
   APPROVAL_MODE_LABELS,
 } from "../../../features/common/approval-mode";
 import { PAGE_DOMAIN_KEY, useDomain } from "../../../features/chat/page/domains";
-import { focusFirst, navigateMenu } from "../../../features/chat/page/menu-keyboard";
+import { focusFirst, navigateMenu } from "../../../utils/menu-keyboard";
 import { t } from "../../../platform/i18n";
 import TransitionMenu from "../../common/TransitionMenu.vue";
 

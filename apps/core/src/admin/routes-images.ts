@@ -12,14 +12,7 @@ import { t } from "../language";
 import { ImageError } from "../images/base";
 import type { ImageCapabilities } from "../images/base";
 import { cleImages, enregistrerCleImages, etatCleImages } from "../images/cle";
-import {
-  engineOrigin,
-  getImageConfig,
-  getVideoConfig,
-  imageReady,
-  PROVIDERS,
-  retirerCleHeritee,
-} from "../images/config";
+import { engineOrigin, getImageConfig, getVideoConfig, PROVIDERS, retirerCleHeritee } from "../images/config";
 import type { ConfigImage, EngineConfig } from "../images/config";
 import { VIDEO_MODE } from "../images/engine-reply-schema";
 import { forgetCapabilities, getProvider } from "../images/service";
@@ -85,51 +78,32 @@ async function tryEngine(
   base: Base,
 ): Promise<Dict> {
   const cfg = await merged(data, saved, base);
-  const out: Dict = {
-    ok: false,
-    provider: cfg.provider,
-    ...(await etatCleImages(saved, base)),
-    enabled: saved.enabled,
-    ready: imageReady(saved),
-  };
-  if (cfg.url === "") {
-    out["error"] = t("server:engine_test.no_address");
-    return out;
-  }
+  if (cfg.url === "") return { ok: false, error: t("server:engine_test.no_address") };
   forgetCapabilities();
   const t0 = performance.now();
   let caps: ImageCapabilities;
   try {
     caps = await getProvider(cfg).capabilities();
   } catch (e) {
-    out["error"] = failureText("test", e);
-    return out;
+    return { ok: false, error: failureText("test", e) };
+  }
+  if (cfg.provider === "sdcpp" && caps.mode !== "" && caps.mode !== mode) {
+    const wrong =
+      mode === VIDEO_MODE ? "server:engine_test.sd_server_video" : "server:engine_test.sd_server_images";
+    return { ok: false, error: t(wrong, { mode: caps.mode }) };
   }
   const warnings: string[] = [];
-  out["ok"] = true;
-  out["latency_ms"] = Math.trunc(performance.now() - t0);
-  out["model"] = caps.model || cfg.model;
-  out["mode"] = caps.mode;
-  out["limits"] = caps.limits;
-  out["defaults"] = caps.defaults;
-  if (cfg.provider === "sdcpp" && caps.mode !== "" && caps.mode !== mode) {
-    out["ok"] = false;
-    out["error"] =
-      mode === VIDEO_MODE
-        ? t("server:engine_test.sd_server_video", { mode: caps.mode })
-        : t("server:engine_test.sd_server_images", { mode: caps.mode });
-  }
-  if (cfg.provider === "openai") {
-    const models = caps.models ?? [];
-    if (cfg.model === "") warnings.push(t("server:engine_test.choose_model"));
-    else if (models.length > 0 && !models.includes(cfg.model))
-      warnings.push(t("server:engine_test.model_not_listed", { model: cfg.model }));
-  }
-  if (!saved.enabled) warnings.push(t("server:engine_test.generation_off"));
-  if (cfg.url !== saved.url || cfg.provider !== saved.provider || cfg.model !== saved.model)
-    warnings.push(t("server:engine_test.unsaved"));
-  out["warnings"] = warnings;
-  return out;
+  const models = caps.models ?? [];
+  if (cfg.provider === "openai" && cfg.model === "") warnings.push(t("server:engine_test.choose_model"));
+  else if (cfg.provider === "openai" && models.length > 0 && !models.includes(cfg.model))
+    warnings.push(t("server:engine_test.model_not_listed", { model: cfg.model }));
+  return {
+    ok: true,
+    latency_ms: Math.trunc(performance.now() - t0),
+    model: caps.model || cfg.model,
+    limits: caps.limits,
+    warnings,
+  };
 }
 
 async function listModels(data: ImageForm, base: Base): Promise<Dict> {

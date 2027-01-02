@@ -1,158 +1,59 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/admin/ax.ts — AX memory (sites visited by the assistant browser): list, ASCII tree, deletions and "stale" marking, single or grouped. */
+/** apps/frontend/src/features/admin/ax.ts — console › Assistant › Driven machines: what the assistant's browser learnt of each site, to forget or to learn again. */
 import type { Ref } from "vue";
 
-import { asNumber, asObject } from "../../utils/json-read";
-import { createAxMemory } from "../chat/modals/ax-memory";
-import { objectSchema, send } from "./failure";
-import type { BaseAdmin } from "./state";
 import { t } from "../../platform/i18n";
-
-const UNCONFIRMED = { unconfirmed: "admin:connections.ax.unconfirmed" } as const;
-const ANSWERED = { ...UNCONFIRMED, schema: objectSchema };
+import type { TextKey } from "../../platform/i18n";
+import { createAxMemory } from "../chat/modals/ax-memory";
+import { send } from "./failure";
+import { trackLoading } from "./load-tracking";
+import type { BaseAdmin } from "./state";
 
 export function createAx(b: BaseAdmin) {
   const { vue, ctx } = b;
-  const { ref } = vue;
-  const { showToast, openConfirm } = ctx;
   const memory = createAxMemory(b);
-  const { axSites, axExpanded, axTrees, toggleAxSite } = memory;
-  const axSelected: Ref<string[]> = ref([]);
+  const { axSites, axExpanded, axTrees } = memory;
+  /** Sites the actions apply to. */
+  const axSelected: Ref<string[]> = vue.ref([]);
 
   async function loadAxSites(): Promise<void> {
-    if (await memory.loadAxSites()) axSelected.value = [];
+    const read = async (): Promise<boolean> => (await memory.readAxSites()).type === "ok";
+    if (await trackLoading("loadAxSites", read, loadAxSites)) axSelected.value = [];
+  }
+  function selectAllAx(all: boolean): void {
+    axSelected.value = all ? axSites.value.map(({ site }) => site) : [];
   }
 
-  function toggleSelectAllAx(ev: Event): void {
-    const checked = ev.target instanceof HTMLInputElement && ev.target.checked;
-    axSelected.value = checked ? axSites.value.map((s) => s.site) : [];
-  }
-
-  async function deleteSite(site: string, withCredentials?: boolean): Promise<void> {
-    const msg = withCredentials
-      ? t("admin:connections.ax.delete_site_with_credentials", { site })
-      : t("admin:connections.ax.delete_site", { site });
-    const ok = await openConfirm(msg, "", false, t("common:actions.delete"));
-    if (!ok) return;
-    const url =
-      "/api/ax/sites/" + encodeURIComponent(site) + (withCredentials ? "?include_credentials=true" : "");
-    const r = await send(b, "DELETE", url, "admin:connections.ax.delete_failed", ANSWERED);
-    if (!r) return;
-    const d = asObject(r.value["deleted"]);
-    const siteDeleted = t("admin:connections.ax.site_deleted", {
-      nodes: asNumber(d["nodes"]),
-      transitions: asNumber(d["transitions"]),
-    });
-    showToast(siteDeleted, "success");
-    const trees = { ...axTrees.value };
-    delete trees[site];
-    axTrees.value = trees;
-    const expandedCopy = { ...axExpanded.value };
-    delete expandedCopy[site];
-    axExpanded.value = expandedCopy;
-    await loadAxSites();
-  }
-  async function deleteCreds(site: string): Promise<void> {
-    const ok = await openConfirm(
-      t("admin:connections.ax.delete_credentials_title", { site }),
-      "",
-      false,
-      t("common:actions.delete"),
-    );
-    if (!ok) return;
-    const url = "/api/ax/sites/" + encodeURIComponent(site) + "/credentials";
-    if (!(await send(b, "DELETE", url, "admin:connections.ax.delete_failed", UNCONFIRMED))) return;
-    showToast(t("admin:connections.ax.credentials_deleted"), "success");
-    await loadAxSites();
-  }
-  async function markStale(site: string): Promise<void> {
-    const url = "/api/ax/sites/" + encodeURIComponent(site) + "/mark-stale";
-    const r = await send(b, "POST", url, "admin:connections.ax.mark_failed", ANSWERED);
-    if (!r) return;
-    const marked = t("admin:connections.ax.marked", { value: asNumber(r.value["marked"]), site });
-    showToast(marked, "success");
-    const trees = { ...axTrees.value };
-    delete trees[site];
-    axTrees.value = trees;
-    if (axExpanded.value[site]) {
-      await toggleAxSite(site);
-      await toggleAxSite(site);
-    }
-  }
-  async function bulkDelete(withCredentials?: boolean): Promise<void> {
-    if (axSelected.value.length === 0) return;
-    const msg =
-      t("admin:connections.ax.bulk_delete_title", { value: axSelected.value.length }) +
-      (withCredentials ? t("admin:connections.ax.bulk_delete_credentials") : "");
-    const ok = await openConfirm(msg, "", false, t("common:actions.delete"));
-    if (!ok) return;
-    const r = await send(b, "POST", "/api/ax/bulk-delete", "admin:connections.ax.delete_failed", {
-      json: { sites: axSelected.value, include_credentials: withCredentials },
-      ...ANSWERED,
-    });
-    if (!r) return;
-    const d = asObject(r.value["deleted"]);
-    const bulkDeleted = t("admin:connections.ax.bulk_deleted", {
-      sites: asNumber(d["sites_processed"]),
-      nodes: asNumber(d["nodes"]),
-    });
-    showToast(bulkDeleted, "success");
+  /** Changes what is kept, says so, then reads the list again: no tree already shown is still true. */
+  async function change(method: string, url: string, done: TextKey, json?: unknown): Promise<void> {
+    const options = { json, unconfirmed: "admin:screens.unconfirmed" } as const;
+    if (!(await send(b, method, url, "admin:screens.failed", options))) return;
+    ctx.showToast(t(done), "success");
     axTrees.value = {};
     axExpanded.value = {};
     await loadAxSites();
   }
-  async function bulkMarkStale(): Promise<void> {
-    if (axSelected.value.length === 0) return;
-    const ok = await openConfirm(
-      t("admin:connections.ax.bulk_mark_title", { value: axSelected.value.length }),
-      "",
-      false,
-      t("common:actions.confirm"),
+  const learnAxAgain = (): Promise<void> =>
+    change("POST", "/api/ax/bulk-mark-stale", "admin:screens.to_learn", { sites: axSelected.value });
+  async function forgetAx(): Promise<void> {
+    const sites = axSelected.value;
+    const ok = await ctx.openConfirm(
+      t("admin:screens.forget_title", { count: sites.length }),
+      t("admin:screens.forget_body"),
+      true,
+      t("admin:screens.forget"),
     );
-    if (!ok) return;
-    const r = await send(b, "POST", "/api/ax/bulk-mark-stale", "admin:connections.ax.mark_failed", {
-      json: { sites: axSelected.value, include_credentials: false },
-      ...ANSWERED,
-    });
-    if (!r) return;
-    const bulkMarked = t("admin:connections.ax.bulk_marked", { value: asNumber(r.value["marked"]) });
-    showToast(bulkMarked, "success");
-    axTrees.value = {};
-    await loadAxSites();
+    if (ok) await change("POST", "/api/ax/bulk-delete", "admin:screens.forgotten", { sites });
   }
-  async function confirmWipeAll(): Promise<void> {
+  async function forgetAllAx(): Promise<void> {
     const ok = await ctx.openTypedConfirm(
-      t("admin:connections.ax.wipe_title"),
-      t("admin:connections.ax.wipe_body"),
-      t("admin:connections.ax.wipe_word"),
-      t("admin:connections.ax.wipe"),
+      t("admin:screens.all_title"),
+      t("admin:screens.all_body"),
+      t("admin:screens.all_word"),
+      t("admin:screens.forget_all"),
     );
-    if (!ok) return;
-    const url = "/api/ax/all?confirm=WIPE";
-    const r = await send(b, "DELETE", url, "admin:connections.ax.wipe_failed", ANSWERED);
-    if (!r) return;
-    const d = asObject(r.value["deleted"]);
-    const wiped = t("admin:connections.ax.wiped", {
-      nodes: asNumber(d["nodes"]),
-      credentials: asNumber(d["credentials"]),
-    });
-    showToast(wiped, "success");
-    axTrees.value = {};
-    axExpanded.value = {};
-    axSelected.value = [];
-    await loadAxSites();
+    if (ok) await change("DELETE", "/api/ax/all?confirm=WIPE", "admin:screens.forgotten");
   }
 
-  return {
-    ...memory,
-    axSelected,
-    loadAxSites,
-    toggleSelectAllAx,
-    deleteSite,
-    deleteCreds,
-    markStale,
-    bulkDelete,
-    bulkMarkStale,
-    confirmWipeAll,
-  };
+  return { ...memory, axSelected, loadAxSites, selectAllAx, learnAxAgain, forgetAx, forgetAllAx };
 }

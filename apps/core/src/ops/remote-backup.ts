@@ -245,7 +245,7 @@ export async function saveRemoteConfig(incoming: unknown): Promise<Dict> {
     const full = readConfigToRewrite();
     const backup: Dict = estDict(full["backup"]) ? full["backup"] : {};
     const previous: Dict = estDict(backup["remote"]) ? backup["remote"] : {};
-    const written: Dict = { ...cfg };
+    const written: Dict = { ...previous, ...cfg };
     if (estDict(incoming)) for (const k of unreadable) written[k] = incoming[k];
     if (estDict(previous["last_send"])) written["last_send"] = previous["last_send"];
     backup["remote"] = written;
@@ -535,11 +535,11 @@ function readText(filePath: string): string {
   return text.replace(/\r\n?/gu, "\n");
 }
 
-/** Temporary askpass script (0700) and environment carrying the password; `null` without a stored password. */
-async function withPassword<T>(f: (env: NodeJS.ProcessEnv | null) => Promise<T>): Promise<T> {
-  let password: string;
+/** Temporary askpass script (0700) and environment carrying the password, `typed` or stored; `null` without any. */
+async function withPassword<T>(f: (env: NodeJS.ProcessEnv | null) => Promise<T>, typed?: string): Promise<T> {
+  let password = typed;
   try {
-    password = readText(rsyncPasswordPath()).replace(/\n+$/u, "");
+    password ??= readText(rsyncPasswordPath()).replace(/\n+$/u, "");
   } catch (e) {
     if (!estErreurOs(e)) throw e;
     return f(null);
@@ -602,9 +602,10 @@ function isWritableDir(d: string): boolean {
   );
 }
 
-/** Connection or destination tested according to the connector. */
-export async function runTest(): Promise<Dict> {
-  const cfg = currentRemoteConfig();
+/** Connection or destination tried according to the connector: `form` and the `password` just typed, else what is saved. */
+export async function runTest(form?: unknown, password?: string): Promise<Dict> {
+  const saved = currentRemoteConfig();
+  const cfg = form === undefined ? saved : normalizeRemoteConfig(form);
   const [ok, err] = validateRemoteConfig(cfg);
   if (!ok) return { ok: false, error: err };
   if (cfg.connector === "mounted") {
@@ -616,11 +617,17 @@ export async function runTest(): Promise<Dict> {
   }
   ensureKnownHosts(cfg);
   if (cfg.connector === "rsync") {
+    // The password kept is the one of the server it was given for.
+    if (
+      password === undefined &&
+      (cfg.host !== saved.host || cfg.port !== saved.port || cfg.user !== saved.user)
+    )
+      return { ok: false, error: "The server has changed: enter its password again." };
     return withPassword(async (env) => {
       if (env === null) return { ok: false, error: "Password missing — save it first." };
       const [ok2, msg] = await runCommand(buildRsyncTestArgv(cfg), 40, env);
       return { ok: ok2, error: sshError(msg) };
-    });
+    }, password);
   }
   if (!pathExists(cfg.key_path)) return { ok: false, error: "SSH key missing — upload it first." };
   const [ok2, msg] = await withPrivateKey(cfg, (c) => runCommand(buildTestArgv(c), 20));

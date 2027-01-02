@@ -3,6 +3,7 @@
 # Getting started
 
 ## Welcome
+
 <!-- help: welcome -->
 
 Elpis is an assistant that does more than answer: it acts, in a workspace of your own. This help explains each feature, with a short clip when a gesture is easier to show than to describe.
@@ -88,6 +89,7 @@ To change your photo or your password, open **Settings** (the gear icon, to the 
 - If something does not go as expected, see [Troubleshooting](#troubleshooting) and [Frequently asked questions](#frequently-asked-questions).
 
 ## A tour of the interface
+
 <!-- help: interface -->
 
 The application fits on a single screen: a sidebar on the left to navigate, the chat in the center, the composer at the bottom. Other views open next to the chat or in its place, and `Esc` takes you back one step.
@@ -160,6 +162,7 @@ Opening a page does not close your chat: you find it as it was when you come bac
 # Everyday use
 
 ## The chat
+
 <!-- help: chat -->
 
 The chat is the main screen: you write a request, the assistant answers, and the whole exchange is kept. This section covers the composer and everything you can do with a message or an answer.
@@ -253,10 +256,10 @@ Next to the pencil, the bookmark (**Save**) keeps your message as a reusable pro
 
 You can also **drag files** from your computer and drop them on the chat.
 
-| Type | Limit | What the assistant receives |
+| Type                                                | Limit                    | What the assistant receives                          |
 | --------------------------------------------------- | ------------------------ | ---------------------------------------------------- |
-| Text, code | 100 KB | The content, inserted in the message |
-| Image | 15 MB | The image, if the model can read images |
+| Text, code                                          | 100 KB                   | The content, inserted in the message                 |
+| Image                                               | 15 MB                    | The image, if the model can read images              |
 | PDF, Word, Excel, PowerPoint, longer text, archive… | The room of your sandbox | The place of the file, which it opens with its tools |
 
 Ten files at most per message. A file that cannot be attached is refused with a message, without blocking the others. The old Office formats (`.doc`, `.xls`, `.ppt`) are not supported: put them directly in your sandbox.
@@ -292,27 +295,27 @@ In a list with boxes (skills, secrets, tools), `Space` or a click ticks and the 
 
 A message that starts with a complete command runs it when you send, even if you closed the menu. Any other text leaves as typed.
 
-| Command | Effect |
+| Command     | Effect                                                                     |
 | ----------- | -------------------------------------------------------------------------- |
-| `/skills` | Pins one or more skills to the next message |
-| `/prompt` | Inserts a saved or received prompt |
-| `/template` | Inserts a prompt template, after you fill in its fields |
-| `/plan` | Turns plan mode on or off; followed by your request, sends it in plan mode |
-| `/model` | Changes the model |
-| `/effort` | Sets the model's thinking effort |
-| `/secret` | Attaches secrets to the chat, or detaches them |
-| `/mcp` | Chooses the tools of the chat |
-| `/agents` | Turns subagents on or off (`on`, `off`), or opens their page (`open`) |
-| `/sandbox` | Changes the network of your sandbox, restarts it, or opens its settings |
-| `/jobs` | Lists the background tasks and stops them |
-| `/compact` | Summarizes the beginning of the chat to free up space |
-| `/new` | Starts a new chat |
-| `/export` | Downloads the chat as Markdown, JSON, text or PDF |
-| `/settings` | Opens the settings, on a specific page if you name it |
-| `/memory` | Opens the long-term memory |
-| `/usage` | Opens the tracking of your consumption |
-| `/routine` | Opens your routines; followed by your goal, creates one with the assistant |
-| `/help` | Opens this help |
+| `/skills`   | Pins one or more skills to the next message                                |
+| `/prompt`   | Inserts a saved or received prompt                                         |
+| `/template` | Inserts a prompt template, after you fill in its fields                    |
+| `/plan`     | Turns plan mode on or off; followed by your request, sends it in plan mode |
+| `/model`    | Changes the model                                                          |
+| `/effort`   | Sets the model's thinking effort                                           |
+| `/secret`   | Attaches secrets to the chat, or detaches them                             |
+| `/mcp`      | Chooses the tools of the chat                                              |
+| `/agents`   | Turns subagents on or off (`on`, `off`), or opens their page (`open`)      |
+| `/sandbox`  | Changes the network of your sandbox, restarts it, or opens its settings    |
+| `/jobs`     | Lists the background tasks and stops them                                  |
+| `/compact`  | Summarizes the beginning of the chat to free up space                      |
+| `/new`      | Starts a new chat                                                          |
+| `/export`   | Downloads the chat as Markdown, JSON, text or PDF                          |
+| `/settings` | Opens the settings, on a specific page if you name it                      |
+| `/memory`   | Opens the long-term memory                                                 |
+| `/usage`    | Opens the tracking of your consumption                                     |
+| `/routine`  | Opens your routines; followed by your goal, creates one with the assistant |
+| `/help`     | Opens this help                                                            |
 
 The menu shows only the commands available to you: `/agents` depends on what the administrator has opened, `/mcp` on the **MCP** module of your settings. A grayed-out command cannot be used at this moment and says why: `/compact` and `/export` need a chat that has already started, and several commands wait for the answer in progress to finish.
 
@@ -335,10 +338,10 @@ Leave the pointer on the line: a tooltip details the input (already in memory, n
 
 If your administrator has installed the voice engine, Settings › **Chat** › **Voice** offers:
 
-| Setting | Effect |
+| Setting                | Effect                                                        |
 | ---------------------- | ------------------------------------------------------------- |
-| **Dictation** | A microphone button is added to the composer |
-| **Voice reply** | Answers are read aloud while they are written |
+| **Dictation**          | A microphone button is added to the composer                  |
+| **Voice reply**        | Answers are read aloud while they are written                 |
 | **Read between tools** | Also reads what the assistant announces before each tool call |
 
 **Dictating.** Click the microphone and speak normally. The text is written sentence after sentence, at each pause. It stays editable, and nothing is sent for you: you read it over, then you send. `Esc` or another click on the microphone stops the dictation, without touching what is already written.
@@ -369,6 +372,7 @@ On a long task, the assistant announces its steps between two tools ("I am runni
 At each message, the assistant rereads the whole chat: this is what lets it follow the thread, and it is why a very long chat ends up slowing down, then filling up. See [The chat context](#the-chat-context); for what the thread shows when it uses tools, [When the assistant acts](#when-the-assistant-acts).
 
 ## When the assistant acts
+
 <!-- help: tools -->
 
 A tool is an action that the assistant can ask the application to perform: read a file, run a command, search a documentation site. With tools, it no longer just answers: it acts, then reports back. The thread shows what it does while it does it, and keeps a trace of it.
@@ -540,14 +544,14 @@ To find an image or a video:
 
 In the editing space, the tools are on the left and their settings on the right:
 
-| Tool | What it does |
+| Tool            | What it does                                       |
 | --------------- | -------------------------------------------------- |
-| **Crop** | Keeps part of the image, freely or in a format |
-| **Rotate** | Quarter turns, mirror, straightening |
-| **Adjust** | Brightness, contrast, saturation |
-| **Size** | Makes the image smaller |
+| **Crop**        | Keeps part of the image, freely or in a format     |
+| **Rotate**      | Quarter turns, mirror, straightening               |
+| **Adjust**      | Brightness, contrast, saturation                   |
+| **Size**        | Makes the image smaller                            |
 | **Instruction** | The engine changes the image from your description |
-| **Zone** | The engine redraws only the part you select |
+| **Zone**        | The engine redraws only the part you select        |
 
 To change one element with **Zone**:
 
@@ -601,6 +605,7 @@ Each round trip is a step. This is what makes "read this file, change it, run th
 A few tools cannot be ticked: the task list comes with any active tool, the questionnaire is always there, and delegation is added when subagents are turned on.
 
 ## The chat context
+
 <!-- help: context -->
 
 At each message, the assistant rereads the whole chat. It can read only a limited amount of it: its context window. A gauge tells you where you stand, and compaction frees up space when the window fills up.
@@ -669,6 +674,7 @@ Once the limit is reached, the oldest turns are removed from the context instead
 At each turn, the model rereads the assistant's instructions, your memory and your skills, the description of the active tools, the whole history (tool results included) and your new message. All of it must fit in the context window, whose size depends on the chosen model. When it fills, the older turns are summarized (compaction); as a last resort, the oldest messages are removed.
 
 ## Managing chats
+
 <!-- help: chats -->
 
 Each exchange with the assistant is a chat, kept in the sidebar. You can find it again, rename it, archive it, export it or delete it.
@@ -772,6 +778,7 @@ The administrator sets how many chats stay active, 100 by default. Beyond it, th
 - The same chat open in two tabs, or on two computers, stays up to date on both sides. If you write while the other one moves on, your message is not sent: it comes back to the input area, under the chat brought up to date.
 
 ## Projects
+
 <!-- help: projects -->
 
 A project keeps chats together and gives them the same instructions, a memory and a folder. This feature is in beta.
@@ -792,6 +799,7 @@ Good to know:
 - When you delete a project, its instructions and its memory are erased, its files are kept, and you choose to keep its chats or delete them. Archived ones are kept.
 
 ## Subagents
+
 <!-- help: agents -->
 
 On a large piece of work, the assistant can hand part of the mission to a subagent. The subagent works on its own side, with its own tools and its own context, then returns a report. Your chat receives a few paragraphs of conclusions, not the dozens of files that had to be read.
@@ -895,9 +903,10 @@ For a long mission it does not need right away, the assistant can launch an agen
 - If you stop the answer while an agent is working, **Continue** lets the assistant pick it up where it was.
 
 ## Tools and the MCP panel
+
 <!-- help: mcp -->
 
-Tools let the assistant act instead of only writing: read a file, run a command, open a web page. The **MCP** panel sets which tools it has in the current chat. The panel is named after the protocol that connects the assistant to its tools (*Model Context Protocol*).
+Tools let the assistant act instead of only writing: read a file, run a command, open a web page. The **MCP** panel sets which tools it has in the current chat. The panel is named after the protocol that connects the assistant to its tools (_Model Context Protocol_).
 
 [Open the MCP panel, turn on two categories, then remove one specific tool](media/help/en/mcp-categories.webm)
 
@@ -914,14 +923,14 @@ The switches belong to each chat and are saved with it. Reopening yesterday's ch
 
 Turning on a category gives the assistant all of its tools.
 
-| Category | What the assistant can do |
+| Category             | What the assistant can do                                                                                      |
 | -------------------- | -------------------------------------------------------------------------------------------------------------- |
-| **Files** | Read, write and edit the files in your sandbox, list them, move them, browse the structure of a codebase |
-| **Terminal** | Run commands in your sandbox, including long tasks in the background |
-| **Git** | Clone a repository, check its status, create a branch, commit, push and open a merge request |
-| **Browser** | Drive a browser: open a page, click, fill in a form, check a result |
-| **Screen control** | Observe and drive a machine connected to the application |
-| **Charts** | Produce charts and tables from data |
+| **Files**            | Read, write and edit the files in your sandbox, list them, move them, browse the structure of a codebase       |
+| **Terminal**         | Run commands in your sandbox, including long tasks in the background                                           |
+| **Git**              | Clone a repository, check its status, create a branch, commit, push and open a merge request                   |
+| **Browser**          | Drive a browser: open a page, click, fill in a form, check a result                                            |
+| **Screen control**   | Observe and drive a machine connected to the application                                                       |
+| **Charts**           | Produce charts and tables from data                                                                            |
 | **Office documents** | Create, read and edit Word documents, PowerPoint decks and Excel workbooks, export them to PDF, read PDF files |
 
 The list depends on the installation. If a category is missing, or if the panel says "No tool category is active right now.", ask your administrator.
@@ -1011,6 +1020,7 @@ On each token, **Regenerate** replaces its value and **Revoke** cuts it off; **R
 The file, terminal and Git tools work in your sandbox, not on the server or in another user's space: see [The sandbox and the code editor](#the-sandbox-and-the-code-editor). What happens during a turn with tools is described in [When the assistant acts](#when-the-assistant-acts).
 
 ## The sandbox and the code editor
+
 <!-- help: editor -->
 
 The sandbox is your private workspace on the server: the assistant writes, runs and tests code there without touching your computer. The code editor gives you access to it, next to the chat: files, tabs, Git, preview and snapshots.
@@ -1096,7 +1106,7 @@ To see an application running in your sandbox, switch the source from **File** t
 - The buttons on the right change the width (full, tablet, phone) and open the page in a browser tab.
 - It works with every network profile. With a restricted one, the page loads only what your sandbox may reach.
 - The page is yours alone: its address shows nothing to another account, and stops with your session.
-- Your pages reach their own server as they are written (`/api/…` or `http://localhost:5173/api/…`). Another port of the sandbox is out of their reach: have your development server pass these requests on (its *proxy* setting).
+- Your pages reach their own server as they are written (`/api/…` or `http://localhost:5173/api/…`). Another port of the sandbox is out of their reach: have your development server pass these requests on (its _proxy_ setting).
 - A page of another site does not open inside the preview: the preview gives its link. Service workers, shared workers, IndexedDB and text editors that write into an empty frame do not work there.
 - In Safari, an application that chooses its page from the address (Vue Router, React Router) may stay on an empty page: use Chrome, Edge or Firefox.
 
@@ -1120,15 +1130,15 @@ To record your changes in the repository's history:
 2. Write the message in **Commit message**, or click the spark in the field: the assistant proposes it from the staged changes.
 3. Click **Commit**. `Ctrl+Enter` in the message does the same.
 
-| Need | In the Git view |
+| Need                      | In the Git view                                                                                                                                                                                                                   |
 | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Repository and branch** | Two menus at the top: change repository; change branch (**Local**, **Remote**) or create one (**New branch**) |
-| **Synchronize** | **Refresh**, **Pull**, **Push**; under "⋯": **Fetch**, **Pull (rebase)**, **Push (force)**, **Remote** |
-| **Merge** | **Merge** of a local or remote branch, with a preview before merging, and **Rebase**; in case of conflict, see below the table |
-| **Set aside** | **Stash** then **Stash pop** |
-| **History** | "⋯" › **History**: click a commit to see its files, then a file to compare it |
-| **Repair** | **Undo last commit** adds a commit that cancels it; **Restore**, on a commit in the history, brings the repository back to it through a new commit; if you have uncommitted changes, it offers to save them under a Git tag first |
-| **Undo** | The arrow on a modified file discards its changes, after confirmation |
+| **Repository and branch** | Two menus at the top: change repository; change branch (**Local**, **Remote**) or create one (**New branch**)                                                                                                                     |
+| **Synchronize**           | **Refresh**, **Pull**, **Push**; under "⋯": **Fetch**, **Pull (rebase)**, **Push (force)**, **Remote**                                                                                                                            |
+| **Merge**                 | **Merge** of a local or remote branch, with a preview before merging, and **Rebase**; in case of conflict, see below the table                                                                                                    |
+| **Set aside**             | **Stash** then **Stash pop**                                                                                                                                                                                                      |
+| **History**               | "⋯" › **History**: click a commit to see its files, then a file to compare it                                                                                                                                                     |
+| **Repair**                | **Undo last commit** adds a commit that cancels it; **Restore**, on a commit in the history, brings the repository back to it through a new commit; if you have uncommitted changes, it offers to save them under a Git tag first |
+| **Undo**                  | The arrow on a modified file discards its changes, after confirmation                                                                                                                                                             |
 
 When a merge, a rebase, a pull or a stash stops on conflicts, the view says so (**Merge in progress**) and lists the files to resolve:
 
@@ -1200,6 +1210,7 @@ Each account has an isolated, persistent sandbox. Your working folder there is `
 Settings › **Tools and data** › **Sandbox** shows the state of the sandbox, what its **Network** profile lets it reach (sites, Git repositories, ports), the disk space used and your snapshots; the trash icon of a snapshot deletes it, and you create or restore snapshots in the code editor. **Restart** starts the sandbox again from scratch: running programs stop, your files stay. **Empty** permanently deletes all your files; your skills and your memory are not affected.
 
 ## The terminal
+
 <!-- help: terminal -->
 
 The terminal is a real command line in your sandbox, under the editor. Use it to run tests, install a package or check what the assistant did.
@@ -1243,6 +1254,7 @@ The terminal runs in your sandbox and starts in your working folder. It uses the
 - If the connection is lost, the tab says so and reconnects by itself. After a server restart, the terminal starts again on a new shell and says so: the text already displayed stays, the running programs are stopped.
 
 ## Routines
+
 <!-- help: routines -->
 
 A routine is a task the assistant runs without you: same tools, same skills, but started by a clock, by another service or by the end of another routine. For example: "every morning at 7, check the project's updates and give me a summary".
@@ -1285,13 +1297,13 @@ If the assistant writes the routine but cannot save it, check that **Create rout
 
 The name and the task are required. The tabs contain:
 
-| Tab | Contents |
+| Tab                 | Contents                                                                                                                                              |
 | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Task** | **Name**, **Task to run**, **System prompt** (optional) |
-| **Schedule** | Frequency, **Webhook**, **Chaining** |
+| **Task**            | **Name**, **Task to run**, **System prompt** (optional)                                                                                               |
+| **Schedule**        | Frequency, **Webhook**, **Chaining**                                                                                                                  |
 | **Model and tools** | **Server** and **Model**, **Thinking mode**, **Local tools** (the categories of the MCP panel), **External servers**, **Skills attached to the task** |
-| **Result** | What the routine keeps and what it notifies: **Runs kept**, **Notifications**, **Notifications kept** |
-| **Log** | The runs, once the routine is created |
+| **Result**          | What the routine keeps and what it notifies: **Runs kept**, **Notifications**, **Notifications kept**                                                 |
+| **Log**             | The runs, once the routine is created                                                                                                                 |
 
 The **Active** switch, at the top right of the window, turns the routine on or pauses it.
 
@@ -1356,10 +1368,12 @@ Click **Turn off**, the power symbol of its card. A paused routine carries the *
 - The number of simultaneous runs per account is limited, and so is the length of a chain of routines.
 - The content received by a webhook and the summary of the previous routine are handed to the assistant as data, never as instructions: it is the routine's task that says what to do with them.
 - The log keeps the first 4,000 characters of each reply.
+
 ## Skills
+
 <!-- help: skills -->
 
-A **skill** is a procedure written in Markdown: *how* to do something concrete with your own tools, for example deploying to pre-production or writing an incident report. The assistant follows the procedure instead of improvising the steps.
+A **skill** is a procedure written in Markdown: _how_ to do something concrete with your own tools, for example deploying to pre-production or writing an incident report. The assistant follows the procedure instead of improvising the steps.
 
 [Pin a skill to the next message with /skills](media/help/en/skills-pin.webm)
 
@@ -1426,15 +1440,16 @@ In **Global**, a **Learned** group may appear. These are drafts awaiting review 
 
 Skills are the memory of procedures. They complete two other memories:
 
-| Memory | Contents |
+| Memory             | Contents                                                  |
 | ------------------ | --------------------------------------------------------- |
-| [Memory](#memory) | **Facts**: your profile, your environment, your decisions |
-| A chat's task list | The **steps** of the work in progress |
-| **Skills** | **How to do** a specific task |
+| [Memory](#memory)  | **Facts**: your profile, your environment, your decisions |
+| A chat's task list | The **steps** of the work in progress                     |
+| **Skills**         | **How to do** a specific task                             |
 
 With each message, the assistant receives the list of your skills, with their name and description. When a request matches one of them, it can open its content before acting. It can also read the files attached to a skill and run its scripts. A pinned skill, for its part, is attached to the message automatically.
 
 ## Memory
+
 <!-- help: memory -->
 
 Long-term memory keeps what the assistant learns about you from one chat to the next: your role, your preferences, the lasting facts of your environment. You no longer have to repeat them in each new chat.
@@ -1501,6 +1516,7 @@ The assistant rereads both parts of the memory in all the chats that follow. The
 Memory belongs to your account. The administrator can turn it off for the whole application: if the assistant remembers nothing while the switch is on, ask your administrator.
 
 ## Prompts
+
 <!-- help: prompts -->
 
 A saved prompt is a request you reuse: a review instruction, the outline of a report, an email template. You keep it under a title and reinsert it in a few keystrokes. A template goes further: it has fields, which the application asks you to fill in. See [Templates](#templates).
@@ -1559,6 +1575,7 @@ In this panel, the trash can of a share deletes it, **Select** lets you delete s
 - `/settings prompts` opens the prompts page from the chat.
 
 ## Templates
+
 <!-- help: templates -->
 
 A template is a reusable prompt with fields to fill in. You call it by its shortcut, the application asks you for the values, and the full text arrives in the input.
@@ -1593,13 +1610,13 @@ Two ways not to start from scratch:
 
 ### Choosing a variable
 
-| Variable | What the window asks for |
+| Variable                                                     | What the window asks for                                                                    |
 | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------- |
-| **Short text** | A one-line field |
-| **Long text** | A field of several lines |
-| **List of choices** | One value, among those you wrote |
-| **Date**, **Time**, **Date and time**, **Weekday**, **User** | Nothing: they fill themselves in |
-| **Clipboard** | Nothing: the text you copied. If the browser does not give it, a field asks you to paste it |
+| **Short text**                                               | A one-line field                                                                            |
+| **Long text**                                                | A field of several lines                                                                    |
+| **List of choices**                                          | One value, among those you wrote                                                            |
+| **Date**, **Time**, **Date and time**, **Weekday**, **User** | Nothing: they fill themselves in                                                            |
+| **Clipboard**                                                | Nothing: the text you copied. If the browser does not give it, a field asks you to paste it |
 
 In the list, type the first letters to filter, `↑` and `↓` to choose, `Enter` or `Tab` to insert, `Esc` to close. It also offers the variables already in the template, to take the **same value** again: it is asked for only once.
 
@@ -1626,15 +1643,15 @@ A variable written wrong is highlighted in the text and explained under the cont
 
 The list and the sheet write the text for you. You can also write it yourself: `{{name}}`, with no space in the name. The options go **after a vertical bar**, separated by colons.
 
-| In the content | Effect |
+| In the content                                                                                             | Effect                           |
 | ---------------------------------------------------------------------------------------------------------- | -------------------------------- |
-| `{{client}}` | Short text |
-| `{{notes \| textarea}}` | Long text |
-| `{{tone \| select:options=["neutral","formal"]}}` | List of choices |
-| `{{client \| placeholder="e.g. the management"}}` | Example shown in the empty field |
-| `{{language \| default="French"}}` | Default value |
-| `{{client \| required}}` | Required field |
-| `{{date}}` `{{current_time}}` `{{current_datetime}}` `{{current_weekday}}` `{{user_name}}` `{{clipboard}}` | Filled in automatically |
+| `{{client}}`                                                                                               | Short text                       |
+| `{{notes \| textarea}}`                                                                                    | Long text                        |
+| `{{tone \| select:options=["neutral","formal"]}}`                                                          | List of choices                  |
+| `{{client \| placeholder="e.g. the management"}}`                                                          | Example shown in the empty field |
+| `{{language \| default="French"}}`                                                                         | Default value                    |
+| `{{client \| required}}`                                                                                   | Required field                   |
+| `{{date}}` `{{current_time}}` `{{current_datetime}}` `{{current_weekday}}` `{{user_name}}` `{{clipboard}}` | Filled in automatically          |
 
 Options can be combined: `{{notes | textarea:placeholder="Paste your notes":required}}`. The French names `{{heure}}`, `{{date_heure}}`, `{{jour}}`, `{{utilisateur}}` and `{{presse_papier}}` are recognized too.
 
@@ -1646,6 +1663,7 @@ Options can be combined: `{{notes | textarea:placeholder="Paste your notes":requ
 - **Insert**, on the row of a template in the settings, sends it to the open chat.
 
 ## Notifications
+
 <!-- help: notifications -->
 
 The bell, at the bottom of the sidebar, tells you what finished without you: a routine.
@@ -1686,6 +1704,7 @@ The end of an answer you are not watching is announced differently, and is not k
 # Configuration
 
 ## Settings
+
 <!-- help: settings -->
 
 The **Settings** gather your account's settings: profile, appearance, chat behavior, active features, access. They apply to you only. Most are saved as soon as you change them.
@@ -1756,6 +1775,7 @@ Your administrator can require a minimum length and certain characters. If you h
 - The **System prompt** and the generation settings apply to all your chats. What the **Chat** part sets is described with each feature: [When the assistant acts](#when-the-assistant-acts) for **Live terminal** and the wake-up of background tasks, [Notifications](#notifications) for **System notifications**.
 
 ## Appearance
+
 <!-- help: appearance -->
 
 Appearance is set per account: light or dark mode, skin, animations, presentation of the chat thread. Everything changes instantly, without reloading the page.
@@ -1839,6 +1859,7 @@ The **Appearance** tab has two other parts.
 - Type `/appearance` in the composer to arrive here from the chat.
 
 ## Secrets and Git accounts
+
 <!-- help: secrets -->
 
 A secret is a username, a password or a token that you entrust to the application so that the assistant can use it on your behalf: sign in to a site, clone a private repository. The assistant never sees its value. Everything is managed in [Settings](#settings) › **Secrets**.
@@ -1936,6 +1957,7 @@ The values are encrypted in a vault, on the application's server. They are never
 The assistant only knows an attached secret's name, type, sites and username. At the moment of signing in, it is the application that enters the value, and only toward the secret's sites. A booby-trapped page or a malicious document therefore cannot make the assistant say a password it does not have.
 
 ## Models and providers
+
 <!-- help: models -->
 
 The model is the engine that writes the answers. Depending on your installation, you can choose between several models: a fast one for everyday questions, a more powerful one for hard tasks. The name of the model in use is shown in the composer.
@@ -2051,6 +2073,7 @@ The size of the working memory is counted in tokens, pieces of words. "32 k" mea
 # Help
 
 ## Keyboard shortcuts
+
 <!-- help: shortcuts -->
 
 The whole application can be driven from the keyboard. This page gathers the useful keys, screen by screen. On macOS, replace `Ctrl` with `Cmd`.
@@ -2059,57 +2082,57 @@ The whole application can be driven from the keyboard. This page gathers the use
 
 These keys work everywhere in the application.
 
-| Key | Effect |
+| Key                | Effect                                                                                              |
 | ------------------ | --------------------------------------------------------------------------------------------------- |
-| `Ctrl+Shift+O` | New chat, as long as no window is open. In the code editor, this combination opens **Go to symbol** |
-| `Esc` | Closes, in order: a confirmation request, a menu, a window, a panel, then the open page |
-| `Esc` | Also stops dictation and reading aloud |
-| `Tab`, `Shift+Tab` | Moves to the next or previous element. In a window, the tab order stays inside the window |
+| `Ctrl+Shift+O`     | New chat, as long as no window is open. In the code editor, this combination opens **Go to symbol** |
+| `Esc`              | Closes, in order: a confirmation request, a menu, a window, a panel, then the open page             |
+| `Esc`              | Also stops dictation and reading aloud                                                              |
+| `Tab`, `Shift+Tab` | Moves to the next or previous element. In a window, the tab order stays inside the window           |
 
 ### In the composer
 
-| Key | Effect |
+| Key                                            | Effect                                                                                          |
 | ---------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `Enter` | Send. During an answer, `Enter` inserts a line break: send once the answer is finished |
-| `Shift+Enter` | Insert a line break |
-| `/` at the start of the input or after a space | Open the command menu |
-| `@` | Choose a file from the sandbox |
-| `↑` `↓` | Move through the `/` command menu or the `@` file list |
-| `Enter` | Confirm the chosen line |
-| `Space` | Tick or untick a box of the `/` menu; the list stays open |
-| `Tab` | Complete the chosen line without running it (`/` menu) |
-| `Esc` | Close the menu. In the list of a command, the command is cleared; the rest of the message stays |
+| `Enter`                                        | Send. During an answer, `Enter` inserts a line break: send once the answer is finished          |
+| `Shift+Enter`                                  | Insert a line break                                                                             |
+| `/` at the start of the input or after a space | Open the command menu                                                                           |
+| `@`                                            | Choose a file from the sandbox                                                                  |
+| `↑` `↓`                                        | Move through the `/` command menu or the `@` file list                                          |
+| `Enter`                                        | Confirm the chosen line                                                                         |
+| `Space`                                        | Tick or untick a box of the `/` menu; the list stays open                                       |
+| `Tab`                                          | Complete the chosen line without running it (`/` menu)                                          |
+| `Esc`                                          | Close the menu. In the list of a command, the command is cleared; the rest of the message stays |
 
 ### In a chat
 
-| Key | Effect |
+| Key                       | Effect                                           |
 | ------------------------- | ------------------------------------------------ |
-| `Ctrl+Enter` | Send the message you are correcting |
-| `Esc` | Cancel the correction |
+| `Ctrl+Enter`              | Send the message you are correcting              |
+| `Esc`                     | Cancel the correction                            |
 | Double-click on the title | Rename the chat; `Enter` confirms, `Esc` cancels |
-| `F2` | Rename, when the **Chat** menu is open |
-| `Enter` | In the chat search: next result |
-| `Shift+Enter` | In the chat search: previous result |
-| `←` `→` | In the image viewer: previous or next image |
+| `F2`                      | Rename, when the **Chat** menu is open           |
+| `Enter`                   | In the chat search: next result                  |
+| `Shift+Enter`             | In the chat search: previous result              |
+| `←` `→`                   | In the image viewer: previous or next image      |
 
 ### In the menus
 
 These keys apply to all the menus: **+**, **More**, the account menu, the **Chat** menu, the model list.
 
-| Key | Effect |
+| Key                | Effect                                                                                  |
 | ------------------ | --------------------------------------------------------------------------------------- |
-| `↑` `↓` | Previous or next row |
-| `Home`, `End` | First or last row |
-| `Enter` or `Space` | Choose |
-| `→` | Open a submenu: **Skills**, **Prompts**, **Templates**, **Thinking**, a model's actions |
-| `←` or `Esc` | Close the submenu |
+| `↑` `↓`            | Previous or next row                                                                    |
+| `Home`, `End`      | First or last row                                                                       |
+| `Enter` or `Space` | Choose                                                                                  |
+| `→`                | Open a submenu: **Skills**, **Prompts**, **Templates**, **Thinking**, a model's actions |
+| `←` or `Esc`       | Close the submenu                                                                       |
 
 ### In the help
 
-| Key | Effect |
+| Key     | Effect                                                |
 | ------- | ----------------------------------------------------- |
 | `Enter` | In **Search the help**: opens the first section found |
-| `Esc` | Closes the help |
+| `Esc`   | Closes the help                                       |
 
 ### In the code editor
 
@@ -2117,45 +2140,45 @@ These keys apply to all the menus: **+**, **More**, the account menu, the **Chat
 
 #### Moving around
 
-| Key | Effect |
+| Key              | Effect                                             |
 | ---------------- | -------------------------------------------------- |
-| `Ctrl+P` | Open a file by its name, most recent first |
-| `Ctrl+Shift+F` | Search in the content of files |
-| `Alt+L` | Show the open file in the tree |
+| `Ctrl+P`         | Open a file by its name, most recent first         |
+| `Ctrl+Shift+F`   | Search in the content of files                     |
+| `Alt+L`          | Show the open file in the tree                     |
 | `Alt+←`, `Alt+→` | Previous position, next position (except on macOS) |
-| `Ctrl+G` | Go to a line |
-| `Ctrl+Shift+O` | Go to a symbol in the file |
-| `F12` | Go to the definition |
+| `Ctrl+G`         | Go to a line                                       |
+| `Ctrl+Shift+O`   | Go to a symbol in the file                         |
+| `F12`            | Go to the definition                               |
 
 #### Writing
 
-| Key | Effect |
+| Key           | Effect                                                        |
 | ------------- | ------------------------------------------------------------- |
-| `Ctrl+S` | Save the file |
-| `Ctrl+Alt+S` | Save all |
-| `Shift+Alt+F` | Format the document |
-| `Alt+\` | Ask the assistant for a completion |
-| `Ctrl+F` | Search in the file |
-| `Ctrl+H` | Search and replace |
-| `Ctrl+D` | Select the next occurrence (multiple cursors) |
-| `Alt+Click` | Add a cursor |
-| `Ctrl+/` | Comment or uncomment the line, when the cursor is in the code |
+| `Ctrl+S`      | Save the file                                                 |
+| `Ctrl+Alt+S`  | Save all                                                      |
+| `Shift+Alt+F` | Format the document                                           |
+| `Alt+\`       | Ask the assistant for a completion                            |
+| `Ctrl+F`      | Search in the file                                            |
+| `Ctrl+H`      | Search and replace                                            |
+| `Ctrl+D`      | Select the next occurrence (multiple cursors)                 |
+| `Alt+Click`   | Add a cursor                                                  |
+| `Ctrl+/`      | Comment or uncomment the line, when the cursor is in the code |
 
 #### Tabs, panels and the file tree
 
-| Key | Effect |
+| Key                          | Effect                                            |
 | ---------------------------- | ------------------------------------------------- |
-| `Alt+W` | Close the tab |
-| `Alt+PageDown`, `Alt+PageUp` | Next tab, previous tab |
-| `Ctrl+Shift+T` | Reopen the last closed tab |
-| Middle click | Close the tab |
-| `Ctrl+B` | Show or hide the file tree |
-| ``Ctrl+` `` | Show or hide the terminal |
-| `Ctrl+Shift+P` | The editor's command palette |
-| `↑` `↓` | In the tree: previous or next row |
-| `→` `←` | In the tree: open or close the folder |
-| `Ctrl+Click`, `Shift+Click` | In the tree: add to the selection, select a range |
-| `F2`, `Delete` | In the tree: rename, delete |
+| `Alt+W`                      | Close the tab                                     |
+| `Alt+PageDown`, `Alt+PageUp` | Next tab, previous tab                            |
+| `Ctrl+Shift+T`               | Reopen the last closed tab                        |
+| Middle click                 | Close the tab                                     |
+| `Ctrl+B`                     | Show or hide the file tree                        |
+| ``Ctrl+` ``                  | Show or hide the terminal                         |
+| `Ctrl+Shift+P`               | The editor's command palette                      |
+| `↑` `↓`                      | In the tree: previous or next row                 |
+| `→` `←`                      | In the tree: open or close the folder             |
+| `Ctrl+Click`, `Shift+Click`  | In the tree: add to the selection, select a range |
+| `F2`, `Delete`               | In the tree: rename, delete                       |
 
 See [The sandbox and the code editor](#the-sandbox-and-the-code-editor) and [The terminal](#the-terminal).
 
@@ -2173,6 +2196,7 @@ See [The sandbox and the code editor](#the-sandbox-and-the-code-editor) and [The
 Browsers keep many combinations for themselves: `Ctrl+N`, `Ctrl+T`, `Ctrl+W`, `Ctrl+Tab`. A web page cannot take them over. The application therefore only uses combinations that work in all browsers, which explains `Ctrl+Shift+O` for a new chat and the `Alt` key for the editor's tabs.
 
 ## Frequently asked questions
+
 <!-- help: faq -->
 
 The questions that come up most often, with a short answer and a pointer to the section that gives the detail. If something is not working, see [Troubleshooting](#troubleshooting) instead.
@@ -2250,6 +2274,7 @@ Speech recognition sometimes makes up text from silence or background noise. Mov
 - **Before reporting a problem**, open **About** in the account menu: the version shown will help your administrator.
 
 ## Troubleshooting
+
 <!-- help: troubleshooting -->
 
 What the application shows when something is wrong, what it means and what you can do. Most incidents are solved by waiting a few seconds, trying again or opening a new chat.
@@ -2293,14 +2318,14 @@ The connection with the server has been cut. The application tries twice. If the
 
 #### "Interrupted", followed by a cause
 
-| Cause shown | What to do |
+| Cause shown                                                | What to do                                                                      |
 | ---------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| **connection lost**, **server unreachable**, **timed out** | Click **Resume** (or **Retry**) once the connection is back |
-| **model loading** | Wait a few seconds, then **Resume** |
-| **engine busy**, **too many requests** | Other requests are in progress: wait, then **Resume** |
-| **context full** | The chat is too long for the model: **New chat**, or `/compact` |
-| **access denied**, **request rejected** | Your account or this model does not allow this request: tell your administrator |
-| **internal error** | **Resume**; if the error comes back, click **Copy details** and pass it on |
+| **connection lost**, **server unreachable**, **timed out** | Click **Resume** (or **Retry**) once the connection is back                     |
+| **model loading**                                          | Wait a few seconds, then **Resume**                                             |
+| **engine busy**, **too many requests**                     | Other requests are in progress: wait, then **Resume**                           |
+| **context full**                                           | The chat is too long for the model: **New chat**, or `/compact`                 |
+| **access denied**, **request rejected**                    | Your account or this model does not allow this request: tell your administrator |
+| **internal error**                                         | **Resume**; if the error comes back, click **Copy details** and pass it on      |
 
 #### The answer is slow to start, or very slow
 

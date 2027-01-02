@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/admin/routes-comptes.ts — console: accounts, groups, access to the inference servers and OAuth clients. */
+/** apps/core/src/admin/routes-comptes.ts — console: accounts, groups and OAuth clients. */
 import {
   createGroup,
   createUser,
@@ -11,7 +11,6 @@ import {
   getUserGroups,
   getUser,
   getUsernameById,
-  readUserSettings,
   leverMinSession,
   ligneUtilisateur,
   listClients,
@@ -19,7 +18,6 @@ import {
   listGrants,
   listGroups,
   MARQUEUR_SANS_MOT_DE_PASSE,
-  mergeUserSettings,
   resetUserPassword,
   ErreurSansMotDePasseLocal,
   setUserGroups,
@@ -27,50 +25,34 @@ import {
   validerNomUtilisateur,
   ErreurNomUtilisateur,
 } from "@elpis/auth";
-import {
-  chargerConfigBac,
-  resolveNetworkProfileIdFromSettings,
-  sandboxUsageBytes,
-} from "@elpis/sandbox/shared";
-import type { DependancesAuth, DependancesJetons, StoredSettings } from "@elpis/auth";
+import { sandboxUsageBytes } from "@elpis/sandbox/shared";
+import type { DependancesAuth, DependancesJetons } from "@elpis/auth";
 import { fixedText, HttpError, inParallel, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { configFile } from "@elpis/config";
 import {
   schemaCorpsCreationCompte,
   schemaCorpsGroupe,
   schemaCorpsGroupesCompte,
-  schemaCorpsMachinesCompte,
-  schemaCorpsProfilReseau,
-  schemaCorpsQuotaBac,
   schemaCorpsReinitialisationMotDePasse,
   schemaCorpsRoleCompte,
 } from "@elpis/contracts";
 import type { Role } from "@elpis/contracts";
-import type { Base, Executeur } from "@elpis/db";
+import type { Base } from "@elpis/db";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
 import { auditerRequete as auditer } from "../audit-log/auditer";
 import { setAsideAccountSandbox } from "./sandbox-set-aside";
 import type { SetAsideSandbox } from "./sandbox-set-aside";
-import { definirAccesBureau, lireCorpsAccesLlm, vueAccesLlm, vueCiblesBureau } from "./comptes";
+import { forgetOnMachines } from "./machines";
 import { reportRevocationFailure, revokeAccountAccess } from "../accounts/access-revocation";
 import { validerMotDePasse } from "../accounts/aides";
 import { reactiver, suspendre } from "../accounts/etat";
+import { rulesChanged, writeRules } from "../accounts/rights";
 import { bacDuNomMisDeCote, deleteUserFull } from "./account-deletion";
 import { estPlusHaut, roleDuNiveau } from "../identity/correspondance";
 import { fournisseursAuRoleGere } from "../identity/droits";
 import { exigerAdminLocal } from "../identity/etat";
 import type { Journal } from "../journal";
-import {
-  deletePrincipalRows,
-  describeUsers,
-  getPolicy,
-  invalidateCache,
-  listEngineOptions,
-  listPolicies,
-  setPolicy,
-} from "../llm/acces-moteurs";
 import { routesOf } from "../routes";
 import type { Famille } from "../routes";
 import { purgeAccountOnHosts, sandboxDriver, sandboxWorkDir } from "../sandbox";
@@ -110,6 +92,16 @@ function groupIdOf(requete: FastifyRequest): number {
   return parseParams(requete, { path: { group_id: intParam() } }).path.group_id;
 }
 
+/** A write that names groups: one that is gone is told to the caller. */
+async function withKnownGroups<T>(write: () => Promise<T>): Promise<T> {
+  try {
+    return await write();
+  } catch (e) {
+    if (e instanceof ErreurGroupe) throw new HttpError(400, e.message);
+    throw e;
+  }
+}
+
 export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille {
   const { base, auth } = dep;
   const maintenant = (): number => (auth.maintenant ? auth.maintenant() : Date.now() / 1000);
@@ -136,7 +128,7 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
         misDeCote = await setAsideAccountSandbox(cible, parti, dep.bac);
     } catch (e) {
       dep.journal.error({ err: e }, "[admin] account workspace not set aside, deletion refused");
-      throw new HttpError(502, "Deletion not possible right now: ask your administrator.");
+      throw new HttpError(502, "Deletion not possible right now: see the technical log.");
     }
     const remettre = async (): Promise<void> => {
       await misDeCote
@@ -147,7 +139,7 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
     if (echecsHotes.length) {
       for (const echec of echecsHotes) dep.journal.error(`[admin] account purge failed: ${echec}`);
       await remettre();
-      throw new HttpError(502, "Deletion not possible right now: ask your administrator.");
+      throw new HttpError(502, "Deletion not possible right now: see the technical log.");
     }
     let supprimeDeLaBase: boolean;
     try {
@@ -159,7 +151,7 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
     if (!supprimeDeLaBase) throw new HttpError(404, "User not found");
     if (parti) {
       try {
-        await definirAccesBureau(parti, new Set());
+        await forgetOnMachines(parti);
       } catch (e) {
         dep.journal.error({ err: e }, "[admin] desktop access cleanup (delete) failed");
       }
@@ -240,15 +232,19 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
       throw e;
     }
     validerMotDePasse(password, auth.config());
-    const cree = await createUser(base, username, password, {
-      isAdmin: niveau,
-      mustChangePwd: 1,
-      maintenant: maintenant(),
-    });
+    const cree = await withKnownGroups(() =>
+      createUser(base, username, password, {
+        isAdmin: niveau,
+        mustChangePwd: 1,
+        maintenant: maintenant(),
+        groupIds: body.group_ids,
+      }),
+    );
     auditer(req, "admin.user.create", {
       target_user_id: cree,
       target_username: username,
       role: roleDuNiveau(niveau),
+      ...(body.group_ids?.length && { groups: body.group_ids }),
     });
     return { ok: true };
   }
@@ -275,6 +271,7 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
       if (niveau !== 1) await exigerAdminLocal(x, { sauf: cible });
       await x.run("UPDATE users SET is_admin=? WHERE id=?", [niveau, cible]);
     });
+    rulesChanged(base);
     auditer(req, "admin.user.role", {
       target_user_id: cible,
       before: roleDuNiveau(Number(avant.is_admin)),
@@ -314,137 +311,35 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
   }
 
   async function comptesEtGroupes(): Promise<Dict> {
-    const quotaGlobal = configFile().app.sandbox_quota_mb;
-    const profils = chargerConfigBac().network_profiles.map((p) => ({
-      id: p.id,
-      name: p.name,
-      mode: p.mode,
-      ips: [...p.ips],
-      description: p.description,
-      domains: [...p.domains],
-      ports: [...p.ports],
-      dns: [...p.dns],
-    }));
-    const comptes = await getAllUsersWithGroups(base);
-    const rolesGeres = fournisseursAuRoleGere();
-    const identites = new Map(
+    const accounts = await getAllUsersWithGroups(base);
+    const managed = fournisseursAuRoleGere();
+    const identities = new Map(
       (
-        await base.all<{
-          user_id: number;
-          provider_id: string;
-          ext_username: string | null;
-        }>("SELECT user_id, provider_id, ext_username FROM user_identities")
-      ).map((i) => [Number(i.user_id), i]),
+        await base.all<{ user_id: number; provider_id: string; ext_username: string | null }>(
+          "SELECT user_id, provider_id, ext_username FROM user_identities",
+        )
+      ).map(({ user_id: id, ...identity }) => [Number(id), identity]),
     );
-    const sansMotDePasse = new Set(
+    const withoutPassword = new Set(
       (
         await base.valeurs<[number]>("SELECT id FROM users WHERE pass_hash=?", [MARQUEUR_SANS_MOT_DE_PASSE])
       ).map(([id]) => Number(id)),
     );
-    const sizes = await inParallel(comptes, 4, (u) => {
-      const id = u["id"] as number;
-      return sandboxUsageBytes(id, sandboxWorkDir(u["username"] as string, id));
+    const users = await inParallel(accounts, 4, async ({ settings: _, ...account }) => {
+      const { id, username } = account;
+      const identity = identities.get(id) ?? null;
+      const folder = sandboxWorkDir(username, id);
+      const used = await sandboxUsageBytes(id, folder);
+      return {
+        ...account,
+        sandbox_used_mb: Number(fixedText(used / MO, 2)),
+        sandbox_dir: folder,
+        identity,
+        has_local_password: !withoutPassword.has(id),
+        role_managed: identity !== null && managed.has(identity.provider_id),
+      };
     });
-    for (const [i, u] of comptes.entries()) {
-      const s = u["settings"] as StoredSettings;
-      delete u["settings"];
-      u["sandbox_quota_mb"] = s.sandbox_quota_mb ?? quotaGlobal;
-      u["network_profile_id"] = resolveNetworkProfileIdFromSettings(s);
-      u["forced_network_profile_id"] = s.forced_network_profile_id;
-      const id = u["id"] as number;
-      u["sandbox_used_mb"] = Number(fixedText((sizes[i] ?? 0) / MO, 2));
-      const identite = identites.get(id);
-      u["identity"] = identite
-        ? {
-            provider_id: identite.provider_id,
-            ext_username: identite.ext_username,
-          }
-        : null;
-      u["has_local_password"] = !sansMotDePasse.has(id);
-      u["role_managed"] = identite !== undefined && rolesGeres.has(identite.provider_id);
-    }
-    await describeUsers(base, comptes);
-    return { users: comptes, network_profiles: profils, desktop_targets: vueCiblesBureau() };
-  }
-
-  async function machinesDuCompte(req: FastifyRequest): Promise<Dict> {
-    const cible = targetIdOf(req);
-    const compte = await ligneUtilisateur(base, cible);
-    if (!compte) throw new HttpError(404, "User not found");
-    const { targets: noms } = parseBody(req, schemaCorpsMachinesCompte);
-    const connues = new Set(vueCiblesBureau().map((t) => t["name"]));
-    const inconnues = noms.filter((n) => !connues.has(n));
-    if (inconnues.length) throw new HttpError(400, `Unknown machine: ${inconnues[0] ?? ""}`);
-    const username = String(compte.username);
-    const modifiees = await definirAccesBureau(username, new Set(noms));
-    auditer(req, "admin.user.desktop_targets", {
-      target_user_id: cible,
-      target_username: username,
-      targets: [...noms].sort(),
-      changed: modifiees,
-    });
-    return { ok: true, changed: modifiees, desktop_targets: vueCiblesBureau() };
-  }
-
-  async function accesLlmDuCompte(req: FastifyRequest): Promise<Dict> {
-    const cible = targetIdOf(req);
-    if (!(await ligneUtilisateur(base, cible))) throw new HttpError(404, "User not found");
-    return vueAccesLlm(base, cible);
-  }
-
-  async function definirAccesLlmDuCompte(req: FastifyRequest): Promise<Dict> {
-    const cible = targetIdOf(req);
-    const compte = await ligneUtilisateur(base, cible);
-    if (!compte) throw new HttpError(404, "User not found");
-    const nouveau = await lireCorpsAccesLlm(base, req, await getPolicy(base, "user", cible));
-    await setPolicy(base, "user", cible, nouveau);
-    auditer(req, "admin.user.llm_access", {
-      target_user_id: cible,
-      target_username: compte.username,
-      engine_keys: nouveau.engine_keys,
-      can_manage_models: nouveau.can_manage_models,
-    });
-    return { ok: true, ...(await vueAccesLlm(base, cible)) };
-  }
-
-  async function quotaDuBac(req: FastifyRequest): Promise<Dict> {
-    const cible = targetIdOf(req);
-    const { quota_mb: quota } = parseBody(req, schemaCorpsQuotaBac);
-    if (quota !== -1 && quota < 0) throw new HttpError(400, "quota_mb must be >= 0 or -1 to reset");
-    await mergeUserSettings(base, cible, (s) => {
-      if (quota === -1) delete s["sandbox_quota_mb"];
-      else s["sandbox_quota_mb"] = quota;
-    });
-    return { ok: true, quota_mb: quota };
-  }
-
-  async function profilReseau(req: FastifyRequest): Promise<Dict> {
-    const cible = targetIdOf(req);
-    const profil = (parseBody(req, schemaCorpsProfilReseau).profile_id ?? "").trim();
-    const connus = chargerConfigBac().network_profiles.map((p) => p.id);
-    if (profil && !connus.includes(profil))
-      throw new HttpError(
-        400,
-        `Network profile '${profil}' not found. Available: [${connus.map((c) => `'${c}'`).join(", ")}]`,
-      );
-    const username = await getUsernameById(base, cible);
-    if (!username) throw new HttpError(404, `User ${cible} not found`);
-    const avant = resolveNetworkProfileIdFromSettings(await readUserSettings(base, cible));
-    await mergeUserSettings(base, cible, (s) => {
-      if (profil) {
-        s["forced_network_profile_id"] = profil;
-        s["network_profile_id"] = profil;
-      } else delete s["forced_network_profile_id"];
-    });
-    const apres = resolveNetworkProfileIdFromSettings(await readUserSettings(base, cible));
-    if (apres !== avant) await dep.bac?.applyNetworkProfile(cible);
-    auditer(req, "admin.user.network_profile", {
-      target_user_id: cible,
-      target_username: username,
-      forced: profil || null,
-      effective: apres,
-    });
-    return { ok: true, forced_network_profile_id: profil, network_profile_id: apres };
+    return { users };
   }
 
   async function accesDuCompte(req: FastifyRequest): Promise<Dict> {
@@ -494,23 +389,6 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
     return { ok: true, tokens: cut.tokens, oauth: cut.grants };
   }
 
-  async function groupes(): Promise<Dict> {
-    const liste = await listGroups(base);
-    let politiques: Map<string, { engine_keys: unknown; can_manage_models: unknown }>;
-    try {
-      politiques = await listPolicies(base, "group");
-    } catch (e) {
-      warnThrottled("[admin] group policies unreadable", e);
-      throw new HttpError(503, "Group policies temporarily unreadable: try again later.");
-    }
-    for (const g of liste) {
-      const pol = politiques.get(`group:${String(g["id"])}`);
-      g["llm_engine_keys"] = pol?.engine_keys ?? null;
-      g["llm_can_manage_models"] = pol?.can_manage_models ?? null;
-    }
-    return { groups: liste };
-  }
-
   /** Name and description of a group body, trimmed (no description: empty). */
   function groupBody(req: FastifyRequest): { nom: string; description: string } {
     const body = parseBody(req, schemaCorpsGroupe);
@@ -547,12 +425,10 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
 
   async function supprimerGroupe(req: FastifyRequest): Promise<Dict> {
     const gid = groupIdOf(req);
-    const purger = async (x: Executeur): Promise<void> => {
-      await deletePrincipalRows(x, "group", gid, base);
-    };
     const nom = (await getGroup(base, gid))?.["name"] ?? null;
-    const supprime = await deleteGroup(base, gid, purger);
-    if (!supprime) throw new HttpError(404, "Group not found");
+    if (!(await deleteGroup(base, gid, (x) => writeRules(x, `group:${gid}`, {}))))
+      throw new HttpError(404, "Group not found");
+    rulesChanged(base);
     auditer(req, "admin.group.delete", { group_id: gid, group_name: nom });
     return { ok: true };
   }
@@ -562,39 +438,14 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
     const { group_ids: entiers } = parseBody(req, schemaCorpsGroupesCompte);
     if (!(await ligneUtilisateur(base, cible))) throw new HttpError(404, "Account not found");
     const avant = (await getUserGroups(base, cible)).map((g) => Number(g.id));
-    try {
-      await setUserGroups(base, cible, entiers);
-    } catch (e) {
-      if (e instanceof ErreurGroupe) throw new HttpError(400, e.message);
-      throw e;
-    }
-    try {
-      invalidateCache(base, cible);
-    } catch (e) {
-      dep.journal.debug({ err: e }, "[groups] access cache invalidation failed");
-    }
+    await withKnownGroups(() => setUserGroups(base, cible, entiers));
+    rulesChanged(base);
     auditer(req, "admin.user.groups", {
       target_user_id: cible,
       before: avant.sort((a, b) => a - b),
       after: [...new Set(entiers)].sort((a, b) => a - b),
     });
     return { ok: true, group_ids: [...new Set(entiers)] };
-  }
-
-  async function accesLlmDuGroupe(req: FastifyRequest): Promise<Dict> {
-    const gid = groupIdOf(req);
-    if (!(await getGroup(base, gid))) throw new HttpError(404, "Group not found");
-    return { ...(await getPolicy(base, "group", gid)) };
-  }
-
-  async function definirAccesLlmDuGroupe(req: FastifyRequest): Promise<Dict> {
-    const gid = groupIdOf(req);
-    const groupe = await getGroup(base, gid);
-    if (!groupe) throw new HttpError(404, "Group not found");
-    const nouveau = await lireCorpsAccesLlm(base, req, await getPolicy(base, "group", gid));
-    const enregistre = await setPolicy(base, "group", gid, nouveau);
-    auditer(req, "admin.group.llm_access", { group_id: gid, group_name: groupe["name"], ...enregistre });
-    return { ok: true, ...enregistre };
   }
 
   async function clientsOauth(_req: FastifyRequest, rep: FastifyReply): Promise<Dict> {
@@ -624,21 +475,13 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
       route("POST", "/api/admin/users/:target_id/unsuspend", reactiverCompte),
       route("POST", "/api/admin/reset-password", reinitialiserMotDePasse),
       route("GET", "/api/admin/users-with-groups", comptesEtGroupes),
-      route("PUT", "/api/admin/users/:target_id/desktop-targets", machinesDuCompte),
-      route("GET", "/api/admin/llm/engine-options", async () => ({ engines: await listEngineOptions(base) })),
-      route("GET", "/api/admin/users/:target_id/llm-access", accesLlmDuCompte),
-      route("PUT", "/api/admin/users/:target_id/llm-access", definirAccesLlmDuCompte),
-      route("POST", "/api/admin/users/:target_id/sandbox-quota", quotaDuBac),
-      route("POST", "/api/admin/users/:target_id/network-profile", profilReseau),
       route("GET", "/api/admin/users/:target_id/access", accesDuCompte),
       route("POST", "/api/admin/users/:target_id/access/revoke", couperAcces),
-      route("GET", "/api/admin/groups", groupes),
+      route("GET", "/api/admin/groups", async () => ({ groups: await listGroups(base) })),
       route("POST", "/api/admin/groups", creerGroupe),
       route("PUT", "/api/admin/groups/:group_id", modifierGroupe),
       route("DELETE", "/api/admin/groups/:group_id", supprimerGroupe),
       route("PUT", "/api/admin/users/:target_id/groups", groupesDuCompte),
-      route("GET", "/api/admin/groups/:group_id/llm-access", accesLlmDuGroupe),
-      route("PUT", "/api/admin/groups/:group_id/llm-access", definirAccesLlmDuGroupe),
       route("GET", "/api/admin/oauth/clients", clientsOauth),
       route("DELETE", "/api/admin/oauth/clients", supprimerClientOauth),
     ],

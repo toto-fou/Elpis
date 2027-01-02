@@ -9,8 +9,9 @@ import {
   trimEndChars,
   trimWhiteSpace,
 } from "@elpis/common";
+import { gitServerOf } from "@elpis/common/repo-url";
 import { configFile, deepFreeze, UNREADABLE } from "@elpis/config";
-import type { ExecutorsSection, NetworkProfileEntry } from "@elpis/config";
+import type { ExecutorsSection, NetworkGroupEntry, NetworkProfileEntry } from "@elpis/config";
 
 import { allowedRunArgs } from "./run-options";
 
@@ -23,27 +24,10 @@ const NETWORK_MODES = ["none", "bridge", "allowlist_ip"] as const;
 const isNetworkMode = (v: string): v is ProfilReseau["mode"] =>
   (NETWORK_MODES as readonly string[]).includes(v);
 
-/** Git rule of a profile: all repositories (`all`), those of the servers chosen by the administrator (`servers`), those covered by the account's Git accounts (`accounts`). */
-export const ACCES_GIT = ["all", "servers", "accounts"] as const;
+/** Git rule of a profile: every repository (`all`), those of the servers the administrator chose (`servers`), those the Git accounts of the user cover (`accounts`), none. */
+export const ACCES_GIT = ["all", "servers", "accounts", "none"] as const;
 export type AccesGit = (typeof ACCES_GIT)[number];
 const isGitAccess = (v: string): v is AccesGit => (ACCES_GIT as readonly string[]).includes(v);
-const SEGMENT_GIT = /^[A-Za-z0-9._~-]+$/u;
-const HOTE_GIT =
-  /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*(?::[1-9][0-9]{0,4})?$/u;
-
-/** Git server entered by the administrator, in canonical form: `host[:port]` (the whole server) or `host[:port]/organization[/…]`, host lowercased and path as is, `.git` and leading or trailing slashes removed; `null` if it cannot be read. */
-export function serveurGitCanonique(texte: string): string | null {
-  let t = trimWhiteSpace(texte).replace(/^https?:\/\//iu, "");
-  t = trimEndChars(t, "/");
-  if (t.toLowerCase().endsWith(".git")) t = t.slice(0, -4);
-  const [brutHote = "", ...segments] = t.split("/");
-  const hote = brutHote.toLowerCase();
-  const port = /:([0-9]+)$/u.exec(hote)?.[1];
-  if (!HOTE_GIT.test(hote) || (port !== undefined && Number(port) > 65535)) return null;
-  if (segments.some((x) => !SEGMENT_GIT.test(x) || x === "." || x === "..")) return null;
-  return [hote, ...segments].join("/");
-}
-
 /** `resolve_network_profile_id`: the admin's forced choice, else the account's, else "isolated". */
 export function resolveNetworkProfileIdFromSettings(settings: {
   readonly forced_network_profile_id: string;
@@ -66,7 +50,7 @@ export interface ProfilReseau {
   block_metadata: boolean;
   block_lan: boolean;
   block_host: boolean;
-  /** Repositories the Git relay reaches for the profile's sandboxes, whatever its mode; `git_servers`: servers in canonical form (`serveurGitCanonique`). */
+  /** Repositories the Git relay reaches for the profile's sandboxes, whatever its mode; `git_servers`: servers in canonical form (`gitServerOf`). */
   git_access: AccesGit;
   git_servers: string[];
 }
@@ -136,8 +120,7 @@ export function closedProfile(): ProfilReseau {
 export function ipv4Canonique(texte: string): string | null {
   const r = parseNetwork(trimWhiteSpace(texte));
   if (r === null || r.version !== 4) return null;
-  let prefixe = 0;
-  for (let m = r.masque; m > 0n; m >>= 1n) prefixe += Number(m & 1n);
+  const prefixe = Math.clz32(~Number(r.masque));
   const adresse = texteIp({ version: 4, valeur: r.adresse, zone: null });
   return prefixe === 32 ? adresse : `${adresse}/${prefixe}`;
 }
@@ -148,37 +131,63 @@ export function resolveurValide(texte: string): string | null {
   return a !== null && a.version === 4 && a.zone === null ? texteIp(a) : null;
 }
 
-/** Entries of an address list of profile `id` that `valid` reads, in canonical form; the others are warned and left out (config.json edited by hand). */
-function addresses(
-  texts: readonly string[],
-  id: string,
-  key: "ips" | "dns",
-  valid: (s: string) => string | null,
-  warn: Avertir,
-): string[] {
+/** Resolvers of profile `id` in canonical form; the others are warned and left out (config.json edited by hand). */
+function resolvers(texts: readonly string[], id: string, warn: Avertir): string[] {
   const out: string[] = [];
   for (const text of texts.map((x) => trimWhiteSpace(x)).filter((x) => x !== "")) {
-    const v = valid(text);
+    const v = resolveurValide(text);
     if (v !== null) out.push(v);
-    else
-      warn(`network profile ${JSON.stringify(id)}: ${key} ${JSON.stringify(text)} ignored (IPv4 expected)`);
+    else warn(`network profile ${JSON.stringify(id)}: dns ${JSON.stringify(text)} ignored (IPv4 expected)`);
   }
   return out;
 }
 
-/** Domains that follow the console's rule, in lower case without trailing dots; the others are warned. */
-function validDomains(texts: readonly string[], id: string, warn: Avertir): string[] {
-  const out: string[] = [];
+/** Sites and IPv4 addresses, as the rules read them. */
+type Destinations = Pick<ProfilReseau, "domains" | "ips">;
+
+/** An address of a group in the form the rules read, with its list; `null` when it is neither a site nor IPv4, a name that ends with a number included (an address written wrong). */
+export function groupAddress(
+  text: string,
+): { readonly list: keyof Destinations; readonly value: string } | null {
+  const ip = ipv4Canonique(text);
+  if (ip !== null) return { list: "ips", value: ip };
+  const site = trimEndChars(trimWhiteSpace(text).toLowerCase(), ".");
+  return DOMAIN_RE.test(site) && !/\.\d+$/u.test(site) ? { list: "domains", value: site } : null;
+}
+
+/** Destinations of a group; an address that does not read is warned and left out. */
+function destinations(texts: readonly string[], group: string, warn: Avertir): Destinations {
+  const out: Destinations = { domains: [], ips: [] };
   for (const text of texts) {
-    const dom = trimEndChars(trimWhiteSpace(text).toLowerCase(), ".");
-    if (dom && DOMAIN_RE.test(dom)) out.push(dom);
-    else if (dom)
-      warn(`network profile ${JSON.stringify(id)}: domain ${JSON.stringify(dom)} ignored (invalid)`);
+    const address = groupAddress(text);
+    if (address !== null) out[address.list].push(address.value);
+    else if (trimWhiteSpace(text) !== "")
+      warn(`network group ${JSON.stringify(group)}: ${JSON.stringify(text)} ignored (site or IPv4 expected)`);
   }
   return out;
 }
 
-/** Git rule of a profile: an access other than the three reaches the listed servers only (warned); a server that does not read is warned and left out. */
+/** Groups and profiles of a section; the lists of a profile saved before the groups (`domains`, `ips`) make a group that carries its name. Read until 0.6.0: the console saves groups. */
+export function networkGroupsOf(
+  s: Pick<ExecutorsSection, "network_groups" | "network_profiles">,
+  warn: Avertir = signalerUneFois,
+): { groups: NetworkGroupEntry[]; profiles: NetworkProfileEntry[] } {
+  const groups = [...s.network_groups];
+  const profiles = s.network_profiles.map((p) => {
+    const addresses = [...p.domains, ...p.ips];
+    if (p.mode !== "allowlist_ip" || p.id === FALLBACK_PROFILE_ID || addresses.length === 0) return p;
+    warn(
+      `config.json › executors.network_profiles: domains and ips of ${JSON.stringify(p.id)} are read until 0.6.0 only; the next save of a Sandbox page of the console makes a group of them`,
+    );
+    let id = safeSlice(p.id, 0, 32);
+    for (let n = 2; groups.some((g) => g.id === id); n++) id = `${safeSlice(p.id, 0, 28)}_${n}`;
+    groups.push({ id, name: p.name, addresses });
+    return { ...p, domains: [], ips: [], groups: [...p.groups, id] };
+  });
+  return { groups, profiles };
+}
+
+/** Git rule of a profile: an access that is not known reaches the listed servers only (warned); a server that does not read is warned and left out. */
 export function gitRuleFrom(
   entry: Pick<NetworkProfileEntry, "git_access" | "git_servers">,
   id: string,
@@ -192,7 +201,7 @@ export function gitRuleFrom(
     );
   const servers: string[] = [];
   for (const text of entry.git_servers.map((x) => trimWhiteSpace(x)).filter((x) => x !== "")) {
-    const v = serveurGitCanonique(text);
+    const v = gitServerOf(text);
     if (v !== null) servers.push(v);
     else
       warn(
@@ -206,6 +215,7 @@ export function gitRuleFrom(
 function fallbackProfileFrom(entry: NetworkProfileEntry, name: string, warn: Avertir): ProfilReseau {
   const asked = Object.entries({
     mode: entry.mode !== "none",
+    groups: entry.groups.length > 0,
     ips: entry.ips.length > 0,
     domains: entry.domains.length > 0,
     dns: entry.dns.length > 0,
@@ -223,10 +233,11 @@ function fallbackProfileFrom(entry: NetworkProfileEntry, name: string, warn: Ave
   };
 }
 
-/** The profile an entry describes, its identifier checked and its lists filtered (the fallback profile keeps its built-in network); a name that is blank or not text gives way to the id; `null` (warned) when the entry has no id or no name, or an invalid id. */
-export function networkProfileFrom(
+/** The profile an entry describes, with the destinations of its groups (the fallback profile keeps its built-in network); a name that is blank or not text gives way to the id; `null` (warned) when the entry has no id or no name, or an invalid id. */
+function networkProfileFrom(
   entry: NetworkProfileEntry,
-  warn: Avertir = signalerUneFois,
+  groups: ReadonlyMap<string, Destinations>,
+  warn: Avertir,
 ): ProfilReseau | null {
   const id = safeSlice(entry.id, 0, 32);
   if (id === "" || entry.name === "") {
@@ -247,20 +258,40 @@ export function networkProfileFrom(
   // Ports asked and none valid: no network, rather than one open on every port.
   const closed = entry.ports.length > 0 && ports.length === 0;
   if (closed) warn(`network profile ${JSON.stringify(id)}: no valid port, no network`);
+  const linked = entry.groups.flatMap((group) => {
+    const found = groups.get(group);
+    if (found === undefined)
+      warn(`network profile ${JSON.stringify(id)}: group ${JSON.stringify(group)} unknown, it opens nothing`);
+    return found ?? [];
+  });
   return {
     id,
     name,
     mode: closed ? "none" : mode,
-    ips: addresses(entry.ips, id, "ips", ipv4Canonique, warn),
+    ips: [...new Set(linked.flatMap((g) => g.ips))],
     description: safeSlice(entry.description, 0, 200),
-    domains: validDomains(entry.domains, id, warn),
+    domains: [...new Set(linked.flatMap((g) => g.domains))],
     ports,
-    dns: addresses(entry.dns, id, "dns", resolveurValide, warn),
+    dns: resolvers(entry.dns, id, warn),
     block_metadata: entry.block_metadata,
     block_lan: entry.block_lan,
     block_host: entry.block_host,
     ...gitRuleFrom(entry, id, warn),
   };
+}
+
+/** Profiles of a section, each with the destinations of its groups; an entry that names no valid profile is left out (warned). */
+export function networkProfilesFrom(
+  s: Pick<ExecutorsSection, "network_groups" | "network_profiles">,
+  warn: Avertir = signalerUneFois,
+): ProfilReseau[] {
+  const { groups, profiles } = networkGroupsOf(s, warn);
+  const read = new Map(groups.map((g) => [g.id, destinations(g.addresses, g.id, warn)]));
+  // Two groups under one id: which one a profile means cannot be told.
+  for (const [i, { id }] of groups.entries())
+    if (groups.findIndex((g) => g.id === id) < i && read.delete(id))
+      warn(`network group ${JSON.stringify(id)} written more than once, it opens nothing`);
+  return profiles.flatMap((entry) => networkProfileFrom(entry, read, warn) ?? []);
 }
 
 /** The administrator's `docker run` options: those outside the allowed list are removed and reported (config.json edited by hand). */
@@ -288,7 +319,7 @@ function execUserValide(brut: string, sudo: boolean, avertir: Avertir): string {
 
 /** Settings of the sandboxes: entries that do not read are left out and told, "isolated" is always there. */
 export function configBacDepuis(s: ExecutorsSection, avertir: Avertir = signalerUneFois): ConfigBac {
-  const profils = s.network_profiles.flatMap((e) => networkProfileFrom(e, avertir) ?? []);
+  const profils = networkProfilesFrom(s, avertir);
   if (!profils.some((p) => p.id === FALLBACK_PROFILE_ID)) profils.unshift(profilIsole());
   return {
     memory_mb: s.limits.memory_mb,

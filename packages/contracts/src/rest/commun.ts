@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/src/rest/commun.ts — briques des contrats REST : entiers, horodatages, accusés `{ok: true}`. */
+/** packages/contracts/src/rest/commun.ts — bricks of the REST contracts: whole numbers, timestamps, `{ok: true}` acknowledgements. */
 import { z } from "zod";
-
-/** Décalage maximal accepté par les listes paginées de la console (serveur et front). */
-export const DECALAGE_MAX = 100_000;
 
 export const entier = z.number().int();
 /** Seconds since the epoch, float (`1700000000.0` arrives as `1700000000`). */

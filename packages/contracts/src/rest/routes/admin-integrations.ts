@@ -13,7 +13,6 @@ export const routes = contracts("admin-integrations", {
     adminIntegrations.schemaCorpsModelesVoix,
   ],
   "GET /api/admin/system-prompts": adminIntegrations.schemaReponsePromptsSysteme,
-  "GET /api/admin/system-prompts/_template": adminIntegrations.schemaReponsePromptSysteme,
   "GET /api/admin/system-prompts/:category": adminIntegrations.schemaReponsePromptSysteme,
   "PUT /api/admin/system-prompts/:category": [
     adminIntegrations.schemaReponseEcriturePromptSysteme,

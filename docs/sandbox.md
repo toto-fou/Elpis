@@ -75,8 +75,8 @@ secret, nor a file of Elpis. The two speak over its standard input and output; t
 what it says as coming from outside. If it ends, the connections it carried are cut, and the next use
 of a sandbox, or the next review, starts another one, which first removes what is left of it.
 
-An address passes in three cases only: the profile lists this very address; the profile lists
-its name or its network, and it is neither the Elpis machine nor cloud metadata; or the
+An address passes in three cases only: a group of the profile holds this very address; a group
+holds its name or its network, and it is neither the Elpis machine nor cloud metadata; or the
 profile is open and the protections of its place are off. Anything else is refused.
 
 When the profile has a network, the tool host sets this up from outside at each start of
@@ -115,33 +115,44 @@ Seen from the container:
 
 ### Network profiles
 
-Defined by the admin in `executors.network_profiles`:
+Defined by the admin in `executors`. A group (`network_groups`) holds destinations, common to
+every profile:
+
+| Field | Role |
+|---|---|
+| `id` / `name` | Identity |
+| `addresses` | Names, exactly as written (a subdomain is another name), IPv4 addresses or CIDRs |
+
+A profile (`network_profiles`) links the groups it allows:
 
 | Field | Role |
 |---|---|
 | `id` / `name` / `description` | Identity |
-| `mode` | `none` \| `bridge` (open) \| `allowlist_ip` |
-| `ips` | Allowed IPv4 addresses or CIDRs (allowlist mode) |
-| `domains` | Allowed names, exactly as written: a subdomain is another name |
+| `mode` | `none` \| `bridge` (open) \| `allowlist_ip` (its groups only) |
+| `groups` | Groups it allows, by `id` |
 | `ports` | Allowed TCP ports of `allowlist_ip`, for names and addresses; empty: all |
-| `dns` | Resolvers asked for the names not listed, when `ips` is not empty |
+| `dns` | Resolvers asked for the names not listed, when its groups hold addresses |
 | `block_metadata` / `block_lan` / `block_host` | Protections of an open profile; on unless the file says `false` |
-| `git_access` / `git_servers` | Repositories the Git relay reaches; without `git_access`, those of `git_servers` only ([sandbox-gateway.md](sandbox-gateway.md#git)) |
+| `git_access` / `git_servers` | Repositories the Git relay reaches, none unless the file says so ([sandbox-gateway.md](sandbox-gateway.md#git)) |
 
-- **The Elpis machine and cloud metadata** pass by their exact address only: neither a listed name
-  nor a listed network opens them.
+- **What the groups list passes before the protections**: an open profile with `block_lan` reaches
+  the internal service of a group it links, and nothing else of the local network. The Elpis
+  machine and cloud metadata pass by their exact address only, never through a name or a network.
 - **`block_lan` covers whatever is not known to be on the internet**: private, shared and reserved
   addresses, the networks the Elpis machine is on, whatever their addresses, that machine and
   cloud metadata.
 - **What does not read is closed**: a profile with a key Elpis does not know (one that starts with
   `_` is a comment), an unknown mode, no valid port among those it asks for, or the id of another
-  one has no network. An account whose profile no longer exists reaches nothing, repositories
-  included. While `config.json` does not read, its last version stays in force; if it does
-  not read when Elpis starts, no sandbox starts.
-- **Resolution**: **always** go through `resolveNetworkProfileIdFromSettings`
-  (`packages/sandbox/src/profils.ts`) — the admin can **enforce** a profile
-  (`forced_network_profile_id`), which takes precedence over the user's
-  choice. Fail-closed fallback: `isolated`.
+  one has no network; a group with such a key, or the id of another one, opens nothing. An account
+  whose profile no longer exists reaches nothing, repositories included. While `config.json` does
+  not read, its last version stays in force; if it does not read when Elpis starts, no sandbox
+  starts.
+- **Former lists**: `domains` and `ips` written in a profile are read until 0.6.0, as a group
+  with the name of the profile (`networkGroupsOf`). The console writes that group at the next
+  save of a Sandbox page.
+- **Resolution**: **always** go through `networkProfileId` (`apps/core/src/accounts/rights.ts`):
+  the [rights](configuration/rights.md) of an account can **impose** a profile (`network`), which
+  takes precedence over its own choice. Fail-closed fallback: `isolated`.
 - The `isolated` profile is re-anchored on `mode: none`.
 - **Current profile**: the tool host asks the core which profile the account has
   (`liveProfile`, kept 15 s) and reads its content in `config.json` at each connection. A
@@ -152,8 +163,8 @@ Defined by the admin in `executors.network_profiles`:
   for 10 minutes; after that the sandbox has no network. A tool host without a core gives none.
 - **Names** are resolved by the machine of the tool host (hosts file, its loopback lines left
   out, then its DNS servers and search domains) and kept 5 s.
-- **Names not listed**, in allowlist mode, are refused without a DNS query. With both `ips`
-  and `dns`, the resolvers of the profile are asked, and every address found must be in `ips`.
+- **Names not listed**, in allowlist mode, are refused without a DNS query. With addresses in the
+  groups and `dns`, the resolvers of the profile are asked, and every address found must be listed.
 - **Never reached**, under any profile: the host's loopback, multicast and reserved
   addresses, the IPv6 addresses that carry an IPv4 one (6to4, Teredo), and the internal networks
   of the host's containers (every bridge without a network card, whatever its name). If the host
@@ -161,11 +172,10 @@ Defined by the admin in `executors.network_profiles`:
 - The Git relay and the browser's relay follow the same current profile. A list is for the
   shell and the browser: under a closed profile, the Git relay reaches the internet and the local
   network, and the Elpis machine only if `git_servers` or the list of the profile holds it.
-- The console (Sandbox › Network) shows what the sandboxes of the profile being edited
-  reach (graph and table), computed in the browser by
-  `apps/frontend/src/features/admin/network-view.ts`: a mirror of the rule of `egress-rule.ts`,
-  which `apps/core/test/admin-network-view.test.ts` compares with the real one, row by row, so a
-  change to either goes with the other.
+- The console (Sandbox › Network) draws what a profile allows and computes no verdict. Its test
+  field asks the core (`POST /api/admin/executors/network-test`), which runs the rule itself on
+  the profile and the groups sent, saved or not, and connects to nothing; the names are resolved
+  by the machine of the core. The answer names the groups that would open the destination.
 
 ### Network approvals
 

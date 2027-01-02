@@ -6,7 +6,7 @@ import { nextTick, useTemplateRef } from "vue";
 import { runChatAction } from "../../../features/chat/page/chat-menu";
 import type { ChatAction } from "../../../features/chat/page/chat-menu";
 import { HEADER_DOMAIN_KEY, useDomain } from "../../../features/chat/page/domains";
-import { focusFirst, navigateMenu } from "../../../features/chat/page/menu-keyboard";
+import { focusFirst, navigateMenu } from "../../../utils/menu-keyboard";
 import { useProjects } from "../../../features/projects/projects";
 import { followSlidePanels } from "../../../features/common/glide";
 import { t } from "../../../platform/i18n";

@@ -1,7 +1,8 @@
 # MCP servers: secrets
 
 The MCP servers of an account (Settings › MCP, `users.settings_json › mcp_servers`) and those of
-the shared library (published by an administrator from the same dialog, `mcp_shared_servers`)
+the shared library (published by an administrator, from the same dialog or from Admin console ›
+Assistant › MCP servers, `mcp_shared_servers`)
 keep their secret parts in the [secrets vault](environment-variables.md#secrets-vault): one secret per server, kind `mcp`,
 named `mcp-<server id>` (`mcp-shared-<n>`, an instance secret, for a shared server), with the scope
 `{"server": "<server id>"}`. The server keeps its other settings (type, address or command, auth

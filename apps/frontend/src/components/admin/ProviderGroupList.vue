@@ -1,62 +1,50 @@
 <!-- SPDX-License-Identifier: MIT -->
-<!-- apps/frontend/src/components/admin/ProviderGroupList.vue — identity provider drawer: a group list (chips to remove, input, Add button). -->
+<!-- apps/frontend/src/components/admin/ProviderGroupList.vue — source of single sign-on: a list of the provider's groups, each with its removal, and the input that adds one. -->
 <script setup lang="ts">
 import { computed } from "vue";
 
 import { useAdminDomain } from "../../features/admin/domain";
 import { LIST_INPUTS } from "../../features/admin/identity";
 import { t } from "../../platform/i18n";
+import ConsoleRow from "./ConsoleRow.vue";
 
 const props = defineProps<{
   list: keyof typeof LIST_INPUTS;
-  field: string;
   label: string;
   hint: string;
   example?: string;
-  addAttrs?: Record<string, string>;
 }>();
-
 const adm = useAdminDomain();
-const f = computed(() => adm.authForm);
-const general = computed(() => adm.authFrozen(""));
+const f = computed(() => adm.authForm!);
+const locked = computed(() => adm.authFrozen(""));
+const id = `sso-${props.list}`;
 </script>
 
 <template>
-  <div v-if="f" class="adm-field">
-    <label class="adm-field__label" :for="props.field">{{ props.label }}</label>
-    <ul v-if="f[props.list].length" class="flex flex-wrap gap-1.5" :aria-label="props.label">
-      <li v-for="(g, i) in f[props.list]" :key="g" class="adm-pill">
-        <span class="font-mono">{{ g }}</span>
-        <button
-          type="button"
-          class="adm-link"
-          :aria-label="t('admin:sso.groups.remove', { name: g })"
-          :disabled="!!general"
-          @click="adm.authRemoveGroup(props.list, i)"
-        >
-          <i class="ph ph-x" aria-hidden="true"></i>
-        </button>
-      </li>
-    </ul>
-    <div class="adm-field__row">
-      <input
-        :id="props.field"
-        v-model="f[LIST_INPUTS[props.list]]"
-        class="set-input flex-1"
-        :placeholder="props.example"
-        :disabled="!!general"
-        :title="general || props.hint"
-        @keydown.enter.prevent="adm.authAddGroup(props.list)"
-      />
+  <ConsoleRow :label="label" :hint="hint" :for="id">
+    <span v-for="(group, i) in f[list]" :key="group" class="sv-tag">
+      <span>{{ group }}</span>
       <button
         type="button"
-        class="adm-btn adm-btn--quiet adm-btn--sm"
-        v-bind="props.addAttrs"
-        :disabled="!!general || f[LIST_INPUTS[props.list]].trim() === ''"
-        @click="adm.authAddGroup(props.list)"
+        :title="t('common:actions.remove')"
+        :aria-label="t('admin:sso.groups.remove', { name: group })"
+        :disabled="!!locked"
+        @click="adm.authRemoveGroup(list, i)"
       >
-        {{ t("common:actions.add") }}
+        <i class="ph ph-x" aria-hidden="true"></i>
       </button>
-    </div>
-  </div>
+    </span>
+    <input
+      :id="id"
+      v-model="f[LIST_INPUTS[list]]"
+      type="text"
+      class="set-input sv-code"
+      :placeholder="example"
+      :disabled="!!locked"
+      :title="locked || undefined"
+      autocomplete="off"
+      @keydown.enter.prevent="adm.authAddGroup(list)"
+      @change="adm.authAddGroup(list)"
+    />
+  </ConsoleRow>
 </template>

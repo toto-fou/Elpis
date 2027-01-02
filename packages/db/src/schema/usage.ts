@@ -64,6 +64,8 @@ export const toolCallMetrics: Table = {
     { name: "exit_code", type: "int", default: null },
     { name: "args_bytes", type: "int", default: null },
     { name: "result_bytes", type: "int", default: null },
+    { name: "cause", type: "text", null: false, default: "" },
+    { name: "error_code", type: "text", null: false, default: "" },
   ],
   indexes: [
     { name: "idx_tcm_ts", cols: ["ts"] },

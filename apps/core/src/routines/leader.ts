@@ -7,13 +7,13 @@ import { bestEffort, estErreurAnnulation, isErrno, warnThrottled } from "@elpis/
 import { nomProcessus, VerrouFichier } from "@elpis/locks";
 
 import { journal } from "../journal";
-import { cheminExecution } from "../llm/acces-moteurs";
+import { runtimePath } from "../runtime-files";
 
 const log = journal("routines");
 
 /** `runtime_path("cron.lock", "CRON_LOCK_PATH", "/tmp/.elpis_cron.lock")`, read again at every attempt. */
 export function leaderLockPath(): string {
-  return cheminExecution("cron.lock", "CRON_LOCK_PATH", "/tmp/.elpis_cron.lock");
+  return runtimePath("cron.lock", "CRON_LOCK_PATH", "/tmp/.elpis_cron.lock");
 }
 
 /** I/O error: the lock attempt fails without throwing. */

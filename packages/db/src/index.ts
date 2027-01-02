@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/db/src/index.ts — point d'entrée : ouverture d'une base SQLite ou PostgreSQL, dialectes, erreurs. */
+/** packages/db/src/index.ts — entry point: opening a SQLite or PostgreSQL database, dialects, errors. */
 export * from "./ouvrir";
 export * from "./startup";
 export { parseMaintenanceFlag } from "./maintenance-flag-schema";
@@ -31,4 +31,5 @@ export * from "./connexion-entreprise";
 export * from "./retrait-remote-code";
 export * from "./untitled-chats";
 export * from "./project-public-ids";
+export * from "./access-rules";
 export * from "./migrations-db";

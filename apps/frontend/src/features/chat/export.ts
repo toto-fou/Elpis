@@ -4,6 +4,7 @@ import * as marked from "marked";
 
 import { formatDate } from "../../platform/format";
 import { t } from "../../platform/i18n";
+import { downloadBlob } from "../../utils/download.ts";
 import { escapeHtml, fmtElapsed } from "../../utils/pure-utils.ts";
 import { answerText } from "./interrupted.ts";
 import { purifier } from "./render/instance.ts";
@@ -24,16 +25,6 @@ interface ExportedConversation {
   chatId: string;
   utilisateur: string;
   assistant: string;
-}
-
-/** Downloads a Blob: anchor in the document and deferred revoke (otherwise Firefox aborts silently). */
-export function downloadBlob(blob: Blob, name: string): void {
-  const url = URL.createObjectURL(blob);
-  const a = Object.assign(document.createElement("a"), { href: url, download: name });
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
 
 /** Markdown to purified HTML: the print window has the same origin as the application. */

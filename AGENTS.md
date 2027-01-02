@@ -212,9 +212,10 @@ enforce it, with a suppression baseline that only shrinks.
   a plain truthiness test.
 - Admin console: one page = one entry in the registry
   `apps/frontend/src/features/admin/registry.ts` (title, `#page` link, loaders,
-  registered blocks) and one SFC `apps/frontend/src/components/admin/*Page.vue`; a
-  `config.json` field carries `data-field="config:path"` and is sent by
-  `PATCH /api/admin/config` with its page's save bar.
+  registered blocks), drawn by `components/admin/ServicePage.vue`, alone or inside its
+  own `*Page.vue`. A setting = one line of `features/admin/settings/` (`block:path`,
+  label, kind): its row, the search and the save bar of its page follow
+  (`config.json`: `PATCH /api/admin/config`).
 
 **Components and scope**
 
@@ -274,7 +275,7 @@ enforce it, with a suppression baseline that only shrinks.
   a strict CSP (`security.csp`): every template is a precompiled SFC.
 - Vendor: npm packages at pinned versions, no CDN (offline production).
   Monaco (ESM and workers) and xterm are chunks loaded when the editor
-  or terminal opens; Mermaid, ECharts, Chart.js and highlight.js are
+  or terminal opens; Mermaid, ECharts and highlight.js are
   their distribution files, copied by Vite and loaded on demand
   (`apps/frontend/vendor.config.mts`, `src/platform/vendor.ts`).
 - Rendered HTML (Markdown, SVG, previews): always sanitized by DOMPurify; no

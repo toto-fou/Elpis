@@ -29,9 +29,11 @@ export async function profileGitRule(
   accountScopes: () => Promise<readonly GitScope[]>,
 ): Promise<GitRule> {
   if (profile.git_access === "all") return { access: "all" };
-  if (profile.git_access === "servers")
-    return { access: "servers", scopes: profile.git_servers.map(serverScope) };
-  return { access: "accounts", scopes: await accountScopes() };
+  if (profile.git_access === "accounts") return { access: "accounts", scopes: await accountScopes() };
+  return {
+    access: "servers",
+    scopes: profile.git_access === "none" ? [] : profile.git_servers.map(serverScope),
+  };
 }
 
 /** The scope covers the repository: same server (default port written or not), and its path, the same or a parent. */

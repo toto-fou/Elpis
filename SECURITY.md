@@ -109,8 +109,8 @@ run Elpis on a dedicated machine or VM. Details below.
 - A Git remote over `http://` is relayed in clear, connector credential
   included.
 - Which repositories the Git relay reaches is set per network profile, whatever its
-  mode: all of them, only servers chosen by the administrator (a whole server, or a server
-  and an organization; the default in `config.json`, none without a list), or only those covered
+  mode: none (the default in `config.json`), all of them, only servers chosen by the
+  administrator (a whole server, or a server and an organization), or only those covered
   by the account's own verified Git accounts. A Git account on a server the rule leaves out is refused, and
   the pull requests Elpis opens follow the same rule. The rule is read when an operation
   starts and applied to each of its requests. It bounds the Git relay only: the

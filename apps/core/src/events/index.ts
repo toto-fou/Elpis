@@ -3,7 +3,7 @@
 import type { CoreModule } from "../core-module";
 export { brancherEvenements, urlMainInterne } from "./branchement";
 export type { Evenements } from "./branchement";
-export { lireStatutMain } from "./canal";
+export { lireStatutMain, readMain } from "./canal";
 export { maskPreviewTokens, sharedLogPath, sharedLogWriter } from "./shared-log";
 export { EmpreinteDemarrage, restartPaths } from "./redemarrage";
 export { SOURCE_REDEMARRAGE } from "./restart-source";

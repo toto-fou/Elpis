@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/loop/execution-outils.ts — exécution d'un lot d'appels d'outils : série pour les mutants, parallèle borné sinon (appels consécutifs d'un outil à borne propre ensemble, à cette seule borne, hors LLAMA_TOOL_PARALLELISM), progression et journaux, télémétrie, aucun frère orphelin. */
+/** apps/core/src/loop/execution-outils.ts — running a batch of tool calls: in series for mutating ones, bounded parallel otherwise (consecutive calls of a tool with its own cap run together, under that cap only, outside LLAMA_TOOL_PARALLELISM), progress and logs, telemetry, no orphan sibling. */
 import {
   bestEffort,
   CancelledError,
@@ -17,6 +17,8 @@ import type { Dict } from "@elpis/common";
 
 import { LLAMA_TOOL_PARALLELISM } from "../llm/constantes";
 import { journal } from "../journal";
+import { failureCause } from "./failure-cause";
+import type { ResultOrigin } from "./failure-cause";
 import { isJsonReadError } from "./json-errors";
 import type { AppelIntegre } from "../tools/catalogue";
 import { categorize } from "../tools/categories";
@@ -43,9 +45,9 @@ export interface RappelsOutil extends Partial<
   Pick<AppelIntegre, "callId" | "parent" | "rendreSiAnnule" | "show">
 > {
   meta?: Dict | null;
-  /** Périmètre du sous-agent qui appelle : son échéance souple borne l'appel. */
+  /** Scope of the calling sub-agent: its soft deadline bounds the call. */
   sousAgent?: SousAgent | null;
-  /** Conclusion demandée par le parent du sous-agent : elle coupe l'appel comme l'échéance souple. */
+  /** Wrap-up asked by the sub-agent's parent: it cuts the call like the soft deadline. */
   conclure?: AbortSignal | null;
   onProgress?: ((p: Progression) => void | Promise<void>) | null;
   onLog?: ((params: Dict) => void | Promise<void>) | null;
@@ -84,7 +86,7 @@ function chargerDict(texte: string): Dict | null {
   }
 }
 
-/** Statut d'un appel pour `tool_call_metrics` : `blocked`, `timeout`, `error` ou `success`. */
+/** Status of a call for `tool_call_metrics`: `blocked`, `timeout`, `error` or `success`. */
 export function callStatus(p: Pick<PreparedCall, "args_error">, result: string, status: string): string {
   if (p.args_error) return "blocked";
   if (status !== "error") return "success";
@@ -95,7 +97,7 @@ export function callStatus(p: Pick<PreparedCall, "args_error">, result: string, 
   return "error";
 }
 
-/** Code de sortie d'une commande (`returncode` du résultat), sinon `null`. */
+/** Exit code of a command (the result's `returncode`), else `null`. */
 export function exitCode(result: string): number | null {
   if (!result.includes('"returncode"')) return null;
   const rc = chargerDict(result)?.["returncode"];
@@ -113,7 +115,7 @@ const CLES_SHELL = [
   "live_truncated",
 ];
 
-/** Événement `shell_output` d'une charge de sortie en direct (`call_id` : seul discriminant de deux shells parallèles). */
+/** `shell_output` event of a live output payload (`call_id`: the only discriminant between two parallel shells). */
 function evenementShell(nom: string, callId: string, charge: Dict): Dict {
   const ev: Dict = { type: "shell_output", name: nom, call_id: callId };
   for (const k of CLES_SHELL) if (Object.hasOwn(charge, k)) ev[k] = charge[k];
@@ -121,7 +123,7 @@ function evenementShell(nom: string, callId: string, charge: Dict): Dict {
   return ev;
 }
 
-/** Notification de journal MCP : battement tu, sortie de shell en direct, sinon `tool_log`. */
+/** MCP log notification: a heartbeat is dropped, live shell output is sent as such, else `tool_log`. */
 async function relayerJournal(
   onEvent: SurEvenement,
   nom: string,
@@ -167,7 +169,7 @@ async function relayerJournal(
   });
 }
 
-/** Résultat d'un appel du lot qui n'a jamais démarré (place du sémaphore, appel suivant d'un lot en série) quand le tour s'arrête : rien n'a été fait. */
+/** Result of a call of the batch that never started (semaphore slot, next call of a serial batch) when the turn stops: nothing was done. */
 export const NON_DEMARRE = JSON.stringify({
   error: "not_started",
   message: "interrupted before starting: the tool was NOT run and nothing changed; run it again if needed",
@@ -193,15 +195,15 @@ interface OptionsLot {
   isCancelled?: (() => boolean) | null;
   signal?: AbortSignal | undefined;
   resultsOut?: Map<number, string>;
-  /** Bornes propres par outil : ses appels consécutifs partent ensemble, au plus `n` à la fois (1 : l'un après l'autre), hors LLAMA_TOOL_PARALLELISM. */
+  /** Per-tool caps: a tool's consecutive calls start together, at most `n` at once (1: one after the other), outside LLAMA_TOOL_PARALLELISM. */
   bornes?: ReadonlyMap<string, number>;
-  /** Contrôle avant CHAQUE outil, une fois sa place prise : s'il lève, l'outil ne part pas et le reste du lot non plus. */
+  /** Check before EACH tool, once its slot is taken: if it throws, the tool does not start and neither does the rest of the batch. */
   avantOutil?: () => Promise<void>;
   /** The user's approval, before the call takes its slot, then once it has it, which can be much later: a returned text is its result and the tool does not run; a cancellation stops the batch. */
   refuseBefore?: (idx: number, signal: AbortSignal | undefined) => Promise<string | null>;
 }
 
-/** Exécute `prepared` (`{call_id, tool_name, final_args, meta, args_error}`) dans l'ordre du modèle ; rend `index → résultat JSON`. */
+/** Runs `prepared` (`{call_id, tool_name, final_args, meta, args_error}`) in the model's order; returns `index → JSON result`. */
 export async function executeToolBatch(
   prepared: PreparedCall[],
   o: OptionsLot,
@@ -216,7 +218,7 @@ export async function executeToolBatch(
   let instantaneDuLot = false;
   let arretAvantOutil: unknown = null;
   const demarres = new Set<number>();
-  /** Instantané d'annulation : les appels jamais démarrés y reçoivent `NON_DEMARRE`, pas la sentinelle d'un appel qui a pu agir. */
+  /** Cancellation snapshot: calls never started get `NON_DEMARRE` in it, not the sentinel of a call that may have acted. */
   const instantane = async (): Promise<void> => {
     for (let k = 0; k < prepared.length; k++)
       if (!demarres.has(k) && !resultats.has(k)) resultats.set(k, NON_DEMARRE);
@@ -255,7 +257,7 @@ export async function executeToolBatch(
         rendu = fournir;
       },
     };
-    /** Annulation réelle : le résultat que l'outil a promis de rendre part dans le lot partiel, que l'instantané matérialise ; sans lui, la sentinelle. */
+    /** Real cancellation: the result the tool promised to return goes into the partial batch, which the snapshot materialises; without it, the sentinel. */
     const deposerRendu = (): void => {
       const fournir = rendu;
       if (fournir === null || resultats.has(idx)) return;
@@ -287,6 +289,7 @@ export async function executeToolBatch(
       throw e;
     }
     let duree: number;
+    let origin: ResultOrigin = "tool";
     const debut = Date.now() / 1000;
     try {
       const t0 = performance.now();
@@ -311,6 +314,7 @@ export async function executeToolBatch(
           if (!instantaneDuLot) await instantane();
           throw e;
         }
+        origin = estErreurAnnulation(e) ? "transport" : "exception";
         resultats.set(
           idx,
           estErreurAnnulation(e)
@@ -341,11 +345,15 @@ export async function executeToolBatch(
       const ecrire = (): void => {
         logMetric("tool_call", 1, { tool: nom, user: o.username, status: statut });
         const argsTxt = stringifyExactInts(p.final_args);
+        const exit = exitCode(r);
+        const failure = failureCause({ status: etat, result: r, origin, exitCode: exit });
         o.recordMetric(o.username, o.chatId, nom, etat, duree, {
           errorShort: etat !== "success" ? safeSlice(r, 0, 500) : null,
           callId: p.call_id,
           startedAt: debut,
-          exitCode: exitCode(r),
+          exitCode: exit,
+          cause: failure.cause,
+          errorCode: failure.code,
           argsBytes: octetsUtf8(argsTxt),
           resultBytes: octetsUtf8(r),
         });
@@ -388,7 +396,7 @@ export async function executeToolBatch(
     }
   };
 
-  /** Lot parallèle : au premier échec (annulation réelle), les frères sont arrêtés ET attendus, puis un seul instantané. */
+  /** Parallel batch: at the first failure (real cancellation), the siblings are stopped AND awaited, then a single snapshot. */
   const executerEnParallele = async (items: [number, PreparedCall][]): Promise<void> => {
     const arret = new AbortController();
     const signalLot = o.signal ? AbortSignal.any([o.signal, arret.signal]) : arret.signal;

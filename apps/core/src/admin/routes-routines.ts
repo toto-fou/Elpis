@@ -10,6 +10,7 @@ import { intParam, parseBody, parseParams } from "@elpis/http";
 import type { FastifyRequest } from "fastify";
 
 import { modifierConfigJson } from "./config-sous-verrou";
+import { sectionDict } from "./securite";
 import { auditerRequete } from "../audit-log/auditer";
 import type { CoreModule } from "../core-module";
 import type { Journal } from "../journal";
@@ -23,7 +24,7 @@ import {
   listRoutines,
   setRoutineEnabled,
 } from "../routines/store";
-import { getToolCategoriesDict } from "../tools/categories";
+import { getCategories, getToolCategoriesDict } from "../tools/categories";
 
 interface AdminRoutinesDeps {
   readonly base: Base;
@@ -32,12 +33,11 @@ interface AdminRoutinesDeps {
 
 const route = routesOf(["admin"], "admin");
 
-/** The section as the policy applies it: numbers within their bounds, `[0]` for administrators only, every category when the denied list does not read. */
+/** The section as the policy applies it: numbers within their bounds, every category when the denied list does not read. */
 function currentSettings(): RoutinesSettings {
   const p = routinesPolicy();
   const denied = p.deniedToolCategories;
   return {
-    groups: [...p.groups],
     slots_per_account: p.slotsPerAccount,
     wait_max_minutes: p.waitMaxS / 60,
     public_webhooks: p.publicWebhooks,
@@ -46,19 +46,17 @@ function currentSettings(): RoutinesSettings {
   };
 }
 
-/** The section written as sent, deduplicated; groups that name no usable id stay `[0]`, administrators only, as config.json reads them. */
+/** The section written as sent; who may use routines is a right, saved with the others. */
 async function save(dep: AdminRoutinesDeps, req: FastifyRequest): Promise<Dict> {
   const { routines: next } = parseBody(req, routinesSettingsBodySchema);
-  const ids = [...new Set(next.groups.filter((g) => g > 0))];
   const written: RoutinesSettings = {
     ...next,
-    groups: next.groups.length > 0 && ids.length === 0 ? [0] : ids,
     denied_tool_categories: [...new Set(next.denied_tool_categories)],
   };
-  await modifierConfigJson((cfg) => {
-    cfg["routines"] = written;
+  const saved = await modifierConfigJson((cfg) => {
+    Object.assign(sectionDict(cfg, "routines"), written);
   });
-  auditerRequete(req, "admin.routines.update", { ...written });
+  auditerRequete(req, "admin.routines.update", { ...saved });
   dep.journal.info(
     `[admin] routines settings saved (slots_per_account=${written.slots_per_account}, wait_max_minutes=${written.wait_max_minutes})`,
   );
@@ -108,7 +106,10 @@ export function createAdminRoutinesFamily(dep: AdminRoutinesDeps): Famille {
   return {
     nom: "admin-routines",
     routes: [
-      route("GET", "/api/admin/routines/settings", () => ({ config: currentSettings() })),
+      route("GET", "/api/admin/routines/settings", () => ({
+        config: currentSettings(),
+        categories: getCategories().map(({ name, label }) => ({ name, label })),
+      })),
       route("POST", "/api/admin/routines/settings", (req) => save(dep, req)),
       route("GET", "/api/admin/routines", () => listAll(dep.base)),
       route("POST", "/api/admin/routines/:routine_id/enable", (req) => setEnabled(dep, req, true)),

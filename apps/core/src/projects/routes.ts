@@ -18,6 +18,7 @@ import {
   deleteProject,
   getProject,
   listProjects,
+  projectsAvailable,
   sentProject,
   setChatProject,
   updateProject,
@@ -47,6 +48,10 @@ async function named<T>(write: Promise<T>): Promise<T> {
   }
 }
 
+function requireProjects(): void {
+  if (!projectsAvailable()) throw new HttpError(403, "projects_unavailable");
+}
+
 const mainSession = routesOf(["main"], "session");
 
 export function projectRoutes(base: Base): Famille {
@@ -58,12 +63,14 @@ export function projectRoutes(base: Base): Famille {
         return { items: (await listProjects(base, requestAccountId(req))).map(sentProject) };
       }),
       mainSession("POST", "/api/projects", async (req) => {
+        requireProjects();
         const uid = requestAccountId(req);
         const project = await named(createProject(base, uid, parseBody(req, projectCreateSchema).name));
         await eraseProjectMemory(base, uid, project.key);
         return sentProject(project);
       }),
       mainSession("PATCH", "/api/projects/:project_id", async (req) => {
+        requireProjects();
         const uid = requestAccountId(req);
         const id = projectIdOf(req);
         const edit = parseBody(req, projectUpdateSchema);
@@ -75,6 +82,7 @@ export function projectRoutes(base: Base): Famille {
         return sentProject(project);
       }),
       mainSession("DELETE", "/api/projects/:project_id", async (req) => {
+        requireProjects();
         const { chats } = parseParams(req, { query: { chats: textParam().default("keep") } }).query;
         const uid = requestAccountId(req);
         const done = await deleteProject(base, uid, projectIdOf(req), chats === "delete");
@@ -83,6 +91,7 @@ export function projectRoutes(base: Base): Famille {
         return { archived: done.archived };
       }),
       mainSession("PUT", "/api/saved/chats/:chat_id/project", async (req) => {
+        requireProjects();
         const { chat_id } = parseParams(req, { path: { chat_id: textParam() } }).path;
         const { project_id } = parseBody(req, chatProjectSchema);
         const archived = await setChatProject(base, requestAccountId(req), chat_id, project_id);

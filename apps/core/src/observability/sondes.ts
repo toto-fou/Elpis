@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/observability/sondes.ts — system figures: those of Node when it has them, else /proc and /sys (CPU load, disk traffic, cores, frequency), read under `root` ("" on a real machine). */
+/** apps/core/src/observability/sondes.ts — system figures: those of Node when it has them, else /proc and /sys (CPU load, disk traffic), read under `root` ("" on a real machine). */
 import { existsSync, readdirSync, readFileSync, statfsSync } from "node:fs";
 import { freemem, totalmem } from "node:os";
 
-import { bestEffort, fixedText, isAbsent } from "@elpis/common";
+import { fixedText } from "@elpis/common";
 
 const SECTOR_BYTES = 512;
 
@@ -71,43 +71,18 @@ export function diskIoCounters(root = ""): CompteursEs | null {
   return disks.length ? { read_bytes: bytes(5), write_bytes: bytes(9) } : null;
 }
 
-/** Entries of a folder of /sys/devices/system/cpu that `pattern` keeps; none if the folder is missing. */
-function cpuFolders(root: string, sub: string, pattern: RegExp): string[] {
-  const folder = `${root}/sys/devices/system/cpu${sub}`;
-  const names = bestEffort("[observability] list cpu folders", () => readdirSync(folder), isAbsent) ?? [];
-  return names.filter((n) => pattern.test(n)).map((n) => `${folder}/${n}`);
-}
-
-/** Physical cores: the distinct groups of sibling threads; `null` if the topology is not readable. */
-export function cpuCountCores(root = ""): number | null {
-  const lists = cpuFolders(root, "", /^cpu\d/u).map((cpu) => `${cpu}/topology/core_cpus_list`);
-  return new Set(lists.filter((f) => existsSync(f)).map(read)).size || null;
-}
-
-/** Mean frequency in MHz: "cpu MHz" of cpuinfo, or sysfs when cpuinfo does not give one value per frequency policy; `null` without a measure. */
-export function cpuFreq(root = ""): number | null {
-  const lines = read(`${root}/proc/cpuinfo`).matchAll(/^cpu mhz[^:]*:(.*)$/gimu);
-  const cpus = [...lines].map((m) => Number(m[1]));
-  const policies = cpuFolders(root, "/cpufreq", /^policy\d/u);
-  // A CPU switched off keeps its policy, whose reading fails (EBUSY): it counts for 0.
-  const mhzOf = (p: string): number =>
-    (bestEffort("[observability] cpu frequency", () => Number(read(`${p}/scaling_cur_freq`)), isAbsent) ??
-      0) / 1000;
-  const mhz = !policies.length || policies.length === cpus.length ? cpus : policies.map(mhzOf);
-  return mhz.length ? sum(mhz) / mhz.length : null;
-}
-
 export interface UsageDisque {
   total: number;
   used: number;
   percent: number;
 }
 
-/** Space of a file system as an ordinary user sees it. */
+/** Space of a file system as an ordinary user sees it: what is reserved for root is left out of the total. */
 export function diskUsage(chemin = "/"): UsageDisque {
   const { blocks, bfree, bavail, bsize } = statfsSync(chemin);
   const used = (blocks - bfree) * bsize;
-  return { total: blocks * bsize, used, percent: percentOf(used, used + bavail * bsize) };
+  const total = used + bavail * bsize;
+  return { total, used, percent: percentOf(used, total) };
 }
 
 /** A figure of this process: resident memory (kB) or number of threads. */

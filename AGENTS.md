@@ -11,8 +11,10 @@ commands, conventions, known pitfalls. For the code map, read
 memory, skills), code editor on a per-user Docker sandbox,
 routines, admin console. Core (main, admin) and tool
 host in TypeScript (Node 24, Fastify); interface in TypeScript and Vue 3
-(SFCs compiled by Vite). Still in Python: `desktop-agent/`, the sandbox agent and network forwarder (`services/sandbox-agent/`) and
-the installation (`deploy/configure.py`, `deploy/wizard.py`). Inference
+(SFCs compiled by Vite). Still in Python: `desktop-agent/`, the sandbox agent
+and network forwarder (`services/sandbox-agent/`), the installation
+(`deploy/configure.py`, `deploy/wizard.py`) and the local text-to-speech server
+(`deploy/voice/tts/`). Inference
 `llama-server` (llama.cpp) or any OpenAI-compatible engine. Interface in
 French and English (texts in `packages/i18n/locales`), documentation in English. MIT license.
 
@@ -75,8 +77,8 @@ Remaining Python (`deploy/`, agents): `venv/bin/ruff check .`
 npm workspace at the root: applications in `apps/` (`apps/core`:
 main and admin; `apps/toolhost`: tool host), shared packages in
 `packages/` (`@elpis/auth`, `browser`, `bureau`, `common`, `config`,
-`contracts`, `db`, `http`, `images`, `locks`, `mcp`, `mcp-tools`,
-`sandbox`, `security`, `skills`), interface in
+`contracts`, `db`, `http`, `i18n`, `images`, `locks`, `mcp`, `mcp-tools`,
+`office`, `sandbox`, `security`, `skills`), interface in
 `apps/frontend/` (workspace `@elpis/web`). The browser service
 (`services/browser/`, run only inside each sandbox) is typed with the same
 rules but keeps its own npm dependencies (`services/browser/package.json`,
@@ -167,7 +169,7 @@ fallback without narrowing and trace, `except: pass`, `|| true` or
 `2>/dev/null` in a script without a reason on the same line. ESLint and ruff
 enforce it, with a suppression baseline that only shrinks.
 
-**Python code** (remaining: desktop-agent, sandbox agent, deploy)
+**Python code** (remaining: desktop-agent, sandbox agent and forwarder, deploy)
 
 <!-- REUSE-IgnoreStart -->
 
@@ -325,7 +327,7 @@ short, a change must never:
   sandbox agent (`@elpis/sandbox`, `apps/toolhost/src/files/`); a host `open`, `readdir`, `rm` or
   `chmod` on a path would follow links that the container can
   place at any time. The only exceptions (creation of `P/work`,
-  usage, last activity, account deletion) go through the
+  usage, last activity, check of the closed paths, account deletion) go through the
   descriptor-based primitives of `@elpis/security` (`confinement.ts`). See
   also [docs/sandbox-gateway.md](docs/sandbox-gateway.md);
 - run the `docker` client or reach a sandbox container or its sockets (file

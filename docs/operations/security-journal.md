@@ -26,7 +26,7 @@ checks at the end (non-zero exit on any difference):
 
 Run it again after changing the service account, after stopping the services to finish the move
 of `logs/audit`, and whenever `./elpis doctor` or the console asks for it. Without it, the journal
-falls back to `logs/audit` in the repository, and its lines are unsigned if the key is missing.
+falls back to `logs/audit` in the data folder, and its lines are unsigned if the key is missing.
 
 The service account is the `User=` of the installed units, otherwise `ELPIS_USER`, otherwise the
 account that ran `sudo`; it is never root. With one account per service (units installed in that
@@ -109,8 +109,8 @@ left and the days it represents at the current pace, and raises an alert below 7
 A full backup (`./elpis backup`, the console, the upgrade backup) includes the journal in an
 `audit/` folder (`backup.include_audit`, on by default). The scheduled remote send leaves it out
 unless `backup.remote.include_audit` is on. A restore never writes it back over the journal in
-place. Keep the backups for no longer than the journal's retention (the example cron above keeps 14
-days): a deleted day must not live on in older archives. The signing key is not in the backup.
+place. Keep the backups for no longer than the journal's retention (the example cron of [backup.md](backup.md)
+keeps 14 days): a deleted day must not live on in older archives. The signing key is not in the backup.
 
 ## Clock
 
@@ -124,8 +124,8 @@ with chrony (or `systemd-timesyncd`): no public server is needed or wanted. For 
 | Log | Where | Notes |
 |---|---|---|
 | Service output | journald, tag `elpis-<service>` (`elpis-main`, `elpis-admin`, `elpis-toolhost`…) | `./elpis logs main -f`, or `journalctl -t elpis-main`. Make journald persistent with `deploy/journald/60-elpis.conf.example` (`Storage=persistent`); its optional size and age limits apply to the whole host journal. Keep it shorter than the security journal: it holds names and addresses |
-| Access log | `app.log.jsonl` in `ELPIS_APP_LOG_DIR` (`/var/log/elpis`); `user_db/logs/` of the repository when the variable is not set | Rotated by Elpis itself at 8 MB, 3 old files kept (`ELPIS_APP_LOG_MAX_MO`, `ELPIS_APP_LOG_ROTATIONS`) |
-| `logs/<service>.log` | Repository, only with `./elpis start` (no systemd) | Rotated at each start when above 64 MB, 3 old files kept (`.1` to `.3`) |
+| Access log | `app.log.jsonl` in `ELPIS_APP_LOG_DIR` (`/var/log/elpis`); `user_db/logs/` of the data folder when the variable is not set | Rotated by Elpis itself at 8 MB, 3 old files kept (`ELPIS_APP_LOG_MAX_MO`, `ELPIS_APP_LOG_ROTATIONS`) |
+| `logs/<service>.log` | Data folder, only with `./elpis start` (no systemd) | Rotated at each start when above 64 MB, 3 old files kept (`.1` to `.3`) |
 
 Neither rotation depends on systemd or logrotate. Both journal folders must stay readable by the
 rsyslog account: that is what `audit setup` does.

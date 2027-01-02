@@ -5,13 +5,13 @@
 
 ## The context harness
 
-The `apps/core/src/context/` folder answers "how much does this prompt weigh and what
-must it contain?" through a single code path. One responsibility per
+The `apps/core/src/context/` folder, with `llm/tokens.ts`, answers "how much does this
+prompt weigh and what must it contain?" through a single code path. One responsibility per
 module:
 
 | Module | Responsibility |
 |---|---|
-| `tokens.ts` | **The counting authority.** Exact first (`/tokenize` + `/apply-template` of the target's server, cached), then a **single** estimated fallback. Nobody else counts tokens |
+| `llm/tokens.ts` | **The counting authority.** Exact first (`/tokenize` + `/apply-template` of the target's server, cached), then a **single** estimated fallback. Nobody else counts tokens |
 | `budget.ts` | **All** ratios and floors (output reserve, compaction thirds, protected tail), read from `context_config.json › budgets` |
 | `elagage.ts` | Ordered reduction: tool output pruning → vision pruning → hard budget |
 | `assemblage.ts` | **Byte-stable** assembly of the system head (prefix cache invariant) |
@@ -21,13 +21,14 @@ module:
 
 ```mermaid
 flowchart LR
-    S["base / identity<br/>CHATBOT_SYSTEM.md"] --> AX["AX memory<br/>(known sites)"]
-    AX --> RC["&lt;runtime_context&gt;<br/>sandbox · actual network · date"]
-    RC --> FT["FRAGMENT_TOOLS<br/>(if an ACTION category is active)"]
-    FT --> FC["capability fragments<br/>CODE · WEB · AUTOMATION"]
-    FC --> CT["content fragments<br/>CHART · MEMORY"]
-    CT --> ONE["→ MERGED into ONE role:system"]
+    A["<b>Who, when</b><br/>base or persona<br/>date · model · language<br/>plan mode"] --> B["<b>What it knows</b><br/>memory<br/>skills index"]
+    B --> C["<b>What it can use</b><br/># Active tools<br/>&lt;runtime_context&gt;"]
+    C --> D["<b>How to work</b><br/>FRAGMENT_TOOLS<br/>CODE · WEB<br/>AUTOMATION · CHART<br/>OFFICE · MEMORY"]
+    D --> ONE["merged into<br/>ONE <b>role:system</b>"]
 ```
+
+What changes from one turn to the next never enters the head: the AX memory (known sites) and
+the reminder of the to-do list are appended to the question.
 
 Rules to follow without exception:
 
@@ -40,9 +41,9 @@ Rules to follow without exception:
   (`[COMPRESSED_SUMMARY_V1]`) are **never** merged into the base — a
   swallowed carrier made the whole base get lost at the next recompression.
 - **Two tiers of fragments**: **action** categories (fs, shell, git,
-  browser, desktop) pull in `FRAGMENT_TOOLS` + `<runtime_context>` + their capability
-  fragment; **content** categories (chart, memory) pull in their
-  fragment alone, without `FRAGMENT_TOOLS`.
+  browser, desktop) pull in `FRAGMENT_TOOLS` + their capability fragment, and the first
+  three also `<runtime_context>`; **content** categories (chart, office, memory) pull in
+  their fragment alone, without `FRAGMENT_TOOLS`.
 - The `<runtime_context>` is **truthful**: it carries the **actual** reach of the
   sandbox network, resolved at assembly time from the account's applied profile
   (`context/reseau.ts`: none; the allowed domains and ports, with only the
@@ -58,22 +59,18 @@ Rules to follow without exception:
 ### The reduction pipeline
 
 ```mermaid
-flowchart TB
-    Start["end of iteration / end of turn"] --> P{"occupancy ≥ usable?<br/>usable = n_ctx − generation cap − buffer"}
-    P -- no --> Ok["send as is"]
-    P -- yes --> Prune["① tool output pruning<br/>(full marker · storage INTACT)"]
-    Prune --> P2{"still above?"}
-    P2 -- no --> Ok
-    P2 -- yes --> Comp["② compaction<br/>(structured summary of old turns)"]
-    Comp --> P3{"still above?<br/>or compaction cap reached?"}
-    P3 -- no --> Ok
-    P3 -- yes --> Hard["③ hard budget<br/>(removal of the oldest messages)"]
+flowchart LR
+    Start(["before each call<br/>to the model"]) --> C["<b>1. Compaction</b><br/>old turns → a summary<br/><i>if occupancy ≥ threshold</i>"]
+    C --> P["<b>2. Pruning</b><br/>old tool outputs → a marker<br/><i>every 10 iterations</i>"]
+    P --> H["<b>3. Hard budget</b><br/>oldest messages removed<br/><i>if it still does not fit</i>"]
+    H --> Ok(["send"])
 ```
 
-- Pruning also runs **during** a run (`PRUNE_EVERY_ITERS`, default 10):
-  a run of several hundred iterations used to prune nothing and
-  was left with only the hard budget, which **discards** whole messages instead of
-  clearing recoverable outputs.
+- **Threshold**: at the latest `usable = n_ctx − generation cap − buffer`; the account, or by
+  default the instance, can set an earlier one, in percent or in tokens.
+- Pruning runs every `PRUNE_EVERY_ITERS` iterations of a run (default 10) and at the end of
+  the turn, without waiting for a full prompt: it clears outputs that can be found again, where
+  the hard budget **discards** whole messages.
 - On the **Claude API** a changed prefix is billed again and drops the signed
   thinking after it: pruning waits until the context reaches 80 % of the
   compaction threshold, and images are cleared beyond 16 instead of 5.

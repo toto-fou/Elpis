@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Continuous integration of the public repository: install, type check, lint and build on Node 24 (browser service included).
-# The test suite lives in the maintainers' development repository; they run it before merging.
+# The test suite lives on the development branch, devs/main, where it runs before merging.
 # Actions are pinned by commit SHA (tag in the comment); Dependabot updates them.
 name: CI
 

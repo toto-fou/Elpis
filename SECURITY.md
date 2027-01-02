@@ -52,8 +52,8 @@ run Elpis on a dedicated machine or VM. Details below.
   one container per account.
 - Sandbox ↔ host: the container is the boundary (only the necessary
   capabilities — neither `NET_RAW` nor `MKNOD` —, memory, CPU and process
-  limits, no network card: the host makes its connections, under the
-  account's network profile). Every agent operation runs inside the user's
+  limits, no network card: the host judges and makes its connections, under
+  the account's network profile). Every agent operation runs inside the user's
   sandbox: the host neither reads nor writes the content of
   `/work` (exceptions, metadata only: `du` for the quota, idle clock,
   account deletion, creation of `P/work` —
@@ -89,6 +89,10 @@ run Elpis on a dedicated machine or VM. Details below.
   sandbox network profile and refuses loopback, link-local and the
   addresses of the host or its containers; vault secrets never enter
   the sandbox (the relay substitutes them for the secret's own origins).
+- Approvals (beta, off until an account turns them on): the assistant asks its user before a
+  call leaves the sandbox or opens a sensitive file, and the account's own rules can forbid one.
+  They come on top of the boundaries above: what the network profile refuses stays refused,
+  whatever is approved. See [docs/tools.md](docs/tools.md#approvals).
 
 **Out of scope**
 
@@ -147,7 +151,7 @@ run Elpis on a dedicated machine or VM. Details below.
 |---|---|
 | Interface | content escaping, no client-side secret, isolated active previews |
 | API | authentication, roles and permissions, size and rate limits on tools |
-| Agent runtime | tools allowed per conversation, budgets, cancellation |
+| Agent runtime | tools allowed per conversation, approvals (beta), budgets, cancellation |
 | Sandbox | container isolation, quotas, network profiles |
 | Administration | accounts, connectors and their keys, backups |
 
@@ -199,13 +203,15 @@ the account never runs as root there. Only the startup script, with a clean envi
 and a few host steps (ownership of `/work`, process cleanup, the sweep of stale uploads,
 account purge) run as root, with system programs.
 
-**Sandbox network** (`packages/sandbox/src/egress.ts`, `egress-relay.ts`,
+**Sandbox network** (`packages/sandbox/src/egress.ts`, `egress-proxy.ts`, `egress-relay.ts`,
 `egress-rule.ts`): a container has no network card, whatever its profile, and no sandbox
-holds `NET_ADMIN`. Its TCP connections and DNS queries go to a relay of the tool host, over
-a unix socket; the rules set in the container only lead there, and without them nothing gets
-out. Nothing runs in a container that has a network of its own. For each connection, the
-host judges the port, the name and every address of the name under the profile the account
-has at that moment, resolves the name itself and connects only to the addresses it judged.
+holds `NET_ADMIN`. Its TCP connections and DNS queries go to a proxy, over a unix socket; the
+rules set in the container only lead there, and without them nothing gets out. The proxy runs
+in a container apart, under an account of its own (UID 10005), read-only, without any
+capability, Docker access, secret or file of Elpis: it carries the connections, the tool host
+decides. No sandbox runs with a network of its own. For each connection, the tool host
+resolves the name itself and judges the port, the name and every address of the name under the
+profile the account has at that moment; the proxy connects only to the addresses it judged.
 Destinations, allowed or refused, are recorded in the security journal (`sandbox.egress`,
 `sandbox.egress.denied`). A change of profile applies to the running sandbox and cuts the
 connections it no longer allows; if the core stops answering, the last profile holds for 10

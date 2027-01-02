@@ -31,7 +31,10 @@ without `--depth`). In the package:
   (`main.mjs`, `exploitation.mjs`, the image thread `pixels.mjs`, the chunks
   they share and the libwebp WebAssembly codecs in `webp/`), then started
   once on a temporary database (native module loaded, `/api/health`, clean
-  shutdown) before entering the package.
+  shutdown) before entering the package;
+- `toolhost/`: the bundle of the tool host, built for this architecture and
+  checked too;
+- `web/`: the built interface.
 
 `MANIFEST.txt` gives the sum of each file. The package also contains, for
 redistribution:
@@ -100,8 +103,8 @@ at least; `ELPIS_NODE=<path>` (in `.env`) points to another one than `node/`.
 
 The charts cache (`CHART_CACHE_DIR`, `user_db/run/charts` by default) is
 written by the core and read back by the tool host: `./elpis` sets the same
-value for these services. Their units must not isolate `/tmp` (`PrivateTmp`),
-and a value set in `.env` applies to all.
+value for these services. Keep it out of `/tmp`: each unit has its own
+(`PrivateTmp`). A value set in `.env` applies to all.
 
 ## Certificate authorities (internal PKI)
 

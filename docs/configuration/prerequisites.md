@@ -68,10 +68,11 @@ cells; `office_export` refuses a workbook of over 100,000.
 
 ## Network of a sandbox
 
-The commands of a sandbox reach the network through the tool host
-([Network path](../sandbox.md#network-path)). Their connections leave from its machine, which
-must reach the destinations itself and resolve their names (hosts file, DNS servers, search
-domains). **No proxy**: the tool host connects directly (`*_PROXY` variables are ignored).
+The commands of a sandbox reach the network through a proxy that the tool host starts on its
+own machine ([Network path](../sandbox.md#network-path)). Their connections leave from that
+machine, which must reach the destinations itself and resolve their names (hosts file, DNS
+servers, search domains). **No outgoing web proxy**: connections are direct (`*_PROXY`
+variables are ignored).
 
 ## Git in a sandbox
 

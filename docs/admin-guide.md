@@ -63,6 +63,7 @@ The search also starts actions: **Download a backup**, **Create an account**, **
 | **Sandbox** | **Resources**, **Network**, **Background tasks**, **Containers**, **Tool hosts** |
 | **Users** | **Accounts**, **Groups and rights**, **Passwords**, **Sessions**, **SSO**, **External access** |
 | **Appearance** | **Identity**, **Welcome screen**, **Sign-in page**, **Skins**, **Language** |
+| **Beta features** | One switch per feature still being tried |
 | **Data** | **Backups**, **Database**, **Retention**, **Security log**, **Folders** |
 | **System** | **HTTPS**, **Secrets**, **Version**, **Changed settings**, **History** |
 

@@ -35,7 +35,7 @@ coercions:
 An error must **teach how to fix itself**: machine-readable `code`, human
 `message`, `fix` (how to correct *this* call), `next_action` (what else to
 do), `retryable`, plus structured context
-(`valid_choices`, `did_you_mean`…). The wording can be overridden cold via
+(`valid_choices`, `closest`…). The wording can be overridden cold via
 `context_config.json › errors.<code>`.
 
 **Output budget** (env): `TOOL_TEXT_BUDGET` (6000 chars). Every truncation
@@ -118,9 +118,10 @@ arguments that the model itself wrote and that come back in the history
 sent to the engine stay as it emitted them.
 **Catalog.** The `<family>-tools.ts` files next to each family's code (and the JSON file of `office` and
 `desktop`) are the single list of the tools. Not in that list,
-because the core builds them **per turn**: `task` (subagents), `ask_user` (questionnaire above the
-input bar; refused to subagents), `routine_save` (routine created paused, `routine_tool_enabled`
-setting), `agent_save` (personal agent saved disabled). `todowrite` is
+because the core builds them **per turn**: `task`, `task_status`, `task_wait` and `task_send` (subagents),
+`ask_user` (questionnaire above the input bar; refused to subagents), `routine_save` (routine created
+paused, `routine_tool_enabled` setting), `agent_save` (personal agent saved disabled), `generate_image`,
+`edit_image` and `view_image`. `todowrite` is
 in the **hidden** `task` category.
 
 **Call arguments.** What a call meets before the tool runs, in this order:
@@ -188,7 +189,7 @@ prepares the branch and commit, the parent publishes (see "Subagents").
 Local command timeout: `APP_GIT_TOOL_TIMEOUT_S` (60 s); network
 commands have their own budget (120 s).
 
-> Git runs in the container, through the agent (`git_ops`): repositories are
+> Git runs in the container, through the agent (`POST /v1/git`): repositories are
 > created under the sandbox UID, with no privilege widening on the host side.
 
 ## Screen control (`desktop`)
@@ -249,7 +250,7 @@ AT-SPI). Cycle: `desktop_session` → `desktop_observe` → `desktop_act` →
   or `CHART_CACHE_DIR`): a remote tool host must share this folder
   with the app, otherwise an `!id` cannot be found.
 - **`memory`** (main) — `memory` (read; add/replace/remove/rewrite targeted by short
-  id or normalized substring) and `session_search` (FTS5 over the history).
+  id or normalized substring) and `session_search` (full-text search of the history).
 - **`skill`** (main) and **`skill_run`** (tool host) — `skill_save` (create, update or restore a
   personal skill and its files), `skill_delete` (personal skills, last version kept), `skill_get`,
   `skill_read_file`, `skill_run_script` (cwd `/work`, env propagated; output budget of `execute_shell`: a long
@@ -268,7 +269,7 @@ AT-SPI). Cycle: `desktop_session` → `desktop_observe` → `desktop_act` →
   known to see images gets a refusal that says so (`llm/vision.ts`: what its server declares, then
   its name).
 - **`todo`** (main) — `todowrite`: session todo list, **hidden** category, always included while MCP
-  is on. An ephemeral `<todo_status>` is re-injected each turn while tasks are open.
+  is on, except for a subagent. An ephemeral `<todo_status>` is re-injected each turn while tasks are open.
 
 ## Approvals
 
@@ -361,7 +362,8 @@ withdraws it (`features.approvals: false`). Off, nothing asks.
   program that may outlive its call (`shell_job`, `background`, `on_timeout="detach_and_wake"`).
 - `deny` can carry a `comment`, the user's instruction: the model reads it in the result
   (`instruction`) and follows it.
-- The decision is taken before the call takes its execution slot. The calls of a batch that ask wait
+- The decision is taken before the call takes its execution slot, and again once it has it, just
+  before it starts. The calls of a batch that ask wait
   one at a time, without a delay, each against the mode, the rules and the approvals of that moment;
   the others run meanwhile. Each call tells its end as it comes (`tool_done`: `done`, `failed`, a
   command that ends with an error included, or `denied`), the results come together once the batch is
@@ -389,8 +391,7 @@ withdraws it (`features.approvals: false`). Off, nothing asks.
   `apps/toolhost/src/mcp/office/office.golden.json`; files and PDF export on the host
   side, `apps/toolhost/src/mcp/office/`.
 - Optional: a `apps/core/systems/FRAGMENT_<X>.md` for the capability
-  instruction, wired into the system head assembly
-  (`apps/core/src/context/assemblage.ts`).
+  instruction, wired to its category in `apps/core/src/prompts/system.ts`.
 
 **Behavior annotations.** Each tool declares the hints (`hints` in its
 definition) that describe what it does — the MCP hints (`readOnlyHint`, `destructiveHint`,

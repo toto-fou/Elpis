@@ -1,7 +1,7 @@
 # `context_config.json` — text injected into the LLM
 
-Goal: **no text meant for the model should be a frozen Python
-literal**. `packages/config/context_config.json` centralizes prefixes, headers,
+Goal: **no text meant for the model should be frozen in the
+code**. `packages/config/context_config.json` centralizes prefixes, headers,
 separators, error catalog and budgets. Loaded once at boot.
 
 Conventions:

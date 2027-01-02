@@ -14,7 +14,7 @@ See [the diagram](#routine-execution). Additional notes:
 | `TICK_SECONDS` | 60 |
 | `HEARTBEAT_SECONDS` | 60 |
 | `ORPHAN_STALE_AFTER_S` | 300 |
-| `RUN_MAX_ATTEMPTS` / `RUN_RETRY_BACKOFF_S` | 2 / 3.0 s |
+| `ROUTINES_RUN_MAX_ATTEMPTS` / `ROUTINES_RUN_RETRY_BACKOFF_S` | 2 / 3.0 s |
 | `ROUTINES_CHAIN_MAX_DEPTH` | 5 |
 
 - The scheduler (`apps/core/src/routines/scheduler.ts`) starts in

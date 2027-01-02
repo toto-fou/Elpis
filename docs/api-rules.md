@@ -9,9 +9,12 @@ CSRF, sessions and security headers: [Cross-cutting security](architecture.md#cr
 
 ## Conventions
 
-- All routes require a valid session, except `/api/login-lite`,
-  `/api/public-config`, `/api/health`, the CLI distribution routes
-  (public, LAN use) and `/api/webhooks/*` (authenticated by secret).
+- Each route declares who may call it (`Acces`, `apps/core/src/routes.ts`): a
+  session, a role, a service of Elpis, or nobody in particular (`public`).
+  Public: sign-in and sign-out, what the sign-in page shows, static files,
+  `/api/health`, the installers of the desktop agent, and the routes that check
+  a secret or a token of their own (webhooks, MCP clients and their OAuth,
+  OpenAPI tools, web previews, Prometheus export).
 - The frontend manages the cookie automatically (`credentials: include`).
 
 ## Errors
@@ -147,7 +150,7 @@ loaded (`apps/core/src/llm/scheduler/process.ts`).
 `/props?model=` to the **built-in** server with the remote model's name — on a
 llama.cpp router, naming a model loads it (autoload): two servers with the same
 model names, and the built-in one loaded the homonymous model on every turn. The
-maintainers' tests guard against this regression.
+tests guard against this regression.
 
 The chat route resolves the target **strictly**: connector deleted, disabled,
 unreadable, of a cloud type the account may not add with its own key (PERSONAL
@@ -232,10 +235,11 @@ SSE events emitted:
 data: {"type": "log", "message": "12:00:00 - INFO - ...", "level": "INFO"}
 data: {"type": "restart", "reason": "...", "started_at": 1700000000.0}
 data: {"type": "restart_notice", "at": 1700000120.0}
-data: {"type": "cache_invalidated", "by": "alice"}
 data: {"type": "worker_recycling"}
-data: {"type": "code.event", ...}
+data: {"type": "chat_run", ...}
 ```
+
+Every type and its fields: `packages/contracts/src/systeme.ts`.
 
 > ⚠ In headless mode, the `events` loop may return an **empty** stream: do not
 > conclude from this that the bus is broken.

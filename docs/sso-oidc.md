@@ -30,7 +30,7 @@ Reference of every setting: [configuration.md](configuration/sso.md#openid-conne
 1. **A public address.** The `https` address people type to reach Elpis (`https://elpis.example.lan`, no
    path). It is the only source of the return address given to the provider, and cannot change while a
    provider is on.
-2. **HTTPS in service.** Set up HTTPS (Administration › System › **HTTPS**, see
+2. **HTTPS in service.** Set up HTTPS (Admin console › System › **HTTPS**, see
    [configuration.md](configuration/https.md#https-caddy-front-end)). A provider cannot be switched on while
    the session cookie is not secure.
 3. **An administrator with a local password, kept as the way back in.** Elpis refuses to switch a provider
@@ -51,7 +51,7 @@ Reference of every setting: [configuration.md](configuration/sso.md#openid-conne
 7. **A dedicated host name.** Serve nothing else on the host name of Elpis: browsers share cookies between
    all the services of a host name, whatever their port.
 
-The console page is Administration › Users › **SSO**; the search of the console also finds it by `oidc`,
+The console page is Admin console › Users › **SSO**; the search of the console also finds it by `oidc`,
 `openid`, `sso` or `enterprise`. What you change is saved with the bar at the foot of the page. From top to
 bottom:
 

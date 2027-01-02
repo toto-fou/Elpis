@@ -186,8 +186,8 @@ Each user also has settings in the database (`users.settings_json`).
 > **GLOBAL feature flags** (`config.json › features`): read by
 > `featureEnabled(name)` (default `true` if missing), **re-read from disk when the
 > file changes** (no restart needed), exposed to the front end by
-> `GET /api/public-config`, and **enforced on the backend** (404). `office_preview` is a
-> [right](rights.md): each account reads its own in `GET /api/settings`. The front end also
+> `GET /api/public-config`, and **enforced on the backend**. Today: the features in beta
+> (`projects`, `approvals`) and `office_preview`, a [right](rights.md): each account reads its own in `GET /api/settings`. The front end also
 > receives `agents` (derived from `llm.task.enabled`), the master switch for subagents, as well as `voice_stt` and `voice_tts`
 > (derived from `voice.enabled` **and** from the presence of an address). These two
 > default to strict **OFF**: unlike the others, a feature that

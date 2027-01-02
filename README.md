@@ -32,12 +32,19 @@
 Elpis brings everything you need to work on code with an agent onto your own
 server:
 
-- **Agentic chat**: tools (files, shell, Git, browser, charts), subagents,
-  long-term memory, skills, external MCP servers.
+- **Agentic chat**: tools (files, shell, Git, browser, Office documents,
+  charts), subagents, long-term memory, skills, external MCP servers.
 - **Code editor**: Monaco, a Docker sandbox per user, terminal, built-in Git,
-  previews (HTML, PDF, Office).
+  previews (HTML, PDF, Office, the web applications you run).
+- **Network under control**: a profile says what each sandbox may reach;
+  `/sandbox` changes it from the chat, unless the administrator imposes one.
+- **Approvals** (beta): the agent asks before it reaches your local network,
+  pushes with Git or opens a sensitive file, and your own rules can ask or
+  forbid. Off until each account turns them on.
+- **Projects** (beta): chats that share instructions, a memory and a folder.
 - **Routines**: scheduled or webhook-triggered tasks.
-- **Administration**: users and groups, LLM connectors, metrics.
+- **Administration**: users and groups, LLM connectors, sandboxes, backups,
+  metrics.
 - **SSO (OpenID Connect)**: single sign-on through an OpenID Connect provider,
   off by default ([guide](docs/sso-oidc.md)).
 
@@ -67,19 +74,34 @@ What comes next: [ROADMAP.md](ROADMAP.md).
 
 ```mermaid
 flowchart LR
-    nav([Browser]) --> main["main :8001<br/>chat, editor, routines"]
-    nav --> admin["admin :8002<br/>console"]
-    main --> llm["llama-server<br/>or OpenAI-compatible"]
-    main --> toolhost["toolhost :8765<br/>MCP tools"]
-    toolhost --> sandbox["Docker sandbox<br/>per user<br/>(+ browser-service)"]
-    main --> db[("SQLite<br/>or PostgreSQL")]
-    admin --> db
+    you([Your browser]) --> main["<b>main</b> :8001<br/>chat, editor, routines"]
+    you --> admin["<b>admin</b> :8002<br/>console"]
+    main --> llm["<b>LLM engine</b><br/>llama-server or<br/>OpenAI-compatible"]
+    main & admin --> db[("SQLite or<br/>PostgreSQL")]
+    main & admin --> host["<b>toolhost</b> :8765<br/>tools, network rules"]
+    subgraph docker["Docker"]
+        box["<b>sandbox</b>, one per user<br/>files, shell, Git, browser<br/>no network card"]
+        proxy["<b>network proxy</b><br/>no secret, no Docker"]
+    end
+    host --> box
+    box -- "commands" --> proxy
+    proxy -. "allowed?" .-> host
+    proxy --> net([LAN, internet])
+    host -- "browser, Git" --> net
 ```
 
-main and admin are two processes of the same TypeScript core (Node.js 24,
-Fastify); `toolhost` is the tool host, also in TypeScript. Still in Python:
-the agent and the network forwarder running inside each sandbox, and the
-installation wizard. Details: [ARCHITECTURE.md](ARCHITECTURE.md).
+- **main** and **admin** are two processes of the same TypeScript core
+  (Node.js 24, Fastify).
+- **toolhost**, also in TypeScript, runs the tools. It alone drives Docker, and
+  it judges each connection of a sandbox.
+- A **sandbox** has no network card. Its commands go out through the
+  **proxy**, a container apart that asks the tool host about each destination;
+  the browser and Git go out through the tool host, under the same rules.
+
+Still in Python: the agent and the network forwarder inside each sandbox, the
+installation wizard, the local text-to-speech server and the desktop agent
+(both optional). More: [ARCHITECTURE.md](ARCHITECTURE.md) for the map of the
+code, [docs/architecture.md](docs/architecture.md) for the diagrams.
 
 ## Security
 
@@ -87,7 +109,9 @@ Each user's container is the security boundary. The server never reads or
 writes a sandbox's content directly: files, editor, archives and Git go
 through an agent running inside the container, as the sandbox user (Git
 network traffic goes through a relay on the host, which adds the
-credentials). The tool host's account controls Docker: give Elpis a dedicated
+credentials). A container has no network of its own: each connection is judged
+on the host, under the network profile of the account, and what no rule allows
+is refused. The tool host's account controls Docker: give Elpis a dedicated
 machine or VM. Threat model and reporting: [SECURITY.md](SECURITY.md).
 
 By default, a non-admin account cannot connect any cloud provider
@@ -108,7 +132,7 @@ Personal key (`llm.allowed_provider_types`,
   provider.
 
 `install.sh` takes care of the rest: the OS packages through apt (Python,
-Docker, Chromium libraries, Caddy, PostgreSQL depending on the
+fonts, Docker, Caddy, PostgreSQL depending on the
 components you pick), Node.js 24 in `node/`, and what follows.
 
 ## Installation
@@ -145,7 +169,7 @@ that are missing:
 - the **base**, before the wizard, which runs in Python: `python3`,
   `python3-venv`, `git`, `curl`, `ca-certificates`, `openssl`;
 - after the summary, which lists them, the **fonts** of Office previews and
-  PDFs, and the **groups for the chosen components**: Docker (`docker.io`) for the sandbox, the Chromium libraries for the browser,
+  PDFs, and the **groups for the chosen components**: Docker (`docker.io`) for the sandbox,
   Caddy for HTTPS, PostgreSQL for a local database, `build-essential` to
   build the tool host (without an offline package). With the sandbox, the
   application account joins the `docker` group, except with `--service`, where
@@ -187,17 +211,18 @@ installed from a package prepared on a connected machine:
 
 | Page | Content |
 |---|---|
-| Components | driven browser, Caddy (HTTPS), local voice engine (checkboxes); sandbox image (built, pulled from a registry, none) |
+| Language | interface language; each account can choose its own |
+| Components | driven browser, Caddy (HTTPS); sandbox image (built, pulled from a registry, none) |
 | Database | SQLite, PostgreSQL set up on the machine, or an existing PostgreSQL server (host, port, credentials, TLS) |
 | LLM | server type, address (probed), model picked among the advertised ones, optional cloud provider |
 | Access | plain HTTP, HTTPS with a local certificate or Let's Encrypt; listening (this server only, the default, or the local network); host name |
-| Voice · Admin | voice; admin account |
+| Voice · Admin | addresses of your voice servers, if any; admin account |
 | Summary | everything that will be done; startup (systemd services, now, later) |
 
 Keyboard: ↑↓ to move, Space toggles, Enter confirms and moves on, Tab
 switches pages, Esc quits without changing anything. An answer disables what
-it makes useless: no Caddy, no HTTPS; local database, nothing to type; local
-voice engine, fixed addresses; no admin rights, nothing that needs them. The
+it makes useless: no Caddy, no HTTPS; local database, nothing to type;
+no admin rights, nothing that needs them. The
 database is set up and **tested** right after the Python environment: a
 failure stops the installation (or offers to retry, edit, or use SQLite).
 `sudo ./install.sh` works too: the application then runs under the account
@@ -253,25 +278,34 @@ sudo ./elpis service install   # systemd services
 These documents are in English; the user guide and the administration guide
 also exist in French.
 
-- [ARCHITECTURE.md](ARCHITECTURE.md): map of the code (processes, packages,
-  invariants).
-- [PRODUCT.md](PRODUCT.md) · [DESIGN.md](DESIGN.md): audience, principles,
-  visual system.
-- [AGENTS.md](AGENTS.md): instructions for coding agents (commands,
-  conventions, pitfalls).
-- [CHANGELOG.md](CHANGELOG.md): change log.
+**Use**
+
 - [User guide](docs/user-guide.md) ([French](docs/fr/user-guide.md))
+
+**Administer**
+
 - [Administration guide](docs/admin-guide.md) ([French](docs/fr/admin-guide.md))
 - [Installation and configuration](docs/configuration.md)
-- [OpenID Connect single sign-on (SSO)](docs/sso-oidc.md)
 - [Operations](docs/operations.md): offline installation, upgrades,
   rolling back to the Python version (tag `python-final`), backups,
-  monitoring.
-- [Roadmap](ROADMAP.md)
-- [Architecture, API, subsystems](docs/architecture.md)
-- [Sandbox gateway](docs/sandbox-gateway.md) ·
+  monitoring
+- [OpenID Connect single sign-on (SSO)](docs/sso-oidc.md)
+
+**Understand and contribute**
+
+- [ARCHITECTURE.md](ARCHITECTURE.md): map of the code (processes, packages,
+  invariants)
+- [Architecture, API, subsystems](docs/architecture.md): the diagrams, and one
+  page per domain
+- [Sandbox and its network](docs/sandbox.md) ·
+  [Sandbox gateway](docs/sandbox-gateway.md) · [Tools](docs/tools.md) ·
   [Token counters](docs/token-counters.md)
+- [PRODUCT.md](PRODUCT.md) · [DESIGN.md](DESIGN.md): audience, principles,
+  visual system
+- [AGENTS.md](AGENTS.md): instructions for coding agents (commands,
+  conventions, pitfalls)
 - [Testing](docs/testing.md): the development test kit (`devs/main` only)
+- [CHANGELOG.md](CHANGELOG.md) · [ROADMAP.md](ROADMAP.md)
 
 ## Contributing, security, license
 

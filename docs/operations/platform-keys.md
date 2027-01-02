@@ -85,7 +85,7 @@ receives its keys from systemd. For `vault rekey --from FILE` and each `audit ve
 one link) and hands a copy of it to that unit (`LoadCredential=`, the argument rewritten): a copy
 only root can read works. `db --password-env NAME` takes `NAME` (capital letters, digits and `_`)
 from root's environment (`sudo --preserve-env=NAME`) and hands it to that unit through its
-environment file, never on a command line. Without `sudo`, these commands say `lancez sudo
+environment file, never on a command line. Without `sudo`, these commands say `run sudo
 ./elpis …` ([Service accounts](service-accounts.md#service-accounts)).
 
 **What `./elpis doctor` checks.** The systemd version, that each key is there and that

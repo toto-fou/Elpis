@@ -130,7 +130,7 @@ now knows `task` only through its own bound (`bornesDuLot`) and the refusal of a
 - **`<task_meta>` summary** (`schemaBilanTache`, also `harness` of error envelopes, of the final
   step and of the persisted run): `status`, `stop_reason`, `verdict`, `tool_calls` (this launch),
   `tool_calls_total` (resumes included), `iterations`, `duration_s`, `queued_s`, `files_changed`,
-  `concurrent`, `git` (`branch`, `commits`, `pr_url`, `index_changed`, `staged`), `errors`,
+  `concurrent`, `git` (`branch`, `commits`, `index_changed`, `staged`), `errors`,
   `remaining_work` (`Left open` section, masked), `report_chars`, `report_saved_to`, `secrets_masked`,
   `read_only`, `resumed`, `budget_warnings` (`<harness_status>` points sent). Only `files_changed`,
   `git`, `errors` and `tool_calls` are observed, on the child's tool results (`SuiviOutils`),
@@ -278,11 +278,12 @@ See [the diagram](#subagents-task-tool) for the flow. Design points:
   `create_pull_request`, `push_files`) is stopped by nothing more than the
   agent's scope (see `docs/configuration/subagents.md`).
 - **Custom agents**: validated by `validateCustomAgents` (single source,
-  used by `PUT /api/settings`). Max 30; name `^[a-z0-9][a-z0-9_-]{0,30}[a-z0-9]$`
+  used by `PUT /api/settings`). Max 30; name `^[a-z0-9](?:[a-z0-9_-]{0,30}[a-z0-9])?$`
   excluding reserved names; description ≤ 200 chars; prompt ≤ 16,000 chars; ≤ 12
   categories; ≤ 8 MCP servers. An invalid agent **no longer** causes the whole
-  settings blob to be rejected. A custom agent with no category receives the
-  `implement` base, **written** into the agent (so visible and editable), never
+  settings blob to be rejected. A custom agent with neither a category nor an
+  MCP server receives the categories on by default in `mcp.json`, else `fs`,
+  `shell` and `git`, **written** into the agent (so visible and editable), never
   applied behind the scenes at launch.
 - **In-memory registries**: active and canceled subagents live in
   main (a single process); resumption goes through a shared store, which

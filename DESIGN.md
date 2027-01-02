@@ -137,8 +137,9 @@ behavior. The contrast of the bundled skins is tested
 - Text: system stack (`-apple-system, BlinkMacSystemFont, "Segoe UI",
   Roboto, Helvetica, Arial, sans-serif`).
 - Code: `"JetBrains Mono"` then system monospace fonts.
-- A theme can give serif headings (Georgia, available everywhere); no
-  font is downloaded.
+- A skin can give serif headings (Georgia, available everywhere) or bring its
+  own fonts (Alizé, Veilleuse, Terminal), served by the application: nothing is
+  fetched from outside.
 - Hierarchy by **size and weight**, not by lighter grays or spaced-out
   small caps; table headers in normal case.
 
@@ -151,8 +152,8 @@ De facto scale, to follow so a new layer finds its place:
 | 40–100 | dropdown menus, floating page panels |
 | 5000 | large modals (Settings, Git clone) |
 | 6000 | modals above a modal (transcripts, templates, skills) |
+| 6500 | command palette of the console (`Ctrl+K`) |
 | 7000 | generic confirmation (confirm, type, choose) |
-| 7500 | group modals |
 | 8000 | context menu |
 | 9000+ | toasts and system alerts |
 
@@ -323,7 +324,6 @@ Composition rules:
 - Never a color class on `<body>`: the background and text come from
   the `body` rule in `style.css`.
 - After adding utility classes in a template:
-  `node tools/generate_tailwind_css.mts` (parity is checked by the
-  maintainers' tests).
+  `node tools/generate_tailwind_css.mts` (parity is checked by the tests).
 - Check every screen in light and dark, and on at least one dark-based
   theme (Emerald).

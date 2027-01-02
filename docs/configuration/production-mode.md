@@ -40,8 +40,8 @@ ELPIS_RACINE=$PWD APP_MODE=main node/bin/node apps/core/dist/main.mjs
 
 > **Session secret.** Order: `APP_SESSION_SECRET` > `APP_SESSION_SECRET_FILE` when set (read only; the
 > installation sets it, and `config.json › app.session_secret` is then ignored, with a warning) >
-> `config.json › app.session_secret` > `user_db/.session_secret` (created with 0600 under an
-> `fcntl` lock on first startup, and re-hardened to 0600 on every boot). The published
+> `config.json › app.session_secret` > `user_db/.session_secret` (created with 0600 under a
+> lock file on first startup, and re-hardened to 0600 on every boot). The published
 > placeholders (`mysecretsessiontomodify`, `changeme`, …) are **treated
 > as absent** — otherwise the committed example would have served as the signing
 > key. A weak or short secret (< 32 chars) triggers a

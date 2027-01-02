@@ -9,7 +9,8 @@
 
 ## Upgrading from 0.5.4
 
-After 0.5.4, a sandbox has no network card: its connections go through the tool host
+After 0.5.4, a sandbox has no network card: the tool host judges its connections and a proxy,
+in a container of its own, makes those of its programs
 ([Network path](../sandbox.md#network-path)). There is no extra step, `./elpis upgrade` is
 enough. What changes:
 
@@ -199,7 +200,7 @@ Two settings change meaning when moving to 0.1.0:
 - **Cloud providers for accounts**: without `llm.allowed_provider_types`,
   non-administrator accounts can no longer connect a cloud provider, and their
   personal cloud connectors stop serving. To keep them, check the wanted types
-  in Admin console › Users › Groups and rights › Personal keys (details:
+  in Admin console › Users › Groups and rights › Personal key (details:
   docs/configuration/llm-engine.md). Shared connectors and
   administrators' connectors do not change.
 - **Rollbacks to Python**: `ELPIS_TOOLHOST=python`, `ELPIS_APPMCP=python` and
@@ -255,9 +256,7 @@ tools subprocess in its place. Account-bound tools are served by main:
 `mcp.json` the `http://127.0.0.1:8766/...` URLs of `role: app` entries (a
 remote URL set by hand is kept; `./elpis doctor` reports those that remain),
 and `sudo ./elpis service install` removes an `elpis-appmcp` unit left in
-place. `./elpis configure` also sets `relay: true` in an existing `mcp.json`;
-as long as it is missing, main keeps serving the sandbox and the terminal
-itself.
+place. `./elpis configure` also sets `relay: true` in an existing `mcp.json`.
 
 For an installation that predates the security changes of the current
 version:

@@ -3,7 +3,7 @@
 Setup guide: [sso-oidc.md](../sso-oidc.md).
 
 Single sign-on (OpenID Connect) providers. A directory is connected through an identity provider that federates it, see [sso-oidc.md](../sso-oidc.md#connecting-a-directory). The section is read from disk on every
-use, with no restart, and is written only by Administration › Users › SSO and
+use, with no restart, and is written only by Admin console › Users › SSO and
 by `./elpis auth off`: the raw editor and `PATCH /api/admin/config` can neither create nor overwrite
 it. `./elpis configure` re-reads it from disk just before writing and keeps it as it is; `--force` starts again from the example file (the old one is kept as `config.json.bak`) but carries the section over with every provider switched off and the local password open to everyone. Without the section nothing changes: no new route
 answers, no outgoing call is made, the login page is the same. Client secrets are

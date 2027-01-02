@@ -53,9 +53,10 @@ as missing.
 
 > **Inert keys.** `trigger_after_turns`, `compress_every`, `pct_of_ctx`,
 > `cooldown_iters`, `min_growth_tokens` linger in old `config.json` files:
-> nothing reads them anymore. The compaction trigger is a **single
-> occupancy rule** — when the real prompt reaches `usable = n_ctx − generation
-> cap − buffer`. Do not document them as levers.
+> nothing reads them anymore. Compaction starts at the latest when the real
+> prompt reaches `usable = n_ctx − generation cap − buffer`; a threshold of the
+> account, or by default of the instance (`llm.compaction.threshold_pct`,
+> `threshold_tokens`), can start it earlier.
 
 ## Subagents
 
@@ -103,9 +104,9 @@ Variables read by the services and by `./elpis audit`; the units set the first t
 
 | Variable | Default | Description |
 |---|---|---|
-| `ELPIS_AUDIT_DIR` | `/var/lib/elpis/audit` if writable, otherwise `logs/audit` in the repository | Folder of the security journal |
+| `ELPIS_AUDIT_DIR` | `/var/lib/elpis/audit` if writable, otherwise `logs/audit` in the data folder | Folder of the security journal |
 | `ELPIS_AUDIT_KEY_PATH` | `/etc/elpis/audit.key` | Signing key of the security journal (32 bytes at least); without a usable key, lines are written unsigned. `ELPIS_AUDIT_KEY_REQUIRED=1` (set by `elpis` with `ELPIS_AUDIT_DIR`) makes that loud: one `[CRITICAL]` line and one `audit.key.unavailable` event per process. Keys handed by systemd: set by the units of main, the console and the tool host (`%d/audit.key`) |
-| `ELPIS_APP_LOG_DIR` | `user_db/logs` of the repository (`/var/log/elpis` under systemd) | Folder of the access log `app.log.jsonl` |
+| `ELPIS_APP_LOG_DIR` | `user_db/logs` of the data folder (`/var/log/elpis` under systemd) | Folder of the access log `app.log.jsonl` |
 | `ELPIS_APP_LOG_MAX_MO` | `8` | Size in MB at which `app.log.jsonl` is rotated (1 to 1024) |
 | `ELPIS_APP_LOG_ROTATIONS` | `3` | Rotated files kept, `app.log.jsonl.1` to `.N` (1 to 50) |
 | `ACCESS_LOG_TRUSTED_PROXIES` | `127.0.0.0/8,::1` | Proxies (addresses or networks, comma-separated) whose `X-Forwarded-For` is believed for the client address of the access log and of the security journal |
@@ -130,8 +131,8 @@ wins; setup, backup and key change are in [operations.md](../operations/vault-ke
 
 - **Prefer the key file to `ELPIS_VAULT_KEY`.** A value in `.env` sits in a file of the repository
   that every unit reads. `main` and `admin` remove both variables from their environment as soon as
-  they have read them, so no child process inherits them. The other units (`toolhost`, `browser`)
-  unset them (`UnsetEnvironment=`) and cannot open the key files
+  they have read them, so no child process inherits them. The unit of the tool host
+  unsets them (`UnsetEnvironment=`) and cannot open the key files
   (`InaccessiblePaths=`), as do the processes started by `./elpis start`. Even so, `.env` still
   travels with copies of the folder.
 - **A key file that exists but cannot be read** (permissions) or does not hold a valid key is an
@@ -207,7 +208,7 @@ in the log; `./elpis doctor` flags it). The stdio command of a
 to remove it) is used only for export to a third-party application. In stdio, the host
 itself serves its native families, with no token or port: the client is a trusted
 local process, the account is the `_meta.username` of each call (`guest`
-without it), like `python -m toolhost --stdio`; no family served: refusal (code 2).
+without it); no family served: refusal (code 2).
 One entry per family, like `mcp.example.json`. The export flags in `omis` (and the console
 in its message) the entries without the requested transport; in SSE, it asks the host
 (`/manifest`, service token and administrator envelope) which families
@@ -219,11 +220,10 @@ register them. `./elpis configure`, `start` and `upgrade` remove the
 `http://127.0.0.1:8766/...` URLs of the old `appmcp` service from an existing `mcp.json` (remote
 URLs kept), and `./elpis doctor` flags those that remain. The host's origin and token live
 in `toolHosts` (alias of `sandboxHosts`), with a `serve` block
-(`host`/`port`/`transports`). `relay: true` (set by default, added to existing
-`mcp.json` files by `./elpis configure`) makes main relay, even over
+(`host`/`port`/`transports`). Main relays to the host, even over
 loopback, `/api/sandbox/*`, `/api/terminal/*`, `/ws/terminal*`, screenshots
-(`/api/playwright/screenshot/*`) and frames (`/api/desktop/frame/*`) to
-the host, with its token and the session's signed identity: main no longer serves
+(`/api/playwright/screenshot/*`) and frames (`/api/desktop/frame/*`),
+with its token and the session's signed identity: it serves none of
 these routes itself. At sign-in, main also opens the account's file-history
 session on the host (`POST /internal/file-history/session`, same
 token and identity), where the editor and the assistant record their writes:
@@ -239,7 +239,7 @@ Admin console › Assistant › MCP servers › Export, or
 service diagnostic goes to `stderr`.
 
 **Personal tokens.** Each account creates its tokens in Settings ›
-Secrets › Jetons MCP; only their SHA-256 fingerprint is kept (token shown once,
+Secrets › MCP tokens; only their SHA-256 fingerprint is kept (token shown once,
 regenerable). They are `ept_` tokens (tools: MCP relay and OpenAPI facade, checked families ∩
 policy, expiry). `mcp.tokens.*` policy, re-read live: `tools_enabled`
 (true), `tools_families` (`fs,shell,git,desktop,browser,skill_run`),
@@ -308,7 +308,7 @@ authorization), tables from migration 0023, families always bounded by
 `mcp.tokens.tools_enabled` / `tools_families`. `mcp.oauth.*` policy, re-read
 live: `enabled` (true), `dcr_enabled` (true), `access_ttl_s` (3600),
 `refresh_days` (30, bounded by `mcp.tokens.max_days`). Admin console › Users › External
-access: settings and registered clients (deletion); Settings › Access tokens:
+access: settings and registered clients (deletion); Settings › Secrets › MCP tokens:
 apps authorized by the account (removal).
 
 **Execution policy and live events.** Each tool
@@ -330,13 +330,12 @@ scripts, ``pw_wait``, ``desktop_wait``); the client consumes it without an event
 ``apps/toolhost/dist/main.mjs``) = the MCP service + the sandbox API (``/api/sandbox/*``, git, lifecycle, snapshots),
 the terminal (``/api/terminal/*``, ``/ws/terminal*``) and the assets (screenshots,
 frames) on ONE port, behind the service token and a signed identity
-envelope (``X-Elpis-Identity``, ``packages/security/src/identite.ts``). Local mode:
-``./elpis start`` launches it on loopback, the app serves its routers directly
-(no relay). Remote mode: ``mcp.json › sandboxHosts.<id>.url`` off loopback
-(or ``relay: true``) → the core relay (``apps/core/src/relay/``) relays these
+envelope (``X-Elpis-Identity``, ``packages/security/src/identite.ts``).
+``./elpis start`` launches it on loopback; ``mcp.json › sandboxHosts.<id>.url``
+names another machine. Either way, the core relay (``apps/core/src/relay/``) relays these
 paths as they are to the host (HTTP + WebSocket), builds the envelope from the
-session (never from a browser header), pushes the skills mirror
-(``POST /api/sandbox/skills-mirror``), brings back screenshots/frames for vision and
+session (never from a browser header), pushes the skills mirror to a host that does not share
+this disk (``POST /api/sandbox/skills-mirror``), brings back screenshots/frames for vision and
 opens the file-history session at sign-in (``POST /internal/file-history/session``).
 With a ``toolhost.json`` (remote host), the host does not open ``app.db``: identity by envelope/``_meta``
 (``IdentityCapture``), ``/api/internal/*`` callbacks (introspection of ``ept_``
@@ -373,9 +372,9 @@ files, commands and pages.
 it reads ``toolhost.json`` and the ``LOCAL_MCP_*`` / ``TOOLHOST_*`` variables (schema
 checked at startup, deviations logged, never blocking) and, after a ``SIGHUP``,
 stops cleanly then exits with 75 to be restarted, like the core. It serves
-itself the families of ``families`` ported to TypeScript (``browser``,
-``desktop``, ``fs``, ``git``, ``office``, ``shell``, ``skill_run``): ``/mcp/<family>`` and ``/sse/<family>`` of these families, same
-tokens, scope and delegation; ``/health`` and ``/manifest`` aggregate them. To not
+the families listed in ``families`` (``browser``, ``desktop``, ``fs``, ``git``,
+``office``, ``shell``, ``skill_run``), each at ``/mcp/<family>`` and ``/sse/<family>``, with the
+same tokens, scope and delegation; ``/health`` and ``/manifest`` aggregate them. To not
 serve a family, remove it from ``families``. The old ``familles_natives`` key is
 ignored with a warning (elpis-tools no longer exists); ``./elpis doctor`` shows
 the families served (``main.mjs --familles-natives``).

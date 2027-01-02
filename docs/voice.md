@@ -17,7 +17,8 @@ described in `deploy/voice/`.
 | `POST /api/admin/voice/test` | Probes both services, **always HTTP 200** (`{ok, stt, tts}`), accepts URL overrides to test before saving |
 
 `/transcribe` error codes: `403` disabled (instance or account) ·
-`413` too large · `415` not a 16 kHz mono WAV · `502` unreachable · `504` timeout.
+`413` too large · `415` not a 16 kHz mono WAV · `429` too many requests in one minute ·
+`502` unreachable · `503` engine busy · `504` timeout.
 
 **What lives where.** The browser captures, detects speech and produces the WAV —
 exactly the format whisper expects, so no transcoding server-side. Splitting the

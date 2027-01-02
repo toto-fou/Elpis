@@ -1,12 +1,13 @@
 # Recovering from an incident
 
-- **Database server unreachable**: `./elpis db use sqlite` then
-  `sudo systemctl restart elpis.target`. The application restarts on the local
+- **Database server unreachable**: `sudo ./elpis db use sqlite` then
+  `sudo systemctl restart elpis.target` (without services: the same command without
+  `sudo`, then `./elpis restart`). The application restarts on the local
   SQLite file — the one from before the switch to the server, or a backup
   snapshot put in its place: what has been written to the server since is not
-  in it. To go back to the server, `./elpis db transfer --to <target>` copies
+  in it. To go back to the server, `sudo ./elpis db transfer --to <target>` copies
   to an **empty** database (empty or recreate the server's database), then
-  `./elpis db use <target>` selects it.
+  `sudo ./elpis db use <target>` selects it.
 - **Restart during a generation**: on shutdown, the core lets the replies in
   progress finish while it still serves everything else, 2 minutes at most, then
   stops those left and saves what they wrote (**Continue** resumes them). A

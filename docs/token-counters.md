@@ -85,7 +85,7 @@ source (`normalizeUsage`, `llm/providers/anthropic.ts`) and its history by migra
 
 Each row also carries the engine (`connector`: `builtin`, `conn:<id>`,
 `url:<root>`) and the run (`run_id`, table `runs`): a run — chat turn,
-routine run, subagent, manual compaction — groups what it consumed (tokens,
+routine run, subagent, manual compaction, image generation — groups what it consumed (tokens,
 LLM time, tools, files, sandbox peaks), see
 `apps/core/src/executions/registre.ts`.
 
@@ -149,7 +149,7 @@ guard (`LLAMA_THINK_RESUME_MAX` resumes, `LLAMA_THINK_RESUME_TOTAL_TOKENS` =
 
 Surfaces: the "thinking" chip (brain icon) in a message's metrics line (+
 detailed tooltip), Settings › Usage (split under "Output"), Admin console › Activity › Metrics
-("Thinking" KPI + "Output — thinking vs response" strip). Column
+("Thinking" and "Answer" lines of the tokens). Column
 `usage_events.thinking_tokens` (migration 0014) — **no backfill**: history
 never carried the information. Earlier
 turns count 0, and the views show "—" rather than "0 %" so as not to claim an
@@ -161,8 +161,8 @@ In tool mode, each loop iteration re-submits the full history
 (system + turns + tool_results): 3 iterations on a ~2,000-token prompt
 = ~6,000 tokens **submitted** (what an API bills, with or without cache
 discount) for a final **occupancy** of ~2,500. Both numbers are true.
-The UI labels them "Submitted tokens (tool total)" and "End-of-turn context"
-(tooltip of the message's metrics line).
+The tooltip of the message's metrics line gives both: "Input accumulated over N model
+calls", then "Context used / total".
 
 ## Exact counting: prompt RENDERED by the template
 
@@ -196,11 +196,12 @@ fallback** if `/apply-template` is absent (old llama.cpp build); image blocks
   a few tokens per message vs the rendering (conservative, intended).
 - **Single overflow rule** (harness v4, M3 — replaces the pre-gate):
   compaction starts when `occupancy ≥ usable = n_ctx − generation cap −
-  buffer`. Occupancy by order of truth: ACTUAL measurement of the last call
+  buffer`, or earlier if the account or the instance sets a threshold. Occupancy by order of truth: ACTUAL measurement of the last call
   (`usage.prompt_tokens` **alone**) + delta of the messages that appeared since
   (measured ratio); without a measurement, an estimate at the measured ratio
   CONFIRMED by an exact count before acting (the exact occupancy is anchored —
-  never a count per iteration). No percentage, no margin, no cooldown.
+  never a count per iteration). After a failed compaction, the next attempt
+  waits a few iterations.
   **`completion_tokens` does not enter the occupancy**: what goes back of it
   (reasoning included) is already counted by the delta, the assistant message
   being added to `workingMessages` AFTER the measurement.
@@ -232,7 +233,7 @@ fallback** if `/apply-template` is absent (old llama.cpp build); image blocks
 
 `apps/core/src/llm/tokens.ts`: **chars/token ratio MEASURED per model**
 (EWMA fed by each actual response: chars of the prompt sent ÷ billed
-`prompt_tokens`; cold start 3.3, bounds [1.5, 8]). All thresholds in the app
+`prompt_tokens`; cold start 3.3, bounds [1, 8]). All thresholds in the app
 are in TOKENS; string lengths are only MATERIALIZATIONS (`tokensToChars`,
 emission cuts, serializer budgets) — the `tokensToCharsStable` variant
 (frozen start value) is used for caps re-evaluated on stored content (sanitize

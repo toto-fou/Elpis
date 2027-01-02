@@ -86,5 +86,5 @@ their process has disappeared, and can be deleted with services stopped (like th
 ```cron
 # Full backup every night at 3 a.m., under the application account (with one
 # account per service, in root's crontab); archives older than 14 days are deleted.
-0 3 * * * cd /opt/elpis && ./elpis backup full >/dev/null && find backups -name 'backup_*.zip' -mtime +14 -delete
+0 3 * * * cd /opt/elpis && ./elpis backup full >/dev/null && find "$(./elpis data-dir)/backups" -name 'backup_*.zip' -mtime +14 -delete
 ```

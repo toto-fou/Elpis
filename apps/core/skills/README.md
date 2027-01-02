@@ -74,7 +74,8 @@ all injected. On each request:
 2. `buildSkillsBlock()` (`apps/core/src/prompts/system.ts`) writes an **index** of the
    level-0 skills (user + global), **grouped by domain** (`name — description`), with the
    markers `· sub-skills` (package) and `· files` (bundle). Beyond `skills.index_budget`
-   characters, descriptions are shortened evenly, then dropped; every name stays.
+   characters, descriptions are shortened evenly, then dropped, then the last names give way
+   to their count.
 3. The model loads a body on demand with **`skill_get(name)`** (qualified id `parent/child`
    for a sub-skill). **Attached** skills (pinned in the chat, attached to a routine) come
    in full, a package with its sub-skills, within `skills.char_budget`.

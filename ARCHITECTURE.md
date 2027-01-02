@@ -11,19 +11,26 @@ flow) is in the git history.
 
 | Domain | Page |
 |---|---|
-| Overview, backend organization, shared state, short sequences, API, cross-cutting security | [docs/architecture.md](docs/architecture.md) |
+| Diagrams (processes, deployment, sandbox network, chat sequences), shared state, cross-cutting security | [docs/architecture.md](docs/architecture.md) |
 | Database | [docs/database.md](docs/database.md) |
 | Context harness, agent loop, chat turn | [docs/agent-loop.md](docs/agent-loop.md) |
 | LLM concurrency, inference targets, sampling | [docs/llm.md](docs/llm.md) |
 | Metrics engine | [docs/metrics.md](docs/metrics.md) |
 | Frontend | [docs/frontend.md](docs/frontend.md) |
 | Subagents and agent bank | [docs/subagents.md](docs/subagents.md) |
-| Docker sandbox and network profiles | [docs/sandbox.md](docs/sandbox.md) |
+| Docker sandbox, its network and its profiles | [docs/sandbox.md](docs/sandbox.md) |
+| Sandbox gateway: container agent, Git relay | [docs/sandbox-gateway.md](docs/sandbox-gateway.md) |
+| Agent tools, approvals | [docs/tools.md](docs/tools.md) |
+| Browser tool | [docs/browser-tool.md](docs/browser-tool.md) |
+| Projects | [docs/projects.md](docs/projects.md) |
 | Skills | [docs/skills.md](docs/skills.md) |
 | Long-term memory | [docs/memory.md](docs/memory.md) |
 | Routines | [docs/routines.md](docs/routines.md) |
 | Voice engine | [docs/voice.md](docs/voice.md) |
 | Secrets vault, Git accounts, provider keys | [docs/secrets.md](docs/secrets.md) |
+| Rules of the HTTP API | [docs/api-rules.md](docs/api-rules.md) |
+| Interface languages | [docs/i18n.md](docs/i18n.md) |
+| Security journal: every event | [docs/audit-events.md](docs/audit-events.md) |
 | Known issues | [docs/known-issues.md](docs/known-issues.md) |
 
 ## Overview
@@ -38,18 +45,21 @@ optional and linked by HTTP.
 |---|---|---|---|
 | **main** | 8001 | `apps/core/dist/main.mjs` (Node, `APP_MODE=main`) | chat, editor, sandbox, routines, static files; one process |
 | **admin** | 8002 | `apps/core/dist/main.mjs` (Node, `APP_MODE=admin`) | admin console and `/api/admin/*`; one process |
-| **toolhost** | 8765 | `apps/toolhost/dist/main.mjs` (Node) | MCP tool host (streamable HTTP `/mcp[/<family>]`, SSE), sandbox and terminal API; judges the connections of the sandboxes, makes those of their browser and of Git, and runs the proxy of their shells; its own database `user_db/toolhost.db`; serves its tool families itself, including Office (Word, PowerPoint and Excel files, made in its own threads) |
+| **toolhost** | 8765 | `apps/toolhost/dist/main.mjs` (Node) | MCP tool host (streamable HTTP `/mcp[/<family>]`, SSE), sandbox and terminal API; the only process that drives Docker; judges every connection of the sandboxes and makes those of their browser and of Git; its own database `user_db/toolhost.db`; serves its tool families itself, including Office (Word, PowerPoint and Excel files, made in its own threads) |
 | **sandbox agent** | — (Unix socket in each sandbox) | `services/sandbox-agent/server.py` | file operations on `/work`, run by each account's container, started on demand by the tool host |
-| **network forwarder** | — (loopback of each sandbox) | `services/sandbox-agent/egress.py` | hands the connections of a sandbox, which has no network card, to the tool host; started by the tool host |
+| **network forwarder** | — (loopback of each sandbox) | `services/sandbox-agent/egress.py` | hands the connections of a sandbox, which has no network card, to the network proxy; started by the tool host |
+| **network proxy** | — (Unix socket per account) | `packages/sandbox/src/egress-main.ts` (bundle `apps/toolhost/dist/egress.mjs`) | makes the connections of the sandboxes' programs that the tool host allows; one container per instance, `elpis-egress-<id>`, under an account of its own, without Docker nor any secret; started by the tool host |
 | **browser-service** | — (Unix socket in each sandbox) | `services/browser/src/main.ts` (bundle `dist/main.mjs`) | driven browser (Node + Playwright), started by the tool host inside each account's sandbox — optional |
 | **whisper.cpp / Piper** | 8090 / 8091 (loopback) | `deploy/voice/` | speech to text and text to speech — optional |
 | **desktop-agent** | 8765 (on the controlled machine) | `desktop-agent/` | Windows (pywinauto) / Linux (AT-SPI) screen control — optional |
 | **llama-server** | 8080 | llama.cpp, outside the repository | local inference; or any OpenAI-compatible engine, or a remote provider |
 | **Caddy** | 443 / 8443 | `deploy/caddy/` | HTTPS front end — optional |
 
-`./elpis start` launches toolhost, main and admin (the browser
-starts in each sandbox when its account first uses it);
+`./elpis start` launches toolhost, main and admin;
 `sudo ./elpis service install` turns them into systemd services (`elpis.target`).
+The tool host starts the rest when it is needed: the container of an account,
+its agent, its forwarder and its browser, and the network proxy with the first
+sandbox that has a network.
 
 ## The path of a message
 
@@ -84,7 +94,9 @@ A chat turn, from the request to the last event:
    and calls written in text (`loop/dispatch-outils.ts`,
    `execution-outils.ts`): mutating tools one by one, the others in
    bounded parallel, results returned in order; traits of each tool in
-   `apps/core/src/tools/traits.ts`. The final answer, the synthesis on limit and
+   `apps/core/src/tools/traits.ts`. With the approvals beta on, a call that acts
+   outside the sandbox first waits for the user's answer (`loop/approvals.ts`,
+   `network-approvals.ts`; [docs/tools.md](docs/tools.md#approvals)). The final answer, the synthesis on limit and
    the error exit are in `loop/sortie.ts`.
 6. **Tools.** The MCP pool (`apps/core/src/tools/mcp/clients.ts`) reaches the
    **tool host** (`apps/toolhost`, :8765, a required service: the core never
@@ -93,7 +105,8 @@ A chat turn, from the request to the last event:
    in-process by main (`tools/mcp/en-processus.ts`).
 7. **Execution.** Shell commands run in the user's container
    (`docker exec`, privileges lowered to UID 10001); their network connections go
-   through the tool host, which applies the account's network profile. File tools,
+   through the network proxy, which asks the tool host about each one under the
+   account's network profile. File tools,
    the editor and Git go through that container's agent
    (`services/sandbox-agent/`, client `apps/toolhost/src/files/`), under the same
    UID; network Git operations launched by Elpis go through the host's
@@ -126,8 +139,8 @@ services/
 desktop-agent/  screen-control agent for the controlled machines (Python); frozen
 deploy/         installer, Caddy, sandbox image, voice, systemd, remote tool host
 tools/          repository tooling (version, scope check, Tailwind generator, demo)
-docs/           guides, configuration, operations (the `fr/` folder holds the French guide)
-tests/          maintainers' tests and fixtures (not published)
+docs/           guides, configuration, operations (the `fr/` folder holds the French guides)
+tests/          Python tests, fixtures, real journeys: on the development branch `devs/main` only
 elpis           operations CLI
 install.sh      installer
 ```
@@ -231,18 +244,21 @@ files of each `src`.
   `http-routes.ts` or `routes-<topic>.ts`); `desktop/` holds the routes of the
   desktop machines and of the desktop agent's installers.
 - Chat: `turn/` (admission, preparation, execution, NDJSON pump, persistence,
-  a turn's history), `loop/` (agent loop: tool dispatch, calls written in text,
-  stream tags, result contract), `chat/` (conversation storage, prompts,
-  templates, compaction and cancel routes), `prompts/` (prompt texts and the
-  console's edits).
+  a turn's history), `loop/` (agent loop: tool dispatch, approvals, calls written
+  in text, stream tags, result contract), `chat/` (conversation storage, prompts,
+  templates, compaction, cancel and approval routes), `prompts/` (prompt texts and
+  the console's edits), `projects/` (projects and the chats they hold).
 - LLM: `llm/` (providers, per-request target, parameters, health,
   capabilities, `scheduler/`), `context/` (budget, pruning, assembly,
   compression).
 - Tools and content: `tools/` (catalog, categories, MCP pool and in-process
   families, OpenAPI facade, built-in tools), `relay/` (to the tool host and
-  the MCP bridge), `memory/`, `skills/`, `charts/`, `images/`,
-  `voice/`, `appearance/` (skins and mascots), `web/` (pages, static files).
-- Accounts and security: `accounts/` (sessions, personal tokens, settings),
+  the MCP bridge), `sandbox/` (the sandbox of an account, asked of the tool
+  host), `web-preview/` (servers of the sandbox shown by the editor), `memory/`,
+  `skills/`, `charts/`, `images/`, `voice/`, `appearance/` (skins and mascots),
+  `web/` (pages, static files).
+- Accounts and security: `accounts/` (sessions, personal tokens, beta features),
+  `settings/` (settings document of an account),
   `identity/` (SSO, directory, rights), `secrets/` (vault, connectors'
   secrets), `git/` (connectors and pull requests), `audit-log/` (audit
   journal, search, retention).
@@ -259,11 +275,12 @@ files of each `src`.
   - `security`: encryption, passwords, identity header, audit journal;
   - `auth`: sessions, CSRF, access guards, personal and OAuth tokens;
   - `locks`: file locks shared between processes;
-  - `sandbox`: Docker CLI, names and labels, network profiles and the relay that applies them, lifecycle lock;
+  - `sandbox`: Docker CLI, names and labels, network profiles, the relay and the proxy that apply them, paths closed to the assistant, lifecycle lock;
   - `browser`: shared browser (sessions, destination guard, site memory, client of the browser service);
   - `mcp`: MCP client side (pool, `mcp.json` manifest, delegation);
   - `mcp-tools`: MCP server side for the tool families (toolkit, tokens, transports);
   - `skills`: reading of the shared skill library;
+  - `i18n`: interface languages (catalogues, formats, check of the texts);
   - `images`: pixel handling without native modules;
   - `office`: Word, PowerPoint and Excel files created, read and edited as Open XML, run in threads of the tool host;
   - `bureau`: screen-control agents of the LAN machines (frozen zone).
@@ -278,8 +295,7 @@ files of each `src`.
   `admin.ts` (console), placed in `index.html` and `admin.html` by
   `<!-- @entree … -->` (manifest read by `apps/core/src/web/pages.ts`).
 - `src/platform/` (HTTP client, `ApiResult`, NDJSON reader),
-  `src/features/<domain>/` (typed logic: auth, chat, editor, terminal,
-  admin, agents, settings, routines, images, voice, mascot, skills, secrets),
+  `src/features/<domain>/` (typed logic; the domains are in the table above),
   `src/components/<domain>/` (SFCs), `src/utils/`; network
   contracts validated by `@elpis/contracts` (Zod). Console: pages in
   `features/admin/registry.ts`, their settings in `features/admin/settings/` (one line
@@ -293,7 +309,7 @@ files of each `src`.
   import order is the cascade), `css/style.tailwind.css` (**generated**),
   `css/skins/` (bundled skins and their registry `skins.json`); `vendor/`:
   Phosphor and the generator's Tailwind compiler; the other libraries
-  (Vue, Monaco, xterm, ECharts, Chart.js, Marked, highlight.js, Mermaid,
+  (Vue, Monaco, xterm, ECharts, Marked, highlight.js, Mermaid,
   DOMPurify, Zod) are npm packages at pinned versions.
 
 ### Services and deployment
@@ -339,8 +355,8 @@ skins) and `logs/`.
 
 One Docker container **per user** (`elpis-sb-<user>`, `elpis.*`
 labels), image `elpis/sandbox`,
-the user's folder mounted on `/work`, no network card (its connections go
-through the tool host, below), memory / CPU / process limits, only the necessary capabilities
+the user's folder mounted on `/work`, no network card (see the network below),
+memory / CPU / process limits, only the necessary capabilities
 (`CAPABILITIES_SUDO`, without `NET_RAW` or `MKNOD`). The
 container is the security boundary: every operation on `/work` runs
 there, through its agent (below), under the container's UID, the only one to
@@ -432,16 +448,16 @@ secret relay in the tool host (`packages/browser/src/relay.ts`).
   goes through the container's agent (`apps/toolhost/src/files/`), never through a host `open`,
   `readdir`, `chmod` or `rm` (exceptions, metadata only:
   `docs/sandbox-gateway.md`); no host-side `git` on a sandbox repository;
-  no container has a network of its own: each of its connections goes through the
-  tool host, under the account's current network profile (one imposed by the
-  administrator wins). Only the tool host drives Docker and the containers
+  no sandbox has a network of its own: the tool host judges each of its
+  connections, under the account's current network profile (one imposed by the
+  administrator wins), and what no rule allows is refused. Only the tool host drives Docker and the containers
   (lint rule `no-restricted-imports` on `apps/core/src`,
   `apps/core/test/architecture-bacs.test.ts`).
 
 ## Tests
 
 The tests (Vitest for TypeScript, pytest for the remaining Python, real
-journeys in Chromium) live in the maintainers' development repository,
-which runs them before every merge. In this repository: `npm run typecheck`,
-`npm run lint` and `npm run build` ([AGENTS.md](AGENTS.md),
+journeys in Chromium) live on the development branch, `devs/main`, where they
+run before every merge ([docs/testing.md](docs/testing.md)). On `main`:
+`npm run typecheck`, `npm run lint` and `npm run build` ([AGENTS.md](AGENTS.md),
 [CONTRIBUTING.md](CONTRIBUTING.md)).

@@ -23,8 +23,8 @@ Image generation keeps its own slots per OpenAI image service: `max_concurrent` 
 the next ones in the order they arrive (`takeSlot`, `apps/core/src/images/service.ts`).
 
 **Error taxonomy** (`llmErrorKind`, `apps/core/src/llm/reprises.ts`): each failure is classified as
-`context_overflow`, `invalid_request`, `rate_limited`, `refused`, `loading`, `unreachable`,
-`timeout`, `unknown`. Each kind has a dedicated user message and its own
+`context_overflow`, `invalid_request`, `forbidden`, `rate_limited`, `refused`, `loading`,
+`unreachable`, `timeout`, `unknown`. Each kind has a dedicated user message and its own
 retry policy (full-jitter exponential backoff capped at
 `LLAMA_RETRY_BACKOFF_CAP_S`). A 503 "model loading" on a local server
 does not burn retries: `/health` is polled up to
@@ -52,12 +52,11 @@ propagates to async tasks, with no need to pass it through N signatures.
 ```mermaid
 flowchart LR
     Req["chat request<br/>(connector_id?)"] --> Res{"connector?"}
-    Res -- no --> Def["default LlmTarget<br/>is_default=True · LLAMA_URL"]
+    Res -- no --> Def["default LlmTarget<br/>isDefault = true<br/>LLAMA_URL"]
     Res -- yes --> Conn["database resolution<br/>+ key decryption"]
-    Def --> W1["wire openai"]
-    Conn --> W2{"wire"}
-    W2 -- openai --> P1["fournisseurs/openai-compat"]
-    W2 -- anthropic --> P2["fournisseurs/anthropic (/v1/messages)"]
+    Def --> P1["wire <b>openai</b><br/>providers/openai-compat"]
+    Conn -- openai --> P1
+    Conn -- anthropic --> P2["wire <b>anthropic</b><br/>providers/anthropic<br/>(/v1/messages)"]
 ```
 
 - **`isDefault`** = local engine (`LLAMA_URL`), whatever its type.
@@ -132,9 +131,9 @@ the slots of a model.
    via `default_generation_settings.params.*` (router mode) or
    `.default_generation_settings.*` (single model). Falls back to the values of
    the configuration if `/props` is unavailable.
-2. **Task profile** — each request type can override (the `tools` profile
-   forces a low temperature for deterministic calls; profiles live in
-   `context_config.json › model_profiles`).
+2. **Task profile** — each request type can override (`TASK_PROFILES`,
+   `apps/core/src/llm/parametres.ts`; today, only the length of `infill` and
+   `debug`).
 3. **User override** — Generation panel. Empty fields are ignored.
 
 > ⚠ **`GET /props?model=X` LOADS the model X** on the router side. Never probe

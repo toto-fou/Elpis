@@ -9,12 +9,12 @@ One persistent container per user (`elpis-sb-<name>`), volume
 `user_sandboxes/<name>/work` mounted on `/work`.
 
 ```
---user 10001:10001            # exec_user configurable ("0:0" = root)
 --network none                # under every profile (see "Network path")
 --memory --cpus --pids-limit  # admin limits
 -v <sandbox>:/work:rw
 # NO /var/run/docker.sock  → no DinD escape
 # default Docker seccomp + AppArmor active
+# each command: docker exec --user 10001:10001 (exec_user; "0:0" = root)
 ```
 
 "Permissive but compartmentalized" model: **inside** its container the user (and

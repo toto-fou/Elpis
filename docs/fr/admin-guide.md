@@ -63,6 +63,7 @@ La recherche lance aussi des actions : **Télécharger une sauvegarde**, **Crée
 | **Sandbox** | **Ressources**, **Réseau**, **Tâches de fond**, **Conteneurs**, **Hôtes d'outils** |
 | **Utilisateurs** | **Comptes**, **Groupes et droits**, **Mots de passe**, **Sessions**, **SSO**, **Accès externes** |
 | **Apparence** | **Identité**, **Accueil**, **Page de connexion**, **Skins**, **Langue** |
+| **Fonctions bêta** | Un interrupteur par fonction encore à l'essai |
 | **Données** | **Sauvegardes**, **Base de données**, **Conservation**, **Journal de sécurité**, **Dossiers** |
 | **Système** | **HTTPS**, **Secrets**, **Version**, **Réglages modifiés**, **Historique** |
 

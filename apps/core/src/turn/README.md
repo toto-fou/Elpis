@@ -18,7 +18,9 @@ The other chat routes:
 
 - `apps/core/src/chat/routes-controle.ts`: Stop, state, attaching to a run through
   `apps/core/src/turn/suivi-run.ts`;
-- `apps/core/src/chat/routes-compression.ts`: manual compression.
+- `apps/core/src/chat/routes-compression.ts`: manual compression;
+- `apps/core/src/chat/routes-approval.ts`: the answer to an approval card, the end of an approval;
+- `apps/core/src/chat/routes-chats.ts`: the saved chats.
 
 ## Invariants to keep in any rework
 
@@ -34,7 +36,7 @@ The other chat routes:
   would return 409 on this chat until restart.
 - **MCP server addresses**: resolved on the server side at preparation, never taken from the client.
 - **Cancellation**: through the turn's AbortSignal (Stop: flag, controller abandoned, engine session stopped),
-  never through system events (verified by the maintainers' tests). The partial is saved. The signal
+  never through system events (verified by the tests). The partial is saved. The signal
   reaches the tool host (`notifications/cancelled`): the foreground shell command is killed there in the
   container (see "Subagents" in `docs/subagents.md`); a disconnected client whose run detaches
   abandons nothing. The page names the run it stops: asked while the turn is still being prepared, the
@@ -51,7 +53,7 @@ The other chat routes:
 
 ## Event order of a turn
 
-Order fixed by the maintainers' `flux_route_outils_*` test scenarios (development repository), which also re-read
+Order fixed by the `flux_route_outils_*` test scenarios of the `devs/main` branch, which also re-read
 this block: each scenario must conform to it, step after step, with no going back. A line gives a step and its
 types; `<boucle>` stands for the other loop events
 (`LOOP_EVENTS` in the registry): a type named in the block is allowed only at its steps.

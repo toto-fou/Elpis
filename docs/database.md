@@ -28,12 +28,12 @@ An empty database receives the whole reference schema at once, and the migration
 covers are stamped; an existing database receives its missing tables and columns,
 then its pending migrations. Full text: FTS5 (SQLite),
 `tsvector` + GIN with `unaccent` (PostgreSQL).
-The maintainers' tests run on each engine.
+The tests run on each engine.
 
 **TS migrations.** Numbered after the Python ones, their names form one registry
 (`MIGRATIONS_TS`, `packages/db/src/migration.ts`) that every process knows: an empty database is
 stamped with all of them, whichever process creates it. Their implementations are passed
-explicitly by the process that applies them, `main` (`demarrerBase({ migrations, ports })`, no
+explicitly by the process that applies them, `main` (`startDb({ migrations, ports })`, no
 registration at import). Each runs in its own transaction, in registry order, with
 `PRAGMA secure_delete` on (SQLite): `migrer(x, base, ctx)` reaches the vault and the former
 Fernet key only through the ports of `ctx` (the Fernet port never creates a key) and returns
@@ -91,15 +91,18 @@ erDiagram
 | Domain | Tables |
 |---|---|
 | **Accounts** | `users` (`settings_json`, `is_admin`, `must_change_pwd`, avatar), `groups`, `user_groups`, `access_rules` ([rights](configuration/rights.md)), `revoked_sessions` |
-| **Conversations** | `chats` (`messages_json`, `meta_json` = tool toggles, `archived`), `chat_texts` (what a reader sees of a chat, for the search; made again by the next search once the chat has changed), `saved_prompts`, `shared_prompts`, `prompt_templates` |
+| **Sign-in** | `user_identities`, `auth_provider_state`, `auth_prelinks`, `auth_flows`, `auth_ext_sessions`, `auth_trials` (OpenID Connect), `oauth_clients`, `oauth_codes`, `oauth_tokens` (MCP clients), `tool_tokens` (personal tool tokens) |
+| **Conversations** | `projects`, `chats` (`messages_json`, `meta_json` = state of the chat, `archived`), `chat_texts` (what a reader sees of a chat, for the search; made again by the next search once the chat has changed), `saved_prompts`, `shared_prompts`, `prompt_templates` |
 | **Telemetry** | `usage_events` (consumption ledger, 1 row/turn), `metric_events` (counters), `tool_call_metrics`, `llm_calls` |
 | **Memory** | `session_messages` + `session_messages_fts*` (FTS5) |
+| **Runs and background jobs** | `runs` (one row per run: chat, routine, subagent), `shell_jobs`, `shell_job_events` |
 | **Routines** | `editor_routines`, `editor_routine_runs`, `editor_webhook_deliveries` |
 | **Desktop** | `editor_action_cache` (memory of live-targeting anchors) |
 | **Connectors** | `git_connectors`, `llm_connectors`, `mcp_shared_servers` |
 | **Secrets** | `vault_secrets` (one row per secret of an account, or of the instance when `user_id` is `NULL`; value encrypted, see [Secrets vault](secrets.md#secrets-vault)) |
 | **Images** | `generated_images` (one row per image: account, conversation, model, relative path of the file and its thumbnail, duration measurements; `parent_id`: original of a version, `source`: `generated`, `edited` or `imported`, `pending`: variant not kept yet) |
 | **Misc** | `notifications`, `terminal_sessions`, `sandbox_placements`, `ax_nodes` / `ax_selectors` / `ax_transitions` / `ax_credentials` |
+| **Schema** | `schema_migrations` (migrations applied), `elpis_locks` (locks shared between processes) |
 
 Reference schemas:
 
@@ -109,12 +112,15 @@ Reference schemas:
 |---|---|---|
 | `id` | INTEGER PK | |
 | `username` | TEXT UNIQUE | |
-| `pass_salt` / `pass_hash` | TEXT | PBKDF2-HMAC-SHA256, 150,000 iterations, 16-byte salt |
+| `pass_salt` / `pass_hash` | TEXT | PBKDF2-HMAC-SHA256, 600,000 iterations, 16-byte salt; a hash in an older format is rewritten at the next sign-in |
 | `created_at` | REAL | Unix timestamp |
 | `is_admin` | INTEGER | |
 | `must_change_pwd` | INTEGER | Set by an admin reset |
 | `avatar` | TEXT | |
 | `settings_json` | TEXT | Per-user settings (allowed keys: `apps/core/src/settings/document.ts`) |
+| `session_min_ts` | REAL | Sessions opened before this date are refused |
+| `suspended_at` / `suspended_by` | REAL / TEXT | Suspension of the account |
+| `last_login_at` | REAL | |
 
 #### `chats`
 
@@ -124,9 +130,10 @@ Reference schemas:
 | `user_id` | INTEGER | Owner |
 | `title` | TEXT | |
 | `messages_json` | TEXT | Full history (thinking **stripped** — live only) |
-| `meta_json` | TEXT | Chat tool toggles (categories + `ext:<id>` + `shared:<n>`) |
+| `meta_json` | TEXT | State of the chat: tool toggles (categories + `ext:<id>` + `shared:<n>`), attached secrets, approval mode and approvals given, plan mode, to-do list, context bookkeeping |
 | `updated_at` | REAL | Also serves as the optimistic concurrency token |
 | `archived` / `archived_at` | INTEGER / REAL | Date of the last archive or restore |
+| `project_id` | INTEGER | Project of the chat, `NULL` for none |
 
 #### `editor_routines` / `editor_routine_runs`
 
@@ -137,7 +144,7 @@ NULL = built-in), `system_prompt`, `task_prompt`, `mcp_snapshot`,
 by the [secrets vault](secrets.md#secrets-vault); the old plain `webhook_secret` stays empty),
 `trigger_after_id`/`trigger_after_on`.
 
-`editor_routine_runs`: `status` (`running`/`ok`/`error`/`skipped`/`cancelled`),
+`editor_routine_runs`: `status` (`waiting`/`running`/`ok`/`error`/`skipped`/`cancelled`),
 `trigger`, tokens, `summary`, `error`, `tool_limit_reached`, `files`,
 `worker_boot_id`, `heartbeat_at`.
 
@@ -151,7 +158,7 @@ by the [secrets vault](secrets.md#secrets-vault); the old plain `webhook_secret`
   `foreign_keys=ON` on the SQLite pool, native in PostgreSQL).
 - **Portable** SQL: quoted identifiers in the DDL (`"groups"`,
   `"key"`, `"trigger"`), existing-row columns qualified in an upsert
-  (`table.col`), insert identifier through `insert_id()`.
+  (`table.col`), insert identifier through `insertId()`.
 - Deleting a user = **application cascade**: chats, prompts,
   shares, sandbox, container, connectors, routines, notifications, memory,
   generated images (rows and files).

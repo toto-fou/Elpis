@@ -42,7 +42,7 @@ account agent.
 | | llama.cpp | vLLM | SGLang | generic, cloud |
 |---|---|---|---|---|
 | Switch | the template's `enable_thinking`, if the model's template declares thinking (`/props`) | `enable_thinking` always accepted (no effect on a model that does not reason) | same as vLLM | none: the child does not think |
-| Budget | Elpis asks the engine to close the reasoning at this threshold | not applied (Elpis cannot close it) | not applied | — |
+| Budget | sent with each request (`thinking_budget_tokens`); an older build closes the reasoning by a control request | sent as `thinking_token_budget` (server with `--reasoning-parser`) | sent as `custom_params.thinking_budget` | — |
 
 A child sends its reasoning back to the engine like the chat. This reasoning
 is not recorded in the chat history, but the child's resume

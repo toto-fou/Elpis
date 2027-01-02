@@ -33,7 +33,7 @@ routines…) and `src/entries/admin.ts` (console), preceded by
 | `src/features/desktop/`                                                                      | Desktop machines of the account and the active one (Settings › Tools)                                                                                                                                                                                                                                                                    |
 | `src/utils/`                                                                                 | Pure functions (JSON, ANSI, line diff, minimal edit, Office model)                                                                                                                                                                                                                                                                       |
 | `src/app/root/`, `src/components/root/`                                                      | Roots of the two pages: `createRoot()` (chat: shared state, module mounting) and `createConsoleRoot()` (console) on a common base (session and HTTP, toasts, confirmation windows), keyboard of each page (focus trap, Esc cascade, shortcuts); of the chat page alone: context menu, outside click, thread scrolling, tab resume; `App.vue` (chat) and `AppConsole.vue` (console)|
-| `apps/frontend/test/`                                                                        | Vitest tests (`web` project, happy-dom), same layout                                                                                                                                                                                                                                                                                     |
+| `apps/frontend/test/`                                                                        | Vitest tests (`web` project, happy-dom), same layout; `devs/main` only                                                                                                                                                                                                                                                                   |
 
 ### Architecture rules
 
@@ -142,10 +142,12 @@ inherits this policy: its inline scripts are blocked there. Two cases:
   `document.write`.
 - **PDF export** (`features/chat/export.ts`): the print window
   contains no script; the page calls `print()` once its document
-  is loaded. Report in the browser checks:
-  `ELPIS_CSP_JOURNAL=<file>`;
-  `ELPIS_CSP=report-only` to report without blocking; `ELPIS_CSP_POLITIQUE` sets
-  the policy on the pages of the fake servers.
+  is loaded.
+- **Report**: `security.csp: "report-only"` in `config.json` reports without
+  blocking ([startup.md](configuration/startup.md)). In the browser checks of the
+  test kit (`devs/main`), `ELPIS_CSP_JOURNAL=<file>` writes the violations,
+  `ELPIS_CSP=report-only` does not block, and `ELPIS_CSP_POLITIQUE` sets the
+  policy on the pages of the fake servers.
 
 ### Known pitfalls
 
@@ -157,15 +159,15 @@ inherits this policy: its inline scripts are blocked there. Two cases:
   is not enough, you must insert into the cascade of the page:
   `src/app/root/keyboard.ts` (chat) or `console-keys.ts` (console).
 - A resource of a new type (font, worker, iframe from another origin,
-  image or its `blob:`) must pass the CSP: report it (`ELPIS_CSP_JOURNAL`)
+  image or its `blob:`) must pass the CSP: report it (see above)
   before opening a directive in `POLITIQUE_CSP`.
 
 ### Styles
 
-`style.css` carries the tokens (AA verified), code blocks, tabs,
-scrollbars, animations (with a
-`prefers-reduced-motion` alternative) and the Markdown prose styles. A **single** blue accent;
-the other colors are semantic (status).
+`style.css` imports the sheets of `css/`, in the order of the cascade: the tokens
+(`tokens.css`, AA verified), code blocks, tabs, scrollbars, animations (with a
+`prefers-reduced-motion` alternative), the Markdown prose styles. A **single** accent, blue in
+the default skin; the other colors are semantic (status).
 
 ### Skins
 
@@ -220,7 +222,7 @@ darkBase, swatch, tokens: {light, dark}, css?, brand?`), optional `skin.css` and
   `GET /api/skins/{id}/assets/{nom}`, on `main` and the console; a disabled skin
   is read only in the console, by an administrator;
   `/api/admin/skins` (`GET`, `PUT` state, `POST` form, `POST /import`,
-  `GET /{id}/export`, `DELETE /{id}`), console only, page _Appearance › Skins_.
+  `GET /{id}`, `GET /{id}/export`, `DELETE /{id}`), console only, page _Appearance › Skins_.
 - **Two worlds.** The account has its own skin only in `main`: `/api/skins/perso*`
   is mounted only there, the console lists only instance skins and resets a
   `perso:<id>` to the default on read, without touching the stored value, and refuses it on

@@ -187,16 +187,10 @@ Debian anyway; for a complete bundle, run `sudo apt-get update` and try again.
 - **Duplicated ports**: `443/8443` exist in the Caddyfile AND
   in `config.json › security.https.{main_port,admin_port}`
   (the toggle's anti-lockout guard + URL synthesis). Keep them aligned.
-- **`security.https` belongs to the toggle, and nobody else.** The console's
-  "Main config" editor sends back the ENTIRE config.json: without
-  safeguards, a save made from a form loaded *before* the
-  switch put `enabled: false` back. Nothing showed while the app
-  was running (the bind lives in memory); at the next restart the core
-  rebound `0.0.0.0` and the app answered in clear on `:8001`/`:8002`
-  while Caddy still served https. `apps/core/src/admin/config.ts ›
-  OWNED_PATHS` now restores these paths from disk, in both
-  directions: **enabling HTTPS through the raw editor does not work either**
-  — you need the toggle, which probes Caddy before writing.
+- **`security.https` belongs to the toggle, and nobody else.** A save of the
+  configuration never changes it (`OWNED_PATHS`, `apps/core/src/admin/config.ts`,
+  keeps the value of the disk): enabling HTTPS goes through the toggle, which
+  probes Caddy before writing.
 - **Break-glass** (app unreachable, e.g. Caddy is dead while HTTPS
   mode is active → loopback binds):
   - either temporarily restart with an open bind:

@@ -82,6 +82,8 @@ interface Command {
   /** What it is told, by host. */
   readonly told: Map<string, Line>;
   running: boolean;
+  /** It gave its result, and none of its programs goes on. */
+  over: boolean;
 }
 
 interface OpenGate {
@@ -181,7 +183,8 @@ export function openNetworkGate(prepared: readonly PreparedCall[], o: GateOption
       if (refusal !== null) c.told.set(d.host, refusal);
       else if (!c.running) c.told.set(d.host, allowedLate(d.host, onceKey(key, c.call)));
     }
-    return refusal === null;
+    // What a command over by now had sent does not leave: its next run sends it.
+    return refusal === null && !(d.by === "shell" && by.every((c) => c.over));
   };
 
   const gate: OpenGate = {
@@ -197,7 +200,8 @@ export function openNetworkGate(prepared: readonly PreparedCall[], o: GateOption
       return a;
     },
   };
-  for (const call of calls) gate.commands.set(call.call_id, { gate, call, told: new Map(), running: false });
+  for (const call of calls)
+    gate.commands.set(call.call_id, { gate, call, told: new Map(), running: false, over: false });
   const open = gates.get(uid) ?? new Set();
   gates.set(uid, open.add(gate));
   return {
@@ -206,7 +210,9 @@ export function openNetworkGate(prepared: readonly PreparedCall[], o: GateOption
       if (c === undefined) return command();
       c.running = true;
       try {
-        return await command();
+        const result = await command();
+        c.over = !programGoesOn(result);
+        return result;
       } finally {
         c.running = false;
       }

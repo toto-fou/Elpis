@@ -238,6 +238,23 @@ def _temp_name(folder: str) -> str:
     return os.path.join(folder, f".elpis-tmp-{secrets.token_hex(8)}")
 
 
+def _overwrite(p: str, source: str, size: int) -> None:
+    """Content of ``source`` written in the file ``p`` itself, its room taken first."""
+    fd = os.open(p, os.O_RDWR | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
+    with os.fdopen(fd, "r+b") as out, open(source, "rb") as content:
+        before = os.fstat(fd).st_size
+        try:
+            if size:
+                os.posix_fallocate(fd, 0, size)
+        except OSError:
+            os.ftruncate(fd, before)
+            raise
+        shutil.copyfileobj(content, out)
+        out.truncate()
+        out.flush()
+        os.fsync(fd)
+
+
 def _sha256_fd(fd: int) -> str:
     h = hashlib.sha256()
     os.lseek(fd, 0, os.SEEK_SET)
@@ -1174,10 +1191,14 @@ class Agent:
                     current = _sha256_path(p)
                     if current != if_sha256:
                         raise Refusal(412, "changed", "content changed in the meantime", sha256=current)
-                if perms is None:                       # keeps the mode, without special bits
-                    perms = stat.S_IMODE(previous.st_mode) & 0o777 if previous else _FILE_MODE
-                os.chmod(tmp, perms)
-                os.replace(tmp, p)
+                if self.own and previous is not None and previous.st_uid == os.getegid():
+                    _overwrite(p, tmp, size)            # closed to the assistant: its owner (the group of this agent) and its rights stay
+                    os.unlink(tmp)
+                else:
+                    if perms is None:                   # keeps the mode, without special bits
+                        perms = stat.S_IMODE(previous.st_mode) & 0o777 if previous else _FILE_MODE
+                    os.chmod(tmp, perms)
+                    os.replace(tmp, p)
                 st = os.stat(p)
         except BaseException as e:
             try:
@@ -1502,10 +1523,12 @@ class Agent:
         timeout_s = max(0.1, min(float(d.get("timeout_s") or 60), _GIT_TIMEOUT_MAX_S))
         maxi = max(1, min(int(d.get("max_out") or 1 << 20), _GIT_OUTPUT_MAX))
         env = _git_env(d.get("env"), self.config_git, self.root)
-        if self.own:                                     # the assistant writes the global one, which can name programs
-            env["GIT_CONFIG_GLOBAL"] = os.devnull
         # An LFS object missing from the cache is never downloaded at checkout (it would reach LFS outside the relay): the file stays a pointer and the command does not fail.
         config = list(_GIT_CONFIG) + [("lfs.skipdownloaderrors", "true")]
+        if self.own:                                     # the assistant writes the global one, which can name programs
+            env["GIT_CONFIG_GLOBAL"] = os.devnull
+            _, name, rest = _split_subcommand(args)
+            config += _without_programs(cwd, env, name not in _GIT_STORES_NOTHING and rest[:1] != ["pop"])
         relay = None
         with contextlib.ExitStack() as stack:
             if d.get("relay"):
@@ -1885,21 +1908,24 @@ _GIT_GLOBALS_WITH_VALUE = frozenset({"-c", "-C", "--git-dir", "--work-tree", "--
                                   "--exec-path", "--config-env"})
 
 
+#: Subcommands that store no file of the work tree: they compare it, commit what is staged, or write files back.
+_GIT_STORES_NOTHING = frozenset({
+    "status", "diff", "diff-files", "diff-index", "ls-files", "blame", "hash-object", "commit", "checkout",
+    "checkout-index", "switch", "restore", "reset", "merge", "rebase", "cherry-pick", "revert"})
+
+
+def _split_subcommand(args: list) -> Tuple[list, str, list]:
+    """Options of git itself, its subcommand ("" without one), the arguments of this one."""
+    i = 0
+    while i < len(args) and args[i].startswith("-"):
+        i += 2 if args[i] in _GIT_GLOBALS_WITH_VALUE else 1
+    return args[:i], args[i] if i < len(args) else "", args[i + 1:]
+
+
 def _disable_external_diff(args: list) -> list:
     """``--no-ext-diff --no-textconv`` after the subcommand that renders a diff (``diff.external`` cannot be disabled in config)."""
-    i = 0
-    while i < len(args):
-        a = args[i]
-        if a in _GIT_GLOBALS_WITH_VALUE:
-            i += 2
-            continue
-        if a.startswith("-"):
-            i += 1
-            continue
-        if a in _GIT_DIFF_SUBCOMMANDS:
-            return [*args[: i + 1], "--no-ext-diff", "--no-textconv", *args[i + 1:]]
-        return args
-    return args
+    options, name, rest = _split_subcommand(args)
+    return [*options, name, "--no-ext-diff", "--no-textconv", *rest] if name in _GIT_DIFF_SUBCOMMANDS else args
 # "system" scope (the lowest): default commit identity, then the image config.
 _GIT_SYSTEM = "[user]\n\tname = Elpis\n\temail = elpis@localhost\n[include]\n\tpath = /etc/gitconfig\n"
 _GIT_ENV_ALLOWED = frozenset({"GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_AUTHOR_DATE",
@@ -1932,6 +1958,19 @@ def _git_env(extra: Any, system_config: str, root: str) -> Dict[str, str]:
     if system_config:
         env["GIT_CONFIG_SYSTEM"] = system_config
     return env
+
+
+def _without_programs(cwd: str, env: Dict[str, str], stores: bool) -> list:
+    """Settings that keep git from running the filters and merge drivers a repository names, which the assistant may have written: a merge leaves a conflict, a filtered file is refused to a command that ``stores`` it, and compared or written back without them by the others; those of the image stay."""
+    r = _run(["git", "-c", "safe.directory=*", "config", "--show-scope", "--name-only", "--get-regexp",
+              r"^(filter|merge)\..*\.(clean|smudge|process|driver)$"],
+             cwd, {**env, "LC_ALL": "C"}, 10.0, 1 << 20)   # "." is any byte in this locale
+    if r["truncated"] or "\ufffd" in r["stdout"]:
+        raise Refusal(400, "bad_request", "unreadable Git configuration")
+    keys = (line.partition("\t") for line in r["stdout"].split("\n") if line)
+    named = sorted({key.rpartition(".")[0] for scope, _, key in keys if scope != "system"})
+    return [x for n in named for x in ([(f"{n}.process", ""), (f"{n}.required", str(stores).lower())]
+                                       if n.startswith("filter.") else [(f"{n}.driver", "false")])]
 
 
 def _run(argv: list, cwd: str, env: Dict[str, str], timeout_s: float,

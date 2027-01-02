@@ -56,7 +56,7 @@
       "title": "Own rules",
       "open": "Add a rule",
       "hint": "* stands for any text. Deny wins over Ask. A script can get around a pattern.",
-      "closes": "Closed to the assistant, scripts included. It has no sudo as long as this rule exists.",
+      "closes": "Closes {{path}} to the assistant, scripts included. It has no sudo as long as this rule exists.",
       "none": "No rule of your own.",
       "kind": "Subject",
       "value": "Pattern",

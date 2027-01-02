@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/chat/core/chat-tools.ts — per-conversation tools and settings (ported from `app-chat.js`): MCP categories, manifest servers, unchecked tools, per-chat persistence (PUT /tools), plan mode, restored context occupancy, tool sheet. */
+import { approvalChatModeSchema } from "@elpis/contracts";
 import type { ApprovalChatMode } from "@elpis/contracts";
-import { parseApprovalMode } from "../../common/approval-mode";
 import { nextTick, watch } from "vue";
 import { z } from "zod";
 
@@ -277,7 +277,7 @@ export function createChatTools(c: ChatCore, session: SessionManager) {
 
   /** The mode a chat was read with (none: it follows the account's default) and what it keeps allowed. */
   function applyChatApprovals(mode: unknown, grants: unknown): void {
-    e.approvalMode.value = parseApprovalMode(mode);
+    e.approvalMode.value = approvalChatModeSchema.safeParse(mode).data ?? null;
     e.approvalGrants.value = asStringArray(grants);
   }
 

@@ -10,7 +10,9 @@ import {
   ENTRY_FORMAT,
   ACCOUNT_PATH,
   NPM_PREFIX,
+  OWN_HOME,
   racineTravail,
+  SYSTEM_PATH,
 } from "@elpis/sandbox";
 import { HttpError, isErrno, warnThrottled } from "@elpis/common";
 import { envInt, safeSandboxName } from "@elpis/config";
@@ -38,6 +40,8 @@ export const TERM_BOOTSTRAP =
   TERM_RCFILE +
   "; " +
   "exec /bin/bash";
+/** The same with the start-up files of the image alone: HOME is then out of /work, where the assistant writes. */
+const OWN_BOOTSTRAP = "umask 0022; exec /bin/bash";
 export const PTY_EXEC_USER = "10001:10001";
 const PATH_ENFANT = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin";
 /** Above 65 535 the winsize packing overflows: no resize. */
@@ -71,8 +75,9 @@ export function ptyMaxParCompte(env: NodeJS.ProcessEnv = process.env): number {
   return envInt(env, "PTY_MAX_PER_USER") ?? MAX_SESSIONS_PER_USER + 2;
 }
 
-/** `_build_pty_docker_cmd`: `docker exec -it` argv of the terminal, under the account's UID, with no root step. */
+/** `_build_pty_docker_cmd`: `docker exec -it` argv of the terminal, under the account's UID, with no root step; another `user` than the assistant's opens what is closed to it, and starts nothing it wrote. */
 export function construireCommandePty(conteneur: string, user = PTY_EXEC_USER): string[] {
+  const own = user !== PTY_EXEC_USER;
   return [
     "docker",
     "exec",
@@ -88,7 +93,8 @@ export function construireCommandePty(conteneur: string, user = PTY_EXEC_USER): 
     "-e",
     "LC_ALL=C.UTF-8",
     "-e",
-    `PATH=${ACCOUNT_PATH}`,
+    `PATH=${own ? SYSTEM_PATH : ACCOUNT_PATH}`,
+    ...(own ? ["-e", `HOME=${OWN_HOME}`] : []),
     "-e",
     `NPM_CONFIG_PREFIX=${NPM_PREFIX}`,
     "-e",
@@ -100,7 +106,7 @@ export function construireCommandePty(conteneur: string, user = PTY_EXEC_USER): 
     conteneur,
     "/bin/sh",
     "-c",
-    TERM_BOOTSTRAP,
+    own ? OWN_BOOTSTRAP : TERM_BOOTSTRAP,
   ];
 }
 

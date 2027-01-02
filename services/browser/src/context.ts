@@ -142,6 +142,8 @@ export interface ServiceContext {
   /** Chromium shared by the sessions, and its launch in progress. */
   browser: Browser | null;
   launch: Promise<Browser> | null;
+  /** False while the account is asked about no connection: nobody then needs to know who asks for one. */
+  asks: boolean;
 }
 
 /** Fresh context of a service whose relay listens on `port`. */
@@ -153,6 +155,7 @@ export function createContext(port: number): ServiceContext {
     proxy: { server: `http://127.0.0.1:${port}`, bypass: "<-loopback>" },
     browser: null,
     launch: null,
+    asks: true,
   };
 }
 

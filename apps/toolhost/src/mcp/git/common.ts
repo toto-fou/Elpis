@@ -335,8 +335,9 @@ async function networkEnvelope(
   try {
     const onCredential = (found: boolean): void => void (c.credentialed = found);
     const uid = await c.uid();
+    // A push the user let through covers the server of one of their Git accounts, not any other its remote names.
     const approve = (host: string, port: number, local: boolean): Promise<boolean> =>
-      networkApproval().approved(uid, { host, port, local, by: "git", covered: c.pushes });
+      networkApproval().approved(uid, { host, port, local, by: "git", covered: c.pushes && c.credentialed });
     const own = { account: c.callbackAccount(uid), source: c.source, onCredential, approve };
     const r = await run({ ...own, timeoutS: timeout, maxOut: MAX_OUT * 4 });
     return envelope(cmd, rel, r, timeout, MAX_OUT);

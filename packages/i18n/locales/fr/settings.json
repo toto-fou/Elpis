@@ -56,7 +56,7 @@
       "title": "Règles personnelles",
       "open": "Ajouter une règle",
       "hint": "* remplace n'importe quel texte. « Interdire » l'emporte sur « Demander ». Un script peut contourner un motif.",
-      "closes": "Fermé à l'assistant, scripts compris. Il n'a plus sudo tant que cette règle existe.",
+      "closes": "Ferme {{path}} à l'assistant, scripts compris. Il n'a plus sudo tant que cette règle existe.",
       "none": "Aucune règle personnelle.",
       "kind": "Objet",
       "value": "Motif",

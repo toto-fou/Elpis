@@ -7,7 +7,7 @@ import type { Base } from "@elpis/db";
 import { chargerConfigBac, egressJudge, profilParId } from "@elpis/sandbox/shared";
 
 import { isBetaActive } from "../accounts/beta";
-import { editChatApprovals, getChatApprovalState } from "../chat/stockage";
+import { chatMeta, editChatApprovals } from "../chat/stockage";
 import type { ApprovalPort } from "../loop/ports";
 import { conversationRacine } from "../secrets";
 
@@ -37,15 +37,15 @@ export function approvalPortOf(
       const enabled = isBetaActive(s.beta_features, uid, "approvals");
       // A sub-agent (`root#task-…`) follows the mode and the approvals of its chat.
       const root = enabled ? conversationRacine(chatId) : "";
-      const chat = uid === null || root === "" ? null : await getChatApprovalState(base, uid, root);
+      const chat = uid === null || root === "" ? null : await chatMeta(base, uid, root);
       return {
         enabled,
         rules: { ...config.TOOL_CONFIRM_DEFAULTS, ...s.tool_approvals },
-        mode: chat?.mode ?? s.approval_mode_default,
+        mode: chat?.approval_mode ?? s.approval_mode_default,
         custom: s.approval_custom_rules,
         sensitive: s.approval_sensitive_paths,
         sensitiveMode: s.approval_sensitive_mode,
-        grants: [...(chat?.grants ?? []), ...s.approval_always],
+        grants: [...(chat?.approval_grants ?? []), ...s.approval_always],
       };
     },
     keep: (uid, chatId, keys) =>

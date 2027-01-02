@@ -13,8 +13,9 @@ import { AGENT_RUN_DIR, CLOSED_MARKER, readMarker, writeMarker } from "./work";
 
 /** Owner of what is closed, and group of what the account runs itself: the assistant has neither. */
 export const CLOSED_ID = 10004;
-/** Folder of /run/elpis for the account's own agent, closed like the rest. */
+/** Folder of /run/elpis for the account's own agent and terminal, closed like the rest. */
 export const OWN_FOLDER = "own";
+export const OWN_HOME = `/run/elpis/${OWN_FOLDER}`;
 
 /** `sudo` where the assistant can become root with it (a hardened container has none to change): to `group` alone, or to everyone. */
 const sudoFor = (group: number, mode: string): string =>
@@ -23,7 +24,7 @@ const sudoFor = (group: number, mode: string): string =>
 /** Takes `sudo` from the assistant `$0` (`uid:gid`), closes each of `$@` to its group and prints its inode, an empty line when it is missing or leads out of /work: by the file once opened, never by a name that can be swapped; the owner first, who could undo the rest; the sticky bit keeps that it was private. */
 export const CLOSE_SCRIPT = [
   sudoFor(CLOSED_ID, "4750"),
-  `m=${CLOSED_ID}:\${0#*:}; d=/run/elpis/${OWN_FOLDER}`,
+  `m=${CLOSED_ID}:\${0#*:}; d=${OWN_HOME}`,
   '[ "$(stat -c %u:%g:%a $d 2>/dev/null)" = "$m:707" ] ||',
   "{ rm -rf $d && mkdir $d && chown $m $d && chmod 0707 $d; } || exit 1",
   'for p do { [ -f "$p" ] || [ -d "$p" ]; } && command exec 3<"$p" || { echo; continue; }',

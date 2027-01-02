@@ -28,14 +28,18 @@ A rule of the account that forbids a whole path of `/work` closes it (`packages/
 by the rights of the file system rather than by reading commands:
 
 - the file or folder goes to an owner apart (UID 10004), with no right for the group of the assistant:
-  none of its programs opens it, whatever way leads there. The name can still be changed or, for a
-  file, deleted from the folder that holds it: what was closed stays closed under its new name;
+  the commands it runs from then on cannot open it, whatever way leads there. The name can still be
+  changed or, for a file, deleted from the folder that holds it: what was closed stays closed under its
+  new name;
 - `sudo`, where it is allowed, is taken from the assistant as long as something is closed: root would
   open everything. An assistant set to run as root (`exec_user` `0:0`) cannot be kept out;
-- the account's own pages and terminal run under the group 10004: they keep the files and `sudo`. The
-  pages have an agent of their own for it (`server.py --own`); git runs there only for a repository
-  that is closed itself, since the assistant could have named programs in the settings of any other:
-  a closed path that another repository tracks shows there as changed, and cannot be staged;
+- the account's own pages and terminal run under the group 10004: they keep the files and `sudo`, and
+  start nothing the assistant could have written. The terminal leaves out the start-up files and the
+  programs of `/work` (`HOME` is `/run/elpis/own`). The pages have an agent of their own
+  (`server.py --own`); git runs there only for a repository that is closed itself, without the filters
+  and merge drivers its settings name: a file they filter is compared and put back without them, and
+  cannot be staged. A closed path that another repository tracks shows there as changed, and cannot be
+  staged either. The web preview shows pages of the assistant: it reads with its rights;
 - a command enters its working folder as the assistant: Docker would enter it as root.
 
 Before each tool of the sandbox, the tool host compares what the rules close with what is closed, and
@@ -183,8 +187,8 @@ With the approvals beta on, a destination the profile allows can also need the u
   first, its card stays, and the answer holds for its next run.
 - What is part of something the user already let through (`covered`) does not ask again, and
   **Deny** still refuses it: what a site loads, and the push of `git_submit`, which `git_push` asks
-  about. What the browser asks about: [browser-tool.md](browser-tool.md). The Git page of the editor,
-  where the user acts, asks nothing.
+  about, to the server of one of the user's Git accounts. What the browser asks about:
+  [browser-tool.md](browser-tool.md). The Git page of the editor, where the user acts, asks nothing.
 
 ### `/work` permissions
 

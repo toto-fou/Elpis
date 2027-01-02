@@ -8,6 +8,7 @@
   "description": "Security shared by the core and the tool host: Fernet encryption, passwords, identity envelope, audit journal",
   "exports": {
     ".": "./src/index.ts",
+    "./relay-socket": "./src/relay-socket.ts",
     "./secrets": "./src/secrets.ts",
     "./test": "./test/url-ip-fixtures.ts"
   },

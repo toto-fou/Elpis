@@ -1,12 +1,21 @@
 // SPDX-License-Identifier: MIT
-/** packages/sandbox/src/egress-relay.ts — way out of the shell of one sandbox: relay on a unix socket of the host that joins the destinations its network profile allows, and cuts its connections once the profile withdraws them. */
+/** packages/sandbox/src/egress-relay.ts — way out of the shell of one sandbox, in the proxy's container: relay on a unix socket of the host that joins the addresses the tool host gives for a destination, and cuts its connections once it withdraws them. */
 import { createServer } from "node:net";
 import type { Socket } from "node:net";
 
-import { bestEffort, errorMessage, journalDe, warnThrottled } from "@elpis/common";
-import { carry, connectAddresses, relaySettings, sandboxRelay } from "@elpis/security";
+import { errorMessage, journalDe, warnThrottled } from "@elpis/common";
+import { carry, connectAddresses, sandboxRelay } from "@elpis/security/relay-socket";
 
-import type { EgressJudge, EgressOutcome, EgressVerdict } from "./egress-rule";
+/** What the tool host says of a destination: the addresses to join, or the rule that refuses it. */
+export type EgressAnswer =
+  | { readonly ok: true; readonly addresses: readonly string[] }
+  | { readonly ok: false; readonly rule: string };
+/** Asks the tool host; `port` null: name looked up; `joined`: address of a connection already open. */
+export type EgressAsk = (
+  host: string,
+  port: number | null,
+  joined?: readonly string[],
+) => Promise<EgressAnswer>;
 
 /** Request of the forwarder (`services/sandbox-agent/egress.py`), a whole line at once: connection to a host and port, or name to look up. */
 const REQUEST = /^(?:C ([a-z0-9_.-]{1,253}) ([1-9][0-9]{0,4})|R ([a-z0-9_.-]{1,253}))\n$/u;
@@ -17,34 +26,21 @@ const SAID_MAX = 65_536;
 
 export type EgressRelay = ReturnType<typeof egressRelay>;
 
-/** Relay of a sandbox on the socket `file`: what `judge` does not expressly allow ends its connection; `approve` says whether the user lets an allowed connection open; `report` gets each destination asked for and its verdict, for the audit journal (`port` null: name looked up). */
-export function egressRelay(
-  file: string,
-  judge: EgressJudge,
-  report: (host: string, port: number | null, verdict: EgressOutcome) => void,
-  approve: (host: string, port: number, local: boolean) => Promise<boolean> = async () => true,
-) {
+/** Relay of a sandbox on the socket `file`: what `ask` does not expressly allow ends its connection; `onServed` hears when its forwarder comes and goes. */
+export function egressRelay(file: string, ask: EgressAsk, onServed: (on: boolean) => void = () => undefined) {
   /** Open connections, each with its judgement on the address it joined, without a name lookup. */
   const joined = new Map<Socket, () => Promise<void>>();
   const forwarders = new Set<Socket>();
-  /** Connections waiting for the user: they hold half the places at most, a program cannot tell that nobody answers. */
-  let waiting = 0;
-  async function approved(host: string, port: number, local: boolean): Promise<boolean> {
-    if (waiting >= relaySettings.maxConnections / 2) return false;
-    waiting += 1;
-    try {
-      return await approve(host, port, local);
-    } finally {
-      waiting -= 1;
-    }
-  }
 
   function hold(forwarder: Socket): void {
     forwarders.add(forwarder);
+    onServed(true);
     forwarder.once("close", () => {
       forwarders.delete(forwarder);
       // Nobody reads them any more: one whose destination is silent would keep its place.
-      if (forwarders.size === 0) for (const client of joined.keys()) client.destroy();
+      if (forwarders.size > 0) return;
+      for (const client of joined.keys()) client.destroy();
+      onServed(false);
     });
     forwarder.once("end", () => forwarder.destroy());
     let minute = { start: performance.now(), read: 0 };
@@ -63,27 +59,17 @@ export function egressRelay(
     if (line === SERVES) return hold(client);
     const [, host, port, name] = REQUEST.exec(line) ?? [];
     if (name !== undefined) {
-      const v = await judge(name, null);
-      if (!v.ok) report(name, null, v);
+      const v = await ask(name, null);
       if (v.ok || v.rule !== "dns") client.write(v.ok ? "+" : "-");
       return client.destroySoon();
     }
     if (host === undefined || Number(port) > 65_535) return void client.destroy();
-    const allowed = await judge(host, Number(port));
-    const v: EgressOutcome =
-      !allowed.ok || (await approved(host, Number(port), allowed.local !== false))
-        ? allowed
-        : { ok: false, rule: "approval", reason: "not approved by the user" };
-    report(host, Number(port), v);
+    const v = await ask(host, Number(port));
     if (!v.ok) return void client.destroy();
     const upstream = await connectAddresses(v.addresses, Number(port), { allowHalfOpen: true });
     const { remoteAddress = "" } = upstream;
     const review = async (): Promise<void> => {
-      const again = (): Promise<EgressVerdict> => judge(host, Number(port), [remoteAddress]);
-      const now = await bestEffort("[sandbox] open connection not judged again, cut", again);
-      if (now?.ok) return;
-      client.destroy();
-      if (now) report(host, Number(port), now);
+      if (!(await ask(host, Number(port), [remoteAddress])).ok) client.destroy();
     };
     if (client.destroyed) return void upstream.destroy();
     joined.set(client, review);
@@ -105,11 +91,9 @@ export function egressRelay(
   });
   return {
     ...sandboxRelay(server, file),
-    /** True while the forwarder of the container runs. */
-    served: () => forwarders.size > 0,
     /** Open connections judged again under the profile as it is now. */
     async review(): Promise<void> {
-      for (const again of joined.values()) await again();
+      await Promise.all([...joined.values()].map((again) => again()));
     },
   };
 }

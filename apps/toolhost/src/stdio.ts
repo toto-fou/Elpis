@@ -2,7 +2,13 @@
 /** apps/toolhost/src/stdio.ts — `main.mjs --stdio --families <f>`: native families served on stdio (`_meta` identity, no token, no port). */
 import type { Readable, Writable } from "node:stream";
 
-import { arreterReadinessCache, closeNetwork, definirFabriqueAgent, networkSettings } from "@elpis/sandbox";
+import {
+  arreterReadinessCache,
+  closeNetwork,
+  definirFabriqueAgent,
+  networkSettings,
+  proxySettings,
+} from "@elpis/sandbox";
 import { reloadConfig } from "@elpis/config";
 import { AgentClient } from "./files";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
@@ -56,6 +62,7 @@ async function serveNatives(
 ): Promise<number> {
   const { agent, callback } = connectCore(tc, o.journal, () => false);
   definirFabriqueAgent((bac) => new AgentClient(bac));
+  proxySettings.host = ` ${process.pid}`;
   const sweep = setInterval(() => void reviewNetworks(), networkSettings.liveMs);
   await ouvrirBaseHote(createJournal);
   const { serveur: server } = creerServeurNatif(

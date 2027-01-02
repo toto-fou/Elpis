@@ -153,7 +153,7 @@ flowchart TB
     Admin -- "load/unload · caps" --> Llama
     MCP -- "pw_* (socket)" --> Docker
     Docker -- "connections (relay sockets)" --> MCP
-    MCP -- "what the network profile allows" --> Net
+    MCP -- "what the network profile allows<br/>(the proxy for the shells)" --> Net
     MCP -- "desktop_*" --> Desk
 ```
 
@@ -224,8 +224,8 @@ flowchart LR
 
 ## Sandbox network
 
-A sandbox container has no network card. Each connection it opens goes through a relay of
-the tool host, over a unix socket:
+A sandbox container has no network card. Each connection it opens goes through a relay, over a
+unix socket: that of its programs in the container of the proxy, the others in the tool host.
 
 ```mermaid
 flowchart LR
@@ -235,12 +235,15 @@ flowchart LR
         git["git, started by Elpis"]
     end
     subgraph th["toolhost"]
-        rel["sandbox relay<br/>egress-relay.ts"]
         sec["browser relay<br/>relay.ts"]
         gr["Git relay<br/>git-relay.ts"]
         prof{{"network profile of the account,<br/>as it is now"}}
-        prof -.-> rel & sec & gr
+        prof -.-> sec & gr
     end
+    subgraph px["Container elpis-egress-&lt;id&gt; (account of its own)"]
+        rel["shell relays<br/>egress-relay.ts"]
+    end
+    rel -. "may it go out?" .-> prof
     fwd -- "name + port<br/>(egress.sock)" --> rel
     chr -- "browser-relay.sock" --> sec
     git -- "ticket<br/>(.elpis-relay)" --> gr
@@ -622,7 +625,7 @@ independent of the state of the Routines feature.
 | **Path traversal** | editor paths normalized by the tool host (`apps/toolhost/src/files/`); links resolved by the container agent | Single chokepoint |
 | **Toolhost** | `apps/toolhost/src/porte.ts` | Outside `/health`, two proofs: service token as Bearer (`user_db/.local_mcp_token`) and signed identity (`X-Elpis-Identity`, HMAC of the token, bounded timestamp, `packages/security/src/identite.ts`). `/mcp*` requires the Bearer |
 | **Shell boundary** | Docker container | The sandbox **is** the boundary; no application policy |
-| **Sandbox network** | `packages/sandbox/src/egress-rule.ts`, `egress-relay.ts` | The container has no network card; the tool host judges each connection under the account's current profile, makes it and records it (see [Sandbox network](#sandbox-network)) |
+| **Sandbox network** | `packages/sandbox/src/egress-rule.ts`, `egress-relay.ts` | The container has no network card; the tool host judges each connection under the account's current profile and records it, a proxy under an account of its own carries those of the shell (see [Sandbox network](#sandbox-network)) |
 
 > ⚠ **Desktop agent.** `desktop-agent` checks a shared bearer token only
 > (`DESKTOP_AGENT_TOKEN`; `DESKTOP_AGENT_INSECURE=1` starts it without one) and assumes a

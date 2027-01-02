@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/scripts/construire.ts — production bundle of the tool host (dist/main.mjs, threads dist/pixels.mjs with its WebAssembly codecs, dist/calcul-fil.mjs and dist/office-thread.mjs): packages shipped under an accepted licence, texts in THIRD_PARTY_LICENSES/npm-toolhost.txt (written by `npm run licences`), native modules (better-sqlite3, node-pty) copied beside it for the target. */
+/** apps/toolhost/scripts/construire.ts — production bundle of the tool host (dist/main.mjs, program of the proxy's container dist/egress.mjs, threads dist/pixels.mjs with its WebAssembly codecs, dist/calcul-fil.mjs and dist/office-thread.mjs): packages shipped under an accepted licence, texts in THIRD_PARTY_LICENSES/npm-toolhost.txt (written by `npm run licences`), native modules (better-sqlite3, node-pty) copied beside it for the target. */
 import {
   cpSync,
   existsSync,
@@ -212,6 +212,7 @@ export async function buildHost(
         main: path.join(HOST, "src", "main.ts"),
         pixels: path.join(RACINE, "packages", "images", "src", "pixels.ts"),
         "calcul-fil": path.join(HOST, "src", "files", "calcul-fil.ts"),
+        egress: path.join(RACINE, "packages", "sandbox", "src", "egress-main.ts"),
         "office-thread": path.join(HOST, "src", "office", "engine", "thread.ts"),
       },
       outdir: temporary,

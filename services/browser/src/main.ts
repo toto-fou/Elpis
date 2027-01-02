@@ -26,7 +26,7 @@ import { registerPageRoutes } from "./routes/page.ts";
 import { registerMockRoutes } from "./routes/simulations.ts";
 import { startCleanups, gracefulShutdown } from "./sessions.ts";
 import { tokenGuard } from "./service_auth.ts";
-import { checkSandbox } from "./url_guard.ts";
+import { checkAndNote, onlySites } from "./own_code.ts";
 
 // Socket of the service in the sandbox; its loopback is reached directly, everything else through the host relay.
 const LISTEN_SOCKET = process.env.FIREFOX_SERVICE_SOCKET || "/run/elpis/browser.sock";
@@ -89,10 +89,11 @@ app.use((req, res, next) => {
 });
 
 const relay = await startRelay({
-  verify: checkSandbox,
+  verify: checkAndNote,
   upstream: {
     socket: process.env.BROWSER_RELAY_SOCKET || "/run/elpis-net/browser-relay.sock",
     token: RELAY_TOKEN,
+    onlySites: () => onlySites(ctx.browser),
   },
   log: (m) => console.warn(`[GUARD] ${m}`),
 });

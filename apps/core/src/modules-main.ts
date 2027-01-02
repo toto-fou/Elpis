@@ -9,6 +9,7 @@ import { module as appearance } from "./appearance/routes";
 import { module as charts } from "./charts/routes";
 import { module as chat } from "./chat/routes";
 import { module as chats } from "./chat/routes-chats";
+import { module as chatApproval } from "./chat/routes-approval";
 import { module as chatCompression } from "./chat/routes-compression";
 import { module as chatControl } from "./chat/routes-controle";
 import { module as desktop } from "./desktop/routes";
@@ -84,6 +85,7 @@ export const MODULES: readonly CoreModule[] = [
   charts,
   executions,
   chatControl,
+  chatApproval,
   images,
   chatEngine, // wire-only, "jobs" stage: after the LLM ports, before the tools
   observabilityPorts, // wire-only, "jobs" stage: after the chat engine, whose run scope it replaces

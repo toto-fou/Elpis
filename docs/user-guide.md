@@ -254,7 +254,7 @@ Next to the pencil, the bookmark (**Save**) keeps your message as a reusable pro
 You can also **drag files** from your computer and drop them on the chat.
 
 | Type | Limit | What the assistant receives |
-|---|---|---|
+| --------------------------------------------------- | ------------------------ | ---------------------------------------------------- |
 | Text, code | 100 KB | The content, inserted in the message |
 | Image | 15 MB | The image, if the model can read images |
 | PDF, Word, Excel, PowerPoint, longer text, archive… | The room of your sandbox | The place of the file, which it opens with its tools |
@@ -293,7 +293,7 @@ In a list with boxes (skills, secrets, tools), `Space` or a click ticks and the 
 A message that starts with a complete command runs it when you send, even if you closed the menu. Any other text leaves as typed.
 
 | Command | Effect |
-|---|---|
+| ----------- | -------------------------------------------------------------------------- |
 | `/skills` | Pins one or more skills to the next message |
 | `/prompt` | Inserts a saved or received prompt |
 | `/template` | Inserts a prompt template, after you fill in its fields |
@@ -336,7 +336,7 @@ Leave the pointer on the line: a tooltip details the input (already in memory, n
 If your administrator has installed the voice engine, Settings › **Chat** › **Voice** offers:
 
 | Setting | Effect |
-|---|---|
+| ---------------------- | ------------------------------------------------------------- |
 | **Dictation** | A microphone button is added to the composer |
 | **Voice reply** | Answers are read aloud while they are written |
 | **Read between tools** | Also reads what the assistant announces before each tool call |
@@ -432,6 +432,29 @@ Good to know:
 - Answering a single question is enough to send.
 - The questionnaire stays available in plan mode. It does not exist in a routine or for a subagent.
 
+### Approving an action
+
+Before it acts outside your sandbox (joining a machine of the local network, sending code to a Git server, using your computer), the assistant waits for your approval. Inside the sandbox it works freely, except to open a sensitive file, whose content goes to the model. This feature is in beta and off by default: turn it on in Settings › **Approvals**.
+
+The request opens in the composer: what is asked for, then the exact action.
+
+1. **Allow once** holds for this request.
+2. **This chat** holds until the end of the chat.
+3. **Always allow** holds in all your chats. This choice is offered only for the network, a Git push, an MCP tool, the memory or a skill.
+4. **Deny**: the assistant goes on without this action. To tell it what to do instead, write in the composer, then `Enter`.
+
+Good to know:
+
+- From the keyboard: the digits choose in the order of the buttons while the composer is empty, `Esc` denies.
+- The request waits for your answer, even after a page reload.
+- The assistant often starts several actions together. Your answer only covers what the request shows: the others have their own, or go on when your rules allow them. Each step gives its state.
+- The **Standard** chip of the composer chooses the mode of the chat. **Manual** asks for every action, except reading; **Standard** follows your rules; **Auto** asks only for sensitive files. It also lists what the chat already allows: the cross revokes it.
+- Settings › **Approvals** sets the default mode, the rule of each area (**Ask**, **Allow** or **Deny**) and your own rules, and lists the standing approvals.
+- **Local network** and **Internet** hold for commands, the browser and Git. A site you allow comes with what it loads from the internet; a link to another site asks for that one.
+- To keep the assistant out of a file or folder, add a **File or folder** rule on **Deny** with its whole path, for example `/work/client`. It is closed to it, scripts included, and it has no `sudo` as long as the rule exists; your pages and your terminal keep access. If a terminal was already open, close its tab and open one again. With `*`, or on **Ask**, the rule only checks the paths the command names.
+- In a Git repository, deny the whole repository, or a file that Git ignores. The Git page does not read another denied path: it shows it as changed.
+- In a routine, a subagent or a resumption after a background task, nobody can answer: what would ask is refused.
+
 ### Asking for a plan before acting
 
 [Turning on plan mode and receiving a plan](media/help/en/chat-plan-mode.webm)
@@ -518,7 +541,7 @@ To find an image or a video:
 In the editing space, the tools are on the left and their settings on the right:
 
 | Tool | What it does |
-|---|---|
+| --------------- | -------------------------------------------------- |
 | **Crop** | Keeps part of the image, freely or in a format |
 | **Rotate** | Quarter turns, mirror, straightening |
 | **Adjust** | Brightness, contrast, saturation |
@@ -892,7 +915,7 @@ The switches belong to each chat and are saved with it. Reopening yesterday's ch
 Turning on a category gives the assistant all of its tools.
 
 | Category | What the assistant can do |
-|---|---|
+| -------------------- | -------------------------------------------------------------------------------------------------------------- |
 | **Files** | Read, write and edit the files in your sandbox, list them, move them, browse the structure of a codebase |
 | **Terminal** | Run commands in your sandbox, including long tasks in the background |
 | **Git** | Clone a repository, check its status, create a branch, commit, push and open a merge request |
@@ -1098,7 +1121,7 @@ To record your changes in the repository's history:
 3. Click **Commit**. `Ctrl+Enter` in the message does the same.
 
 | Need | In the Git view |
-|---|---|
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Repository and branch** | Two menus at the top: change repository; change branch (**Local**, **Remote**) or create one (**New branch**) |
 | **Synchronize** | **Refresh**, **Pull**, **Push**; under "⋯": **Fetch**, **Pull (rebase)**, **Push (force)**, **Remote** |
 | **Merge** | **Merge** of a local or remote branch, with a preview before merging, and **Rebase**; in case of conflict, see below the table |
@@ -1263,7 +1286,7 @@ If the assistant writes the routine but cannot save it, check that **Create rout
 The name and the task are required. The tabs contain:
 
 | Tab | Contents |
-|---|---|
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Task** | **Name**, **Task to run**, **System prompt** (optional) |
 | **Schedule** | Frequency, **Webhook**, **Chaining** |
 | **Model and tools** | **Server** and **Model**, **Thinking mode**, **Local tools** (the categories of the MCP panel), **External servers**, **Skills attached to the task** |
@@ -1404,7 +1427,7 @@ In **Global**, a **Learned** group may appear. These are drafts awaiting review 
 Skills are the memory of procedures. They complete two other memories:
 
 | Memory | Contents |
-|---|---|
+| ------------------ | --------------------------------------------------------- |
 | [Memory](#memory) | **Facts**: your profile, your environment, your decisions |
 | A chat's task list | The **steps** of the work in progress |
 | **Skills** | **How to do** a specific task |
@@ -1571,7 +1594,7 @@ Two ways not to start from scratch:
 ### Choosing a variable
 
 | Variable | What the window asks for |
-|---|---|
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------- |
 | **Short text** | A one-line field |
 | **Long text** | A field of several lines |
 | **List of choices** | One value, among those you wrote |
@@ -1604,7 +1627,7 @@ A variable written wrong is highlighted in the text and explained under the cont
 The list and the sheet write the text for you. You can also write it yourself: `{{name}}`, with no space in the name. The options go **after a vertical bar**, separated by colons.
 
 | In the content | Effect |
-|---|---|
+| ---------------------------------------------------------------------------------------------------------- | -------------------------------- |
 | `{{client}}` | Short text |
 | `{{notes \| textarea}}` | Long text |
 | `{{tone \| select:options=["neutral","formal"]}}` | List of choices |
@@ -1695,7 +1718,7 @@ The rail arranges the tabs in four groups; each tab is detailed in the section i
 - **My account**: **Profile** (photo and password, see below) and **Usage**.
 - **Interface**: **Appearance** (see [Appearance](#appearance)); **Language**, the language of the menus, buttons and messages, and of this help; **Chat**, with three parts: **Chat** (**System prompt**, **Width** of the thread, **Live terminal**, wake-up of background tasks, **System notifications**, **Clear chats**), **Display** and **Voice**; **Features**, with **Modules**, **Images** and **Code editor**.
 - **Assistant**: **AI models**, **Prompts**, **Skills**, **Memory** and **Compaction**. See [Models and providers](#models-and-providers), [Prompts](#prompts), [Skills](#skills), [Memory](#memory) and [The chat context](#the-chat-context).
-- **Tools and data**: **Sandbox** (see [The sandbox and the code editor](#the-sandbox-and-the-code-editor)), **Secrets**, with **Web secrets**, **Git accounts** and **MCP tokens** (see [Secrets and Git accounts](#secrets-and-git-accounts)), and **Archives** (see [Managing chats](#managing-chats)).
+- **Tools and data**: **Sandbox** (see [The sandbox and the code editor](#the-sandbox-and-the-code-editor)), **Secrets**, with **Web secrets**, **Git accounts** and **MCP tokens** (see [Secrets and Git accounts](#secrets-and-git-accounts)), **Approvals** (see [Approving an action](#approving-an-action)) and **Archives** (see [Managing chats](#managing-chats)).
 
 Settings › **Features** › **Modules** turns on or off **MCP** (all the assistant's tools), **Images**, **Sandbox** and **Create routines** (the assistant can save a routine, always paused, after your approval). A part whose feature is off or unavailable stays listed with a padlock, and says why.
 
@@ -2037,7 +2060,7 @@ The whole application can be driven from the keyboard. This page gathers the use
 These keys work everywhere in the application.
 
 | Key | Effect |
-|---|---|
+| ------------------ | --------------------------------------------------------------------------------------------------- |
 | `Ctrl+Shift+O` | New chat, as long as no window is open. In the code editor, this combination opens **Go to symbol** |
 | `Esc` | Closes, in order: a confirmation request, a menu, a window, a panel, then the open page |
 | `Esc` | Also stops dictation and reading aloud |
@@ -2046,7 +2069,7 @@ These keys work everywhere in the application.
 ### In the composer
 
 | Key | Effect |
-|---|---|
+| ---------------------------------------------- | ----------------------------------------------------------------------------------------------- |
 | `Enter` | Send. During an answer, `Enter` inserts a line break: send once the answer is finished |
 | `Shift+Enter` | Insert a line break |
 | `/` at the start of the input or after a space | Open the command menu |
@@ -2060,7 +2083,7 @@ These keys work everywhere in the application.
 ### In a chat
 
 | Key | Effect |
-|---|---|
+| ------------------------- | ------------------------------------------------ |
 | `Ctrl+Enter` | Send the message you are correcting |
 | `Esc` | Cancel the correction |
 | Double-click on the title | Rename the chat; `Enter` confirms, `Esc` cancels |
@@ -2074,7 +2097,7 @@ These keys work everywhere in the application.
 These keys apply to all the menus: **+**, **More**, the account menu, the **Chat** menu, the model list.
 
 | Key | Effect |
-|---|---|
+| ------------------ | --------------------------------------------------------------------------------------- |
 | `↑` `↓` | Previous or next row |
 | `Home`, `End` | First or last row |
 | `Enter` or `Space` | Choose |
@@ -2084,7 +2107,7 @@ These keys apply to all the menus: **+**, **More**, the account menu, the **Chat
 ### In the help
 
 | Key | Effect |
-|---|---|
+| ------- | ----------------------------------------------------- |
 | `Enter` | In **Search the help**: opens the first section found |
 | `Esc` | Closes the help |
 
@@ -2095,7 +2118,7 @@ These keys apply to all the menus: **+**, **More**, the account menu, the **Chat
 #### Moving around
 
 | Key | Effect |
-|---|---|
+| ---------------- | -------------------------------------------------- |
 | `Ctrl+P` | Open a file by its name, most recent first |
 | `Ctrl+Shift+F` | Search in the content of files |
 | `Alt+L` | Show the open file in the tree |
@@ -2107,7 +2130,7 @@ These keys apply to all the menus: **+**, **More**, the account menu, the **Chat
 #### Writing
 
 | Key | Effect |
-|---|---|
+| ------------- | ------------------------------------------------------------- |
 | `Ctrl+S` | Save the file |
 | `Ctrl+Alt+S` | Save all |
 | `Shift+Alt+F` | Format the document |
@@ -2121,7 +2144,7 @@ These keys apply to all the menus: **+**, **More**, the account menu, the **Chat
 #### Tabs, panels and the file tree
 
 | Key | Effect |
-|---|---|
+| ---------------------------- | ------------------------------------------------- |
 | `Alt+W` | Close the tab |
 | `Alt+PageDown`, `Alt+PageUp` | Next tab, previous tab |
 | `Ctrl+Shift+T` | Reopen the last closed tab |
@@ -2271,7 +2294,7 @@ The connection with the server has been cut. The application tries twice. If the
 #### "Interrupted", followed by a cause
 
 | Cause shown | What to do |
-|---|---|
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------- |
 | **connection lost**, **server unreachable**, **timed out** | Click **Resume** (or **Retry**) once the connection is back |
 | **model loading** | Wait a few seconds, then **Resume** |
 | **engine busy**, **too many requests** | Other requests are in progress: wait, then **Resume** |

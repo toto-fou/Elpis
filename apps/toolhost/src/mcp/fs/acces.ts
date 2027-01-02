@@ -464,6 +464,7 @@ interface GrepTotals {
   hits_truncated: boolean;
   skipped_large: number;
   skipped_binary: number;
+  skipped_unreadable: number;
 }
 
 /** `_grep_lots` : `esp.grep` par lots de chemins, même résultat et même bilan qu'un seul appel. */
@@ -474,7 +475,12 @@ export async function grepLots(
   o: { maxHits: number; ignoreCase?: boolean; maxFileBytes?: number; filesOnly?: boolean },
 ): Promise<[GrepFound[], GrepTotals]> {
   const trouves: GrepFound[] = [];
-  const bilan: GrepTotals = { hits_truncated: false, skipped_large: 0, skipped_binary: 0 };
+  const bilan: GrepTotals = {
+    hits_truncated: false,
+    skipped_large: 0,
+    skipped_binary: 0,
+    skipped_unreadable: 0,
+  };
   for (let i = 0; i < chemins.length; i += GREP_LOT) {
     const [t, b] = await esp.grep(chemins.slice(i, i + GREP_LOT), aiguille, {
       maxHits: o.maxHits - trouves.length,
@@ -485,6 +491,7 @@ export async function grepLots(
     trouves.push(...t);
     bilan.skipped_large += b.skipped_large;
     bilan.skipped_binary += b.skipped_binary;
+    bilan.skipped_unreadable += b.skipped_unreadable ?? 0;
     if (b.hits_truncated || trouves.length >= o.maxHits) {
       bilan.hits_truncated = b.hits_truncated;
       break;

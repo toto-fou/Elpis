@@ -28,7 +28,7 @@ import {
 import { config, inUserDb, writeTextAtomic } from "@elpis/config";
 import { initDb, takeSchemaLock } from "@elpis/db";
 import type { Base } from "@elpis/db";
-import { AGENT_RUN_DIR, BROWSER_STATES_DIR, WORK_SUBDIR } from "@elpis/sandbox/shared";
+import { AGENT_RUN_DIR, BROWSER_STATES_DIR, CLOSED_MARKER, WORK_SUBDIR } from "@elpis/sandbox/shared";
 import Database from "better-sqlite3";
 
 import { MIGRATIONS_DU_CORE } from "../base";
@@ -396,7 +396,7 @@ export async function restoreFromZip(
         } else if (separate) {
           if (account === SNAPSHOTS) snapshots += 1;
           else if (second === BROWSER_STATES_DIR) browserStates += 1;
-        } else if (!((parts.length > 1 && second === AGENT_RUN_DIR) || TOOL_HOST_DIRS.has(account))) {
+        } else if (second !== AGENT_RUN_DIR && second !== CLOSED_MARKER && !TOOL_HOST_DIRS.has(account)) {
           write(entry, d.sandboxDir, parts.join("/"), await zf.lireNom(entry), { under: true });
         }
       }

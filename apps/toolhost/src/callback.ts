@@ -3,19 +3,23 @@
 import { estDict, readEach, readOne, stringifyExactInts, warnThrottled, trimEndChars } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { IMPORT_KEPT, parseGitCredential } from "./files";
+import { setNetworkApproval, setProfileSource } from "@elpis/sandbox";
+import type { AskedDestination } from "@elpis/sandbox";
 import type { GitScope } from "@elpis/sandbox/shared";
 import type { CallbackAccount, GitCredential } from "./files";
 import { creerIdentite, IDENTITY_HEADER, sign, sousAgentEnDict } from "@elpis/security";
 import type { SousAgentHote } from "@elpis/security";
-import { request } from "undici";
+import { Agent, request } from "undici";
 import type { z } from "zod";
 import type { Dispatcher } from "undici";
 
+import type { ToolhostConfig } from "./config";
 import type { Journal } from "./journal";
 import type { PrOutcome } from "./mcp/git/work";
 import { decrire } from "./decrire";
 import {
   applicableSecretSchema,
+  approvalReplySchema,
   axImportLineSchema,
   axImportReplySchema,
   connectorScopeSchema,
@@ -42,6 +46,8 @@ const PR_TIMEOUT_MS = 60_000;
 const CREDENTIAL_TIMEOUT_MS = 30_000;
 /** Import of the old AX credentials: one account per call, the core encrypts each row. */
 const IMPORT_TIMEOUT_MS = 30_000;
+/** A destination waits for the user as long as its command runs: the core ends it. */
+const APPROVAL_TIMEOUT_MS = 2 ** 31 - 1;
 const CACHE_MAX = 1024;
 
 type IntrospectedToken = z.infer<typeof introspectReplySchema>;
@@ -63,6 +69,8 @@ export class CallbackClient {
   private readonly agent: Dispatcher | undefined;
   private readonly timeoutMs: number;
   private readonly cache = new Map<string, { value: unknown; expires: number }>();
+  /** Connections each account is asked about, at the last reading of its profile. */
+  private readonly asked = new Map<number, "none" | "local" | "all">();
   private readonly knownQuotas = new Map<number, number | null>();
 
   constructor(o: CallbackOptions) {
@@ -204,7 +212,29 @@ export class CallbackClient {
   /** Network profile of an account now, with the same `null` and `undefined`. */
   async networkProfileOf(userId: number): Promise<string | null | undefined> {
     const account = await this.accountOf(userId);
+    // A silent core changes nothing: what it said last holds as long as the profile does.
+    if (account) this.asked.set(userId, account.connections_asked ?? "all");
     return account && account.network_profile_id;
+  }
+
+  /** Some connections of this account may have to be asked about. */
+  asksConnections(userId: number): boolean {
+    return this.asked.get(userId) !== "none";
+  }
+
+  /** The user, their rules or their answer let the sandbox of an account join a destination its profile allows; a silent core refuses. */
+  async destinationApproved(userId: number, d: AskedDestination & { terminal: boolean }): Promise<boolean> {
+    const asked = this.asked.get(userId);
+    if (asked === "none" || (asked === "local" && !d.local)) return true;
+    const reply = await this.callCore(
+      "POST",
+      "/api/internal/network/approval",
+      undefined,
+      { user_id: userId, ...d },
+      undefined,
+      APPROVAL_TIMEOUT_MS,
+    );
+    return readReply(approvalReplySchema, reply)?.approved === true;
   }
 
   /** `{username, token, host}` of the signed envelope's account, with the conversation and sub-agent of the call (vault policy): SECRET, never logged nor kept beyond the short TTL, cached per signed account and caller. */
@@ -611,4 +641,29 @@ export type IssueAx = Readonly<z.infer<typeof axImportLineSchema>>;
 /** `d` read by `schema`; `null` when the reply is missing, and (traced by the issue paths, never the content) when it does not fit. */
 function readReply<T>(schema: z.ZodType<T>, d: unknown): T | null {
   return d === null || d === undefined ? null : readOne(schema, d, "callback: malformed response");
+}
+
+/** Client of the core and its HTTP agent; the sandbox network asks it for the profile of each account and for its connections (`hasTerminal`: the user has one open). */
+export function connectCore(
+  tc: ToolhostConfig,
+  journal: Journal,
+  hasTerminal: (uid: number) => boolean,
+  connectTimeoutMs = 5_000,
+): { agent: Agent; callback: CallbackClient } {
+  const agent = new Agent({
+    connect: { timeout: connectTimeoutMs },
+    headersTimeout: 0,
+    bodyTimeout: 0,
+    keepAliveTimeout: 4_000,
+  });
+  const callback = new CallbackClient({ appUrl: tc.app_url, jeton: tc.token, journal, agent });
+  if (callback.enabled) {
+    setProfileSource((uid) => callback.networkProfileOf(uid));
+    setNetworkApproval({
+      asks: (uid) => callback.asksConnections(uid),
+      approved: (uid, d) =>
+        callback.destinationApproved(uid, { ...d, terminal: d.by === "shell" && hasTerminal(uid) }),
+    });
+  }
+  return { agent, callback };
 }

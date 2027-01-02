@@ -17,8 +17,9 @@ export interface EtatBac {
 
 /** What the agent client asks of the sandbox (`UserSandbox`). */
 export interface BacPourAgent {
-  /** `P/work`, mounted on `/work`; the agent socket is under `P/.elpis-agent`. */
+  /** `P/work`, mounted on `/work`; the agent socket is under `P/.elpis-agent`, in its folder `socketFolder` if given. */
   readonly sandboxPath: string;
+  readonly socketFolder?: string;
   /** Network profile of the account at this moment (its Git rule decides what the relay reaches). */
   networkProfile(): Promise<ProfilReseau>;
   status(): Promise<EtatBac>;

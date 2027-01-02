@@ -22,6 +22,28 @@ the model) has full powers (sudo NOPASSWD, apt/pip, toolchain), except in a
 hardened sandbox (`allow_sudo` off), where sudo is refused; what protects the
 host and others stays in place.
 
+### Paths closed to the assistant
+
+A rule of the account that forbids a whole path of `/work` closes it (`packages/sandbox/src/closed.ts`),
+by the rights of the file system rather than by reading commands:
+
+- the file or folder goes to an owner apart (UID 10004), with no right for the group of the assistant:
+  none of its programs opens it, whatever way leads there. The name can still be changed or, for a
+  file, deleted from the folder that holds it: what was closed stays closed under its new name;
+- `sudo`, where it is allowed, is taken from the assistant as long as something is closed: root would
+  open everything. An assistant set to run as root (`exec_user` `0:0`) cannot be kept out;
+- the account's own pages and terminal run under the group 10004: they keep the files and `sudo`. The
+  pages have an agent of their own for it (`server.py --own`); git runs there only for a repository
+  that is closed itself, since the assistant could have named programs in the settings of any other:
+  a closed path that another repository tracks shows there as changed, and cannot be staged;
+- a command enters its working folder as the assistant: Docker would enter it as root.
+
+Before each tool of the sandbox, the tool host compares what the rules close with what is closed, and
+enters the container only when something changed: a rule added or removed, a file saved again, another
+container. A rule removed gives the path back at the next tool call, wherever it was moved, and
+private if it was (the sticky bit says so meanwhile). The record of what is closed (`.work-closed`)
+describes the disk: a backup does not bring it back.
+
 ### Network path
 
 A container has no network card, whatever its profile. Its connections go through the
@@ -131,6 +153,29 @@ Defined by the admin in `executors.network_profiles`:
   `apps/frontend/src/features/admin/network-view.ts`: a mirror of the rule of `egress-rule.ts`,
   which `apps/core/test/admin-network-view.test.ts` compares with the real one, row by row, so a
   change to either goes with the other.
+
+### Network approvals
+
+With the approvals beta on, a destination the profile allows can also need the user's answer
+([Approvals](tools.md#approvals)).
+
+- The relay asks the core before it connects (`POST /api/internal/network/approval`: account,
+  host, port, on the internet or not, terminal open or not, way out: `shell`, `browser` or `git`) and
+  holds the connection until the answer. A core that does not answer refuses.
+- With the identity of the account the relay reads what it has to ask about: nothing (approvals
+  off, or both network rules on **Allow**), the local network, or the internet too (its rule is not
+  **Allow**). The core tells the tool host when the account changes them.
+- At most half the connections of a relay wait for an answer at once; one more is refused.
+- The running calls of the same way out whose text names the host answer for the connection, else
+  all of them for the account: each of their chats must agree, and the strictest wins. When none
+  runs, an open terminal lets the connection through unless a rule is **Deny**; otherwise the answers of the last
+  chat and the rules of the account hold, and what would ask is refused.
+- The time a card waits counts in the timeout of the command (`timeout_sec`): when the command ends
+  first, its card stays, and the answer holds for its next run.
+- What is part of something the user already let through (`covered`) does not ask again, and
+  **Deny** still refuses it: what a site loads, and the push of `git_submit`, which `git_push` asks
+  about. What the browser asks about: [browser-tool.md](browser-tool.md). The Git page of the editor,
+  where the user acts, asks nothing.
 
 ### `/work` permissions
 

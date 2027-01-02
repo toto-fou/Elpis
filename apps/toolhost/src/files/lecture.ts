@@ -89,8 +89,13 @@ function pourcentage(x: number): number {
 
 const route = routesOf("enveloppe");
 
-async function agentDe(ctx: FilesContext, uid: number, libelle: string): Promise<AgentClient> {
-  return viaAgent(libelle, () => ctx.bac.agent(uid));
+async function agentDe(
+  ctx: FilesContext,
+  uid: number,
+  libelle: string,
+  assistant = false,
+): Promise<AgentClient> {
+  return viaAgent(libelle, () => ctx.bac.agent(uid, { assistant }));
 }
 
 /** `_lecture_stable` : `[octets, stat]` d'un fichier ≤ 64 Mio lu d'un seul tenant, sinon `null` (trop gros, illisible, réécrit à chaque essai). */
@@ -333,9 +338,17 @@ export function routesLecture(ctx: FilesContext): DefinitionRoute[] {
       });
     }),
     route("GET", "/api/sandbox/serve/*", async (q, r) => {
-      const { "*": path } = parseParams(q, { path: { "*": textParam() } }).path;
+      // `assistant`: the picture was asked by the assistant, which reads no more than its tools do.
+      const asked = parseParams(q, {
+        path: { "*": textParam() },
+        query: { assistant: textParam().optional() },
+      });
       const uid = uidDe(q);
-      const trouve = await fichierAgent(await ctx.bac.racine(uid), () => agentDe(ctx, uid, "Read"), path);
+      const trouve = await fichierAgent(
+        await ctx.bac.racine(uid),
+        () => agentDe(ctx, uid, "Read", asked.query.assistant !== undefined),
+        asked.path["*"],
+      );
       if (trouve === null) throw new HttpError(404, "Not found");
       const [agent, rel, e] = trouve;
       return reponseAgent(q, r, agent, rel, e, contentTypeOf(nomDe(rel)) || "text/plain");

@@ -1,4 +1,66 @@
 {
+  "approval": {
+    "required": "Autorisation requise",
+    "step_of": "{{n}} sur {{total}}",
+    "answer": {
+      "once": "Autoriser une fois",
+      "chat": "Cette conversation",
+      "account": "Toujours autoriser",
+      "deny": "Refuser"
+    },
+    "covers": {
+      "once": "Cette demande seulement ({{key}})",
+      "chat": "{{what}} : autorisé jusqu'à la fin de la conversation ({{key}})",
+      "account": "{{what}} : autorisé dans toutes les conversations. Révocable dans Paramètres › Autorisations ({{key}})",
+      "deny": "Refuser (Échap)"
+    },
+    "detail": {
+      "lan": "réseau local",
+      "internet": "Internet",
+      "port_one": "port {{ports}}",
+      "port_many": "ports {{ports}}",
+      "port_other": "ports {{ports}}",
+      "commands_one": "demandé par la commande",
+      "commands_many": "{{count}} commandes concernées",
+      "commands_other": "{{count}} commandes concernées",
+      "page": "demandé par la page",
+      "pull_request": "pull request",
+      "draft": "pull request en brouillon",
+      "reading": "lecture",
+      "writing": "modification",
+      "outside": "hors sandbox",
+      "login": "saisie d'identifiants",
+      "destructive": "marqué destructif par son serveur",
+      "reversible": "réversible",
+      "own": "règle personnelle",
+      "mode": "mode {{mode}}"
+    },
+    "content": "Action demandée",
+    "cut_one": "… {{count}} caractère de plus",
+    "cut_many": "… {{count}} caractères de plus",
+    "cut_other": "… {{count}} caractères de plus",
+    "instruction": {
+      "placeholder": "Refuser et donner une instruction…",
+      "send": "Refuser et envoyer l'instruction",
+      "given": "Instruction : {{text}}"
+    },
+    "state": {
+      "pending": "En attente"
+    },
+    "denied": "Refusé",
+    "send_failed": "Réponse non envoyée : réessayez.",
+    "granted": "Autorisations de la conversation",
+    "mode": {
+      "title": "Mode d'autorisation",
+      "chip": "Mode d'autorisation : {{mode}}",
+      "settings": "Gérer les autorisations",
+      "failed": "Mode non modifié : réessayez.",
+      "not_created": "Message non envoyé : la conversation n'a pas pu être créée avec son mode. Réessayez.",
+      "slash_label": "Mode",
+      "slash_desc": "Mode d'autorisation de la conversation",
+      "is_default": "par défaut"
+    }
+  },
   "page": {
     "welcome": {
       "logo_label": "ELPIS",

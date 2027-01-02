@@ -749,7 +749,8 @@ export class AgentClient implements AgentBac {
 
   constructor(bac: BacPourAgent) {
     this.bac = bac;
-    this.socketPath = path.posix.join(path.posix.dirname(bac.sandboxPath), AGENT_RUN_DIR, "agent.sock");
+    const run = path.posix.join(path.posix.dirname(bac.sandboxPath), AGENT_RUN_DIR);
+    this.socketPath = path.posix.join(run, bac.socketFolder ?? "", "agent.sock");
   }
 
   get sandbox(): BacPourAgent {

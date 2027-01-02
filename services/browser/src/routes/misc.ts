@@ -9,6 +9,7 @@ import { recordEvent } from "../recording.ts";
 import { DIALOG_DEFAULT_WHEN_UNARMED } from "../events.ts";
 import { giveFile } from "../handover.ts";
 import { CEILING_HINT, OUTPUT_CEILING, locatorFromParams, smartResolveLocator } from "../locator.ts";
+import { scriptedDocument } from "../own_code.ts";
 import { RECORDINGS_DIR } from "../settings.ts";
 import { errorDetails, codedError, interceptors } from "../request.ts";
 import type { CodedError } from "../request.ts";
@@ -38,16 +39,18 @@ const EVAL_TIMEOUT_MS = 8000;
 
 // Script run as an expression when it is one (`document.title`), otherwise as the body of an async function (statements, `return`, `throw`): the error returned is its own.
 async function evaluateWithTimeout(page: Page, script: string): Promise<unknown> {
-  const running = page.evaluate(async (body) => {
-    let fn: () => Promise<unknown>;
-    try {
-      fn = new Function(`return (async () => { return (${body}\n); })();`) as () => Promise<unknown>;
-    } catch (e) {
-      if (!(e instanceof SyntaxError)) throw e;
-      fn = new Function(`return (async () => { ${body}\n })();`) as () => Promise<unknown>;
-    }
-    return await fn();
-  }, script);
+  const running = scriptedDocument(page).then((document) =>
+    document.evaluate(async (_, body) => {
+      let fn: () => Promise<unknown>;
+      try {
+        fn = new Function(`return (async () => { return (${body}\n); })();`) as () => Promise<unknown>;
+      } catch (e) {
+        if (!(e instanceof SyntaxError)) throw e;
+        fn = new Function(`return (async () => { ${body}\n })();`) as () => Promise<unknown>;
+      }
+      return await fn();
+    }, script),
+  );
   running.catch(tolerated("misc.call"));
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise((_, reject) => {

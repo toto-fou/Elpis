@@ -21,13 +21,16 @@ export * from "./docker";
 export {
   closeNetwork,
   liveProfile,
+  networkApproval,
   networkInPlace,
   networkSettings,
   reportEgress,
   reviewNetwork,
+  setNetworkApproval,
   setProfileSource,
   sweepNetwork,
 } from "./egress";
+export type { AskedDestination } from "./egress";
 export * from "./image";
 export { agentDir, agentFingerprint, mountSettings, RELAY_DIR } from "./montages";
 export {

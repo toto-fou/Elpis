@@ -40,7 +40,7 @@ interface OptionsSegments {
 /** Excerpt of a result kept on reload; the full length is reported. */
 export const RELOAD_RESULT_MAX = 2000;
 
-/** Tool result in error: `{"error": …}` alone or wrapped in `{"ok": false, …}`. */
+/** Tool result in error: `{"error": …}` alone or wrapped in `{"ok": false, …}`, which a result cut at its end still starts with. */
 export function resultIsError(result: unknown): boolean {
   if (!result || typeof result !== "string") return false;
   try {
@@ -50,7 +50,7 @@ export function resultIsError(result: unknown): boolean {
     return "error" in p && Object.keys(p).length === 1;
   } catch (err) {
     log.debug("[chat] result is not JSON", err);
-    return false;
+    return /^\{\s*"ok"\s*:\s*false\b/u.test(result);
   }
 }
 

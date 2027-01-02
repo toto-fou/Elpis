@@ -14,6 +14,7 @@ import {
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { maxRecentChats } from "@elpis/config";
+import type { ApprovalChatMode } from "@elpis/contracts";
 import { greatest } from "@elpis/db";
 import type { Base, Executeur, Valeur } from "@elpis/db";
 
@@ -44,6 +45,10 @@ export type StoredChat = {
   secrets?: unknown[];
   memory_snapshot: MemorySnapshot | null;
   head_date: string | null;
+  /** Absent: the account's default. */
+  approval_mode?: ApprovalChatMode;
+  /** What the cards allowed for the rest of the chat; absent: nothing. */
+  approval_grants?: string[];
 };
 
 /** Valeur liée telle quelle : le moteur refuse ce que sqlite3 ou psycopg refuseraient (liste, dict…). */
@@ -100,21 +105,24 @@ export function metaDe(brut: unknown): Dict {
   }
 }
 
-export async function getChatTodos(x: Executeur, uid: number, chatId: string): Promise<StoredTodo[]> {
+/** Settings of a chat, `null` when it is not this account's. */
+async function chatMeta(x: Executeur, uid: number, chatId: string) {
   const r = await x.get<{ meta_json: unknown }>("SELECT meta_json FROM chats WHERE id=? AND user_id=?", [
     chatId,
     uid,
   ]);
-  return r ? readStoredTodos(parseChatMeta(metaDe(r.meta_json)).todos) : [];
+  return r ? parseChatMeta(metaDe(r.meta_json)) : null;
+}
+
+export async function getChatTodos(x: Executeur, uid: number, chatId: string): Promise<StoredTodo[]> {
+  const meta = await chatMeta(x, uid, chatId);
+  return meta ? readStoredTodos(meta.todos) : [];
 }
 
 export async function getChatPlanMode(x: Executeur, uid: number, chatId: string): Promise<boolean> {
   if (!chatId) return false;
-  const r = await x.get<{ meta_json: unknown }>("SELECT meta_json FROM chats WHERE id=? AND user_id=?", [
-    chatId,
-    uid,
-  ]);
-  return r ? parseChatMeta(metaDe(r.meta_json)).plan_mode : false;
+  const meta = await chatMeta(x, uid, chatId);
+  return meta?.plan_mode ?? false;
 }
 
 /** `project_id`: random id of the project, its number stays inside the server. */
@@ -146,6 +154,8 @@ export async function getChat(x: Executeur, uid: number, chatId: string): Promis
     ...(meta.secrets ? { secrets: meta.secrets } : {}),
     memory_snapshot: meta.memory_snapshot,
     head_date: meta.head_date,
+    ...(meta.approval_mode !== undefined ? { approval_mode: meta.approval_mode } : {}),
+    ...(meta.approval_grants.length > 0 ? { approval_grants: meta.approval_grants } : {}),
   };
 }
 
@@ -246,6 +256,27 @@ export async function mergeMetaJson(
   });
 }
 
+/** What the approvals of a call read from its chat, in one query: the chosen mode and what the cards allowed. */
+export async function getChatApprovalState(
+  x: Executeur,
+  uid: number,
+  chatId: string,
+): Promise<{ mode: ApprovalChatMode | undefined; grants: string[] }> {
+  const meta = await chatMeta(x, uid, chatId);
+  return { mode: meta?.approval_mode, grants: meta?.approval_grants ?? [] };
+}
+
+/** What the cards allowed for the rest of a chat, changed by `edit`; false when the chat is not this account's. */
+export const editChatApprovals = (
+  base: Base,
+  uid: number,
+  chatId: string,
+  edit: (keys: readonly string[]) => string[],
+): Promise<boolean> =>
+  mergeMetaJson(base, uid, chatId, (meta) => {
+    meta["approval_grants"] = edit(parseChatMeta(meta).approval_grants);
+  });
+
 /** Non-blank names of a tool selection, each cut to 64 code points, `max` at most. */
 function outilsPropres(tools: readonly unknown[], max: number): string[] {
   const names: string[] = [];
@@ -263,6 +294,17 @@ export async function setChatTools(
   const names = outilsPropres(tools, 192);
   return mergeMetaJson(base, uid, chatId, (meta) => {
     meta["tools"] = names;
+  });
+}
+
+export async function setChatApprovalMode(
+  base: Base,
+  uid: number,
+  chatId: string,
+  mode: ApprovalChatMode,
+): Promise<boolean> {
+  return mergeMetaJson(base, uid, chatId, (meta) => {
+    meta["approval_mode"] = mode;
   });
 }
 

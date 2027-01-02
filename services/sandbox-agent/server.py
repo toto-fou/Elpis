@@ -764,8 +764,9 @@ class _Reader(io.RawIOBase):
 class Agent:
     """The operations, with nothing of the HTTP transport."""
 
-    def __init__(self, root: str, relay: str = "", config_git: str = "") -> None:
+    def __init__(self, root: str, relay: str = "", config_git: str = "", own: bool = False) -> None:
         self.root = os.path.realpath(root)
+        self.own = own
         self.relay = relay or RELAY_DIR
         self.config_git = config_git
         # Precondition checks and replacement are atomic between two host requests (the temporary file is written outside the lock).
@@ -1006,7 +1007,7 @@ class Agent:
               searcher: Optional["_Searcher"], context: int,
               max_line: int) -> Iterator[Dict[str, Any]]:
         wanted_text = needle if match_case else needle.lower()
-        hits = large = binary = 0
+        hits = large = binary = unreadable = 0
         last_tick = time.monotonic()
         deadline = last_tick + timeout_s
 
@@ -1042,6 +1043,8 @@ class Agent:
                 batch, size = {}, 0
 
         def summary(**more: Any) -> Dict[str, Any]:
+            if unreadable:
+                more["skipped_unreadable"] = unreadable
             return {"done": True, "hits_truncated": False, "skipped_large": large,
                     "skipped_binary": binary, **more}
         for c in paths:
@@ -1054,8 +1057,9 @@ class Agent:
             rel = normalize(c)
             try:
                 fd = _open_file(self.resolve(rel))
-            except Refusal:
-                continue                                 # gone, link, special
+            except Refusal as r:
+                unreadable += r.code == "denied"         # else gone, link, special
+                continue
             try:
                 if os.fstat(fd).st_size > max_bytes:
                     large += 1
@@ -1498,6 +1502,8 @@ class Agent:
         timeout_s = max(0.1, min(float(d.get("timeout_s") or 60), _GIT_TIMEOUT_MAX_S))
         maxi = max(1, min(int(d.get("max_out") or 1 << 20), _GIT_OUTPUT_MAX))
         env = _git_env(d.get("env"), self.config_git, self.root)
+        if self.own:                                     # the assistant writes the global one, which can name programs
+            env["GIT_CONFIG_GLOBAL"] = os.devnull
         # An LFS object missing from the cache is never downloaded at checkout (it would reach LFS outside the relay): the file stays a pointer and the command does not fail.
         config = list(_GIT_CONFIG) + [("lfs.skipdownloaderrors", "true")]
         relay = None
@@ -3821,15 +3827,16 @@ class _Server(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
         self.agent.jobs.close()
 
 
-def serve(root: str, socket_path: str, relay: str = "") -> _Server:
-    """Server bound to ``socket_path`` (replaces an orphan socket), run by ``serve_forever``; the caller holds the instance lock; ``relay``: host Git relay sockets folder."""
+def serve(root: str, socket_path: str, relay: str = "", own: bool = False) -> _Server:
+    """Server bound to ``socket_path`` (replaces an orphan socket), run by ``serve_forever``; the caller holds the instance lock; ``relay``: host Git relay sockets folder; ``own``: see ``main``."""
     try:
         os.unlink(socket_path)
     except FileNotFoundError:
         pass
     config_git = _write_git_config(os.path.dirname(socket_path) or ".")
-    server = _Server(socket_path, Agent(root, relay, config_git))
-    server.agent.jobs.resume()                       # jobs of a previous agent: watched, finished or lost
+    server = _Server(socket_path, Agent(root, relay, config_git, own))
+    if not own:
+        server.agent.jobs.resume()                   # jobs of a previous agent: watched, finished or lost
     return server
 
 
@@ -3860,13 +3867,15 @@ def main(argv: Optional[list] = None) -> int:
     ap.add_argument("--relay-dir", default=RELAY_DIR)
     ap.add_argument("--lock-wait", type=float, default=10.0,
                     help="wait for the instance lock (s): an agent that is stopping still holds it")
+    ap.add_argument("--own", action="store_true",
+                    help="agent of the account's own pages, next to the assistant's: leaves it the background jobs")
     args = ap.parse_args(argv)
     logging.basicConfig(stream=sys.stderr, level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     os.umask(0o022)                                      # a single UID writes into /work
     if _instance_lock(os.path.dirname(args.socket), args.lock_wait) is None:
         return 0
     # The socket stays in place on stop: the next one replaces it (serve).
-    server = serve(args.root, args.socket, args.relay_dir)
+    server = serve(args.root, args.socket, args.relay_dir, args.own)
     try:
         server.serve_forever(poll_interval=0.2)
     finally:

@@ -1,12 +1,14 @@
 <!-- SPDX-License-Identifier: MIT -->
-<!-- apps/frontend/src/components/chat/tools/StepsLine.vue — consecutive steps of a turn on one rich line: live ("Step 3 · Run npm test · 18 s" and two output lines), then an expandable numbered summary for the turn; camera button for steps that took a capture. -->
+<!-- apps/frontend/src/components/chat/tools/StepsLine.vue — consecutive steps of a turn on one rich line: live ("Step 3 · Run npm test · 18 s" and two output lines), then an expandable numbered summary for the turn; camera button for steps that took a capture; the instruction given instead of an approval. -->
 <script setup lang="ts">
 import { computed } from "vue";
 
 import type { NumberedStep } from "../../../features/chat/message/timeline";
 import { fmtDuration } from "../../../features/chat/tools/format";
 import type { ToolStep } from "../../../features/chat/tools/types";
-import { lastLines } from "../../../features/chat/tools/output";
+import { asObject, lastLines } from "../../../features/chat/tools/output";
+import { stepInFront, stepSign, stepTime } from "../../../features/chat/tools/step-sign";
+import type { StepSign } from "../../../features/chat/tools/step-sign";
 import { stepLabel } from "../../../features/chat/tools/verbs";
 import { t } from "../../../platform/i18n";
 import type { TextKey } from "../../../platform/i18n";
@@ -28,32 +30,25 @@ const emit = defineEmits<{
   capture: [index: number];
 }>();
 
-type Sign = "cours" | "echec" | "arret" | "ok";
-
-function sign(s: ToolStep): Sign {
-  if (s.status === "running") return "cours";
-  if (s.status === "stopped") return "arret";
-  if (s._is_error) return "echec";
-  return "ok";
-}
-
-const ICONS: Readonly<Record<Sign, string>> = {
-  cours: "ph-spinner-gap animate-spin text-blue-500",
-  echec: "ph-x-circle text-red-500",
-  arret: "ph-stop-circle text-slate-400",
-  ok: "ph-check text-emerald-600",
+const ICONS: Readonly<Record<StepSign, string>> = {
+  pending: "ph-shield-warning text-amber-500",
+  running: "ph-spinner-gap animate-spin text-blue-500",
+  failed: "ph-x-circle text-red-500",
+  stopped: "ph-stop-circle text-slate-400",
+  done: "ph-check text-emerald-600",
 };
-const NAMES: Readonly<Record<Sign, TextKey>> = {
-  cours: "chat:steps.state.running",
-  echec: "chat:steps.state.failed",
-  arret: "chat:steps.state.stopped",
-  ok: "chat:steps.state.done",
+const NAMES: Readonly<Record<StepSign, TextKey>> = {
+  pending: "chat:approval.state.pending",
+  running: "chat:steps.state.running",
+  failed: "chat:steps.state.failed",
+  stopped: "chat:steps.state.stopped",
+  done: "chat:steps.state.done",
 };
 
-const running = computed(() => [...props.steps].reverse().find((e) => e.step.status === "running") ?? null);
-const groupSign = computed<Sign>(() => {
-  const s = props.steps.map((e) => sign(e.step));
-  return s.includes("cours") ? "cours" : s.includes("echec") ? "echec" : s.includes("arret") ? "arret" : "ok";
+const running = computed(() => stepInFront(props.steps));
+const groupSign = computed<StepSign>(() => {
+  const s = props.steps.map((e) => stepSign(e.step));
+  return (["pending", "running", "failed", "stopped"] as const).find((x) => s.includes(x)) ?? "done";
 });
 const ids = computed(() =>
   props.steps
@@ -76,13 +71,15 @@ function head(s: ToolStep): { start: string; mono: boolean; object: string } {
   return { start: start && l.object ? start + " " : start, mono: l.verb === null, object: l.object };
 }
 
+/** Errors of a call refused by the user, by a rule, or because nobody could answer. */
+const REFUSALS: ReadonlySet<unknown> = new Set(["denied_by_user", "denied_by_settings", "approval_required"]);
+
 function duration(s: ToolStep): string {
-  if (s.status === "running")
-    return typeof s.startedAt === "number" ? fmtDuration(props.now - s.startedAt) : "";
-  if (typeof s.durationMs !== "number") return s.status === "stopped" ? t("chat:tools.step.stopped") : "";
-  return s.status === "stopped"
-    ? t("chat:tools.step.stopped_at", { duration: fmtDuration(s.durationMs) })
-    : fmtDuration(s.durationMs);
+  const denied = s.denied || (s._is_error && REFUSALS.has(asObject(s.result)?.["error"]));
+  if (denied) return t("chat:approval.denied");
+  const time = stepTime(s, props.now);
+  if (s.status !== "stopped") return time;
+  return time ? t("chat:tools.step.stopped_at", { duration: time }) : t("chat:tools.step.stopped");
 }
 
 const total = computed(() => {
@@ -94,6 +91,18 @@ const objects = computed(() => {
   const seen = [...new Set(props.steps.map((e) => stepLabel(e.step).object).filter(Boolean))];
   return seen.slice(0, 3).join(", ") + (seen.length > 3 ? "…" : "");
 });
+
+/** What the user asked for instead of an action refused, or of a connection of its command. */
+const instructions = computed(() =>
+  props.steps.flatMap(({ step }) => {
+    // A result can be long: it is parsed only when it holds one.
+    const r =
+      typeof step.result === "string" && step.result.includes(`"instruction"`) ? asObject(step.result) : null;
+    const given =
+      r?.["error"] === "denied_by_user" || Array.isArray(r?.["network"]) ? r["instruction"] : null;
+    return typeof given === "string" ? [given] : [];
+  }),
+);
 
 /** Last two output lines of the running step (console, log or progress). */
 const output = computed(() => (running.value ? lastLines(running.value.step) : []));
@@ -157,6 +166,14 @@ const output = computed(() => (running.value ? lastLines(running.value.step) : [
     >
       <div v-for="(l, li) in output" :key="li" class="truncate">{{ l }}</div>
     </div>
+    <div
+      v-for="(text, i) in instructions"
+      :key="i"
+      class="pl-6 text-[12.5px] text-slate-500 break-words"
+      data-instruction
+    >
+      {{ t("chat:approval.instruction.given", { text }) }}
+    </div>
     <ol v-if="open" :start="steps[0]?.number" class="mt-0.5 mb-1 pl-6 flex flex-col gap-0.5 list-none">
       <li v-for="e in steps" :key="e.flat" :data-etape="e.step.callId || undefined">
         <div class="flex items-center gap-0.5 -mx-1.5">
@@ -172,8 +189,8 @@ const output = computed(() => (running.value ? lastLines(running.value.step) : [
             >
             <i
               class="ph shrink-0 text-[13px]"
-              :class="ICONS[sign(e.step)]"
-              :aria-label="t(NAMES[sign(e.step)])"
+              :class="ICONS[stepSign(e.step)]"
+              :aria-label="t(NAMES[stepSign(e.step)])"
             ></i>
             <span class="flex-1 min-w-0 truncate"
               ><span :class="head(e.step).mono ? 'font-mono' : ''">{{ head(e.step).start }}</span

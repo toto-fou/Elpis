@@ -24,6 +24,7 @@ import { gitUser } from "../git/providers";
 import type { Http } from "../git/providers";
 import { accountGitRule, serverAllowed } from "../git/rule";
 import { importLegacyGitCredentials, saveGitCredential } from "../git/resolver";
+import { askedConnections } from "../accounts/beta";
 import type { Journal } from "../journal";
 import { ErreurSecret } from "../secrets/erreurs";
 import { signedAccount } from "./identite";
@@ -62,6 +63,7 @@ async function identityOf(dep: InternalDeps, uid: number): Promise<Dict | null> 
     user_id: uid,
     username: row.username,
     network_profile_id: resolveNetworkProfileIdFromSettings(settings),
+    connections_asked: askedConnections(uid, settings),
     is_admin: admin === 1 || admin === true || admin === 1n,
   };
 }

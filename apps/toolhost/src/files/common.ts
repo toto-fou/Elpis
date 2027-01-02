@@ -4,6 +4,7 @@ import { bacDuCompte } from "@elpis/sandbox";
 
 import { envInt } from "@elpis/config";
 import type { NoeudArbre } from "@elpis/contracts";
+import { toContainer } from "@elpis/security";
 import { AgentClient, AgentError, parAgent as withFilesAgent, runProgram } from ".";
 import type { GitSource, GrepFileHit, GrepHit, ListEntry, StatEntry } from ".";
 import type { FastifyReply } from "fastify";
@@ -18,7 +19,8 @@ export { jsonReply } from "../base";
 
 /** Sandbox of the account as seen by the write routes: the preview's one, with the full agent client (writes, git, archives). */
 export interface FilesSandbox extends BacDuCompte {
-  agent(uid: number): Promise<AgentClient>;
+  /** Agent of the account's own pages, or the assistant's: for what it asked itself (`assistant`), and to run git in a repository (`git`, relative to /work) it can write in, whose settings can name programs. */
+  agent(uid: number, o?: { readonly assistant?: boolean; readonly git?: string }): Promise<AgentClient>;
   /** Stops the account's container (absent: these routes never stop the sandbox). */
   arreter?(uid: number): Promise<void>;
   run?: typeof runProgram;
@@ -27,8 +29,10 @@ export interface FilesSandbox extends BacDuCompte {
 /** Sandbox of the @elpis/sandbox registry (the account's Docker container, agent set by the composition). */
 export const REGISTRY_SANDBOX: FilesSandbox = {
   racine: BAC_DU_COMPTE.racine,
-  async agent(uid) {
-    const a = (await bacDuCompte(uid)).agent;
+  async agent(uid, { assistant = false, git } = {}) {
+    const sandbox = await bacDuCompte(uid);
+    const shared = assistant || (git !== undefined && !sandbox.isClosed(toContainer(git)));
+    const a = shared ? sandbox.agent : sandbox.ownAgent;
     if (!(a instanceof AgentClient)) throw new AgentError("agent_unavailable", "file client missing");
     return a;
   },

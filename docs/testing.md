@@ -99,7 +99,8 @@ head -c 32 /dev/urandom | base64 > "$ELPIS_VAULT_KEY_PATH"
   themselves when it is missing.
 - The trial of the sandbox network in a real container
   (`packages/sandbox/test/egress-e2e.test.ts`) runs only with
-  `ELPIS_TEST_SANDBOX_NETWORK=1` (Docker, image `elpis/sandbox:1.8.1`).
+  `ELPIS_TEST_SANDBOX_NETWORK=1` (Docker, image `elpis/sandbox:1.8.1`); that of the paths closed
+  to the assistant (`apps/toolhost/test/closed-e2e.test.ts`), with `ELPIS_TEST_SANDBOX_CLOSED=1`.
 
 ## Vitest
 

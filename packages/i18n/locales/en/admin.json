@@ -815,7 +815,8 @@
       "office": "Office preview"
     },
     "beta": {
-      "title": "Beta features"
+      "title": "Beta features",
+      "approvals_help": "The user approves an action outside the sandbox, access to a sensitive file or what an own rule names. Off by default: each account turns it on in Settings › Approvals."
     },
     "server": {
       "restart": {

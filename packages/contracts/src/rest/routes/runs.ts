@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** packages/contracts/src/rest/routes/runs.ts — REST route contracts of the runs domain. */
 import * as runs from "../runs";
+import { schemaOk } from "../commun";
 import { contracts } from "../contrat";
 
 export const routes = contracts("runs", {
@@ -9,6 +10,8 @@ export const routes = contracts("runs", {
   "GET /api/chat/:chat_id/generation-status": runs.schemaEtatGeneration,
   "GET /api/chats/active-runs": runs.schemaReponseRunsActifs,
   "POST /api/chat/cancel": [runs.schemaReponseAnnulation, runs.schemaCorpsAnnulation],
+  "POST /api/chat/approval": [schemaOk, runs.approvalBodySchema],
+  "DELETE /api/chat/approval-grants": schemaOk,
   "POST /api/chat/task-cancel": [runs.schemaReponseAnnulationTache, runs.schemaCorpsAnnulationTache],
   "POST /api/chat/reasoning-end": [runs.schemaReponseFinRaisonnement, runs.schemaCorpsFinRaisonnement],
 });

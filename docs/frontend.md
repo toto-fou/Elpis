@@ -271,8 +271,8 @@ owner, and the chat of another account is answered as a missing one.
 
 ## Beta features
 
-One list, `BETA_FEATURES` (`packages/contracts/src/rest/reglages.ts`): `{ <id>: { accountDefault } }`, empty
-until a feature enters beta. A feature in it gets the "Beta" badge (`components/common/BetaBadge.vue`) next to
+One list, `BETA_FEATURES` (`packages/contracts/src/rest/reglages.ts`): `{ <id>: { accountDefault } }`.
+A feature in it gets the "Beta" badge (`components/common/BetaBadge.vue`) next to
 its name (settings menu entry, console row) and two switches:
 
 - the admin makes it available to every account: Console › Rights › Beta features, `features.<id>` of
@@ -285,7 +285,7 @@ its name (settings menu entry, console row) and two switches:
 
 To add a feature:
 
-1. a line in `BETA_FEATURES`;
+1. a line in `BETA_FEATURES`, with `accountDefault: false`: a beta is off until the account turns it on;
 2. `beta: "<id>"` on its entry of the settings rail (`features/settings/rail.ts`): badge, and hidden while unavailable;
 3. its row in the Beta features card of `components/admin/GeneralPage.vue`, written out (static `data-field`) so
    the console search indexes it;

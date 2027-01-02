@@ -20,7 +20,8 @@ import { connect as tlsConnect, createSecureContext, getCACertificates, TLSSocke
 import type { ConnectionOptions, SecureContext } from "node:tls";
 import { createBrotliDecompress, createGunzip, createInflate } from "node:zlib";
 
-import type { EgressVerdict } from "@elpis/sandbox/shared";
+import { normalHost, webAddress } from "@elpis/common";
+import type { EgressOutcome, EgressVerdict } from "@elpis/sandbox/shared";
 import { carry, connectAddresses, sandboxRelay, secretForms } from "@elpis/security";
 import type { SandboxRelay } from "@elpis/security";
 
@@ -56,6 +57,12 @@ export interface RelayBinding {
 
 /** Header that carries the key of an http-auth binding (set by the session of the sandbox service, removed by the relay). */
 const BINDING_HEADER = "x-elpis-binding";
+/** Header of the sandbox service, `1` while no code of the agent runs in its pages: what they ask for is the doing of the sites. A page cannot write a header of this family. */
+const SITES_ONLY_HEADER = "proxy-elpis-sites-only";
+const sitesOnly = (req: IncomingMessage): boolean => req.headers[SITES_ONLY_HEADER] === "1";
+
+/** Connection decrypted by the relay: its site, and whether its tunnel was opened for the content of a site. */
+type Tunnel = Socket & { elpisOrigin?: string; elpisContent?: boolean };
 
 interface BindingState {
   readonly l: RelayBinding;
@@ -101,7 +108,7 @@ const HOP_BY_HOP = new Set([
 ]);
 const SUBSTITUTION_METHODS = new Set(["POST", "PUT", "PATCH"]);
 /** Request headers that never go upstream. */
-const NON_RELAYES = new Set([...HOP_BY_HOP, BINDING_HEADER]);
+const NON_RELAYES = new Set([...HOP_BY_HOP, BINDING_HEADER, SITES_ONLY_HEADER]);
 const MASK = "[secret]";
 
 /** Forms of an `Authorization: Basic` header (user name and value) that the upstream can send back: raw, base64 (three variants). */
@@ -170,33 +177,12 @@ export function originOf(schema: "http" | "https", host: string, port: number): 
   return `${schema}://${h}${port === fallback ? "" : `:${port}`}`;
 }
 
-/** Comparable host name: lower case, brackets and final dot removed (`example.com.` is `example.com`). */
-function normalHost(h: string): string {
-  return h
-    .toLowerCase()
-    .replace(/^\[|\]$/gu, "")
-    .replace(/\.+$/u, "");
-}
-
 function hostPort(raw: string, fallback: number): { hote: string; port: number } | null {
   const m = /^\[([^\]]+)\](?::(\d+))?$/u.exec(raw) ?? /^([^:/\s]+)(?::(\d+))?$/u.exec(raw);
   if (!m?.[1]) return null;
   const port = m[2] ? Number(m[2]) : fallback;
   const host = normalHost(m[1]);
   return host && port > 0 && port < 65536 ? { hote: host, port } : null;
-}
-
-/** Scheme, host (normalized) and port of an origin `scheme://host[:port]`, `null` when it cannot be read. */
-function originParts(o: string): { schema: "http" | "https"; hote: string; port: number } | null {
-  try {
-    const u = new URL(o);
-    if (u.protocol !== "http:" && u.protocol !== "https:") return null;
-    const schema = u.protocol === "https:" ? "https" : "http";
-    return { schema, hote: normalHost(u.hostname), port: Number(u.port || (schema === "https" ? 443 : 80)) };
-  } catch (e) {
-    if (!(e instanceof TypeError)) throw e;
-    return null;
-  }
 }
 
 /** Coverage of a destination by the bindings: `exact` by its origin, `bound` also by the same host or the same address on the same port, `schemas` of the origins concerned. */
@@ -385,8 +371,10 @@ interface RelayOptions {
   /** `Proxy-Authorization: Bearer` token expected from the sandbox service. */
   readonly token: string;
   readonly judge: RelayJudge;
+  /** Whether the user lets the browser join a destination `judge` allows; `content`: a site asks for it, no code of the agent runs in the pages. */
+  readonly approve?: (host: string, port: number, local: boolean, content: boolean) => Promise<boolean>;
   /** Told each destination the browser asks for, with its verdict. */
-  readonly report?: (host: string, port: number, v: EgressVerdict) => void;
+  readonly report?: (host: string, port: number, v: EgressOutcome) => void;
   readonly authority: Authority;
   readonly journal?: (m: string) => void;
   /** Trusted authorities for the upstream in strict TLS (default: those of Node and of the system). */
@@ -412,16 +400,18 @@ export class BrowserRelay {
     this.journal = o.journal ?? ((): void => undefined);
     this.leaves = new LeafCertificates(o.authority);
     this.internal = httpServer((req, res) => {
-      const origin = (req.socket as Socket & { elpisOrigin?: string }).elpisOrigin ?? "";
-      this.toOrigin(req, res, origin, req.url ?? "/").catch((e: unknown) => this.failure(res, e));
+      const { elpisOrigin = "", elpisContent } = req.socket as Tunnel;
+      this.toOrigin(req, res, elpisOrigin, req.url ?? "/", elpisContent).catch((e: unknown) =>
+        this.failure(res, e),
+      );
     });
     // CONNECT in a decrypted stream: a tunnel would escape the purge.
     this.internal.on("connect", (_req: IncomingMessage, s: Socket) => {
       s.end("HTTP/1.1 405 Method Not Allowed\r\ncontent-length: 0\r\nconnection: close\r\n\r\n");
     });
     this.internal.on("upgrade", (req: IncomingMessage, s: Socket, head: Buffer) => {
-      const origin = (s as Socket & { elpisOrigin?: string }).elpisOrigin ?? null;
-      this.upgrade(req, s, head, origin).catch((e: unknown) => this.failure(s, e));
+      const { elpisOrigin = null, elpisContent } = s as Tunnel;
+      this.upgrade(req, s, head, elpisOrigin, elpisContent).catch((e: unknown) => this.failure(s, e));
     });
     this.socket = sandboxRelay(this.createServer(), o.socket);
   }
@@ -440,7 +430,7 @@ export class BrowserRelay {
       this.tunnel(req, s, head).catch((e: unknown) => this.failure(s, e));
     });
     srv.on("upgrade", (req: IncomingMessage, s: Socket, head: Buffer) => {
-      this.upgrade(req, s, head, null).catch((e: unknown) => this.failure(s, e));
+      this.upgrade(req, s, head, null, sitesOnly(req)).catch((e: unknown) => this.failure(s, e));
     });
     return srv;
   }
@@ -536,11 +526,11 @@ export class BrowserRelay {
     for (const e of this.alive()) {
       let touched = false;
       for (const o of e.l.origins) {
-        const p = originParts(o);
+        const p = webAddress(o);
         if (p === null || p.port !== port) continue;
-        let same = p.hote === name;
+        let same = p.host === name;
         if (!same) {
-          const w = await this.o.judge(p.hote, p.port).catch((err: unknown) => {
+          const w = await this.o.judge(p.host, p.port).catch((err: unknown) => {
             warnNameOnly("[browser-relay] origin not judged, not matched", err);
             return null;
           });
@@ -549,8 +539,8 @@ export class BrowserRelay {
         }
         if (!same) continue;
         touched = true;
-        schemas.add(p.schema);
-        if (p.hote === name && p.schema === schema && !exact.includes(e)) exact.push(e);
+        schemas.add(p.scheme);
+        if (p.host === name && p.scheme === schema && !exact.includes(e)) exact.push(e);
       }
       if (touched) bound.push(e);
     }
@@ -610,13 +600,19 @@ export class BrowserRelay {
     if (u.protocol !== "http:") return refuse(res, 400, "only http requests are relayed in clear");
     const host = normalHost(u.hostname);
     if (!host) return refuse(res, 400, "malformed proxy request");
-    await this.toOrigin(req, res, originOf("http", host, Number(u.port || 80)), u.pathname + u.search);
+    const origin = originOf("http", host, Number(u.port || 80));
+    await this.toOrigin(req, res, origin, u.pathname + u.search, sitesOnly(req));
   }
 
-  /** Verdict on a destination the browser asks for. */
-  private async asked(host: string, port: number): Promise<EgressVerdict> {
-    const v = await this.o.judge(host, port);
-    this.o.report?.(host, port, v);
+  /** Verdict on a destination the browser asks for, then the say of the user. */
+  private async asked(host: string, port: number, content: boolean): Promise<EgressOutcome> {
+    const { judge, approve, report } = this.o;
+    const allowed = await judge(host, port);
+    const v: EgressOutcome =
+      !allowed.ok || !approve || (await approve(host, port, allowed.local !== false, content))
+        ? allowed
+        : { ok: false, rule: "approval", reason: "not approved by the user" };
+    report?.(host, port, v);
     return v;
   }
 
@@ -626,7 +622,7 @@ export class BrowserRelay {
       return void client.end("HTTP/1.1 407 Proxy Authentication Required\r\ncontent-length: 0\r\n\r\n");
     const hp = hostPort(req.url ?? "", 443);
     if (hp === null) return void client.end("HTTP/1.1 400 Bad Request\r\ncontent-length: 0\r\n\r\n");
-    const v = await this.asked(hp.hote, hp.port);
+    const v = await this.asked(hp.hote, hp.port, sitesOnly(req));
     if (client.destroyed) return;
     if (!v.ok) {
       this.journal(`refused tunnel ${req.url ?? ""}: ${v.reason}`);
@@ -641,7 +637,10 @@ export class BrowserRelay {
       // Port of an http origin of a secret: the same interception, in the clear (HTTP or WebSocket in the tunnel).
       client.write("HTTP/1.1 200 Connection Established\r\n\r\n");
       if (head.length) client.unshift(head);
-      (client as Socket & { elpisOrigin?: string }).elpisOrigin = originOf("http", hp.hote, hp.port);
+      Object.assign(client, {
+        elpisOrigin: originOf("http", hp.hote, hp.port),
+        elpisContent: sitesOnly(req),
+      } satisfies Partial<Tunnel>);
       this.internal.emit("connection", client);
       return;
     }
@@ -668,10 +667,9 @@ export class BrowserRelay {
     }
     client.write("HTTP/1.1 200 Connection Established\r\n\r\n");
     if (head.length) client.unshift(head);
-    const ts = new TLSSocket(client, { isServer: true, secureContext: context }) as TLSSocket & {
-      elpisOrigin?: string;
-    };
+    const ts: TLSSocket & Tunnel = new TLSSocket(client, { isServer: true, secureContext: context });
     ts.elpisOrigin = originOf("https", hp.hote, hp.port);
+    ts.elpisContent = sitesOnly(req);
     ts.on("error", () => client.destroy());
     this.internal.emit("connection", ts);
   }
@@ -682,6 +680,7 @@ export class BrowserRelay {
     res: ServerResponse,
     origin: string,
     path: string,
+    content = false,
   ): Promise<void> {
     req.on("error", () => undefined);
     // A browser waits for a reply before its next request: the others on the same connection would escape its bounds.
@@ -689,16 +688,16 @@ export class BrowserRelay {
     const method = (req.method ?? "GET").toUpperCase();
     // TRACE and TRACK send back the request that the upstream received (substitution, Authorization): never relayed.
     if (method === "TRACE" || method === "TRACK") return refuse(res, 405, `${method} is not relayed`);
-    const p = originParts(origin);
+    const p = webAddress(origin);
     if (p === null) return refuse(res, 400, "malformed destination");
-    const https = p.schema === "https";
-    const { port, hote: host } = p;
-    const v = await this.asked(host, port);
+    const https = p.scheme === "https";
+    const { port, host } = p;
+    const v = await this.asked(host, port, content);
     if (!v.ok) {
       this.journal(`refused ${origin}: ${v.reason}`);
       return refuse(res, 403, v.reason);
     }
-    const { bound, exact } = await this.covering(p.schema, host, port, v);
+    const { bound, exact } = await this.covering(p.scheme, host, port, v);
     const now = Date.now();
     const substituts = this.alive().filter((e) => e.l.kind === "web-login" && e.l.placeholder !== null);
     const reasonOf = (e: BindingState, dansUrl: boolean): string | null =>
@@ -940,6 +939,7 @@ export class BrowserRelay {
     client: Socket,
     head: Buffer,
     interceptedOrigin: string | null,
+    content = false,
   ): Promise<void> {
     let u: URL;
     try {
@@ -952,7 +952,7 @@ export class BrowserRelay {
     const tls = u.protocol === "https:" || u.protocol === "wss:";
     const port = Number(u.port || (tls ? 443 : 80));
     const host = normalHost(u.hostname);
-    const v = await this.asked(host, port);
+    const v = await this.asked(host, port, content);
     if (!v.ok) {
       this.journal(`refused websocket ${u.origin}: ${v.reason}`);
       return void client.destroy();

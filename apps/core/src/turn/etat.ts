@@ -139,6 +139,14 @@ export function arreterToursDuCompte(uid: number, reason = "account suspended"):
   return n;
 }
 
+/** Stops the turn in progress of a chat, as its owner would. */
+export function stopTurn(uid: number, chatId: string, reason: string): void {
+  const turn = getActiveChatTask(uid, chatId);
+  if (turn === null || turn.signal.aborted) return;
+  markChatCancelled(uid, chatId);
+  turn.abort(new CancelledError(reason));
+}
+
 /** Stops every turn in progress of this process, about to exit; number of turns stopped. */
 export function stopAllTurns(): number {
   let n = 0;

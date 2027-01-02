@@ -26,6 +26,7 @@ export function createOutsideClick(s: OutsideClickState): (e: MouseEvent) => voi
       // The received-shares panel does not close on an outside click (Esc or its cross only).
       if (chat.showComposerPlus.value && outsideOf(chat.composerPlusRef.value))
         chat.showComposerPlus.value = false;
+      if (chat.showApprovalMenu.value && outside("[data-approval-menu]")) chat.showApprovalMenu.value = false;
       if (chat.showModelManager.value && outside("[data-model-manager]")) chat.showModelManager.value = false;
     }
     const settings = s.modules.settings;

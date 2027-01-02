@@ -22,7 +22,7 @@ import type { BrowserClient } from "@elpis/browser";
 import { Heartbeat } from "@elpis/mcp-tools";
 import type { ContexteAppel } from "@elpis/mcp-tools";
 
-import { clamp, envInteger, onSession, openCall, callUrlRefusal } from "./call";
+import { clamp, envInteger, onPage, onSession, callUrlRefusal } from "./call";
 import type { ServicesBrowser } from "./call";
 import { byNonNull } from "./elements";
 import { bestEffortQuiet } from "../../best-effort";
@@ -281,14 +281,14 @@ export function pwWait(s: ServicesBrowser) {
       await new Heartbeat(ctx).avec(() => sleep(duration * 1000));
       return { ok: true, mode: "duration", elapsed_ms: Math.trunc(performance.now() - t0) };
     }
-    const o = await openCall(ctx, s, a.session_id);
-    if (o.refus !== null) return o.refus;
-    if (!a.session_id)
-      return errPw(
-        "session_id required for a condition wait",
-        "pw_wait(session_id=..., target=..., condition='hidden') — or pw_wait(seconds=N) for a fixed pause",
-      );
-    return waitForCondition(o.appel.client, a, ctx);
+    return onPage(ctx, s, a.session_id, async ({ client }) =>
+      a.session_id
+        ? waitForCondition(client, a, ctx)
+        : errPw(
+            "session_id required for a condition wait",
+            "pw_wait(session_id=..., target=..., condition='hidden') — or pw_wait(seconds=N) for a fixed pause",
+          ),
+    );
   };
 }
 

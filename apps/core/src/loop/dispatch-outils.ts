@@ -55,6 +55,9 @@ import type { ContexteParent, OutilIntegre } from "../tools/catalogue";
 import { categorize, isHidden } from "../tools/categories";
 import { toolTimeoutS } from "../tools/delais";
 import { err } from "../tools/erreur-outil";
+import { planApprovals } from "./approvals";
+import { openNetworkGate } from "./network-approvals";
+import type { Told } from "./network-approvals";
 import {
   runMcpTool,
   flattenExceptionMessage,
@@ -495,7 +498,7 @@ async function prefetchDesktopFrame(
   await ensureLocalAsset(userId, port.desktopFramePath(tok), `/api/desktop/frame/${tok}`);
 }
 
-/** `_meta` d'un appel d'outil LOCAL (identité hors des arguments, captures demandées au navigateur) ; `null` pour un serveur externe. */
+/** `_meta` of a LOCAL tool call (identity outside the arguments, captures asked of the browser; `planApprovals` adds what the account closes to it); `null` for an external server. */
 export function buildCallMeta(o: {
   isLocal: boolean;
   username: string;
@@ -524,6 +527,34 @@ export function buildCallMeta(o: {
 /** Résultat vu par un sous-agent : sans `disk_warning` (le parent le reçoit déjà). */
 export function sansAlerteDisque(resultat: string): string {
   if (!resultat.includes('"disk_warning"')) return resultat;
+  return editResult(resultat, (d) => {
+    delete d["disk_warning"];
+    return d;
+  });
+}
+
+/** Result of a command given with what it has to know of its connections, the program only saw them cut; first, as a long result loses its end. */
+const withNetwork = (resultat: string, told: Told): string =>
+  told.network === undefined ? resultat : editResult(resultat, (d) => ({ ...told, ...d }));
+
+/** Result of a call that met something closed to it (`meta.closed`): the system only said that permission is denied, a search that it passed over what it could not read. */
+function withClosed(resultat: string, closed: unknown): string {
+  if (
+    !Array.isArray(closed) ||
+    closed.length === 0 ||
+    !/permission.denied|skipped_unreadable/iu.test(resultat)
+  )
+    return resultat;
+  const note = `The user's rules close ${closed.join(", ")} to you, and sudo with it. If that is what was denied or skipped, do not try to open it: go on without it or ask the user.`;
+  return editResult(resultat, (d) => ({ closed_by_user: note, ...d }));
+}
+
+/** What the page gets of a result: its start, or all of it when it holds an instruction of the user, which the step shows. */
+const shownResult = (resultat: string): string =>
+  resultat.includes('"instruction":') ? resultat : safeSlice(resultat, 0, 2000);
+
+/** `resultat` changed by `edit` when it is a JSON object, else as it is. */
+function editResult(resultat: string, edit: (d: Dict) => Dict): string {
   let d: unknown;
   try {
     d = parseStoredJson(resultat, parseJsonLongInts);
@@ -531,9 +562,7 @@ export function sansAlerteDisque(resultat: string): string {
     if (!(isJsonReadError(e) || e instanceof RangeError)) throw e;
     return resultat;
   }
-  if (!estDict(d) || !Object.hasOwn(d, "disk_warning")) return resultat;
-  delete d["disk_warning"];
-  return stringifyExactInts(d);
+  return estDict(d) ? stringifyExactInts(edit(d)) : resultat;
 }
 
 /** Outil du serveur LOCAL, reconnu par sa configuration (jamais par son nom). */
@@ -1081,7 +1110,25 @@ export async function runToolBatch(
     await emit(onEvent, evt);
   }
   const resultsOut = rec.ouvrirLot(prepared);
-  const bornes = await bornesDuLot(prepared, username);
+  const cleared = new Set<string>();
+  const approvals = {
+    userId: ctx.c.userId,
+    chatId: ctx.c.chatId,
+    askApprovals: ctx.c.askApprovals === true,
+    cleared,
+    onEvent,
+    signal,
+  };
+  const [bornes, refuseBefore] = await Promise.all([
+    bornesDuLot(prepared, username),
+    planApprovals(prepared, {
+      ...approvals,
+      offered: (tool) => ctx.c.builtinHandlers.has(tool) || ctx.c.toolCfgMap.has(tool),
+      confirmations: ctx.c.confirmations,
+      readOnlyTools: ctx.c.readOnlyTools,
+    }),
+  ]);
+  const network = openNetworkGate(prepared, { ...approvals, allowedOnce: rec.allowedOnce });
   const lecteurParent = (): ContexteParent => contexteParent(rec);
   const seesImages = channel.vision && ctx.c.modelHasVision;
   const shown = new Map<string, Dict>();
@@ -1097,21 +1144,23 @@ export async function runToolBatch(
             }),
           ),
         );
-      return executeSingleToolCall(nom, args, ctx.c.toolCfgMap, ctx.c.builtinHandlers, {
-        ...r,
-        sousAgent: ctx.c.subagent ?? null,
-        conclure: ctx.c.conclure ?? null,
-        ...(nom === "task" ? { parent: lecteurParent } : {}),
-        ...(seesImages
-          ? {
-              show: (caption: string, jpeg: Uint8Array) =>
-                void shown.set(
-                  r.callId ?? "",
-                  visionFrame(caption, `data:image/jpeg;base64,${Buffer.from(jpeg).toString("base64")}`),
-                ),
-            }
-          : {}),
-      });
+      const execute = (): ReturnType<typeof executeSingleToolCall> =>
+        executeSingleToolCall(nom, args, ctx.c.toolCfgMap, ctx.c.builtinHandlers, {
+          ...r,
+          sousAgent: ctx.c.subagent ?? null,
+          conclure: ctx.c.conclure ?? null,
+          ...(nom === "task" ? { parent: lecteurParent } : {}),
+          ...(seesImages
+            ? {
+                show: (caption: string, jpeg: Uint8Array) =>
+                  void shown.set(
+                    r.callId ?? "",
+                    visionFrame(caption, `data:image/jpeg;base64,${Buffer.from(jpeg).toString("base64")}`),
+                  ),
+              }
+            : {}),
+        });
+      return network === null ? execute() : network.run(r.callId ?? "", execute);
     },
     recordMetric: deps.recordMetric,
     isToolFailure: resultIsToolFailure,
@@ -1119,7 +1168,13 @@ export async function runToolBatch(
     iteration: o.iteration,
     bornes,
     avantOutil: () => arretSiCompteSuspendu(ctx.c.userId),
-  });
+    ...(refuseBefore ? { refuseBefore } : {}),
+  })
+    .then(async (r) => {
+      await network?.settle();
+      return r;
+    })
+    .finally(() => network?.close());
 
   const port = portVisionBureau();
   let hadSuccess = false;
@@ -1130,14 +1185,15 @@ export async function runToolBatch(
     const toolName = p.tool_name;
     const finalArgs = p.final_args;
     const callId = p.call_id;
-    const brut = resultats.get(idx) ?? JSON.stringify({ error: "no_result" });
+    const result = resultats.get(idx) ?? JSON.stringify({ error: "no_result" });
+    const brut = withClosed(withNetwork(result, network?.told(callId, result) ?? {}), p.meta?.["closed"]);
     const resultat = ctx.c.subagent ? sansAlerteDisque(brut) : brut;
     if (!resultIsToolFailure(resultat)) hadSuccess = true;
     const evt: Dict = {
       type: "tool_result",
       name: toolName,
       call_id: callId,
-      result: safeSlice(resultat, 0, 2000),
+      result: shownResult(resultat),
       duration_ms: p.duration_ms ?? null,
     };
     Object.assign(evt, writeEventExtra(toolName, finalArgs, resultat));

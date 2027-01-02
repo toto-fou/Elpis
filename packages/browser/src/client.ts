@@ -380,10 +380,15 @@ export class BrowserClient {
     return clipResult(result);
   }
 
-  /** Address of the session's page, `""` when the service does not give it. */
-  async axGetCurrentUrl(sessionId: string): Promise<string> {
+  /** Address of the session's page (`""`: the service gives none), and the error it answered instead. */
+  async currentPage(sessionId: string): Promise<{ url: string; error: Dict | null }> {
     const r = await this.req("GET", "/url", { params: { session_id: sessionId }, auxiliary: true });
-    return parsePageState(r)?.fields.url ?? "";
+    const state = parsePageState(r);
+    return { url: state?.fields.url ?? "", error: state?.fields.error ? state.raw : null };
+  }
+
+  async axGetCurrentUrl(sessionId: string): Promise<string> {
+    return (await this.currentPage(sessionId)).url;
   }
 }
 

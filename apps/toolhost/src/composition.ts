@@ -9,12 +9,10 @@ import {
   invalidateSandboxUsage,
   networkSettings,
   sandboxUsageBytes,
-  setProfileSource,
 } from "@elpis/sandbox";
 import { configFile } from "@elpis/config";
 import type { Base } from "@elpis/db";
 import { AgentClient } from "./files";
-import { Agent } from "undici";
 
 import type { Famille } from "./app";
 import { routesOf } from "./routes";
@@ -49,11 +47,12 @@ import { NATIVE_FACTORIES } from "./mcp/registry";
 import { closeBrowserRelays, instanceAuthority } from "./mcp/browser/sandbox-service";
 import { engine } from "./office/engine/pool";
 import { drainSheetBuilds } from "./office/previews/sheets";
-import { CallbackClient } from "./callback";
+import { connectCore } from "./callback";
+import type { CallbackClient } from "./callback";
 import { createBaseFamily } from "./base";
 import { Terminaux } from "./terminal/pty";
 import { baseDuTerminal, installerUsageTerminal, usageBranchee } from "./terminal/quota";
-import type { LanceurPty } from "./terminal/pty";
+import type { LanceurPty, SandboxEntry } from "./terminal/pty";
 import { creerFamilleTerminal } from "./terminal/routes";
 import { SessionsTerminal } from "./terminal/sessions";
 import { estErreurAnnulation } from "@elpis/common";
@@ -72,8 +71,8 @@ export interface CompositionOptions {
   readonly db?: Base;
   readonly ptySpawner?: LanceurPty;
   readonly maxPtyPerAccount?: number;
-  /** Brings the container up to date before a terminal opens, and returns the expected hardening (tests); default: that of the account's sandbox. */
-  readonly reconcilePty?: (uid: number, username: string) => Promise<boolean>;
+  /** Brings the container up to date before a terminal opens, and says how to enter it (tests); default: that of the account's sandbox. */
+  readonly reconcilePty?: (uid: number, username: string) => Promise<SandboxEntry>;
   /** Known native families; default: those ported to TS (registry). */
   readonly natives?: Readonly<Record<string, FabriqueNative>>;
   /** Sandbox and agent of the account for the file routes; default: the @elpis/sandbox registry (tests: a sandbox without container). */
@@ -102,13 +101,8 @@ function facadeFamily(ctx: ContexteFacade): Famille {
 }
 
 export function compose(tc: ToolhostConfig, o: CompositionOptions): Composition {
-  const agent = new Agent({
-    connect: { timeout: o.connectTimeoutMs ?? 5_000 },
-    headersTimeout: 0,
-    bodyTimeout: 0,
-    keepAliveTimeout: 4_000,
-  });
-  const callback = new CallbackClient({ appUrl: tc.app_url, jeton: tc.token, journal: o.journal, agent });
+  const hasTerminal = (uid: number): boolean => terminals.duCompte(uid).length > 0;
+  const { agent, callback } = connectCore(tc, o.journal, hasTerminal, o.connectTimeoutMs);
   const watcher = new VeilleurJobs({
     agent: agentVeilleDuCompte,
     relais: callback,
@@ -125,7 +119,6 @@ export function compose(tc: ToolhostConfig, o: CompositionOptions): Composition 
   avertirFamillesIgnorees(tc, native?.familles.map((f) => f.famille) ?? [], o.journal);
   const facade: ContexteFacade = { natif: native, journal: o.journal };
   definirFabriqueAgent((bac) => new AgentClient(bac));
-  if (callback.enabled) setProfileSource((uid) => callback.networkProfileOf(uid));
   const fixed = o.db;
   const db = (): Promise<Base> => (fixed === undefined ? baseDuTerminal() : Promise.resolve(fixed));
   const terminals = new Terminaux({

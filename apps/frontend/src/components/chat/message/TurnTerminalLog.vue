@@ -5,6 +5,8 @@ import { compactionSummary, useTurn } from "../../../features/chat/message/turn-
 import type { MessageEntry } from "../../../features/chat/message/types";
 import { fmtDuration } from "../../../features/chat/tools/format";
 import { lastLines, resultSummary } from "../../../features/chat/tools/output";
+import { stepSign } from "../../../features/chat/tools/step-sign";
+import type { StepSign } from "../../../features/chat/tools/step-sign";
 import type { ToolStep } from "../../../features/chat/tools/types";
 import { stepLabel } from "../../../features/chat/tools/verbs";
 import { t } from "../../../platform/i18n";
@@ -41,12 +43,13 @@ function gesture(s: ToolStep): { verb: string; object: string } {
   const l = stepLabel(s);
   return { verb: l.verb || l.tool, object: l.object };
 }
-function dot(s: ToolStep): string {
-  if (s.status === "running") return "text-blue-500 animate-pulse";
-  if (s._is_error) return "text-red-500";
-  if (s.status === "stopped") return "text-slate-400";
-  return "text-emerald-600";
-}
+const DOTS: Readonly<Record<StepSign, string>> = {
+  pending: "text-amber-500",
+  running: "text-blue-500 animate-pulse",
+  failed: "text-red-500",
+  stopped: "text-slate-400",
+  done: "text-emerald-600",
+};
 </script>
 
 <template>
@@ -103,7 +106,9 @@ function dot(s: ToolStep): string {
           :data-etape="e.step.callId || undefined"
         >
           <div class="elpis-journal__ligne">
-            <span class="elpis-journal__puce" :class="dot(e.step)" aria-hidden="true">{{ GLYPH.dot }}</span>
+            <span class="elpis-journal__puce" :class="DOTS[stepSign(e.step)]" aria-hidden="true">{{
+              GLYPH.dot
+            }}</span>
             <div class="min-w-0 flex items-baseline gap-2">
               <button
                 type="button"

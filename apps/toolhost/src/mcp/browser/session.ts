@@ -10,7 +10,7 @@ import { errPw, exactOrigin, parseStartReply, pwOwner, recordPwSessionOwner } fr
 import type { ContexteAppel } from "@elpis/mcp-tools";
 
 import type { ApplicableSecret } from "../../callback";
-import { sessionList, openCall, callUrlRefusal } from "./call";
+import { sessionList, openCall, callUrlRefusal, pageRefusal } from "./call";
 import type { Call, ServicesBrowser } from "./call";
 import { bind, forget, forgetOwner, secretSession } from "./bindings";
 import type { SessionBinding } from "./bindings";
@@ -145,20 +145,15 @@ async function reuseSession(
 }
 
 /** `start`: url required and allowed, session opened for the attached secret that covers the origin (TLS of its policy; `http-auth` applied to the context, no HAR nor trace), account group joined for an isolated child's quota, session owner set; the secret is bound to the host relay, which decrypts its origins and resolves the 401 challenges (an `http-auth` binding serves only this session, while it is active), so its value never enters the sandbox. */
-async function startSession(
-  a: SessionArgs,
-  s: ServicesBrowser,
-  opened: Awaited<ReturnType<typeof openCall>>,
-): Promise<unknown> {
-  if (opened.refus !== null) return opened.refus;
-  const { client, username, scope: scope } = opened.appel;
+async function startSession(a: SessionArgs, s: ServicesBrowser, call: Call): Promise<unknown> {
+  const { client, username, scope } = call;
   const url = a.url;
   if (!(url || "").trim())
     return errPw("url_required", "", {
       message: "pw_session(action='start') requires url= — starting IS the navigation.",
       fix: "call pw_session(action='start', url='https://…'). An already-open session is reused and the url opens in a NEW TAB (pw_page action='tabs'/'tab_switch'). On a session you already have, pw_act(action='goto', url='https://…') navigates the current tab.",
     });
-  const blocked = await callUrlRefusal(opened.appel, url);
+  const blocked = await callUrlRefusal(call, url);
   if (blocked !== null) return blocked;
   const state = a.load_state_id ? savedState(username, client.owner, a.load_state_id) : null;
   if (a.load_state_id && state === null)
@@ -273,8 +268,12 @@ export function pwSession(s: ServicesBrowser) {
   return async (a: SessionArgs, ctx: ContexteAppel): Promise<unknown> => {
     const action = a.action;
     const opened = await openCall(ctx, s, action === "start" ? null : a.session_id);
-    if (action === "start") return startSession(a, s, opened);
     if (opened.refus !== null) return opened.refus;
+    if (action === "start") {
+      const r = await startSession(a, s, opened.appel);
+      const id = estDict(r) ? r["session_id"] : null;
+      return (typeof id === "string" && id !== "" ? await pageRefusal(opened.appel, id) : null) ?? r;
+    }
     const { client } = opened.appel;
     if (
       opened.appel.scope === "compte-delegue" &&

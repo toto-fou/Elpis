@@ -1,6 +1,12 @@
 {
   "beta": {
-    "badge": "Beta"
+    "badge": "Beta",
+    "on": "On",
+    "off": "Off",
+    "unavailable": "Turned off by the administrator: ask them to make it available.",
+    "feature": {
+      "approvals": "Approvals"
+    }
   },
   "actions": {
     "cancel": "Cancel",
@@ -73,5 +79,57 @@
     "user": "User",
     "clipboard": "Clipboard",
     "iso": "ISO date"
+  },
+  "approval_mode": {
+    "step": {
+      "label": "Manual",
+      "hint": "Approval for every action, except reading"
+    },
+    "standard": {
+      "label": "Standard",
+      "hint": "Approval according to the rules"
+    },
+    "auto": {
+      "label": "Auto",
+      "hint": "No approval, except for sensitive files"
+    }
+  },
+  "approval_kind": {
+    "titled": "{{kind}}: {{name}}",
+    "network": "Network access",
+    "git_push": "Git push",
+    "desktop": "Desktop control",
+    "login": "Web sign-in",
+    "mcp_tool": "MCP tool",
+    "skill": "Skill",
+    "memory": "Memory",
+    "sensitive": "Sensitive file",
+    "own": "Own rule",
+    "mode": "{{mode}} mode"
+  },
+  "approval_action": {
+    "shell": "Shell command",
+    "job": "Background task",
+    "write_file": "File write",
+    "edit_file": "File edit",
+    "manage_files": "File management",
+    "skill_script": "Skill script",
+    "tool": "Tool: {{tool}}",
+    "skill_delete": "Skill deletion: {{name}}",
+    "skill_update": "Skill edit: {{name}}",
+    "skill_restore": "Skill restore: {{name}}",
+    "memory_remove": "Note deletion",
+    "memory_replace": "Note replacement",
+    "memory_rewrite": "Memory rewrite",
+    "revoke": "Revoke",
+    "revoke_of": "Revoke: {{what}}",
+    "revoke_failed": "Approval not revoked: try again."
+  },
+  "command_type": {
+    "delete": "File deletion",
+    "git_history": "Git history rewrite",
+    "network": "Network access",
+    "packages": "Package installation",
+    "tests": "Test run"
   }
 }

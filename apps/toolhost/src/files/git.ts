@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/files/git.ts — git of a sandbox run by its agent: local command, network through the authenticating relay, `pull`, repos of the sandbox; the connector token goes only to the EXACT host of its connector. */
-import { journalDe, texteIp, trimEndChars, warnNameOnly } from "@elpis/common";
+import { journalDe, texteIp, trimEndChars, warnNameOnly, webAddress } from "@elpis/common";
 import { readRepoUrl } from "@elpis/common/repo-url";
 import { egressJudge } from "@elpis/sandbox/shared";
 import type { EgressOptions, EgressVerdict, ProfilReseau } from "@elpis/sandbox/shared";
@@ -367,6 +367,8 @@ export interface NetworkOptions {
   readonly timeoutS?: number;
   readonly maxOut?: number;
   readonly guard?: RepoGuard;
+  /** Whether the user lets the sandbox join the server; absent: their own action. */
+  readonly approve?: (host: string, port: number, local: boolean) => Promise<boolean>;
   /** Told before the command runs whether a token was found for the repository. */
   readonly onCredential?: (found: boolean) => void;
   /** Identity of the commits the command would create (merge of a `pull`): `GIT_AUTHOR_*` and `GIT_COMMITTER_*` only, the agent refuses the rest. */
@@ -409,6 +411,12 @@ export async function runNetwork(
   const v = await judge();
   if (!v.ok && v.byRule) throw new RelayRefused("git_rule", `repository refused: ${v.reason}`);
   if (!v.ok) throw new RelayRefused("blocked_remote", `repository refused (SSRF protection): ${v.reason}`);
+  const server = webAddress(url);
+  if (o.approve && !(server && (await o.approve(server.host, server.port, v.local !== false))))
+    throw new RelayRefused(
+      "not_approved",
+      `the user did not approve the connection to ${server?.host ?? "this address"}.`,
+    );
   await importLegacyCredentials(agent, o.source, account);
   const entered = o.auth?.token && o.auth.origin === origin ? o.auth : null;
   const [user, token] = entered ? [entered.user, entered.token] : await credential(o.source, account, url);

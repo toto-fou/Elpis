@@ -42,7 +42,7 @@ export class JournalEtapes {
     } else if (t === "content_token") {
       if (this.penseeDebut !== null) this.penseeFin ??= maintenant;
     } else if (t === "tool_call") this.appel(ev, maintenant);
-    else if (t === "tool_result") this.resultat(ev);
+    else if (t === "tool_done" || t === "tool_result") this.resultat(ev);
   }
 
   private appel(ev: Dict, maintenant: number): void {

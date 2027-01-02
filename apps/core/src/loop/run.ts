@@ -22,6 +22,7 @@ import type { McpConfig } from "@elpis/mcp";
 import { neutraliserMarqueursTour } from "@elpis/security";
 import type { Dict } from "@elpis/common";
 import type { OutilIntegre } from "../tools/catalogue";
+import type { Confirmation } from "../tools/categories";
 
 import type { LlamaChatFn } from "../context/compresseur";
 import type { SlotAffinity } from "../llm/constantes";
@@ -190,6 +191,10 @@ export interface ChampsRun extends Omit<OptionsRun, "messages"> {
   toolsPayload: Dict[];
   toolCfgMap: ReadonlyMap<string, McpConfig>;
   builtinHandlers: ReadonlyMap<string, OutilIntegre["handler"]>;
+  /** Tool → approval it waits for from the user. */
+  confirmations?: ReadonlyMap<string, Confirmation>;
+  /** Tools that change nothing: step mode runs them without asking. */
+  readOnlyTools?: ReadonlySet<string>;
   toolsPayloadChars: number;
   maxIter: number;
   effectiveIterBudget: number;
@@ -262,6 +267,8 @@ export class RunRecord {
   surUsage: ((u: UsageRun) => void) | null = null;
   batchPartial = new Map<number, string>();
   batchPrepared: PreparedCall[] = [];
+  /** Connections the user allowed for a call that was over by then (`openNetworkGate`). */
+  allowedOnce = new Set<string>();
   deltaPendingIter: number | null = null;
   ctxSize = 0;
   gaugeCtxTotal = 0;

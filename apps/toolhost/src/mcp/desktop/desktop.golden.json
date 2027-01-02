@@ -203,7 +203,10 @@
         "policy": {
           "serial": true,
           "prune": "desktop",
-          "replay_safe": false
+          "replay_safe": false,
+          "confirm": {
+            "rule": "desktop_control"
+          }
         },
         "fastmcp": {
           "tags": [
@@ -332,7 +335,10 @@
         "policy": {
           "serial": true,
           "prune": "desktop",
-          "replay_safe": false
+          "replay_safe": false,
+          "confirm": {
+            "rule": "desktop_control"
+          }
         },
         "fastmcp": {
           "tags": [
@@ -472,7 +478,10 @@
         "policy": {
           "serial": true,
           "prune": "desktop",
-          "replay_safe": false
+          "replay_safe": false,
+          "confirm": {
+            "rule": "desktop_control"
+          }
         },
         "fastmcp": {
           "tags": [
@@ -534,7 +543,10 @@
           "serial": true,
           "prune": "desktop",
           "replay_safe": false,
-          "timeout_s": 610.0
+          "timeout_s": 610.0,
+          "confirm": {
+            "rule": "desktop_control"
+          }
         },
         "fastmcp": {
           "tags": [
@@ -619,7 +631,10 @@
         "policy": {
           "serial": true,
           "prune": "desktop",
-          "replay_safe": false
+          "replay_safe": false,
+          "confirm": {
+            "rule": "desktop_control"
+          }
         },
         "fastmcp": {
           "tags": [

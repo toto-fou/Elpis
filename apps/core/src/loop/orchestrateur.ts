@@ -158,6 +158,8 @@ export interface OptionsRun extends SlotAffinity {
   compactionThreshold?: CompactionThreshold | null;
   compactionMaxRounds?: number | null;
   pruneKeys?: readonly unknown[] | null;
+  /** The user can answer approvals during this run (turn of a chat); absent: "ask" refuses (routine, subagent, wake). */
+  askApprovals?: boolean;
   readOnly?: boolean;
   userId?: number | null;
   /** Périmètre d'un sous-agent (`task`) : manifeste filtré, porté au `_meta` des appels locaux, sans alerte disque. */
@@ -381,6 +383,9 @@ async function runImpl(o: OptionsRun, rec: RunRecord): Promise<SortieRun> {
     toolsPayload,
     toolCfgMap,
     builtinHandlers,
+    confirmations: catalogue.confirmations,
+    readOnlyTools: catalogue.readOnlyTools,
+    askApprovals: o.askApprovals ?? false,
     toolsPayloadChars,
     maxIter,
     effectiveIterBudget: budget,

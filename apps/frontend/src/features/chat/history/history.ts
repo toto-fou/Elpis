@@ -116,6 +116,7 @@ export interface HistoryDeps {
   defaultToolKeys?: () => unknown;
   resetSlash?: Callback;
   applyChatPlanMode?: (active: unknown) => void;
+  applyChatApprovals?: (mode: unknown, grants: unknown) => void;
   /** Secrets attached to the loaded chat (`secrets`: ids), or none for a new chat. */
   applyChatSecrets?: (ids: unknown, chatId: string) => void;
   applyChatCtxUsage?: (usage: unknown, id: string) => void;
@@ -461,6 +462,7 @@ export function createChatHistory(
     deps.setTodoList?.([]);
     deps.applyChatTools?.(typeof deps.defaultToolKeys === "function" ? deps.defaultToolKeys() : []);
     deps.applyChatPlanMode?.(false);
+    deps.applyChatApprovals?.(null, null);
     deps.applyChatSecrets?.(null, "");
     // Last: a message given back turns on the tools that open its files.
     deps.threadRead?.("", []);
@@ -507,6 +509,7 @@ export function createChatHistory(
     }
     deps.applyChatTools?.(d.tools);
     deps.applyChatPlanMode?.(d.plan_mode);
+    deps.applyChatApprovals?.(d.approval_mode, d.approval_grants);
     deps.applyChatSecrets?.(d.secrets, d.id as string);
     const raws = (Array.isArray(d.messages) ? d.messages : []).filter(
       (m): m is HistoryMessage => isRecord(m) && m.role !== "system",

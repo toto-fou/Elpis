@@ -17,9 +17,9 @@ export {
 } from "./profils";
 export { DEFAULT_IMAGE, effectiveImage } from "./image";
 export { egressJudge } from "./egress-rule";
-export type { EgressJudge, EgressOptions, EgressVerdict } from "./egress-rule";
+export type { EgressJudge, EgressOptions, EgressOutcome, EgressVerdict } from "./egress-rule";
 export { RUN_SPEC } from "./hardening";
-export { AGENT_RUN_DIR, BROWSER_STATES_DIR, WORK_SUBDIR } from "./work";
+export { AGENT_RUN_DIR, BROWSER_STATES_DIR, CLOSED_MARKER, WORK_SUBDIR } from "./work";
 export { allowedRunArgs, checkMounts } from "./run-options";
 export { assainirSeuilsDisque, diskThresholdsFrom } from "./seuils-disque";
 export {

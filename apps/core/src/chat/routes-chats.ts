@@ -6,6 +6,7 @@ import { getUsernameById } from "@elpis/auth";
 import { HttpError, nowSeconds } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import {
+  chatApprovalModeBodySchema,
   schemaCorpsIdsChats,
   schemaCorpsModePlan,
   schemaCorpsNouveauChat,
@@ -25,6 +26,7 @@ import {
   getChat,
   listChats,
   renameChat,
+  setChatApprovalMode,
   setChatPlanMode,
   setChatTools,
   unarchiveChat,
@@ -81,6 +83,8 @@ export function creerFamilleChats(dep: DependancesChats): Famille {
         const chatId = randomBytes(12).toString("hex");
         await upsertChat(base, uid, chatId, "", [], nowSeconds());
         if (body.plan_mode === true) await setChatPlanMode(base, uid, chatId, true);
+        if (body.approval_mode !== undefined)
+          await setChatApprovalMode(base, uid, chatId, body.approval_mode);
         const noProject =
           !!body.project_id && (await setChatProject(base, uid, chatId, body.project_id)) === null;
         await archiveChatsBeyondCap(base, uid);
@@ -122,6 +126,14 @@ export function creerFamilleChats(dep: DependancesChats): Famille {
         if (!(await setChatPlanMode(base, uid, chatId, plan_mode)))
           throw new HttpError(404, "chat not found");
         return { ok: true, plan_mode };
+      }),
+      mainSession("PUT", "/api/saved/chats/:chat_id/approval-mode", async (req) => {
+        const uid = requestAccountId(req);
+        const chatId = chatIdOf(req);
+        const { approval_mode } = parseBody(req, chatApprovalModeBodySchema);
+        if (!(await setChatApprovalMode(base, uid, chatId, approval_mode)))
+          throw new HttpError(404, "chat not found");
+        return { ok: true };
       }),
       mainSession("DELETE", "/api/saved/chats/:chat_id", async (req) => {
         const uid = requestAccountId(req);

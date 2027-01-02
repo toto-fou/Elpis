@@ -562,6 +562,14 @@ export function listActiveChatIds(userId: number): string[] {
   return out;
 }
 
+/** The run is that of a turn still held, however long silent (a card waits for its user). */
+function stillRuns(d: string, runId: string): boolean {
+  const data = lireCourant(d);
+  const uid = /(?:^|\/)u(\d+)-[^/]*$/u.exec(d)?.[1];
+  if (!estDict(data) || data["run_id"] !== runId || uid === undefined) return false;
+  return verrousChat.isHeld("gen", Number(uid), textOf(data["chat_id"]) || null);
+}
+
 /** Deletes the journals finished for `RETENTION_S` and the orphans older than `ORPHAN_S`; gives the number of runs deleted. */
 export function sweep(now: number = reglages.maintenant()): number {
   let supprimes = 0;
@@ -583,7 +591,7 @@ export function sweep(now: number = reglages.maintenant()): number {
         try {
           expire = existsSync(fin)
             ? now - statSync(fin).mtimeMs / 1000 > RETENTION_S
-            : now - statSync(jl).mtimeMs / 1000 > ORPHAN_S;
+            : now - statSync(jl).mtimeMs / 1000 > ORPHAN_S && !stillRuns(d, nom.slice(0, -6));
         } catch (e) {
           if (!isErrno(e, "ENOENT")) warnThrottled("[run-journal] sweep stat", e);
           continue;

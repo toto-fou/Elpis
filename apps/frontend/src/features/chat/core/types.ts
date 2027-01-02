@@ -1,6 +1,14 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/chat/core/types.ts — chat core shapes: mutable message and tool step, stream event applied to the view, refs and context provided by the root. */
-import type { BetaFeature, BilanTache, MetaOutils, ResumeReveil } from "@elpis/contracts";
+import type {
+  ApprovalChatMode,
+  BetaChoices,
+  BetaFeature,
+  BetaState,
+  BilanTache,
+  MetaOutils,
+  ResumeReveil,
+} from "@elpis/contracts";
 import type { Ref } from "vue";
 
 import type { HttpClient } from "../../../platform/http/client";
@@ -51,6 +59,10 @@ export interface ChatStep {
   shellLiveTruncated?: boolean;
   stats?: Dict | null;
   reasonLabel?: string;
+  /** The call waits for the user's approval. */
+  approvalPending?: boolean;
+  /** Refused by the user or a rule, said before its result comes. */
+  denied?: boolean;
   [key: string]: unknown;
 }
 
@@ -230,6 +242,9 @@ interface ChatSettings {
   live_shell_enabled?: boolean;
   mcp_servers?: { id?: unknown; visible?: boolean; [key: string]: unknown }[];
   assistant_name?: string;
+  approval_mode_default?: ApprovalChatMode;
+  beta?: BetaState;
+  beta_features?: BetaChoices;
   [key: string]: unknown;
 }
 

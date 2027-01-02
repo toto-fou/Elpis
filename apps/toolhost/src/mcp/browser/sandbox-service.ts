@@ -12,9 +12,9 @@ import {
   readFileSync,
 } from "node:fs";
 
-import { browserMounts, LaunchError, liveProfile, reportEgress } from "@elpis/sandbox";
+import { browserMounts, LaunchError, liveProfile, networkApproval, reportEgress } from "@elpis/sandbox";
 import type { EtatBac, ProfilReseau, UserSandbox } from "@elpis/sandbox";
-import type { EgressVerdict } from "@elpis/sandbox/shared";
+import type { EgressOutcome } from "@elpis/sandbox/shared";
 import { ecrireSecret, errorMessage, isErrno, journalDe, warnThrottled } from "@elpis/common";
 import { configFile } from "@elpis/config";
 import {
@@ -67,6 +67,8 @@ interface AccountState {
   network: string;
   /** Judge of the destinations, shared by the relay and the tool that is given an address (one name resolution for both). */
   readonly judge: RelayJudge;
+  /** Hosts joined since the browser was last started, `internet <host>` or `local <host>`: `true` for a site the user let open, `false` for what a page loaded. */
+  readonly visited: Map<string, boolean>;
   /** Service of the last launch and token of its relay. */
   tokens: { service: BrowserService; relay: string } | null;
   starting: Promise<BrowserService> | null;
@@ -136,6 +138,7 @@ function stateOf(username: string): AccountState {
       e.network = e.network === "" || e.network === now ? now : "-";
       return profile;
     }),
+    visited: new Map(),
     tokens: null,
     starting: null,
     activity: 0,
@@ -150,9 +153,45 @@ export const accountJudge = (username: string): RelayJudge =>
   browserOverrides.judge?.(username) ?? stateOf(username).judge;
 
 /** Writes a destination that an account's browser asks for in the security journal. */
-export function reportVisit(username: string, host: string, port: number, v: EgressVerdict): void {
+export function reportVisit(username: string, host: string, port: number, v: EgressOutcome): void {
   reportEgress(stateOf(username).sandbox?.userId ?? 0, host, port, v);
 }
+
+/** Who asks for a destination: the agent, by its address (`address`) or to act on its page (`page`); a page, as the content of a site or for code of the agent (`script`). */
+type Asking = "address" | "page" | "content" | "script";
+/** Hosts a visit remembers; beyond, it starts again. */
+const VISITED_MAX = 2000;
+
+/** Some connections of an account's browser may have to be asked about. */
+export const browserAsks = (username: string): boolean =>
+  networkApproval().asks(stateOf(username).sandbox?.userId ?? 0);
+
+/** Whether the user lets an account's browser join a destination its judge allows. A site they let open comes with what it loads from the internet; the local network, a site reached by a link and what the agent's own code asks for are each asked. */
+export async function visitApproved(
+  username: string,
+  host: string,
+  port: number,
+  local: boolean,
+  asking: Asking,
+): Promise<boolean> {
+  const { sandbox, visited } = stateOf(username);
+  const site = `${local ? "local" : "internet"} ${host.replace(/^www\./u, "")}`;
+  const known = visited.get(site);
+  // What the page of a site let open asks for still goes through the relay.
+  if (asking === "page" && known === true) return true;
+  const opens = asking === "address" || asking === "page";
+  const inSite = asking === "content" && !local && [...visited.values()].includes(true);
+  const covered = !opens && (known !== undefined || inSite);
+  const d = { host, port, local, by: "browser", covered } as const;
+  if (!(await networkApproval().approved(sandbox?.userId ?? 0, d))) return false;
+  if (visited.size >= VISITED_MAX) visited.clear();
+  visited.set(site, opens || known === true);
+  return true;
+}
+
+/** Sites the user let an account's browser open, without `www.`. */
+export const sitesOpen = (username: string): string[] =>
+  [...stateOf(username).visited].flatMap(([site, open]) => (open ? site.slice(site.indexOf(" ") + 1) : []));
 
 /** Authority of the instance (loaded or created once per process, renewed when its term nears). */
 export function instanceAuthority(): Authority {
@@ -211,6 +250,8 @@ async function openRelay(e: AccountState, sb: UserSandbox, token: string): Promi
     socket: sb.relaySocket("browser-relay.sock"),
     token,
     judge: accountJudge(username),
+    approve: (host, port, local, content) =>
+      visitApproved(username, host, port, local, content ? "content" : "script"),
     report: (host, port, v) => reportVisit(username, host, port, v),
     authority: instanceAuthority(),
     journal: (m) => log().warn(`[relay ${username}] ${m}`),
@@ -268,6 +309,7 @@ async function ensureService(username: string, e: AccountState): Promise<Browser
   ]);
   const service = { socket: c.socket, token, uid };
   e.tokens = { service, relay };
+  e.visited.clear();
   // For this host once restarted, and for the readers that start nothing.
   writeToken(c.token, `${token}\n${uid}`);
   writeToken(c.relayToken, relay);

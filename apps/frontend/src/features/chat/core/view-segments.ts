@@ -2,6 +2,7 @@
 /** apps/frontend/src/features/chat/core/view-segments.ts — text/tool segments of a message for display (ported from `app-chat.js`): groups per narration, shell console per segment, "Assistant work" container, sub-agents ("eye" modal, cancel). */
 import { t } from "../../../platform/i18n";
 import { fmtDuration } from "../tools/format.ts";
+import { stepInFront } from "../tools/step-sign.ts";
 import type { ShellConsoleMeta } from "../tools/types.ts";
 import { getToolPillsFor, mdSnippet, toolKeyArg } from "./formats.ts";
 import type { ToolPills } from "./formats.ts";
@@ -27,7 +28,6 @@ type WorkContainer =
   | { show: boolean; nTools: number; nComp: number; running: boolean; label: string; summary: string };
 
 const NO_STEP: ChatStep[] = [];
-const EXCLUDED_LABEL = new Set(["memory", "todo", "task"]);
 
 function metaShell(runs: { step: ChatStep; flat: number }[]): ShellConsoleMeta {
   const n = runs.length;
@@ -125,17 +125,10 @@ export function createViewSegments(c: ChatCore, showSteps: (s: readonly ChatStep
     }
     let label = "";
     if (inProgress) {
-      const steps = msg.toolSteps || [];
-      for (let i = steps.length - 1; i >= 0; i--) {
-        const s = steps[i];
-        if (!s || s.status !== "running" || EXCLUDED_LABEL.has(s._kind || "")) continue;
-        if (s._kind === "compression") label = t("chat:core.status.compaction_label");
-        else {
-          const a = toolKeyArg(s);
-          label = a ? s.name + " · " + a : s.name || t("chat:tools.verbs.tool");
-        }
-        break;
-      }
+      const s = stepInFront(groups.flatMap((g) => g.disp))?.step;
+      const a = s && toolKeyArg(s);
+      if (s?._kind === "compression") label = t("chat:core.status.compaction_label");
+      else if (s) label = a ? s.name + " · " + a : s.name || t("chat:tools.verbs.tool");
     }
     let resume = "";
     const st = Array.isArray(msg.segTexts) ? msg.segTexts : [];

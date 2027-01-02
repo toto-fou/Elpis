@@ -2,6 +2,7 @@
 /** apps/frontend/src/features/chat/composer/slash-commands.ts — the "/" commands: one table for their texts, state, refusals, lists and actions. */
 import { ref } from "vue";
 
+import { APPROVAL_CHAT_MODES } from "@elpis/contracts";
 import type { BetaFeature, ResumeJob, Secret } from "@elpis/contracts";
 
 import { serverNowSeconds } from "../../../platform/clock";
@@ -10,6 +11,11 @@ import type { TextKey } from "../../../platform/i18n";
 import { chatTitle } from "../../../utils/chat-title";
 import { profileName } from "../../../utils/network-profile";
 import type { RoutinesSurface } from "../../routines/routines";
+import {
+  APPROVAL_MODE_HINTS,
+  APPROVAL_MODE_ICONS,
+  APPROVAL_MODE_LABELS,
+} from "../../common/approval-mode.ts";
 import { scopeText, secretSummary } from "../../secrets/format";
 import { accessSummary } from "../../settings/network-access";
 import { filterRail } from "../../settings/rail.ts";
@@ -126,6 +132,10 @@ export interface SlashContext
       | "isStreaming"
       | "planMode"
       | "setPlanMode"
+      | "approvalsOn"
+      | "chatApprovalMode"
+      | "chatApprovalModeDefault"
+      | "setApprovalMode"
       | "manualCompress"
       | "startNewChat"
       | "sendMessage"
@@ -361,6 +371,32 @@ export function createCommands(
     return rows;
   }
 
+  /** Approval modes of the chat, and the page that sets the rules. */
+  function modeRows(): SlashRow[] {
+    return [
+      ...APPROVAL_CHAT_MODES.map((m): SlashRow => ({
+        key: m,
+        title: t(APPROVAL_MODE_LABELS[m]),
+        words: m,
+        detail: t(APPROVAL_MODE_HINTS[m]),
+        icon: APPROVAL_MODE_ICONS[m],
+        note: m === c.chatApprovalModeDefault ? t("chat:approval.mode.is_default") : "",
+        current: m === c.chatApprovalMode,
+        run: async () => {
+          if (await c.setApprovalMode(m))
+            showToast(t("chat:approval.mode.chip", { mode: t(APPROVAL_MODE_LABELS[m]) }), "success");
+        },
+      })),
+      {
+        key: "settings",
+        title: t("chat:page.sidebar.settings"),
+        words: `settings ${t("chat:composer.slash.settings.keywords")}`,
+        icon: "ph-gear",
+        run: () => c.openSettingsTab("approvals"),
+      },
+    ];
+  }
+
   /** Pages of Settings and their sections; memory, usage and the sandbox have their own command. */
   function settingsRows(): SlashRow[] {
     const page = (id: string, row: Omit<SlashRow, "key" | "run">): SlashRow => ({
@@ -528,6 +564,18 @@ export function createCommands(
       rows: modelRows,
       gesture: "chat:composer.slash.gesture.choose",
       empty: () => c.modelsError || t("chat:page.model_menu.no_models"),
+    },
+    {
+      name: "mode",
+      group: "chat:page.catalog.chat",
+      label: "chat:approval.mode.slash_label",
+      desc: "chat:approval.mode.slash_desc",
+      keywords: "settings:rail.approvals.keywords",
+      icon: "ph-shield-check",
+      hidden: () => !c.approvalsOn,
+      state: () => t(APPROVAL_MODE_LABELS[c.chatApprovalMode]),
+      rows: modeRows,
+      gesture: "chat:composer.slash.gesture.choose",
     },
     {
       name: "effort",

@@ -163,6 +163,8 @@ export function textOrUnset() {
   return z.preprocess(absentWhenUnset, TEXT_FORM.nullable().default(null));
 }
 
+const CONFIRM_MODES = ["ask", "allow", "deny"] as const;
+
 /** One of `values`, trimmed and in any case. */
 function choice<const V extends readonly [string, ...string[]]>(values: V, fallback: V[number]) {
   const error = `expected one of ${values.join(", ")}`;
@@ -892,7 +894,20 @@ export const configFileSchema = z.object({
   maintenance,
   backup,
   metrics,
-  tools: section({ git: section({ timeout_s: int(60) }) }),
+  tools: section({
+    git: section({ timeout_s: int(60) }),
+    /** Default mode of each approval rule, for the accounts that have not chosen. */
+    confirm: section({
+      network_lan: choice(CONFIRM_MODES, "ask"),
+      network_internet: choice(CONFIRM_MODES, "allow"),
+      git_push: choice(CONFIRM_MODES, "ask"),
+      desktop_control: choice(CONFIRM_MODES, "ask"),
+      browser_login: choice(CONFIRM_MODES, "ask"),
+      mcp_destructive: choice(CONFIRM_MODES, "ask"),
+      // The memory keeps its history and a skill its previous version: both come back.
+      memory_skills: choice(CONFIRM_MODES, "allow"),
+    }),
+  }),
   /** Sub-agents of the `task` tool: per-type read-only and thinking choices, per-turn caps, background timeout; the core applies the bounds and the thinking budget's default. */
   agents: section({
     read_only: section({ defaults: table(JSON_BOOLEAN), forced: table(JSON_BOOLEAN) }),

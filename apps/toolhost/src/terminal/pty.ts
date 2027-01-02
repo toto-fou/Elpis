@@ -72,13 +72,13 @@ export function ptyMaxParCompte(env: NodeJS.ProcessEnv = process.env): number {
 }
 
 /** `_build_pty_docker_cmd`: `docker exec -it` argv of the terminal, under the account's UID, with no root step. */
-export function construireCommandePty(conteneur: string): string[] {
+export function construireCommandePty(conteneur: string, user = PTY_EXEC_USER): string[] {
   return [
     "docker",
     "exec",
     "-it",
     "--user",
-    PTY_EXEC_USER,
+    user,
     "--workdir",
     "/work",
     "-e",
@@ -102,6 +102,12 @@ export function construireCommandePty(conteneur: string): string[] {
     "-c",
     TERM_BOOTSTRAP,
   ];
+}
+
+/** How to enter a sandbox: with `no-new-privileges` required (`hardened`), and under another user than the default when something is closed to the assistant. */
+export interface SandboxEntry {
+  readonly hardened: boolean;
+  readonly user?: string;
 }
 
 /** Reader of a PTY: data, end of the shell, replacement by a more recent connection. */
@@ -318,13 +324,13 @@ export class Terminaux {
   private readonly journal: Journal;
   private readonly lanceur: LanceurPty;
   private readonly maxParCompte: number;
-  private readonly reconcilier: (uid: number, username: string) => Promise<boolean>;
+  private readonly reconcilier: (uid: number, username: string) => Promise<SandboxEntry>;
 
   constructor(o: {
     journal: Journal;
     lanceur?: LanceurPty;
     maxParCompte?: number;
-    reconcilier?: (uid: number, username: string) => Promise<boolean>;
+    reconcilier?: (uid: number, username: string) => Promise<SandboxEntry>;
   }) {
     this.journal = o.journal;
     this.lanceur = o.lanceur ?? lanceurNodePty;
@@ -371,16 +377,16 @@ export class Terminaux {
     const racine = await racineTravail(nom);
     const conteneur = containerName(safeSandboxName(nom));
     if (!(await enMarche(conteneur))) throw new HttpError(503, { ...CONTAINER_NOT_READY });
-    let durci: boolean;
+    let bac: SandboxEntry;
     try {
-      durci = await this.reconcilier(uid, nom);
+      bac = await this.reconcilier(uid, nom);
     } catch (e) {
       this.journal.warn(
         `[pty] terminal refused in ${conteneur}: container not brought up to date (${e instanceof Error ? e.message : String(e)})`,
       );
       throw new HttpError(503, { ...CONTAINER_NOT_READY });
     }
-    const sure = await entreeSure(conteneur, durci);
+    const sure = await entreeSure(conteneur, bac.hardened);
     if (sure !== true) {
       this.journal.warn(
         `[pty] terminal refused in ${conteneur}: ` +
@@ -391,7 +397,7 @@ export class Terminaux {
       });
     }
     if (this.marque(uid, cle) !== marque) throw new Error("terminal closed while it was created");
-    const argv = construireCommandePty(conteneur);
+    const argv = construireCommandePty(conteneur, bac.user);
     const mien = this.duCompte(uid);
     if (mien.length >= this.maxParCompte) {
       const victime = mien.reduce((a, b) => (b.lastIo < a.lastIo ? b : a));
@@ -465,11 +471,12 @@ async function enMarche(conteneur: string): Promise<boolean> {
   }
 }
 
-/** Account's container brought up to date with the settings (sudo, image, network) before entering it; returns the expected hardening. */
-async function reconcilierBac(uid: number, username: string): Promise<boolean> {
+/** Account's container brought up to date with the settings (sudo, image, network) before entering it. */
+async function reconcilierBac(uid: number, username: string): Promise<SandboxEntry> {
   const bac = await bacDuCompte(uid, username);
   await bac.ensureRunning();
-  return bac.hardened;
+  const user = bac.ownUser();
+  return { hardened: bac.hardened, ...(user === bac.accountUser() ? {} : { user }) };
 }
 
 /** Direct entry allowed in this container (`isEntryAllowed` of @elpis/sandbox; `durci`: no-new-privileges required); `null`: inspection impossible. */

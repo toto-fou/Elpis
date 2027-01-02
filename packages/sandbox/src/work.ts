@@ -29,6 +29,8 @@ export const WORK_MARKER = ".work-migrated";
 export const WORK_LOCK = ".work-migrating.lock";
 /** Rights of /work given back to the container's UID; its content = the owner that was applied. */
 export const MODES_MARKER = ".work-modes-v1";
+/** What the account's rules close to the assistant (`closed.ts`). */
+export const CLOSED_MARKER = ".work-closed";
 export const PERMS_MARKER_LEGACY: readonly string[] = [
   ".perms-reconciled",
   ".perms-reconciled-v2",
@@ -46,12 +48,13 @@ export const WORK_RESERVED: ReadonlySet<string> = new Set([
   BROWSER_STATES_DIR,
   ".write_locks",
   MODES_MARKER,
+  CLOSED_MARKER,
   WORK_MARKER,
   WORK_LOCK,
   ...PERMS_MARKER_LEGACY,
 ]);
 
-/** Marker of `P` read without following a link nor waiting (regular file, 4 KiB at most); `null` when it is missing or is not one. */
+/** Marker of `P` read without following a link nor waiting (regular file, its first MiB); `null` when it is missing or is not one. */
 export function readMarker(file: string): Buffer | null {
   let fd: number;
   try {
@@ -62,8 +65,9 @@ export function readMarker(file: string): Buffer | null {
     return null;
   }
   try {
-    if (!fstatSync(fd).isFile()) return null;
-    const buffer = Buffer.alloc(4096);
+    const st = fstatSync(fd);
+    if (!st.isFile()) return null;
+    const buffer = Buffer.alloc(Math.min(1 << 20, st.size));
     return buffer.subarray(0, readSync(fd, buffer, 0, buffer.length, 0));
   } finally {
     closeSync(fd);

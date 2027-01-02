@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/chat/core/state.ts — chat core state: refs read by the templates (conversation, turn, tools, models, panels) and internal stream state (buffers, timers, generation tokens). */
+import type { ApprovalAnswer, ApprovalChatMode, ApprovalScope } from "@elpis/contracts";
 import { computed, ref, shallowRef, watch } from "vue";
 
 import type { AssistantState } from "./assistants.ts";
@@ -63,6 +64,25 @@ export interface QuestionAsk {
   multi: boolean;
   _sel: string[];
   _free: string;
+}
+
+/** Call waiting for the user's answer (`approval_request`): the card above the composer. */
+export interface Approval {
+  readonly chatId: string;
+  /** `<call>#<n>`: a connection asked for by a running command. */
+  readonly callId: string;
+  readonly tool: string;
+  /** Keys an approval is kept as (`approvalLabel`). */
+  readonly reasons: readonly string[];
+  /** Ports of the hosts it joins. */
+  readonly ports: readonly number[];
+  readonly args: Readonly<Record<string, unknown>>;
+  readonly step: number;
+  readonly steps: number;
+  /** Approvals the card offers, in the order of its buttons. */
+  readonly scopes: readonly ApprovalScope[];
+  /** What was answered here, shown until the card folds. */
+  readonly answer: ApprovalAnswer | null;
 }
 
 interface AskPanel {
@@ -166,6 +186,11 @@ export function createChatState() {
     excludedTools: ref<Record<string, boolean>>({}),
     openToolCats: ref<Record<string, boolean>>({}),
     planMode: ref(false),
+    /** Approval mode chosen for this chat; `null` follows the account's default. */
+    approvalMode: ref<ApprovalChatMode | null>(null),
+    /** What this chat keeps allowed (`approvalLabel`). */
+    approvalGrants: ref<readonly string[]>([]),
+    showApprovalMenu: ref(false),
     showComposerPlus: ref(false),
     composerPlusRef: ref<HTMLElement | null>(null),
     availableModels: ref<string[]>([]),
@@ -191,6 +216,7 @@ export function createChatState() {
     activeRunIds: ref<string[]>([]),
     followedRunChatId: ref<string | null>(null),
     askUserPanel: ref<AskPanel | null>(null),
+    pendingApproval: ref<Approval | null>(null),
     toolInfo: ref<Dict | null>(null),
     assistantForm: ref<AssistantState>({ open: false, id: "", values: {} }),
     editingChatTitle: ref(false),

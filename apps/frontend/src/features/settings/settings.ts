@@ -9,6 +9,7 @@ import { createSecretsManager } from "../secrets/manager";
 import { createAgents } from "./agents";
 import { createHelp } from "./help";
 import { createAppearance } from "./appearance";
+import { createApprovals } from "./approvals";
 import { createBeta } from "./beta";
 import { createSettingsDocument } from "./document";
 import { createLanguageSettings } from "./language";
@@ -48,6 +49,7 @@ export function setupSettings(vue: VueApi, refs: SettingsRefs, ctx: SettingsCont
   const { resetPins, ...preferences } = createPreferences(vue, settings, ctx, persistence);
   const agents = createAgents(vue, settings, ctx, persistence);
   const beta = createBeta(settings);
+  const approvals = createApprovals(settings, ctx, persistence);
   const language = createLanguageSettings(vue, settings, persistence);
 
   const connections = setupConnections(ctx, http);
@@ -154,6 +156,7 @@ export function setupSettings(vue: VueApi, refs: SettingsRefs, ctx: SettingsCont
     ...preferences,
     ...agents,
     ...beta,
+    ...approvals,
     ...language,
     ...modal,
     loadSettingsData: accountDocument.loadSettingsData,

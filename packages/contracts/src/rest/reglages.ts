@@ -14,7 +14,7 @@ export interface BetaDefinition {
 export type BetaRegistry = Readonly<Record<string, BetaDefinition>>;
 
 /** Features in beta: the admin makes each one available (`features.<id>` of config.json, on by default), each account turns it on or off (`beta_features`, else `accountDefault`); add `<id>: { accountDefault: boolean }` to enter beta, remove the line to leave. */
-export const BETA_FEATURES = {} as const satisfies BetaRegistry;
+export const BETA_FEATURES = { approvals: { accountDefault: false } } as const satisfies BetaRegistry;
 export type BetaFeature = keyof typeof BETA_FEATURES;
 export const BETA_FEATURE_IDS = Object.keys(BETA_FEATURES) as [BetaFeature, ...BetaFeature[]];
 
@@ -39,6 +39,71 @@ export function isBetaChosen(
 ): boolean {
   return choices?.[id] ?? registry[id]?.accountDefault ?? false;
 }
+
+/** Types of a shell command an own rule can name; read from a command by `analyzeCommand`. */
+export const COMMAND_TYPES = ["delete", "git_history", "network", "packages", "tests"] as const;
+export type CommandType = (typeof COMMAND_TYPES)[number];
+/** Approval rules (Settings › Approvals): a rule absent from the account takes the default of the configuration (`tools.confirm`). */
+export const APPROVAL_RULES = [
+  "network_lan",
+  "network_internet",
+  "git_push",
+  "desktop_control",
+  "browser_login",
+  "mcp_destructive",
+  "memory_skills",
+] as const;
+export type ApprovalRule = (typeof APPROVAL_RULES)[number];
+export const approvalModeSchema = z.enum(["ask", "allow", "deny"]);
+export type ApprovalMode = z.infer<typeof approvalModeSchema>;
+export const approvalRulesSchema = z.partialRecord(z.enum(APPROVAL_RULES), approvalModeSchema);
+/** Approval mode of a chat: `standard` follows the rules, `auto` runs what would ask, `step` asks before every call that is not read-only. */
+export const APPROVAL_CHAT_MODES = ["step", "standard", "auto"] as const;
+export const approvalChatModeSchema = z.enum(APPROVAL_CHAT_MODES);
+export type ApprovalChatMode = z.infer<typeof approvalChatModeSchema>;
+/** How long an approval holds: this call, the rest of the chat, every chat of the account until it is revoked. */
+export const approvalScopeSchema = z.enum(["once", "chat", "account"]);
+export type ApprovalScope = z.infer<typeof approvalScopeSchema>;
+/** What a card answers: an approval and how long it holds, or a refusal of this call. */
+export const approvalAnswerSchema = z.enum([...approvalScopeSchema.options, "deny"]);
+export type ApprovalAnswer = z.infer<typeof approvalAnswerSchema>;
+const approvalPatternSchema = z.string().trim().min(1).max(200);
+/** What an own rule does of the calls it matches; the others run. */
+export const approvalRuleActionSchema = approvalModeSchema.extract(["ask", "deny"]);
+export type ApprovalRuleAction = z.infer<typeof approvalRuleActionSchema>;
+/** The account's own rules (Settings › Approvals): a command type, or a glob on the command, a path or the tool name; Deny wins over Ask. */
+export const approvalCustomRuleSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("type"), type: z.enum(COMMAND_TYPES), action: approvalRuleActionSchema }),
+  z.object({
+    kind: z.enum(["command", "path", "tool"]),
+    pattern: approvalPatternSchema,
+    action: approvalRuleActionSchema,
+  }),
+]);
+export type ApprovalCustomRule = z.infer<typeof approvalCustomRuleSchema>;
+export const approvalCustomRulesSchema = z.array(approvalCustomRuleSchema).max(100);
+/** Sensitive files (globs of `matchesPath`) an account starts with: opening one asks, even in auto mode, unless Settings allow them. */
+export const APPROVAL_SENSITIVE_DEFAULTS: readonly string[] = [
+  ".env",
+  ".env.*",
+  ".ssh/",
+  ".gnupg/",
+  ".netrc",
+  ".npmrc",
+  ".pypirc",
+  ".git-credentials",
+  ".aws/",
+  ".kube/",
+  ".docker/config.json",
+  ".config/gh/",
+  "*.pem",
+  "*.key",
+  "id_rsa*",
+  "id_ed25519*",
+  "id_ecdsa*",
+  "id_dsa*",
+];
+export const approvalSensitivePathsSchema = z.array(approvalPatternSchema).max(100);
 
 /** Every key added here becomes writable by the account through PUT /api/settings; server-owned or computed keys belong in `schemaReglages` only. */
 const reglagesEcrivables = {
@@ -116,6 +181,16 @@ const reglagesEcrivables = {
   ui_motion: z.enum(["system", "full", "reduced"]),
   /** Réglages du panneau Génération (échantillonnage, longueur, réflexion, tours d'outils), communs à tous les chats du compte. */
   sampling_override: dictionnaire,
+  /** Settings › Approvals: Ask, Allow or Deny, per rule. */
+  tool_approvals: approvalRulesSchema,
+  /** Approval mode of a chat that has not chosen one; absent = `standard`. */
+  approval_mode_default: approvalChatModeSchema,
+  /** The account's own rules; absent = none. */
+  approval_custom_rules: approvalCustomRulesSchema,
+  /** Sensitive files; absent = `APPROVAL_SENSITIVE_DEFAULTS`. */
+  approval_sensitive_paths: approvalSensitivePathsSchema,
+  /** What opening a sensitive file does; absent = `ask`. */
+  approval_sensitive_mode: approvalModeSchema,
   /** Beta features turned on or off by the account. */
   beta_features: betaChoicesSchema,
 };
@@ -192,6 +267,10 @@ export const schemaReglages = reglagesFacultatifs
     sandbox_path_display: z.string(),
     /** Set by the server (configuration, network profile): a PUT carrying them is ignored. */
     enable_model_selector: z.boolean(),
+    /** Mode of each rule for an account that has not chosen (`tools.confirm`). */
+    tool_approvals_defaults: z.record(z.enum(APPROVAL_RULES), approvalModeSchema),
+    /** What the cards allowed for every chat; revoked one by one (`DELETE /api/chat/approval-grants`). */
+    approval_always: z.array(z.string()).optional(),
     /** Each beta feature: made available by the admin, enabled by the account. */
     beta: z.record(z.enum(BETA_FEATURE_IDS), z.object({ available: z.boolean(), enabled: z.boolean() })),
     sandbox_mode: z.unknown().optional(),

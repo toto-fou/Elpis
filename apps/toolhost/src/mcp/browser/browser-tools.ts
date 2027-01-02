@@ -735,7 +735,7 @@ for this site and you do not know the credentials, tell the user: they can attac
 one with /secret attach <name> (stored encrypted) or give them in the chat (plain
 text in the chat history; then fill the form with pw_act).`,
   hints: ["openWorld"],
-  policy: POLICY,
+  policy: { ...POLICY, confirm: { rule: "browser_login" } },
   result: results(
     success(
       "Result of pw_login: the login was submitted and its outcome judged; values are never returned.",

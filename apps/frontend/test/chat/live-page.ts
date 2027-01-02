@@ -153,11 +153,13 @@ export function fakeServer(threads: Record<string, Stored[]>) {
     wayMs: 0,
     newMs: 0,
     end: (chat = "c1"): Promise<void> => finish(chat, "Done"),
-    /** What the page has received so far of the answer under way. */
-    write: async (text: string, chat = "c1"): Promise<void> => {
-      runs.get(chat)?.readers.forEach((x) => x.send({ type: "content_token", content: text }));
+    /** An event of the answer under way. */
+    emit: async (event: object, chat = "c1"): Promise<void> => {
+      runs.get(chat)?.readers.forEach((x) => x.send(event));
       await settle();
     },
+    /** What the page has received so far of the answer under way. */
+    write: (text: string, chat = "c1"): Promise<void> => server.emit({ type: "content_token", text }, chat),
     /** The connection of those who read the answer under way is lost; the answer goes on. */
     cut: (chat = "c1"): void => runs.get(chat)?.readers.forEach((x) => x.cut()),
     stored: (chat = "c1") => threads[chat]?.map((m) => m.content),

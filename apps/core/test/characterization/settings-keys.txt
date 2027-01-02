@@ -60,6 +60,12 @@ context_display <- "ring" : put=200:{"ok":true} get="ring"
 thinking_display <- "hidden" : put=200:{"ok":true} get="hidden"
 footer_metrics <- "essential" : put=200:{"ok":true} get="essential"
 thread_density <- "compact" : put=200:{"ok":true} get="compact"
-beta_features <- {} : put=200:{"ok":true} get={}
+tool_approvals <- {"git_push":"allow","memory_skills":"deny"} : put=200:{"ok":true} get={"git_push":"allow","memory_skills":"deny"}
+approval_mode_default <- "step" : put=200:{"ok":true} get="step"
+approval_custom_rules <- [{"kind":"type","type":"delete","action":"deny"}] : put=200:{"ok":true} get=[{"kind":"type","type":"delete","action":"deny"}]
+approval_sensitive_paths <- [".env","*.pem"] : put=200:{"ok":true} get=[".env","*.pem"]
+approval_sensitive_mode <- "allow" : put=200:{"ok":true} get="allow"
+approval_always <- ["git_push:portal"] : put=200:{"ok":true} get=undefined
+beta_features <- {"approvals":false} : put=200:{"ok":true} get={"approvals":false}
 ui_motion <- "reduced" : put=200:{"ok":true} get="reduced"
 sampling_override <- {} : put=200:{"ok":true} get={}

@@ -123,6 +123,7 @@ describe("libellés des puces", () => {
 describe("puces de la rangée du composeur", () => {
   it("Mode plan (refermable), Tâches 1/2, Contexte 38 % avec infobulle", async () => {
     const p = etat({
+      approvalGrants: [],
       planMode: true,
       todoPanelOpen: false,
       todoList: [
@@ -153,6 +154,7 @@ describe("puces de la rangée du composeur", () => {
 
   it("rangée étroite : libellés abrégés, noms accessibles entiers", () => {
     const p = etat({
+      approvalGrants: [],
       planMode: true,
       todoPanelOpen: false,
       todoList: [
@@ -183,7 +185,7 @@ describe("puces de la rangée du composeur", () => {
   });
 
   it("forme « jetons » (défaut) : « utilisés / fenêtre » au repos ; durée, débit et jetons pendant le tour", () => {
-    const p = etat({ planMode: false, todoPanelOpen: false, todoList: [] });
+    const p = etat({ planMode: false, todoPanelOpen: false, todoList: [], approvalGrants: [] });
     const fmt = {
       fmtCtxUsage: (u: { used: number; total: number }) => `${u.used / 1000}k / ${u.total / 1000}k`,
     };
@@ -216,7 +218,7 @@ describe("puces de la rangée du composeur", () => {
   });
 
   it("rien à montrer : pas de rangée", () => {
-    const p = etat({ planMode: false, todoPanelOpen: false, todoList: [] });
+    const p = etat({ planMode: false, todoPanelOpen: false, todoList: [], approvalsOn: false });
     const hote = monter(ComposerChips, [
       [cle(PAGE_DOMAIN_KEY), p],
       [cle(MODELS_DOMAIN_KEY), modeles({ ctxUsage: null })],
@@ -230,6 +232,7 @@ describe("rangée courte", () => {
     const mod = modeles({ showModelManager: true });
     const ent = etat(ENTETE);
     const p = etat({
+      approvalGrants: [],
       voiceCanDictate: true,
       voiceState: "idle",
       voiceBusy: false,
@@ -242,6 +245,8 @@ describe("rangée courte", () => {
       jobsOpen: false,
     });
     const comp = etat({
+      pendingApproval: null,
+      hasInstruction: false,
       showComposerPlus: false,
       showSharedPrompts: false,
       inboxCount: 0,

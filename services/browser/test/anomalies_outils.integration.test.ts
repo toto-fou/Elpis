@@ -201,6 +201,7 @@ test(
       { record_video: true },
       { device: "iPhone 13" },
       { color_scheme: "dark" },
+      { locale: "de-DE" },
     ]) {
       const r = await service.post("/start", { owner: OWNER, url: `${base}/autre`, ...option });
       assert.equal(r.status, 409, r.text);
@@ -212,6 +213,7 @@ test(
     const simple = await service.post("/start", {
       owner: OWNER,
       url: `${base}/autre`,
+      default_locale: "fr-FR",
       record_har: false,
       trace: false,
     });

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/sandbox/test/durcissement.test.ts — durcissement du bac : PATH du conteneur et des étapes root, entrée directe du compte, sudo refusé, aucun retrait de privilèges par `setpriv`. */
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { Readable } from "node:stream";
 
@@ -35,8 +35,10 @@ import {
   SYSTEM_PATH,
   hardenedUser,
 } from "../src/hardening";
+import { CLOSE_SCRIPT } from "../src/closed";
 import { startScriptFingerprint, START_SCRIPT } from "../src/montages";
 import { dossierTemporaire, FauxCli } from "./aides";
+import { proxyWithoutContainer } from "./egress-program";
 import type { Regle } from "./aides";
 import type { EtatBac, ImageLoadState } from "../src/index";
 import { executorsSection, profilReseauDepuis, sandboxConfigOf } from "../src/test";
@@ -228,6 +230,38 @@ describe("exec : entrée directe sous l'UID du compte", () => {
     const { sb, cli } = bacEnMarche({ exec_user: "2000:3000" });
     await sb.exec(["id"]);
     expect((cli.lances[0] as string[]).slice(2, 4)).toEqual(["--user", "2000:3000"]);
+  });
+
+  it.each([true, false])(
+    "something closed, sudo %s: the account's own programs enter under another group",
+    async (allow_sudo) => {
+      const { sb, cli } = bacEnMarche({ allow_sudo });
+      const gain = JSON.stringify([`no-new-privileges:${!allow_sudo}`]);
+      cli.entree = [0, Buffer.from(`false\nnull\n${gain}\n"none"\n{"none":{}}\n`), Buffer.alloc(0)];
+      expect([sb.ownUser(), sb.isClosed("/work/app")]).toEqual(["10001:10001", false]);
+      await sb.close(["/work/app"]);
+      expect(cli.appels.at(-1)?.slice(0, 11)).toEqual(["exec", ...ROOT, CONTENEUR, "sh", "-c", CLOSE_SCRIPT]);
+      expect(sb.ownUser()).toBe("10001:10004");
+      // The path itself and what it holds, never a name that only starts alike.
+      const files = ["/work/app", "/work/app/src/a.py", "/work/apple", "/work", "/work/other/app"];
+      expect(files.map((f) => sb.isClosed(f))).toEqual([true, true, false, false, false]);
+      await sb.startAgent(true, true);
+      const [made, killed, started] = cli.appels.slice(-3).map((a) => a.join(" "));
+      // The folder of its socket is looked for again, and made with the rest when it is missing.
+      expect(made).toContain("10001:10001 /work/app");
+      expect(killed).toContain("pkill -KILL -f server.py .*--socket /run/elpis/own/agent.sock");
+      expect(started).toMatch(
+        /--user 10001:10004 -e PATH=\/usr\/local\/sbin\S* .*own\/agent\.sock --own 15$/u,
+      );
+      await sb.exec(["id"]);
+      expect((cli.lances[0] as string[]).slice(2, 4)).toEqual(["--user", "10001:10001"]);
+    },
+  );
+
+  it("an assistant set to run as root reads everything: nothing is closed, nobody changes group", async () => {
+    const { sb, cli } = bacEnMarche({ exec_user: "0:0" });
+    await sb.close(["/work/app"]);
+    expect([sb.ownUser(), cli.appels]).toEqual(["0:0", []]);
   });
 
   it("tuerExec (abandon) sous l'UID du compte, sans étape root", async () => {
@@ -572,6 +606,18 @@ describe("garde de l'entrée du conteneur", () => {
   });
 });
 
+it("the proxy reaches the folder of the sockets whatever the umask of the host", () => {
+  const { sb } = bacEnMarche();
+  const before = process.umask(0o027);
+  try {
+    const folder = path.dirname(sb.relaySocket("egress.sock"));
+    const modes = [path.dirname(folder), folder].map((d) => (statSync(d).mode & 0o7777).toString(8));
+    expect(modes).toEqual(["755", "1777"]);
+  } finally {
+    process.umask(before);
+  }
+});
+
 describe("container whose forwarder cannot start", () => {
   it("stays usable without network, the reason in the log of the host", async () => {
     const warned: string[] = [];
@@ -582,6 +628,7 @@ describe("container whose forwarder cannot start", () => {
     setProfileSource(async () => "open");
     closeNetwork(); // nothing left of what another test read
     mkdirSync(path.join(tmp, "sb", "alice", ".elpis-agent"));
+    const undoProxy = await proxyWithoutContainer();
     const { sb } = bacEnMarche({}, [{ motif: ["~egress.py serve"], rc: 126, err: "python3: not found" }]);
     try {
       expect((await sb.ensureRunning()).running).toBe(true);
@@ -590,6 +637,7 @@ describe("container whose forwarder cannot start", () => {
       expect(await sb.resumeNetwork()).toBe(true);
     } finally {
       closeNetwork();
+      undoProxy();
       setProfileSource(async () => null);
       undo();
       brancherJournal(null);

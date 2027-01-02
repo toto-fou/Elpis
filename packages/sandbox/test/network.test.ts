@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/sandbox/test/network.test.ts — network of the containers of a host: profile read from the core and how long it holds, relay opened and route set for as long as the forwarder runs, changes applied without the container, journal of the destinations. */
+import { execFileSync } from "node:child_process";
 import { once } from "node:events";
 import {
   existsSync,
@@ -26,10 +27,11 @@ import {
   forgetAuditConfiguration,
   remember,
 } from "@elpis/security";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { connectNetwork } from "../src/egress";
 import type { ProfileSource } from "../src/egress";
+import { proxySettings } from "../src/egress-proxy";
 import {
   closeNetwork,
   liveProfile,
@@ -40,6 +42,7 @@ import {
   sweepNetwork,
 } from "../src/index";
 import { dossierTemporaire } from "./aides";
+import { egressProgram, proxyWithoutContainer } from "./egress-program";
 
 const UID = 7;
 /** An address of this machine that is not loopback: a sandbox reaches it under an open profile without protection. */
@@ -76,7 +79,7 @@ async function serve(): Promise<void> {
   expect(String((await once(s, "data"))[0])).toBe("+");
 }
 const join = (setUp = serve): Promise<void> =>
-  connectNetwork(UID, socket, setUp, async () => {
+  connectNetwork(UID, socket, "image", setUp, async () => {
     again += 1;
     if (running === undefined) throw new Error("docker call timeout");
     if (running) await bestEffort("[test] network of the container", () => join(setUp));
@@ -101,9 +104,15 @@ const ask = (line: string): Promise<string> =>
     s.on("error", ko);
   });
 
+let forget: () => void = () => undefined;
+beforeAll(async () => {
+  forget = await proxyWithoutContainer();
+});
+afterAll(() => forget());
 beforeEach(() => {
   [tmp, clean] = dossierTemporaire("network-");
-  socket = path.join(tmp, "egress.sock");
+  socket = path.join(tmp, String(UID), "egress.sock");
+  mkdirSync(path.dirname(socket));
   configure(PROFILES);
   restore = overrideConfig({ CONFIG_JSON_PATH: path.join(tmp, "config.json") });
   given = "open";
@@ -298,13 +307,13 @@ describe("profile changed while the container runs", () => {
   });
 
   it("socket of an account that cannot be looked at: the others are put back all the same", async () => {
-    const folder = path.join(tmp, "loop");
+    const folder = path.join(tmp, String(UID + 1));
     mkdirSync(folder);
     const nothing = async (): Promise<void> => undefined;
-    await connectNetwork(UID + 1, path.join(folder, "egress.sock"), nothing, async () => true);
+    await connectNetwork(UID + 1, path.join(folder, "egress.sock"), "image", nothing, async () => true);
     await join();
     rmSync(folder, { recursive: true });
-    symlinkSync("loop", folder);
+    symlinkSync(String(UID + 1), folder);
     await lose();
     await sweepNetwork();
     expect([again, setUps, await networkInPlace(UID)]).toEqual([1, 2, true]);
@@ -320,10 +329,94 @@ describe("profile changed while the container runs", () => {
     expect([again, setUps, await networkInPlace(UID)]).toEqual([2, 2, true]);
   });
 
+  it("proxy ended: nothing listens any more, the next use starts another one", async () => {
+    await join();
+    const ended = once(forwarder!, "close");
+    execFileSync("pkill", ["-KILL", "-f", proxySettings.command("", "")[1][0] ?? ""]);
+    await ended;
+    await expect.poll(() => networkInPlace(UID)).toBe(false);
+    await join();
+    expect([setUps, await networkInPlace(UID)]).toEqual([2, true]);
+    expect(await ask("C 127.0.0.1 1\n")).toBe("");
+  });
+
+  it("proxy that cannot start, or that says what it should not: no network, and the reason is given", async () => {
+    const usual = proxySettings.command;
+    const says = (script: string): void => {
+      proxySettings.command = () => [process.execPath, ["-e", script]];
+    };
+    says('console.error("no such image"); process.exit(125)');
+    await expect(join()).rejects.toThrow("proxy: no such image");
+    for (const line of ["{}", "nonsense", '{"ask":1,"userId":7,"host":"a b","port":1}', "x".repeat(70_000)]) {
+      says(`console.log(${JSON.stringify(line)}); setInterval(() => 0, 1000)`);
+      await expect(join()).rejects.toThrow(/proxy: (?:unreadable|line too long)/u);
+      expect(await networkInPlace(UID)).toBe(false);
+    }
+    const { orderMs } = proxySettings;
+    proxySettings.orderMs = 200;
+    says("setInterval(() => 0, 1000)");
+    await expect(join()).rejects.toThrow("proxy: no answer");
+    proxySettings.orderMs = orderMs;
+    proxySettings.command = usual;
+    await join();
+    expect(await networkInPlace(UID)).toBe(true);
+  });
+
+  it("no descriptor left to start the proxy: refused, the tool host goes on", async () => {
+    const [folder, remove] = dossierTemporaire("egress-full-");
+    const program = await egressProgram(
+      folder,
+      `import { closeSync, openSync } from "node:fs";
+       import { proxiedRelay, proxySettings } from "./egress-proxy";
+       proxySettings.command = () => ["true", []];
+       const relay = proxiedRelay(7, "/nowhere/7/egress.sock", async () => ({ ok: false, rule: "none" }));
+       const held = [];
+       try { for (;;) held.push(openSync("/dev/null", "r")); } catch {}
+       const said = await relay.open("image").then(() => "open", (e) => e.message);
+       held.forEach((fd) => closeSync(fd));
+       setTimeout(() => console.log(said), 50);`,
+    );
+    const args = ["-c", 'ulimit -n 128; exec "$0" "$1" 2>/dev/null', process.execPath, program];
+    expect(execFileSync("sh", args, { encoding: "utf8" })).toBe("proxy: no descriptor left\n");
+    remove();
+  });
+
+  it("reviews asked for together are one after the one under way, whatever their number", async () => {
+    await join();
+    await ask("C 127.0.0.1 1\n");
+    const before = asked;
+    networkSettings.liveMs = 0;
+    await Promise.all(Array.from({ length: 50 }, () => reviewNetwork(UID)));
+    expect(asked - before).toBeLessThan(200);
+    expect(await networkInPlace(UID)).toBe(true);
+  });
+
+  it("a proxy that asks without end is ended, the tool host keeps its memory", async () => {
+    const usual = proxySettings.command;
+    for (const reads of ["process.stdin.resume();", ""]) {
+      const question = `{"ask":1,"userId":${UID},"host":"10.0.0.1","port":1}\n`.repeat(5000);
+      const opens = `process.stdin.once("data", (d) => { console.log(JSON.stringify({ done: JSON.parse(d).n })); setInterval(() => process.stdout.write(q), 1); });`;
+      proxySettings.command = () => [
+        process.execPath,
+        [
+          "-e",
+          `require("fs").writeFileSync(${JSON.stringify(socket)}, ""); const q = ${JSON.stringify(question)}; ${opens} ${reads}`,
+        ],
+      ];
+      await Promise.allSettled([join()]);
+      await expect.poll(() => networkInPlace(UID), { timeout: 10_000 }).toBe(false);
+      closeNetwork();
+    }
+    proxySettings.command = usual;
+  });
+
   it("host stopped: every relay closed", async () => {
     await join();
+    const gone = once(forwarder!, "close");
     closeNetwork();
-    expect(existsSync(socket)).toBe(false);
+    await gone;
+    await expect(ask("C 127.0.0.1 1\n")).rejects.toThrow("ECONNREFUSED");
+    expect(await networkInPlace(UID)).toBe(true);
   });
 });
 

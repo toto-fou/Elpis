@@ -71,12 +71,18 @@ const SAMPLES: Record<string, unknown> = {
   thinking_display: "hidden",
   footer_metrics: "essential",
   thread_density: "compact",
-  beta_features: {},
+  tool_approvals: { git_push: "allow", memory_skills: "deny" },
+  approval_mode_default: "step",
+  approval_custom_rules: [{ kind: "type", type: "delete", action: "deny" }],
+  approval_sensitive_paths: [".env", "*.pem"],
+  approval_sensitive_mode: "allow",
+  approval_always: ["git_push:portal"],
+  beta_features: { approvals: false },
   ui_motion: "reduced",
   sampling_override: {},
 };
 // Keys the server computes or owns: a PUT carrying them is accepted and ignored, never stored.
-const SERVER_OWNED = ["sandbox_mode", "network_profile_id", "enable_model_selector"];
+const SERVER_OWNED = ["sandbox_mode", "network_profile_id", "enable_model_selector", "approval_always"];
 const WRITABLE = Object.keys(SAMPLES).filter((k) => !SERVER_OWNED.includes(k));
 // Closed-choice keys also get a value outside their set: it must be dropped, not stored.
 const BAD_CHOICES = [
@@ -87,6 +93,8 @@ const BAD_CHOICES = [
   "footer_metrics",
   "thread_density",
   "ui_motion",
+  "approval_mode_default",
+  "approval_sensitive_mode",
 ];
 
 let core: CoreDeTest;

@@ -512,6 +512,35 @@ describe.skipIf(!PYTHON)("outils fs : vrai agent, sans conteneur", () => {
     }
   });
 
+  it("a list and the searches say how much they could not read", async () => {
+    for (const d of ["open", "shut"]) mkdirSync(travail(d), { recursive: true });
+    for (const f of ["open/a.py", "open/b.py", "shut/c.py"]) writeFileSync(travail(f), "needle = 1\n");
+    const { c, fermer } = await client();
+    const said = async (): Promise<unknown[]> => {
+      const list = await appeler(c, "list_files", { path: ".", recursive: true });
+      const text = await appeler(c, "list_files", { path: ".", search_text: "needle" });
+      const code = await appeler(c, "code", { action: "references", symbol: "needle" });
+      return [list, text, code].map((r) => [r["count"], r["skipped_unreadable"] ?? 0, "hint" in r]);
+    };
+    try {
+      expect(await said()).toEqual([
+        [5, 0, false],
+        [3, 0, false],
+        [3, 0, false],
+      ]);
+      chmodSync(travail("shut"), 0o000);
+      chmodSync(travail("open/b.py"), 0o000);
+      expect(await said()).toEqual([
+        [4, 1, false],
+        [1, 2, false],
+        [1, 2, false],
+      ]);
+    } finally {
+      chmodSync(travail("shut"), 0o755);
+      await fermer();
+    }
+  });
+
   it("manage_files : mkdir, copie, déplacement, suppression (historique), chmod, lot", async () => {
     writeFileSync(travail("f.txt"), "contenu\n");
     symlinkSync("/etc", travail("lien"));

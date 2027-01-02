@@ -155,6 +155,35 @@ describe("Escape: one action per key", () => {
   });
 });
 
+describe("approval card", () => {
+  it("takes the keys of the page, not those struck over the editor in full screen", () => {
+    const editorFullscreen = Vue.ref(true);
+    const approvalKeydown = vi.fn(() => true);
+    const chat = {
+      approvalKeydown,
+      assistantForm: Vue.ref({ open: false }),
+      templateFill: { open: false },
+    };
+    const { onGlobalKeydown } = createKeyboard({
+      modules: { chat, editor: { editorFullscreen } },
+      currentView: Vue.ref("chat"),
+      modalState: Vue.ref({ isOpen: false }),
+      contextMenu: Vue.ref({ isOpen: false }),
+      showInfoModal: Vue.ref(false),
+      imgZoom: Vue.ref(null),
+      showNotifPanel: Vue.ref(false),
+    } as unknown as KeyboardState);
+    document.addEventListener("keydown", onGlobalKeydown, { capture: true });
+    stop = () => document.removeEventListener("keydown", onGlobalKeydown, { capture: true });
+    const strike = (): unknown => document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "1" }));
+    strike();
+    expect(approvalKeydown).not.toHaveBeenCalled();
+    editorFullscreen.value = false;
+    strike();
+    expect(approvalKeydown).toHaveBeenCalledOnce();
+  });
+});
+
 describe("Enter with an open menu", () => {
   it("goes to the @ menu before the questionnaire", () => {
     const t = mount();

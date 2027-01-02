@@ -1,23 +1,23 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/architecture-bacs.test.ts — seul l'hôte d'outils pilote Docker et joint les bacs : imports statiques gardés par eslint.config.mjs (core imports only `./shared` entries), ici les imports dynamiques, le client docker et les sockets. */
+/** apps/core/test/architecture-bacs.test.ts — only the tool host drives Docker and joins the sandboxes: eslint.config.mjs guards the static imports (the core imports only `./shared` entries), this file the dynamic ones, the docker client and the sockets. */
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
 
-const RACINE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
-const SOURCES = path.join(RACINE, "apps/core/src");
-const GUILLEMET = String.raw`[\x22\x27\x60]`;
-const NON_GUILLEMET = String.raw`[^\x22\x27\x60]`;
-const DYNAMIQUE = new RegExp(
-  String.raw`\b(?:import|require)\(\s*${GUILLEMET}(?:@elpis\/(?:sandbox|browser|toolhost)(?:\/${NON_GUILLEMET}*)?|${NON_GUILLEMET}*\bpackages\/(?:sandbox|browser)\/${NON_GUILLEMET}*|${NON_GUILLEMET}*\btoolhost\/${NON_GUILLEMET}*)${GUILLEMET}\s*\)`,
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
+const SOURCES = path.join(ROOT, "apps/core/src");
+const QUOTE = String.raw`[\x22\x27\x60]`;
+const NOT_QUOTE = String.raw`[^\x22\x27\x60]`;
+const DYNAMIC_IMPORT = new RegExp(
+  String.raw`\b(?:import|require)\(\s*${QUOTE}(?:@elpis\/(?:sandbox|browser|toolhost)(?:\/${NOT_QUOTE}*)?|${NOT_QUOTE}*\bpackages\/(?:sandbox|browser)\/${NOT_QUOTE}*|${NOT_QUOTE}*\btoolhost\/${NOT_QUOTE}*)${QUOTE}\s*\)`,
   "gu",
 );
-const fichiers = readdirSync(SOURCES, { recursive: true, encoding: "utf8" })
+const files = readdirSync(SOURCES, { recursive: true, encoding: "utf8" })
   .filter((f) => f.endsWith(".ts"))
-  .map((f) => path.relative(RACINE, path.join(SOURCES, f)));
-const texte = (f: string): string => readFileSync(path.join(RACINE, f), "utf8");
+  .map((f) => path.relative(ROOT, path.join(SOURCES, f)));
+const textAt = (f: string): string => readFileSync(path.join(ROOT, f), "utf8");
 
 const FORBIDDEN_LEAVES = [
   "packages/sandbox/src/index.ts",
@@ -39,11 +39,11 @@ const STATIC_IMPORT =
 /** Resolves a relative or `@elpis/<pkg>[/<sub>]` specifier to a repository file, or null (third party, node builtin). */
 function resolveSpecifier(from: string, spec: string): string | null {
   const probe = (p: string): string | null =>
-    [`${p}.ts`, path.join(p, "index.ts")].find((c) => existsSync(path.join(RACINE, c))) ?? null;
+    [`${p}.ts`, path.join(p, "index.ts")].find((c) => existsSync(path.join(ROOT, c))) ?? null;
   if (spec.startsWith(".")) return probe(path.normalize(path.join(path.dirname(from), spec)));
   const m = /^@elpis\/([\w-]+)(?:\/(.+))?$/u.exec(spec);
   if (m === null) return null;
-  const pkg = JSON.parse(readFileSync(path.join(RACINE, "packages", m[1]!, "package.json"), "utf8")) as {
+  const pkg = JSON.parse(readFileSync(path.join(ROOT, "packages", m[1]!, "package.json"), "utf8")) as {
     exports?: Record<string, string>;
   };
   const target = pkg.exports?.[m[2] === undefined ? "." : `./${m[2]}`];
@@ -57,7 +57,7 @@ function staticClosure(entry: string): Set<string> {
   for (let f = stack.pop(); f !== undefined; f = stack.pop()) {
     if (seen.has(f)) continue;
     seen.add(f);
-    for (const m of readFileSync(path.join(RACINE, f), "utf8").matchAll(STATIC_IMPORT)) {
+    for (const m of readFileSync(path.join(ROOT, f), "utf8").matchAll(STATIC_IMPORT)) {
       const next = resolveSpecifier(f, (m[1] ?? m[2])!);
       if (next !== null && !seen.has(next)) stack.push(next);
     }
@@ -76,6 +76,7 @@ const SHARED_NAMES: Readonly<Record<string, readonly string[]>> = {
     "RUN_SPEC",
     "AGENT_RUN_DIR",
     "BROWSER_STATES_DIR",
+    "CLOSED_MARKER",
     "WORK_SUBDIR",
     "parseRepoUrl",
     "allowedRunArgs",
@@ -107,6 +108,7 @@ const SHARED_NAMES: Readonly<Record<string, readonly string[]>> = {
     "checkMounts",
   ],
   browser: [
+    "browserJudge",
     "deleteCredentials",
     "deleteSite",
     "deleteSitesBulk",
@@ -126,26 +128,26 @@ const SHARED_NAMES: Readonly<Record<string, readonly string[]>> = {
   ],
 };
 
-describe("Docker et bacs réservés à l'hôte d'outils", () => {
-  it("le cœur n'importe dynamiquement aucun paquet des bacs", () => {
-    expect(fichiers.length).toBeGreaterThan(100);
-    const vus = fichiers.flatMap((f) => [...texte(f).matchAll(DYNAMIQUE)].map((m) => `${f} : ${m[0]}`));
-    expect(vus).toEqual([]);
+describe("Docker and the sandboxes are the tool host's alone", () => {
+  it("the core imports no sandbox package dynamically", () => {
+    expect(files.length).toBeGreaterThan(100);
+    const seen = files.flatMap((f) => [...textAt(f).matchAll(DYNAMIC_IMPORT)].map((m) => `${f}: ${m[0]}`));
+    expect(seen).toEqual([]);
   });
 
-  it("le cœur ne lance jamais le client docker ni ne joint un socket de bac ou du démon", () => {
-    const motifs = [
+  it("the core never runs the docker client nor joins a socket of a sandbox or of the daemon", () => {
+    const patterns = [
       /\b(?:spawn|spawnSync|execFile|execFileSync|exec|execSync|fork)\(\s*["'`][^"'`]*\bdocker\b/u,
       /\bdocker\.sock\b/u,
       /\bDOCKER_HOST\b/u,
       /\bsocketPath\b/u,
       /\.sock["'`]/u,
     ];
-    expect(fichiers.filter((f) => motifs.some((m) => m.test(texte(f))))).toEqual([]);
+    expect(files.filter((f) => patterns.some((m) => m.test(textAt(f))))).toEqual([]);
   });
 
-  it("le motif des imports dynamiques voit les formes de contournement, pas un autre paquet", () => {
-    const formes = [
+  it("the pattern of dynamic imports sees the ways around it, not another package", () => {
+    const forms = [
       'await import("@elpis/sandbox")',
       "await import(`@elpis/browser`)",
       "require('@elpis/sandbox/agent')",
@@ -154,7 +156,7 @@ describe("Docker et bacs réservés à l'hôte d'outils", () => {
       'import("../toolhost/src/x")',
       'import("@elpis/toolhost")',
     ].join("\n");
-    expect([...formes.matchAll(DYNAMIQUE)].map((m) => m[0])).toEqual([
+    expect([...forms.matchAll(DYNAMIC_IMPORT)].map((m) => m[0])).toEqual([
       'import("@elpis/sandbox")',
       "import(`@elpis/browser`)",
       "require('@elpis/sandbox/agent')",

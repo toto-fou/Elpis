@@ -58,6 +58,17 @@ describe("JournalEtapes", () => {
     });
   });
 
+  it("a call of a batch that was over when the turn stopped keeps its time, and is not stopped", () => {
+    const j = new JournalEtapes();
+    for (const id of ["a", "b"])
+      j.noter({ type: "tool_call", name: "execute_shell", call_id: id, args: {} }, 0);
+    j.noter({ type: "tool_done", call_id: "a", state: "done", duration_ms: 2000 }, 2000);
+    j.arreter(180_000);
+    expect(j.versMessage()).toStrictEqual({
+      steps: { a: { ms: 2000 }, b: { state: "stopped", ms: 180_000 } },
+    });
+  });
+
   it("la réflexion d'un nouvel appel du modèle repart de zéro (texte et durée), même après une délégation", () => {
     const j = new JournalEtapes();
     j.noter({ type: "thinking_token", text: "je planifie" }, 1000);

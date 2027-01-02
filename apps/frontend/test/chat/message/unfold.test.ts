@@ -213,6 +213,49 @@ describe("En bloc", () => {
   });
 });
 
+describe("calls made together", () => {
+  it("block and log: the one that waits for the user is in front and amber, one that is over is no longer at work", () => {
+    const call = (command: string, o: Partial<ToolStep>): ToolStep => ({
+      name: "execute_shell",
+      status: "running",
+      seg: 0,
+      args: { command },
+      startedAt: Date.now() - 5000,
+      ...o,
+    });
+    const together = tour({
+      isStreaming: true,
+      content: "",
+      toolSteps: [
+        call("curl a", { status: "done", durationMs: 800 }),
+        call("curl b", { approvalPending: true }),
+        call("curl c", {}),
+      ],
+    });
+    const block = monter(together, prefsDeroule("work_block"));
+    expect(morceaux(block.querySelector("[data-tete-bloc]")!)).toBe("Étape 2 · Exécute curl b En attente");
+    const pills = [...block.querySelectorAll("[data-pastille-etape]")];
+    expect(pills.map(morceaux)).toEqual([
+      "Exécute curl a",
+      "Exécute curl b · En attente",
+      expect.stringMatching(/^Exécute curl c · 5/u),
+    ]);
+    expect(pills.map((p) => /text-(?:slate|amber|blue)-700/u.exec(p.className)?.[0])).toEqual([
+      "text-slate-700",
+      "text-amber-700",
+      "text-blue-700",
+    ]);
+    app?.unmount();
+    const log = monter(together, prefsDeroule("terminal"));
+    const dots = [...log.querySelectorAll("[data-fil-journal] .elpis-journal__puce")];
+    expect(dots.flatMap((d) => /text-(?:emerald|amber|blue)-\d+/u.exec(d.className)?.[0] ?? [])).toEqual([
+      "text-emerald-600",
+      "text-amber-500",
+      "text-blue-500",
+    ]);
+  });
+});
+
 describe("Journal", () => {
   it("une ligne par geste « Verbe(objet) », son résultat en retrait, l'échec en rouge, le détail au clic", async () => {
     const hote = monter(tour(), prefsDeroule("terminal"));

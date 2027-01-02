@@ -12,6 +12,7 @@ const GOLDENS = new URL("../../../tests/goldens/", import.meta.url);
 // Champs retirés des goldens (durées, horodatages) : rétablis pour valider la forme.
 const VOLATILS: Readonly<Record<string, Record<string, number>>> = {
   tool_result: { duration_ms: 0 },
+  tool_done: { duration_ms: 0 },
   prompt_progress: { time_ms: 0 },
   annotation_frame: { ts: 0 },
   image_progress: { elapsed_s: 0 },

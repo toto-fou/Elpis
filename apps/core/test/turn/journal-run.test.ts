@@ -218,7 +218,11 @@ describe("lecture du pointeur, chats actifs, balayage", () => {
     const finiRecent = await ecrire("b", true, 599);
     const orphelin = await ecrire("c", false, 24 * 3600 + 1);
     const enCours = await ecrire("d", false, 24 * 3600 - 1);
+    // Silent for a day, but its turn is still held: a card waits for its user.
+    const held = await ecrire("e", false, 24 * 3600 + 1);
+    verrousChat.acquire("gen", 1, "e");
     expect(sweep(vieux)).toBe(2);
+    expect(existsSync(held.path)).toBe(true);
     expect(existsSync(finiVieux.dir)).toBe(false);
     expect(existsSync(orphelin.dir)).toBe(false);
     expect(existsSync(finiRecent.path)).toBe(true);

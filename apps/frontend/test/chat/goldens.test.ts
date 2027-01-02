@@ -31,6 +31,7 @@ function versFil(e: Ev): Ev {
   const out: Ev = { ...reste };
   if ((t === "tool_call" || t === "tool_result") && out["call_id"] === undefined) out["call_id"] = id ?? "";
   if (t === "tool_result" && out["duration_ms"] === undefined) out["duration_ms"] = null;
+  if (t === "tool_done") out["duration_ms"] ??= 0;
   if (t === "final") {
     const n = out["run_ids"];
     if (typeof n === "number") out["run_ids"] = Array.from({ length: n }, (_v, i) => `run-${i + 1}`);

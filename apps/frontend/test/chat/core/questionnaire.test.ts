@@ -17,7 +17,7 @@ function monter(brouillon = "", streaming = false, menu = ref(false)) {
   const c = {
     r: { inputMessage: ref(brouillon), isStreaming: ref(streaming), inputRef: ref({ focus }) },
     ctx: { showToast: (m: string) => void toasts.push(m) },
-    e: { askUserPanel: ref(null as unknown) },
+    e: { askUserPanel: ref(null as unknown), pendingApproval: ref(null) },
     f: {
       pendingAskUser: null as unknown,
       composeRestoreDraft: null as string | null,

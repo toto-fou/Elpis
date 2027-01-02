@@ -21,6 +21,8 @@ function domaine(idx = 0, ouvert = true, extra: Record<string, unknown> = {}) {
     { q: "Outils ?", options: ["X", "Y"], multi: true, _sel: [], _free: "" },
   ];
   return etat({
+    pendingApproval: null,
+    hasInstruction: false,
     askUserPanel: { items, idx, open: ouvert, draft: "" },
     askUserCurrent: items[idx],
     askUserAnswered: 1,

@@ -19,6 +19,7 @@ import { RunContext, RunRecord } from "../../../src/loop/run";
 import type { LoopDeps } from "../../../src/loop/run";
 import { LiveText } from "../../../src/loop/texte-direct";
 import { buildViewImageTool, VIEW_IMAGE } from "../../../src/tools/builtin/view-image";
+import { collectMcpTools } from "../../../src/tools/catalogue";
 import { jpeg, lireJpeg, png } from "../../images/fabrique";
 import { FauxToolhost, JETON, monterBanc } from "../../relay/aides";
 import type { Banc } from "../../relay/aides";
@@ -153,6 +154,10 @@ describe("view_image", () => {
         hauteur: 40,
       });
     }
+    // Read as the assistant, kept out of what its rules close.
+    expect(new Set(host.requetes.map((r) => r.url))).toEqual(
+      new Set(["/api/sandbox/serve/out/mon%20plan.png?assistant"]),
+    );
   });
 
   it("the pages of a document, with what is wrong on them; a refusal of the host is told", async () => {
@@ -241,6 +246,12 @@ describe("view_image", () => {
     expect(host.requetes.every((r) => r.url.startsWith("/api/sandbox/serve/"))).toBe(true);
     for (const blind of [{ sees: false }, { channel: TEXTE }])
       expect(await error("mine.png", blind)).toContain("not known to see images");
+  });
+
+  it("only reads: Manual mode runs it without a card", async () => {
+    const tool = buildViewImageTool({ base: bench.base.base, userId: 1, chatId: "c1", messages: [] });
+    const { readOnlyTools } = await collectMcpTools([], tool, null);
+    expect([...readOnlyTools]).toEqual([VIEW_IMAGE]);
   });
 
   it("offered to every run of an account, unless refused by name", async () => {

@@ -314,7 +314,17 @@
         },
         "policy": {
           "serial": true,
-          "replay_safe": false
+          "replay_safe": false,
+          "confirm": {
+            "rule": "memory_skills",
+            "when": {
+              "action": [
+                "remove",
+                "replace",
+                "rewrite"
+              ]
+            }
+          }
         },
         "fastmcp": {
           "tags": [

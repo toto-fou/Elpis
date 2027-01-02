@@ -175,6 +175,26 @@
     },
     {
       "call_id": "call_1",
+      "state": "done",
+      "type": "tool_done"
+    },
+    {
+      "call_id": "call_2",
+      "state": "done",
+      "type": "tool_done"
+    },
+    {
+      "call_id": "call_3",
+      "state": "done",
+      "type": "tool_done"
+    },
+    {
+      "call_id": "call_4",
+      "state": "failed",
+      "type": "tool_done"
+    },
+    {
+      "call_id": "call_1",
       "name": "zeta_echo",
       "result": "{\"ok\":true,\"echo\":{\"msg\":\"a\"}}",
       "type": "tool_result"

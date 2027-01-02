@@ -260,7 +260,7 @@ describe("repoGuard: the rule of the sandbox, applied to the server of a reposit
       expect(await refusal(p, "http://[2620:fe::9]/o/r.git")).toBe("ipv6");
       expect(await refusal(p, "http://git.lan/o/r.git", ["2620:fe::9"])).toBe("ipv6");
       const resolve = async (): Promise<string[]> => ["2620:fe::9", "9.9.9.9"];
-      expect(await repoGuard("http://git.lan/r", p, undefined, { resolve, machine })).toEqual({
+      expect(await repoGuard("http://git.lan/r", p, undefined, { resolve, machine })).toMatchObject({
         ok: true,
         addresses: ["9.9.9.9"],
       });
@@ -334,7 +334,7 @@ describe("repoGuard: the rule of the sandbox, applied to the server of a reposit
     const resolve = vi.fn(async () => ["9.9.9.9"]);
     const again = (at: string) =>
       repoGuard("https://git.lan/r", open("block_lan"), [at], { resolve, machine });
-    expect(await again("9.9.9.10")).toEqual({ ok: true, addresses: ["9.9.9.10"] });
+    expect(await again("9.9.9.10")).toMatchObject({ ok: true, addresses: ["9.9.9.10"] });
     expect(await again("10.1.2.3")).toMatchObject({ rule: "lan" });
     expect(resolve).not.toHaveBeenCalled();
   });

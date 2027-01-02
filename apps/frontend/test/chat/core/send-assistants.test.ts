@@ -32,6 +32,7 @@ function mount(
       localTools: ref({ ...tools }),
       assistantForm: ref({ open: false, id: "", values: {} as Record<string, string> }),
       planMode: ref(false),
+      approvalMode: ref(null),
       attachedFiles: ref([]),
     },
     f: { composeRestoreDraft: null },

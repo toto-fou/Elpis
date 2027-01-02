@@ -53,19 +53,19 @@ function monter(
 }
 
 describe("rail des Paramètres", () => {
-  it("range les 14 entrées en quatre groupes par intention", () => {
+  it("range les 15 entrées en quatre groupes par intention", () => {
     expect(RAIL_GROUPS.map((g) => t(g.title))).toEqual([
       "Mon compte",
       "Interface",
       "Assistant",
       "Outils et données",
     ]);
-    expect(RAIL_GROUPS.flatMap((g) => g.entries)).toHaveLength(14);
+    expect(RAIL_GROUPS.flatMap((g) => g.entries)).toHaveLength(15);
   });
 
-  it("affiche les 14 entrées d'emblée, sans groupe à déplier", () => {
+  it("affiche les 15 entrées d'emblée, sans groupe à déplier", () => {
     const { racine } = monter();
-    expect(racine.querySelectorAll("nav button")).toHaveLength(14);
+    expect(racine.querySelectorAll("nav button")).toHaveLength(15);
     expect(racine.querySelector("nav [aria-expanded]")).toBeNull();
   });
 
@@ -85,7 +85,7 @@ describe("rail des Paramètres", () => {
         b.textContent?.includes("Fonction fictive"),
       );
       expect(button?.querySelector(".elpis-beta")?.textContent).toBe("Bêta");
-      expect(racine.querySelectorAll("nav .elpis-beta")).toHaveLength(1);
+      expect(racine.querySelectorAll("nav .elpis-beta")).toHaveLength(2);
       expect(filterRail("fictif").flatMap((g) => g.entries.map((e) => e.id))).toEqual(["fake"]);
       app?.unmount();
       const hidden = monter("profile", false).racine;

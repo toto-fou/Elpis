@@ -1009,14 +1009,15 @@ describe("progression et journaux d'un outil", () => {
     const { api, scope } = monter(r);
     for (const id of ["a", "b"])
       await api.handleStreamEvent({ type: "tool_call", name: "read_file", call_id: id, args: { path: id } });
+    const steps = () => r.messages.value[1]?.toolSteps ?? [];
     const vues = () =>
-      (r.messages.value[1]?.toolSteps ?? []).map((s) => [
+      steps().map((s) => [
         s.callId,
         s.status,
         s.progressInfo?.message ?? null,
         (s.logs ?? []).map((j) => j.message),
       ]);
-    return { api, scope, vues };
+    return { api, scope, steps, vues };
   }
 
   it("deux read_file en parallèle : rattachés par call_id, ceux de A fini ne passent jamais sous B", async () => {
@@ -1030,6 +1031,39 @@ describe("progression et journaux d'un outil", () => {
       ["a", "done", "pa", ["ja"]],
       ["b", "running", null, []],
     ]);
+    scope.stop();
+  });
+
+  it("a call of a batch is over before its result: its state and time at once, then its result", async () => {
+    const { api, scope, steps } = await deuxLectures();
+    const ends = () =>
+      steps().map((s) => [s.status, s.durationMs ?? null, !!s._is_error, !!s.denied, s.result]);
+    await api.handleStreamEvent({ type: "tool_done", call_id: "a", state: "failed", duration_ms: 40 });
+    await api.handleStreamEvent({ type: "tool_done", call_id: "b", state: "denied", duration_ms: 0 });
+    await api.handleStreamEvent({ type: "tool_done", call_id: "unknown", state: "failed", duration_ms: 9 });
+    expect(ends()).toEqual([
+      ["done", 40, true, false, null],
+      ["done", 0, true, true, null],
+    ]);
+    // A long result comes cut: what its call said stands.
+    const cut = `{"exit_code": 1, "ok": false, "stdout": "${"x".repeat(1970)}`;
+    await api.handleStreamEvent({ ...resultat("a"), result: cut });
+    await api.handleStreamEvent({ ...resultat("b"), result: '{"error":"denied_by_user"}' });
+    expect(ends().map((e) => e.slice(2))).toEqual([
+      [true, false, cut],
+      [true, true, '{"error":"denied_by_user"}'],
+    ]);
+    scope.stop();
+  });
+
+  it("a call alone whose long result comes cut: a failure shows as one", async () => {
+    const { api, scope, steps } = await deuxLectures();
+    for (const [id, ok] of [
+      ["a", false],
+      ["b", true],
+    ] as const)
+      await api.handleStreamEvent({ ...resultat(id), result: `{"ok":${ok},"returncode":1,"stdout":"xx` });
+    expect(steps().map((s) => s._is_error)).toEqual([true, false]);
     scope.stop();
   });
 

@@ -494,12 +494,12 @@
   },
   {
    "statut": 200,
-   "corps": "{\"ok\":true,\"user_id\":2,\"username\":\"bob\",\"network_profile_id\":\"lan\",\"is_admin\":false}",
+   "corps": "{\"ok\":true,\"user_id\":2,\"username\":\"bob\",\"network_profile_id\":\"lan\",\"connections_asked\":\"none\",\"is_admin\":false}",
    "www": null
   },
   {
    "statut": 200,
-   "corps": "{\"ok\":true,\"user_id\":2,\"username\":\"bob\",\"network_profile_id\":\"lan\",\"is_admin\":false}",
+   "corps": "{\"ok\":true,\"user_id\":2,\"username\":\"bob\",\"network_profile_id\":\"lan\",\"connections_asked\":\"none\",\"is_admin\":false}",
    "www": null
   },
   {
@@ -534,7 +534,7 @@
   },
   {
    "statut": 200,
-   "corps": "{\"ok\":true,\"user_id\":2,\"username\":\"bob\",\"network_profile_id\":\"lan\",\"is_admin\":false}",
+   "corps": "{\"ok\":true,\"user_id\":2,\"username\":\"bob\",\"network_profile_id\":\"lan\",\"connections_asked\":\"none\",\"is_admin\":false}",
    "www": null
   },
   {
@@ -544,22 +544,17 @@
   },
   {
    "statut": 200,
-   "corps": "{\"ok\":true,\"user_id\":3,\"username\":\"modo\",\"network_profile_id\":\"corp\",\"is_admin\":false}",
+   "corps": "{\"ok\":true,\"user_id\":3,\"username\":\"modo\",\"network_profile_id\":\"corp\",\"connections_asked\":\"none\",\"is_admin\":false}",
    "www": null
   },
   {
    "statut": 200,
-   "corps": "{\"ok\":true,\"user_id\":1,\"username\":\"admin\",\"network_profile_id\":\"isolated\",\"is_admin\":true}",
+   "corps": "{\"ok\":true,\"user_id\":1,\"username\":\"admin\",\"network_profile_id\":\"isolated\",\"connections_asked\":\"none\",\"is_admin\":true}",
    "www": null
   },
   {
    "statut": 200,
-   "corps": "{\"ok\":true,\"user_id\":2,\"username\":\"bob\",\"network_profile_id\":\"lan\",\"is_admin\":false,\"kind\":\"tools\",\"families\":[\"fs\",\"git\"]}",
-   "www": null
-  },
-  {
-   "statut": 200,
-   "corps": "{\"ok\":false}",
+   "corps": "{\"ok\":true,\"user_id\":2,\"username\":\"bob\",\"network_profile_id\":\"lan\",\"connections_asked\":\"none\",\"is_admin\":false,\"kind\":\"tools\",\"families\":[\"fs\",\"git\"]}",
    "www": null
   },
   {
@@ -569,7 +564,12 @@
   },
   {
    "statut": 200,
-   "corps": "{\"ok\":true,\"user_id\":2,\"username\":\"bob\",\"network_profile_id\":\"lan\",\"is_admin\":false,\"kind\":\"tools\",\"families\":[\"fs\",\"git\"]}",
+   "corps": "{\"ok\":false}",
+   "www": null
+  },
+  {
+   "statut": 200,
+   "corps": "{\"ok\":true,\"user_id\":2,\"username\":\"bob\",\"network_profile_id\":\"lan\",\"connections_asked\":\"none\",\"is_admin\":false,\"kind\":\"tools\",\"families\":[\"fs\",\"git\"]}",
    "www": null
   },
   {

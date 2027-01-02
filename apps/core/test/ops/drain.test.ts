@@ -14,12 +14,15 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { creerFamilleChat } from "../../src/chat/routes";
 import { getChat } from "../../src/chat/stockage";
+import { planApprovals } from "../../src/loop/approvals";
+import { installApprovals } from "../../src/loop/ports";
 import { drainReplies } from "../../src/ops/drain";
 import { viderAdmissionPourTests } from "../../src/turn/admission";
-import { viderEtatPourTests } from "../../src/turn/etat";
+import { getActiveChatTask, viderEtatPourTests } from "../../src/turn/etat";
 import { reglerExecutionPourTests } from "../../src/turn/execution";
 import { reglerJournalPourTests } from "../../src/turn/journal-run";
 import { appTest, journalMuet } from "../aides";
+import { installDefaultApprovals } from "../loop/approval-state";
 
 type Message = Record<string, unknown>;
 type Loop = (o: { onEvent(e: Message): Promise<void>; signal: AbortSignal }) => Promise<unknown>;
@@ -67,6 +70,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  installApprovals(null);
   await app.close();
   await t.fermer();
   reglerExecutionPourTests(null);
@@ -122,4 +126,30 @@ it("returns at once, and announces nothing, when nothing is in progress", async 
   await drainReplies(journalMuet, announce);
   expect(performance.now() - before).toBeLessThan(150);
   expect(announce).not.toHaveBeenCalled();
+});
+
+it("a reply that only waits for its user's approval is stopped at once and keeps what it wrote", async () => {
+  installDefaultApprovals();
+  const { response } = await start();
+  const gate = await planApprovals(
+    [{ call_id: "k", tool_name: "git_submit", final_args: { repo: "x" }, meta: null }],
+    {
+      offered: () => true,
+      confirmations: new Map([["git_submit", { rule: "git_push" as const }]]),
+      readOnlyTools: undefined,
+      userId: 1,
+      chatId: "c",
+      askApprovals: true,
+      cleared: new Set(),
+      onEvent: () => undefined,
+      signal: getActiveChatTask(1, "c")?.signal,
+    },
+  );
+  const refused = expect(Promise.resolve(gate?.(0))).rejects.toThrow("User cancelled");
+  const before = performance.now();
+  await drainReplies(journalMuet, () => undefined, 60_000);
+  expect(performance.now() - before).toBeLessThan(5_000);
+  await refused;
+  expect(await answer("c")).toMatchObject({ content: "Once", isTruncated: true });
+  await response;
 });

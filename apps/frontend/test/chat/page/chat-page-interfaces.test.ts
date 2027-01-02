@@ -59,7 +59,7 @@ function render(panel: unknown = null): string[] {
     inputMessage: "",
     attachedFiles: [],
   });
-  const comp = etat({ slashView: null, askUserPanel: panel });
+  const comp = etat({ slashView: null, askUserPanel: panel, pendingApproval: null });
   const host = monter(ChatPage, [
     [key(PAGE_DOMAIN_KEY), p],
     [key(COMPOSER_DOMAIN_KEY), comp],

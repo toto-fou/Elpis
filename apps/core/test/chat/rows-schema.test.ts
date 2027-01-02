@@ -73,6 +73,8 @@ describe("parseChatMeta", () => {
       todos: [{ content: "a" }],
       ctx_pruned_keys: ["k"],
       ctx_usage: { used: 1 },
+      approval_grants: ["git_push:portal", "step:write_file"],
+      approval_mode: "step",
       llm_user_suffixes: { "0:a": "s" },
       rag: { collections: [] },
       secrets: [1],
@@ -93,6 +95,7 @@ describe("parseChatMeta", () => {
       todos: [],
       ctx_pruned_keys: [],
       ctx_usage: null,
+      approval_grants: [],
       llm_user_suffixes: {},
       memory_snapshot: null,
       head_date: null,
@@ -105,6 +108,7 @@ describe("parseChatMeta", () => {
         todos: {},
         ctx_pruned_keys: 5,
         ctx_usage: [],
+        approval_grants: "x",
         llm_user_suffixes: "x",
         rag: [],
         secrets: {},
@@ -118,6 +122,8 @@ describe("parseChatMeta", () => {
       expect(parseChatMeta({ plan_mode: form }).plan_mode).toBe(false);
     for (const form of ["false", "", [], {}, 2])
       expect(parseChatMeta({ plan_mode: form }).plan_mode, text(form)).toBe(true);
+    for (const form of ["fast", "", 1, null, [], { a: 1 }])
+      expect(parseChatMeta({ approval_mode: form }).approval_mode, text(form)).toBeUndefined();
   });
 
   it("proof: 10,000 arbitrary metas never throw, are never mutated and read as the declared types", () => {
@@ -151,6 +157,7 @@ describe("parseChatMeta", () => {
       "rag",
       "secrets",
       "memory_snapshot",
+      "approval_mode",
       "constructor",
       "__proto__",
       "x",
@@ -171,6 +178,7 @@ describe("parseChatMeta", () => {
       expect(typeof r.llm_user_suffixes === "object" && !Array.isArray(r.llm_user_suffixes)).toBe(true);
       expect(r.secrets === undefined || Array.isArray(r.secrets)).toBe(true);
       expect(r.memory_snapshot === null || typeof r.memory_snapshot.text === "string").toBe(true);
+      expect(r.approval_mode).toBeUndefined();
     }
   });
 });

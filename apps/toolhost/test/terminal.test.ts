@@ -15,7 +15,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { callDocker, ACCOUNT_PATH, resetUserSandboxCache } from "@elpis/sandbox";
+import { callDocker, ACCOUNT_PATH, resetUserSandboxCache, SYSTEM_PATH } from "@elpis/sandbox";
 import { HttpError } from "@elpis/common";
 import { overrideConfig } from "@elpis/config";
 import { initDb } from "@elpis/db";
@@ -735,7 +735,7 @@ describe("terminal : registre, éviction, nettoyage, quota (PTY factices)", () =
       reconcilePty: async (uid, nom) => {
         vus.push([uid, nom]);
         if (panne) throw new Error("recréation impossible");
-        return durci;
+        return { hardened: durci, ...(durci ? { user: "10001:10004" } : {}) };
       },
     });
     try {
@@ -746,6 +746,13 @@ describe("terminal : registre, éviction, nettoyage, quota (PTY factices)", () =
       docker.poserGarde('false\nnull\n["no-new-privileges:true"]\n"none"\n{"none":{}}');
       await r.obtenir(60, "a");
       expect(faux.crees).toHaveLength(1);
+      // Something is closed to the assistant: the terminal enters under the identity of its account.
+      const own = faux.appels[0]?.join(" ") ?? "";
+      expect(own).toContain("--user 10001:10004");
+      // Nothing the assistant can write is read or run on the way.
+      expect(own).toContain(`PATH=${SYSTEM_PATH} -e HOME=/run/elpis/own`);
+      expect(own).toMatch(/umask 0022; exec \/bin\/bash$/u);
+      expect(own).not.toMatch(/bashrc|\/work\/\.\S*bin/u);
       durci = false;
       docker.poserGarde('false\nnull\n["no-new-privileges:false"]\n"none"\n{"none":{}}');
       await r.obtenir(60, "b");

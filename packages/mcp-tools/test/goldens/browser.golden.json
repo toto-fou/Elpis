@@ -2389,7 +2389,10 @@
         },
         "policy": {
           "serial": true,
-          "replay_safe": false
+          "replay_safe": false,
+          "confirm": {
+            "rule": "browser_login"
+          }
         },
         "fastmcp": {
           "tags": [

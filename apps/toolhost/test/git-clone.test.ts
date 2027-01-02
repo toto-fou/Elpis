@@ -6,6 +6,8 @@ import type { AddressInfo, Server, Socket } from "node:net";
 import path from "node:path";
 
 import type { Dict } from "@elpis/common";
+import { networkApproval, setNetworkApproval } from "@elpis/sandbox";
+import type { AskedDestination } from "@elpis/sandbox";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { GitResult } from "../src/files";
@@ -87,6 +89,41 @@ describe.skipIf(!PYTHON || !LAN_ADDRESS)("clone, fetch and files", { timeout: 60
     expect(a).toMatchObject({ ok: false, error: "clone_failed", credentialed: false });
     expect(String(a["fix"])).toMatch(/not found.*Private repo\?/su);
     expect(existsSync(path.join(host.work, "q"))).toBe(false);
+  });
+
+  describe("connections the user is asked about", () => {
+    const before = networkApproval();
+    const asked: AskedDestination[] = [];
+    let refused = false;
+    beforeEach(() => {
+      asked.length = 0;
+      refused = false;
+      setNetworkApproval({ asks: () => true, approved: async (_uid, d) => (asked.push(d), !refused) });
+    });
+    afterEach(() => setNetworkApproval(before));
+
+    it("each tool that joins a server is asked; refused, nothing is sent and the clone leaves nothing", async () => {
+      const { hostname, port } = new URL(up.url);
+      const server = { host: hostname, port: Number(port), local: true, by: "git", covered: false };
+      refused = true;
+      const requests = up.seen.length;
+      const r = await agentClone();
+      expect(r).toMatchObject({ ok: false, error: "not_approved" });
+      expect(JSON.stringify(r)).toContain(hostname);
+      expect([existsSync(p), up.seen.length, asked]).toEqual([false, requests, [server]]);
+      refused = false;
+      expect(await agentClone()).toMatchObject({ ok: true, path: "p" });
+      refused = true;
+      expect(await action({ action: "fetch" })).toMatchObject({ ok: false, error: "not_approved" });
+      expect(asked).toEqual([server, server, server]);
+    });
+
+    it("the Git panel, where the user acts, asks nothing", async () => {
+      refused = true;
+      expect((await host.call("POST", "clone", { url: up.url, dir: "p" })).status).toBe(200);
+      expect((await post("fetch", {})).status).toBe(200);
+      expect(asked).toEqual([]);
+    });
   });
 
   describe("a server that never answers", () => {

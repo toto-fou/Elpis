@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/test/chat/composer/slash-fixture.ts — the "/" menu on a real text area, over a chat whose every action is a spy. */
-import type { ResumeJob } from "@elpis/contracts";
+import type { ApprovalChatMode, ResumeJob } from "@elpis/contracts";
 import { nextTick, ref, shallowReactive } from "vue";
 import { vi } from "vitest";
 
@@ -48,6 +48,9 @@ export function mountSlash(over: Partial<SlashContext> = {}) {
     messages: [{}],
     isStreaming: false,
     planMode: false,
+    approvalsOn: false,
+    chatApprovalMode: "standard" as ApprovalChatMode,
+    chatApprovalModeDefault: "standard" as ApprovalChatMode,
     settings: {},
     catalogueSkills: SKILLS,
     cataloguePrompts: PROMPTS,
@@ -91,6 +94,10 @@ export function mountSlash(over: Partial<SlashContext> = {}) {
     toolChoices: (): ToolChoice[] => [],
     setPlanMode: vi.fn((on: boolean) => {
       context.planMode = on;
+      return Promise.resolve(true);
+    }),
+    setApprovalMode: vi.fn((mode: ApprovalChatMode) => {
+      context.chatApprovalMode = mode;
       return Promise.resolve(true);
     }),
     toggleSkill: vi.fn((s: Skill) => {

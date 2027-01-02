@@ -230,7 +230,11 @@ describe("place of an address: internet only when it is known to be", () => {
 
   it("already open: judged on the address joined, no name asked", async () => {
     const judge = egressJudge(() => GUARDED, options);
-    expect(await judge("public.example", 443, ["9.9.9.9"])).toEqual({ ok: true, addresses: ["9.9.9.9"] });
+    expect(await judge("public.example", 443, ["9.9.9.9"])).toEqual({
+      local: false,
+      ok: true,
+      addresses: ["9.9.9.9"],
+    });
     expect(await judge("public.example", 443, ["10.1.2.3"])).toMatchObject({ rule: "lan" });
     expect(await judge("public.example", 443, [""])).toMatchObject({ rule: "unknown" });
     expect(asked).toEqual([]);

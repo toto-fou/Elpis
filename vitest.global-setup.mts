@@ -5,7 +5,12 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 /** Tests that run on real containers, each opted in by its own variable set to 1. */
-const REAL_DOCKER = ["ELPIS_INTEROP_DOCKER", "ELPIS_TEST_SANDBOX_BROWSER", "ELPIS_TEST_SANDBOX_NETWORK"];
+const REAL_DOCKER = [
+  "ELPIS_INTEROP_DOCKER",
+  "ELPIS_TEST_SANDBOX_BROWSER",
+  "ELPIS_TEST_SANDBOX_CLOSED",
+  "ELPIS_TEST_SANDBOX_NETWORK",
+];
 
 export default function globalSetup(): () => void {
   const folder = mkdtempSync(path.join(tmpdir(), "elpis-vitest-tmp-"));

@@ -3,9 +3,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { refusalMessage, urlRefusal, checkSandbox } from "../src/url_guard.ts";
+import { checkSandbox, hostOf, refusalMessage, urlRefusal } from "../src/url_guard.ts";
 
-test("refusUrl: http, https, ws, wss and the blank page only", () => {
+test("urlRefusal: http, https, ws, wss and the blank page only", () => {
   for (const url of [
     "about:blank",
     "https://93.184.216.34/",
@@ -28,7 +28,7 @@ test("refusUrl: http, https, ws, wss and the blank page only", () => {
   assert.equal(urlRefusal("not an address"), "malformed address");
 });
 
-test("verifierBac: 127/8, ::1 (an IPv4 address written in IPv6 included) and localhost directly, the rest by the host relay", async () => {
+test("checkSandbox: 127/8, ::1 (an IPv4 address written in IPv6 included) and localhost directly, the rest by the host relay", async () => {
   for (const host of ["127.0.0.1", "127.8.9.10", "::1", "::ffff:127.0.0.1", "0:0:0:0:0:ffff:7f00:1"])
     assert.deepEqual(await checkSandbox(host, 80), { ok: true, adresse: host }, host);
   for (const host of ["localhost", "LOCALHOST", "app.localhost"])
@@ -44,6 +44,18 @@ test("verifierBac: 127/8, ::1 (an IPv4 address written in IPv6 included) and loc
     assert.deepEqual(await checkSandbox(host, 443), { ok: true, upstream: true }, host);
 });
 
-test("messageRefus: the reason and the address", () => {
+test('hostOf: the host that serves a page, "" when nobody does', () => {
+  for (const [url, host] of [
+    ["https://Example.org./a", "example.org"],
+    ["http://[::1]:3000/", "::1"],
+    ["blob:https://example.org/3f6c", "example.org"],
+    ["about:blank", ""],
+    ["data:text/html,x", ""],
+    ["", ""],
+  ] as const)
+    assert.equal(hostOf(url), host, url);
+});
+
+test("refusalMessage: the reason and the address", () => {
   assert.match(refusalMessage("http://x/", "reason"), /browser policy: reason\. URL: http:\/\/x\//);
 });

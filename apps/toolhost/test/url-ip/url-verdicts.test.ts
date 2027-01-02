@@ -12,6 +12,12 @@ const OPEN = networkProfile();
 const PROTECTED = networkProfile({ block_metadata: true, block_lan: true, block_host: true });
 const sandbox = { machine: async () => MACHINE, resolve: resolveForSandbox };
 
+// The place of an address is for the approvals: not recorded.
+const guard = (profile: typeof OPEN) => async (u: string) => ({
+  ...(await repoGuard(u, profile, undefined, sandbox)),
+  local: undefined,
+});
+
 function relayRefusal(u: string): unknown {
   try {
     return parseRepoUrl(u);
@@ -23,8 +29,8 @@ function relayRefusal(u: string): unknown {
 
 const COLUMNS: Readonly<Record<string, (u: string) => unknown>> = {
   "fichiers.amont": relayRefusal,
-  "fichiers.gardeDepot": (u) => repoGuard(u, OPEN, undefined, sandbox),
-  "fichiers.gardeDepot.protected": (u) => repoGuard(u, PROTECTED, undefined, sandbox),
+  "fichiers.gardeDepot": guard(OPEN),
+  "fichiers.gardeDepot.protected": guard(PROTECTED),
   "fichiers.montrer": (u) => displayUrl(u, "https://git.example.com/"),
 };
 

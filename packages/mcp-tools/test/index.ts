@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/mcp-tools/test/index.ts — the `@elpis/mcp-tools/test` entry: helpers, differential runner, golden readers, host goldens and the argument-schema agreement. */
+/** packages/mcp-tools/test/index.ts — the `@elpis/mcp-tools/test` entry: helpers, differential runner, golden readers, host goldens, the argument-schema agreement and a call made with a client's token. */
 export {
   ClientBrut,
   CATEGORIE_TACHES,
@@ -14,3 +14,4 @@ export { CHEMINS_GOLDENS, lireGolden, SIGNATURES_REELLES, famillesTodoMemory } f
 export { requiredArguments as argumentsRequis, goldenHost as hoteDesGoldens } from "./golden-host";
 export type { Answer as Traitement, GoldenHost as HoteGoldens } from "./golden-host";
 export { argumentsDisagreements } from "./tool-arguments-agreement";
+export { avecJeton as withToken } from "../src/contexte";

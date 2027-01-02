@@ -35,7 +35,14 @@ import {
 } from "../../src/loop/dispatch-outils";
 import { extractToolCalls } from "../../src/loop/analyse-appels";
 import { callStatus, executeToolBatch, exitCode, NON_DEMARRE } from "../../src/loop/execution-outils";
-import { installerJobsBoucle, installerTokenHex, installerVisionBureau } from "../../src/loop/ports";
+import { answerApproval } from "../../src/loop/approvals";
+import { destinationApproved } from "../../src/loop/network-approvals";
+import {
+  installApprovals,
+  installerJobsBoucle,
+  installerTokenHex,
+  installerVisionBureau,
+} from "../../src/loop/ports";
 import type { PortVisionBureau } from "../../src/loop/ports";
 import { CTX } from "../../src/context/config-contexte";
 import { QUEUE_MAX_S } from "../../src/images/base";
@@ -48,6 +55,7 @@ import { readReportedUsage } from "../../src/llm/usage";
 import { RunContext, RunRecord } from "../../src/loop/run";
 import type { ChampsRun, LoopDeps } from "../../src/loop/run";
 import { LiveText } from "../../src/loop/texte-direct";
+import { approvalState, installDefaultApprovals } from "./approval-state";
 
 interface Recording {
   files: { result: unknown; changed: Dict[] }[];
@@ -299,7 +307,9 @@ describe("exécution d'un lot", () => {
     expect(r.get(0)).toBe('{"error":"champ manquant"}');
     expect(r.get(1)).toBe('{"ok":false,"error":"arguments é"}');
     expect(r.get(2)).toBe('{"ok":true,"remaining":1,"checklist":"[ ] 1"}');
-    expect(evenements).toEqual([{ type: "todo_updated", todos: [{ t: 1 }], remaining: 1 }]);
+    expect(evenements.filter((e) => e["type"] !== "tool_done")).toEqual([
+      { type: "todo_updated", todos: [{ t: 1 }], remaining: 1 },
+    ]);
   });
 
   it("tool_progress et tool_log portent le call_id de leur appel (lot parallèle d'un même outil)", async () => {
@@ -322,12 +332,79 @@ describe("exécution d'un lot", () => {
       },
     );
     const vus = evenements.map((e) => [e["type"], e["call_id"], e["message"]]).sort();
-    expect(vus).toEqual([
+    expect(vus.filter(([type]) => type !== "tool_done")).toEqual([
       ["tool_log", "a", "a"],
       ["tool_log", "b", "b"],
       ["tool_progress", "a", "a"],
       ["tool_progress", "b", "b"],
     ]);
+  });
+
+  it("each call of a batch tells its end as it comes, a refused one too; a call alone has its result", async () => {
+    const run = async (ids: string[]): Promise<Dict[]> => {
+      const events: Dict[] = [];
+      const waiting = Promise.withResolvers<void>();
+      await executeToolBatch(
+        ids.map((id) => ({ call_id: id, tool_name: "read_file", final_args: { id }, meta: null })),
+        {
+          executeSingle: async (_name, { id }) => {
+            if (id === "waits") await waiting.promise;
+            return id === "fails" ? { ok: false, returncode: 1 } : { ok: true };
+          },
+          refuseBefore: async (i) => (ids[i] === "refused" ? '{"error":"denied_by_user"}' : null),
+          recordMetric: () => undefined,
+          // A command that ends badly is no failure of the tool, its step shows one.
+          isToolFailure: () => false,
+          onEvent: (e) => {
+            events.push(e);
+            if (events.length === ids.length - 1) waiting.resolve();
+          },
+          username: "u",
+          chatId: null,
+          onCancelSnapshot: async () => undefined,
+          iteration: 0,
+        },
+      );
+      return events;
+    };
+    const events = await run(["waits", "fails", "refused", "reads"]);
+    expect(events.at(-1)).toEqual({
+      type: "tool_done",
+      call_id: "waits",
+      state: "done",
+      duration_ms: expect.any(Number),
+    });
+    expect(Object.fromEntries(events.map((e) => [e["call_id"], e["state"]]))).toEqual({
+      waits: "done",
+      fails: "failed",
+      refused: "denied",
+      reads: "done",
+    });
+    expect(await run(["reads"])).toEqual([]);
+  });
+
+  it("a refused call says so at once, even when every place is taken", async () => {
+    const events: Dict[] = [];
+    const others = Promise.withResolvers<void>();
+    const ids = [...Array.from({ length: 12 }, (_, i) => `c${i}`), "refused"];
+    const over = executeToolBatch(
+      ids.map((id) => ({ call_id: id, tool_name: "read_file", final_args: { id }, meta: null })),
+      {
+        executeSingle: () => others.promise.then(() => ({ ok: true })),
+        refuseBefore: async (i) => (ids[i] === "refused" ? '{"error":"denied_by_user"}' : null),
+        recordMetric: () => undefined,
+        isToolFailure: () => false,
+        onEvent: (e) => void events.push(e),
+        username: "u",
+        chatId: null,
+        onCancelSnapshot: async () => undefined,
+        iteration: 0,
+      },
+    );
+    await vi.waitFor(() => expect(events).toMatchObject([{ call_id: "refused", state: "denied" }]));
+    others.resolve();
+    await over;
+    expect(events).toHaveLength(ids.length);
   });
 
   it("annulation en plein lot parallèle : frères arrêtés et attendus, un seul instantané, annulation propagée", async () => {
@@ -558,12 +635,171 @@ describe("lot complet et relances", () => {
     expect(evenements.map((e) => [e["type"], e["call_id"]])).toEqual([
       ["tool_call", "c1"],
       ["tool_call", "c2"],
+      ["tool_done", "c1"],
+      ["tool_done", "c2"],
       ["tool_result", "c1"],
       ["tool_result", "c2"],
     ]);
-    expect(evenements[2]!["result"]).toBe('{"ok":true,"echo":{"x":1}}');
+    expect(evenements[4]!["result"]).toBe('{"ok":true,"echo":{"x":1}}');
     expect(wm.map((m) => m["role"])).toEqual(["assistant", "tool", "tool"]);
     expect(rec.runToolHistory).toHaveLength(3);
+  });
+
+  it("a command that gave up before the user's yes is told so, it alone, and its next run opens the connection", async () => {
+    installDefaultApprovals();
+    const nas = { host: "nas.lan", port: 443, local: true, by: "shell", terminal: false } as const;
+    const evts: Dict[] = [];
+    let patient = false;
+    const ctx = contexte({
+      onEvent: (e) => void evts.push(e),
+      askApprovals: true,
+      builtinHandlers: new Map<string, (a: Dict) => unknown>([
+        [
+          "execute_shell",
+          async ({ command }) => {
+            if (command === "ls") return { exit_code: 0 };
+            const joined = destinationApproved(7, nas);
+            return patient ? { exit_code: (await joined) ? 0 : 1 } : { exit_code: 28 };
+          },
+        ],
+      ]),
+    });
+    const rec = new RunRecord();
+    const run = async (id: string): Promise<unknown[]> => {
+      const prepared = [`curl -m 1 nas.lan`, "ls"].map((command, i) => ({
+        call_id: `${id}${i}`,
+        tool_name: "execute_shell",
+        final_args: { command },
+        meta: null,
+      }));
+      const batch = runToolBatch(NATIF, ctx, rec, deps(), [], prepared, {
+        iteration: 0,
+        cycle: new CycleGuard(),
+      });
+      if (!patient) {
+        await vi.waitFor(() => expect(evts.at(-1)?.["type"]).toBe("approval_request"));
+        expect(answerApproval(7, "c1", `${id}0#1`, { answer: "once" })).toBe(true);
+      }
+      await batch;
+      return evts
+        .filter((e) => e["type"] === "tool_result" && String(e["call_id"]).startsWith(id))
+        .map((e) => JSON.parse(String(e["result"])));
+    };
+    try {
+      expect(await run("a")).toEqual([
+        {
+          exit_code: 28,
+          network: [
+            "The user allowed the connection to nas.lan, but only after this command had ended: run it again unchanged.",
+          ],
+        },
+        { exit_code: 0 },
+      ]);
+      patient = true;
+      expect(await run("b")).toEqual([{ exit_code: 0 }, { exit_code: 0 }]);
+      expect(evts.filter((e) => e["type"] === "approval_request")).toHaveLength(1);
+    } finally {
+      installApprovals(null);
+    }
+  });
+
+  it("a call that met a closed folder is told the user's rule closes it", async () => {
+    const custom = [{ kind: "path", pattern: "/work/app", action: "deny" }] as const;
+    const searched = { ok: true, count: 0, hits: [], skipped_unreadable: 1 };
+    const results = async (enabled: boolean): Promise<unknown[]> => {
+      installApprovals({
+        state: async () => approvalState({ custom, enabled }),
+        keep: () => Promise.reject(new Error("unused")),
+        revoke: () => Promise.reject(new Error("unused")),
+        networkRules: () => Promise.reject(new Error("unused")),
+      });
+      const evts: Dict[] = [];
+      const ctx = contexte({
+        onEvent: (e) => void evts.push(e),
+        builtinHandlers: new Map<string, (a: Dict) => unknown>([
+          [
+            "execute_shell",
+            ({ command }) =>
+              command === "ls"
+                ? { exit_code: 0 }
+                : { stderr: "./run.sh: app: Permission denied", exit_code: 1 },
+          ],
+          ["list_files", () => searched],
+        ]),
+      });
+      const prepared = [{ command: "./run.sh" }, { command: "ls" }, { path: ".", search_text: "x" }].map(
+        (final_args, i) => ({
+          call_id: `k${i}`,
+          tool_name: "command" in final_args ? "execute_shell" : "list_files",
+          final_args,
+          meta: {},
+        }),
+      );
+      await runToolBatch(NATIF, ctx, new RunRecord(), deps(), [], prepared, {
+        iteration: 0,
+        cycle: new CycleGuard(),
+      });
+      return evts.filter((e) => e["type"] === "tool_result").map((e) => JSON.parse(String(e["result"])));
+    };
+    const denied = { stderr: "./run.sh: app: Permission denied", exit_code: 1 };
+    try {
+      const closed_by_user =
+        "The user's rules close /work/app to you, and sudo with it. If that is what was denied or skipped, do not try to open it: go on without it or ask the user.";
+      expect(await results(true)).toEqual([
+        { closed_by_user, ...denied },
+        { exit_code: 0 },
+        { closed_by_user, ...searched },
+      ]);
+      expect(await results(false)).toEqual([denied, { exit_code: 0 }, searched]);
+    } finally {
+      installApprovals(null);
+    }
+  });
+
+  it("what a command is told of its connections comes first; an instruction of the user is never cut", async () => {
+    installDefaultApprovals();
+    const nas = { host: "nas.lan", port: 443, local: true, by: "shell", terminal: false } as const;
+    /** The result the page gets of a long command whose connection was refused with `comment`. */
+    const shown = async (comment: string | undefined): Promise<string> => {
+      const evts: Dict[] = [];
+      const ctx = contexte({
+        onEvent: (e) => void evts.push(e),
+        askApprovals: true,
+        builtinHandlers: new Map<string, (a: Dict) => unknown>([
+          [
+            "execute_shell",
+            async () => ({
+              stdout: "x".repeat(5000),
+              exit_code: (await destinationApproved(7, nas)) ? 0 : 1,
+            }),
+          ],
+        ]),
+      });
+      const prepared = [
+        { call_id: "k", tool_name: "execute_shell", final_args: { command: "curl nas.lan" }, meta: null },
+      ];
+      const batch = runToolBatch(NATIF, ctx, new RunRecord(), deps(), [], prepared, {
+        iteration: 0,
+        cycle: new CycleGuard(),
+      });
+      await vi.waitFor(() => expect(evts.at(-1)?.["type"]).toBe("approval_request"));
+      expect(answerApproval(7, "c1", "k#1", { answer: "deny", comment })).toBe(true);
+      await batch;
+      return String(evts.find((e) => e["type"] === "tool_result")?.["result"]);
+    };
+    try {
+      const cut = await shown(undefined);
+      expect(cut).toMatch(/^\{"network":\["Connection to nas\.lan refused/u);
+      expect(cut).toHaveLength(2000);
+      const comment = "Use the local copy. ".repeat(200).trim();
+      expect(JSON.parse(await shown(comment))).toMatchObject({
+        instruction: comment,
+        exit_code: 1,
+        stdout: "x".repeat(2000),
+      });
+    } finally {
+      installApprovals(null);
+    }
   });
 
   it("intégrés : l'id de l'appel est transmis ; task venu d'un sous-agent refusé par le core, même offert", async () => {

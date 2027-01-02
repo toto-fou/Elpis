@@ -417,3 +417,28 @@ describe("callback client", () => {
     expect(status.code).toBe(422);
   });
 });
+
+describe("connections of a sandbox", () => {
+  const LAN = { host: "nas.lan", port: 443, local: true, by: "shell", terminal: false } as const;
+  const WEB = { host: "example.org", port: 443, local: false, by: "shell", terminal: false } as const;
+  const IDENTITY = { ok: true, user_id: 4, username: "alice", network_profile_id: "open", is_admin: false };
+
+  it("asks the core only about what the account is asked about; a silent core keeps its last word", async () => {
+    const replies: Record<string, [number, string]> = {
+      "/api/internal/network/approval": [200, '{"ok":true,"approved":false}'],
+    };
+    const c = await core(replies);
+    const client = new CallbackClient({ appUrl: c.url, jeton: SVC, journal: journalMuet });
+    const allowed = async (asked?: string): Promise<boolean[]> => {
+      replies["/api/internal/identity"] = asked
+        ? [200, JSON.stringify({ ...IDENTITY, connections_asked: asked })]
+        : [500, "{}"];
+      await client.networkProfileOf(4);
+      return [await client.destinationApproved(4, LAN), await client.destinationApproved(4, WEB)];
+    };
+    expect(await allowed("all")).toEqual([false, false]);
+    expect(await allowed("local")).toEqual([false, true]);
+    expect(await allowed()).toEqual([false, true]);
+    expect(await allowed("none")).toEqual([true, true]);
+  });
+});

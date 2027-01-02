@@ -321,7 +321,7 @@ class CliLocale extends FauxCli implements DockerClient {
   override start(args: readonly string[], options: { input: boolean }): DockerProcess {
     this.lances.push([this.bin, ...args]);
     const i = args.findIndex((a) => a.startsWith("umask 0022"));
-    const cmd = args.slice(i + 3);
+    const cmd = args.slice(i + 4);
     const p = spawn(cmd[0] ?? "true", cmd.slice(1), {
       stdio: [options.input ? "pipe" : "ignore", "pipe", "pipe"],
     });

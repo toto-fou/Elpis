@@ -24,6 +24,7 @@ apparence
 graphiques
 executions
 chat-controle
+chat-approval
 images
 chat
 chat-compression

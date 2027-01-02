@@ -84,10 +84,10 @@ export async function realHost(
 }
 
 /** Account of the agent's tools on that host; its settings are undone by `vi.unstubAllEnvs()`. */
-export function agentAccount(host: RealHost): GitAccount {
+export function agentAccount(host: RealHost, callback: Partial<FilesCallback> = {}): GitAccount {
   vi.stubEnv("APP_FILE_HISTORY_DIR", path.join(host.root, "history"));
   vi.stubEnv("FSTOOLS_FLOCK", "0");
-  return new GitAccount("alice", new Space(host.work, 1, host.agent), NO_CALLBACK);
+  return new GitAccount("alice", new Space(host.work, 1, host.agent), { ...NO_CALLBACK, ...callback });
 }
 
 /** `git_action` on the repository `p`, the other arguments at their defaults. */

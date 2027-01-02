@@ -11,7 +11,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 
 import { overrideConfig } from "@elpis/config";
-import { relaySettings } from "@elpis/security";
+import type { relaySettings } from "@elpis/security";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { dnsSettings } from "../src/dns-query";
@@ -30,6 +30,8 @@ import {
 } from "../src/index";
 import type { UserSandbox } from "../src/index";
 import { dnsServer } from "./dns-server";
+import { egressProgram } from "./egress-program";
+import { proxyArgs, proxySettings } from "../src/egress-proxy";
 
 const ACCOUNT = "e2enet";
 const CONTAINER = `elpis-sb-${ACCOUNT}`;
@@ -52,6 +54,18 @@ let profile: string | null | undefined = "open";
 /** Names the DNS server of the host was asked for. */
 const asked: string[] = [];
 const names: Record<string, string> = {};
+
+/** Program of the proxy, and the bounds its relays take when it starts. */
+let program = "";
+let bounds: Partial<typeof relaySettings> = {};
+/** Name of the proxy of this test: another instance may have its own on this host. */
+let ours = "";
+const proxies = async (): Promise<string[]> =>
+  (
+    await run("docker", ["ps", "-q", "--filter", "label=elpis.role=egress", "--filter", `name=^${ours}$`])
+  ).stdout
+    .split("\n")
+    .filter(Boolean);
 
 /** Command in the container as the agent's account: exit code and output, the error stream included. */
 async function sh(script: string, user = "10001:10001"): Promise<{ code: number; out: string }> {
@@ -116,6 +130,27 @@ beforeAll(async () => {
     CONFIG_JSON_PATH: path.join(tmp, "config.json"),
     SANDBOX_DIR: path.join(tmp, "sb"),
   });
+  program = await egressProgram(tmp);
+  const { command } = proxySettings;
+  proxySettings.command = (folder, image) => {
+    const args = proxyArgs(folder, image).map((a) =>
+      a.replace(/,source=.*?egress\.mjs,/u, `,source=${program},`),
+    );
+    const [sh, [flag, script, docker, name]] = command(folder, image) as [string, string[]];
+    ours = name!;
+    return [
+      sh,
+      [
+        flag!,
+        script!,
+        docker!,
+        name!,
+        "run",
+        `--env=RELAY_SETTINGS=${JSON.stringify(bounds)}`,
+        ...args.slice(1),
+      ],
+    ];
+  };
   setProfileSource(async () => profile);
   sb = getUserSandbox(UID, ACCOUNT, await racineTravail(ACCOUNT));
 }, 60_000);
@@ -212,7 +247,6 @@ describe.skipIf(!ENABLED)("network of a real sandbox", () => {
   });
 
   it("gives a reply to its end, tells one that is cut short, and lets go of those nobody waits for", async () => {
-    const { abandonedMs, maxConnections } = relaySettings;
     const raw = createRaw({ allowHalfOpen: true }, (s) => {
       s.on("error", () => undefined).unref();
       s.once("data", (d) => {
@@ -244,13 +278,17 @@ time.sleep(0.2)
 others = [ask(b"GET /whole") for _ in range(150)]
 print({reply(s) for s in others}, [reply(s) for s in waiting])'`);
       expect(waited.out.trim()).toBe("{100019} [100019, 100019, 100019, 100019, 100019]");
-      Object.assign(relaySettings, { abandonedMs: 1500, maxConnections: 8 });
+      bounds = { abandonedMs: 1500, maxConnections: 8 };
+      closeNetwork();
+      await sb.resumeNetwork();
       await sh(`for i in $(seq 12); do curl -s -m 0.3 ${url}/silent & done; wait`);
       expect((await curl(`http://site.test:${port}/`)).code).not.toBe(0);
       await new Promise((ok) => setTimeout(ok, 1500));
       expect((await curl(`http://site.test:${port}/`)).code).toBe(0);
     } finally {
-      Object.assign(relaySettings, { abandonedMs, maxConnections });
+      bounds = {};
+      closeNetwork();
+      await sb.resumeNetwork();
       raw.close();
     }
   });
@@ -265,6 +303,39 @@ print({reply(s) for s in others}, [reply(s) for s in waiting])'`);
     for (let pass = 0; pass < 2; pass++) await sweepNetwork();
     expect(await networkInPlace(UID)).toBe(true);
     expect((await curl(`http://site.test:${port}/`)).code).toBe(0);
+  });
+
+  it("goes out through a container of its own account, without a right, a secret or a file of Elpis, back after its end", async () => {
+    const [id = "", ...more] = await proxies();
+    expect(more).toEqual([]);
+    const { stdout } = await run("docker", ["inspect", id]);
+    const [{ Config, HostConfig, Mounts }] = JSON.parse(stdout);
+    expect([Config.User, HostConfig.ReadonlyRootfs, HostConfig.CapDrop, HostConfig.Privileged]).toEqual([
+      "10005:10005",
+      true,
+      ["ALL"],
+      false,
+    ]);
+    expect(Mounts.filter((m: { RW: boolean }) => m.RW).map((m: { Source: string }) => m.Source)).toEqual([
+      path.join(tmp, "sb", ".elpis-net"),
+    ]);
+    expect(Mounts).toHaveLength(3);
+    await run("docker", ["kill", id]);
+    await expect.poll(() => networkInPlace(UID)).toBe(false);
+    await sb.resumeNetwork();
+    expect((await curl(`http://site.test:${port}/`)).code).toBe(0);
+    expect(await proxies()).toHaveLength(1);
+  });
+
+  it("replaces a proxy that is frozen, or that outlived the host", async () => {
+    const [frozen = ""] = await proxies();
+    await run("docker", ["pause", frozen]);
+    closeNetwork();
+    expect(await proxies()).toEqual([frozen]);
+    await sb.resumeNetwork();
+    expect((await curl(`http://site.test:${port}/`)).code).toBe(0);
+    const [now, ...more] = await proxies();
+    expect([now === frozen, more]).toEqual([false, []]);
   });
 
   it("holds an allowlist to its names, and never asks a DNS server for the others", async () => {

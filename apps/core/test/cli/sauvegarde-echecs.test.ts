@@ -405,6 +405,7 @@ describe("restauration : base vivante et cas limites", () => {
         ["sandboxes/.office-cache/u/alice/x", "v"],
         ["sandboxes/.elpis-relay/x", "v"],
         ["sandboxes/.dl_spool/x", "v"],
+        ["sandboxes/alice/.work-closed", "v"],
         ["sandboxes/alice/note", "n"],
       ]),
     );

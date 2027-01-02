@@ -164,6 +164,20 @@ describe("pw_session start: viewport (beyond error-outcomes-browser.test.ts)", (
   });
 });
 
+describe("pw_session start: the language", () => {
+  it("only the one asked for is an option of the session, the default goes apart", async () => {
+    const b = await client();
+    const sent = async (args: Dict): Promise<unknown[]> => {
+      fake.vues.length = 0;
+      await b.appeler("pw_session", { action: "start", url: `${SITE}/`, ...args }, { username: "bob" });
+      const body = JSON.parse(fake.vues.find((v) => v.chemin === "/start")?.corps ?? "{}") as Dict;
+      return [body["locale"] ?? "absent", body["default_locale"]];
+    };
+    expect(await sent({})).toEqual(["absent", "fr-FR"]);
+    expect(await sent({ locale: "de-DE" })).toEqual(["de-DE", "fr-FR"]);
+  });
+});
+
 describe("pw_wait: PLAYWRIGHT_WAIT_MAX_S, the bound of a condition wait in seconds", () => {
   it.each(WAIT_MAX)("%j", async (value, budget) => {
     const b = await client();

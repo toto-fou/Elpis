@@ -147,6 +147,7 @@ describe("core TS → hôte TS", () => {
       user_id: uid,
       username: "alice",
       network_profile_id: "isolated",
+      connections_asked: "none",
       is_admin: false,
     });
     expect(await rappel.identityForUsername("inconnu")).toBeNull();

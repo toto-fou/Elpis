@@ -3,6 +3,7 @@
 import path from "node:path";
 
 import type { Dict } from "@elpis/common";
+import { networkApproval, setNetworkApproval } from "@elpis/sandbox";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { GitAccount } from "../src/mcp/git/common";
@@ -171,6 +172,36 @@ describe.skipIf(!PYTHON || !LAN_ADDRESS)("branches of the agent", { timeout: 60_
     for (const base of ["", "origin/stable"])
       expect(await submit(base)).toMatchObject({ ok: true, base: "stable", commits_pushed: 1 });
     expect(bases).toEqual(["stable", "stable"]);
+  });
+
+  it("the user is asked about the server by each tool, but a push, which its own rule asks about, covers that of their Git accounts", async () => {
+    clone();
+    const before = networkApproval();
+    const covered: (boolean | undefined)[] = [];
+    setNetworkApproval({ asks: () => true, approved: async (_uid, d) => (covered.push(d.covered), true) });
+    const { host: server } = new URL(up.url);
+    const known = agentAccount(host, {
+      gitCredential: async () => ({ host: server, username: "alice", token: "t" }),
+    });
+    const port: PrPort = { openPr: async () => ({ outcome: "opened", pr_url: "http://forge/1" }) };
+    /** Whether each connection of a push of `as` was covered. */
+    const push = async (as: GitAccount, text: string): Promise<(boolean | undefined)[]> => {
+      writeFile(p, "work.txt", text);
+      await gitCommit(as, { repo: "p", message: "Work", scope: "auto", paths: [] });
+      covered.length = 0;
+      const r = await gitSubmit(as, port, { repo: "p", title: "Work", body: "", base: "", draft: false });
+      expect(r).toMatchObject({ ok: true });
+      return [...new Set(covered)];
+    };
+    try {
+      for (const as of [account, known]) await gitInspect(as, { repo: "p" });
+      await start();
+      expect([...new Set(covered)]).toEqual([false]);
+      expect(await push(known, "one\n")).toEqual([true]);
+      expect(await push(account, "two\n")).toEqual([false]);
+    } finally {
+      setNetworkApproval(before);
+    }
   });
 
   it("pulling from another remote takes its branch of the same name, not the one followed", async () => {

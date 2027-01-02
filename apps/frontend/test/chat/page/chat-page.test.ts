@@ -210,6 +210,7 @@ describe("composer", () => {
 
   it("Stop takes the place of Send during a stream; nothing to send without a text or an attachment", async () => {
     const comp = state<Record<string, unknown>>({
+      hasInstruction: false,
       isStreaming: true,
       inputMessage: "Bonjour",
       attachedFiles: [],
@@ -231,6 +232,7 @@ describe("composer", () => {
   it("sends once for a double click: the second one does not answer the question of the first", () => {
     const sendMessage = vi.fn();
     const comp = state<Record<string, unknown>>({
+      hasInstruction: false,
       inputMessage: "/jobs stop all",
       isStreaming: false,
       noEngineAllowed: false,

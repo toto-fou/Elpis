@@ -20,11 +20,11 @@ import {
   setProfileSource,
   WORK_SUBDIR,
 } from "@elpis/sandbox";
-import { creerFauxDocker } from "@elpis/sandbox/test";
+import { creerFauxDocker, proxyWithoutContainer } from "@elpis/sandbox/test";
 import type { FauxDocker } from "@elpis/sandbox/test";
 import { invalidateConfigCache, overrideConfig } from "@elpis/config";
 import { forgetAuditConfiguration } from "@elpis/security";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { forgetManifest } from "@elpis/mcp";
 
 import { FauxToolhost, JETON } from "../relay/aides";
@@ -383,6 +383,7 @@ describe.each(MOTEURS)("suppression d'un compte avec son bac (%s)", (moteur) => 
     it("bac local : mis en réseau tout de suite par l'hôte local, conteneur gardé", async () => {
       await bacGarni();
       await hoteLocal();
+      onTestFinished(await proxyWithoutContainer());
       // What the core answers the host, which has no core here.
       setProfileSource(async () => "web");
       const avant = docker.appels().length;

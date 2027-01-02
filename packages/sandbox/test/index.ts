@@ -36,3 +36,4 @@ export const networkProfile = (p: Partial<ProfilReseau> = {}): ProfilReseau => (
 export const resolverOf =
   (zone: Readonly<Record<string, readonly string[]>>): NameResolver =>
   async (name) => [...(zone[name] ?? [])];
+export { proxyWithoutContainer } from "./egress-program";

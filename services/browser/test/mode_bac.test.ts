@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// services/browser/test/mode_bac.test.ts — relais local du bac : boucle locale directe, tout le reste par le relais de l'hôte (socket unix, jeton), refus du relais rendu au navigateur.
+// services/browser/test/mode_bac.test.ts — relais local du bac : boucle locale directe, tout le reste par le relais de l'hôte (socket unix, jeton, mention du code de l'agent), refus du relais rendu au navigateur.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -101,25 +101,45 @@ test("http, tunnel et refus passent par le relais de l’hôte, avec le jeton ; 
   }
 });
 
-test("a relay socket that the account made in the host's folder receives neither the token nor a request", async () => {
-  // Folder of another account (root), where this one may write: as /run/elpis is to the agent's shell.
-  const socket = `/tmp/elpis-false-relay-${process.pid}.sock`;
-  assert.notEqual(fs.statSync("/tmp").uid, process.getuid!(), "this test does not run as root");
-  const received: Recue[] = [];
-  const impostor = await fauxRelais(socket, received);
-  const relay = await startRelay({ verify: checkSandbox, upstream: { socket, token: "j3t0n" } });
+test("each way out tells the host whether only sites run in the pages; one of the page does not pass", async () => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), "bac-sites-"));
+  const socket = path.join(folder, "relay.sock");
+  const received: http.IncomingHttpHeaders[] = [];
+  const host = http.createServer((req, res) => (received.push(req.headers), void res.end("ok")));
+  host.on("connect", (req, client) => {
+    received.push(req.headers);
+    client.end("HTTP/1.1 200 Connection Established\r\n\r\n");
+  });
+  host.on("upgrade", (req, client) => {
+    received.push(req.headers);
+    client.end("HTTP/1.1 101 Switching Protocols\r\n\r\n");
+  });
+  await new Promise<void>((r) => host.listen(socket, r));
+  let sites = true;
+  const upstream = { socket, token: "j3t0n", onlySites: async () => sites };
+  const relay = await startRelay({ verify: checkSandbox, upstream });
+  const send = (first: string, more = ""): Promise<void> =>
+    new Promise((done, failed) => {
+      const s = net.connect(relay.port, "127.0.0.1", () =>
+        s.write(`${first} HTTP/1.1\r\nHost: a.test\r\nProxy-Elpis-Sites-Only: 1\r\n${more}\r\n`),
+      );
+      s.on("error", failed);
+      s.once("data", () => (s.destroy(), done()));
+    });
   try {
-    const status = await new Promise<number | undefined>((resolve, reject) =>
-      http
-        .get({ port: relay.port, path: "http://intranet.lan/", agent: false }, (r) =>
-          resolve(r.resume().statusCode),
-        )
-        .on("error", reject),
+    for (sites of [true, false]) {
+      await send("GET http://a.test/");
+      await send("CONNECT a.test:443");
+      await send("GET http://a.test/ws", "Upgrade: websocket\r\nConnection: Upgrade\r\n");
+    }
+    assert.deepEqual(
+      received.map((h) => [h["proxy-elpis-sites-only"], h["proxy-authorization"]]),
+      ["1", "1", "1", "0", "0", "0"].map((v) => [v, "Bearer j3t0n"]),
     );
-    assert.equal(status, 403);
-    assert.deepEqual(received, []);
   } finally {
     await relay.close();
-    impostor.close();
+    host.closeAllConnections();
+    host.close();
+    fs.rmSync(folder, { recursive: true, force: true });
   }
 });

@@ -110,8 +110,8 @@ export function hostColumns(): Readonly<Record<string, (h: string) => unknown>> 
   const judge = (profile: ProfilReseau, allowlist: string[]): ((h: string) => unknown) => {
     const o = { allowlist, machine: async () => MACHINE, resolve: resolveForSandbox };
     const verdict = browserJudge(() => profile, o);
-    // The rule of a refusal words it in the console: what is recorded is its reason.
-    return async (h) => ({ ...(await verdict(h, 443)), rule: undefined });
+    // The rule of a refusal words it in the console, the place of an address is for the approvals: not recorded.
+    return async (h) => ({ ...(await verdict(h, 443)), rule: undefined, local: undefined });
   };
   const outbound = outboundHostJudge(resolve);
   const proxies = analyserMandataires("127.0.0.0/8,::1,10.0.0.0/8,fd00::/8");

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** packages/auth/test/stored-settings-schema.test.ts — `users.settings_json` read through its schema: accepted forms and defaults per key, fail-closed keys, traces, and a seeded proof that the parse never throws. */
 import { brancherJournal } from "@elpis/common";
+import { APPROVAL_SENSITIVE_DEFAULTS } from "@elpis/contracts";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { parseStoredSettings, storedSettingsFromText } from "../src/stored-settings-schema";
@@ -32,6 +33,13 @@ const KEYS = [
   "shared_mcp_visible",
   "custom_agents",
   "image_prefs",
+  "tool_approvals",
+  "approval_mode_default",
+  "approval_custom_rules",
+  "approval_sensitive_paths",
+  "approval_sensitive_mode",
+  "approval_always",
+  "beta_features",
 ];
 
 const warnings: string[] = [];
@@ -153,6 +161,45 @@ describe("numbers, texts and opaque keys", () => {
     expect(read({ mcp_servers: "x" }).mcp_servers).toBe("x");
     expect(read({ mcp_servers: null }).mcp_servers).toEqual([]);
     expect(read({ image_prefs: { n: 2 } }).image_prefs).toEqual({ n: 2 });
+  });
+
+  it("approvals: Ask by default, the choices of the account as the contract reads them", () => {
+    expect(read({})).toMatchObject({
+      tool_approvals: {},
+      approval_mode_default: "standard",
+      approval_custom_rules: [],
+      approval_sensitive_paths: APPROVAL_SENSITIVE_DEFAULTS,
+      approval_sensitive_mode: "ask",
+      approval_always: [],
+    });
+    const chosen = {
+      tool_approvals: { git_push: "deny" },
+      approval_mode_default: "step",
+      approval_custom_rules: [{ kind: "type", type: "delete", action: "deny" }],
+      approval_sensitive_paths: [],
+      approval_sensitive_mode: "deny",
+      approval_always: ["network_lan:nas.lan"],
+    };
+    expect(read(chosen)).toMatchObject(chosen);
+    const unreadable = Object.fromEntries(Object.keys(chosen).map((k) => [k, "sometimes"]));
+    expect(read(unreadable)).toEqual(read({}));
+    expect(fellBack(unreadable)).toHaveLength(6);
+  });
+
+  it("a choice of the approval rules that does not read is left out, the others hold", () => {
+    const stored = { tool_approvals: { git_push: "deny", network_lan: "sometimes", gone: "ask" } };
+    expect(read(stored).tool_approvals).toEqual({ git_push: "deny" });
+    expect(fellBack(stored)).toEqual([]);
+    expect(warnings.join("\n")).toContain("approval rules");
+  });
+
+  it("an own approval rule that does not read is left out, the others hold; the trace gives its place, not its text", () => {
+    const deny = { kind: "command", pattern: "rm *", action: "deny" };
+    const rules = [{ kind: "command", pattern: "secret-looking-value", action: "allow" }, null, deny];
+    expect(read({ approval_custom_rules: rules }).approval_custom_rules).toEqual([deny]);
+    expect(fellBack({ approval_custom_rules: rules })).toEqual([]);
+    expect(warnings.join("\n")).toContain("own approval rules");
+    expect(warnings.join("\n")).not.toContain("secret-looking-value");
   });
 
   it("keys no reader uses are not part of the parsed settings", () => {
@@ -281,7 +328,7 @@ describe("proof: 10,000 arbitrary objects", () => {
       expect(snapshot(raw)).toEqual(before);
       expect(parseStoredSettings(settings)).toEqual({ settings, fallbacks: [] });
       for (const line of fallbacks)
-        expect(line).toMatch(/^[a-z_]+: expected [a-z ]+; (default|restrictive value) used$/u);
+        expect(line).toMatch(/^[a-z_]+: [\w |":,-]+; (default|restrictive value) used$/u);
     }
   });
 });

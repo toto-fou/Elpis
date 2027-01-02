@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** packages/sandbox/test/enveloppe-exec.test.ts — enveloppe des `docker exec` jouée par le `sh` local, sans conteneur : échéance, groupe de processus et descendants marqués tués, stdin, code et umask gardés (harnais SH-10). */
 import { spawn } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -20,15 +20,16 @@ beforeEach(() => {
 
 afterEach(() => nettoyer());
 
-/** `sh -c EXEC_WRAPPER -- <délai> <cmd…>` comme le lance `docker exec` ; code, sortie et durée. */
+/** `sh -c EXEC_WRAPPER -- <délai> <dossier> <cmd…>` comme le lance `docker exec` ; code, sortie et durée. */
 function lancer(
   delai: number,
   cmd: string[],
   entree = "",
+  ou = dossier,
 ): Promise<{ rc: number | null; out: string; ms: number }> {
   return new Promise((fin, echec) => {
     const t0 = Date.now();
-    const p = spawn("sh", ["-c", EXEC_WRAPPER, "--", String(delai), ...cmd], { cwd: dossier });
+    const p = spawn("sh", ["-c", EXEC_WRAPPER, "--", String(delai), ou, ...cmd], { cwd: "/" });
     let out = "";
     p.stdout.on("data", (b: Buffer) => (out += b.toString()));
     p.once("error", echec);
@@ -115,6 +116,21 @@ describe.skipIf(process.platform !== "linux")("enveloppe des exec du bac (SH-10)
     expect(r.rc).toBe(124);
     expect(r.ms).toBeLessThan(5_500);
   }, 20_000);
+
+  it("the folder of the command is entered by its account: refused, nothing runs", async () => {
+    const closed = path.join(dossier, "closed");
+    mkdirSync(path.join(closed, "sub"), { recursive: true });
+    expect(await lancer(5, ["pwd"], "", path.join(closed, "sub"))).toMatchObject({
+      rc: 0,
+      out: `${realpathSync(path.join(closed, "sub"))}\n`,
+    });
+    chmodSync(closed, 0);
+    try {
+      expect(await lancer(5, ["pwd"], "", path.join(closed, "sub"))).toMatchObject({ rc: 125, out: "" });
+    } finally {
+      chmodSync(closed, 0o700);
+    }
+  }, 10_000);
 
   it("hors échéance : stdin transmis, code rendu, umask 0022, INT et QUIT non ignorés", async () => {
     const r = await lancer(

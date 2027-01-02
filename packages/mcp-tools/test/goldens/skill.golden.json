@@ -276,7 +276,16 @@
           "deny_for": [
             "routine",
             "subagent"
-          ]
+          ],
+          "confirm": {
+            "rule": "memory_skills",
+            "when": {
+              "mode": [
+                "update",
+                "restore"
+              ]
+            }
+          }
         },
         "fastmcp": {
           "tags": [
@@ -430,7 +439,10 @@
           "deny_for": [
             "routine",
             "subagent"
-          ]
+          ],
+          "confirm": {
+            "rule": "memory_skills"
+          }
         },
         "fastmcp": {
           "tags": [

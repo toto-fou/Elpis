@@ -339,6 +339,16 @@ describe("relais des secrets (socket unix réel)", () => {
     expect((await tunnel("interdit.example:443")).ligne).toMatch(/^HTTP\/1\.1 403/u);
   });
 
+  it("an address that does not read: refused, the connection of an upgrade is cut", async () => {
+    const ask = async (more = ""): Promise<number> => {
+      const s = connexionNet(path.join(dossier, "relais.sock"));
+      s.write(`GET http://[ HTTP/1.1\r\nHost: a.test\r\nProxy-Authorization: Bearer ${JETON}\r\n${more}\r\n`);
+      return (await lireReponse(s)).statut;
+    };
+    expect(await ask("Connection: close\r\n")).toBe(400);
+    expect(await ask("Connection: Upgrade\r\nUpgrade: websocket\r\n")).toBe(0);
+  });
+
   it("liaison dont la résolution échoue : requête relayée sans substitution, panne tracée sans son texte", async () => {
     const avertis: string[] = [];
     brancherJournal((d) => ({ ...journalStderr(d), warn: (...a: unknown[]) => avertis.push(a.join(" ")) }));
@@ -722,6 +732,66 @@ describe("relais des secrets (socket unix réel)", () => {
       ]);
     } finally {
       autre.close();
+    }
+  });
+
+  it("what the judge allows is the user's to answer: the content of a site told from the rest, a refusal given as any other", async () => {
+    const folder = path.join(dossier, "approvals");
+    mkdirSync(folder);
+    const said: unknown[] = [];
+    const reported: unknown[] = [];
+    const received: IncomingMessage["headers"][] = [];
+    const note = (req: IncomingMessage): void => void received.push(req.headers);
+    http.on("request", note);
+    const other = new BrowserRelay({
+      socket: path.join(folder, "r.sock"),
+      token: JETON,
+      judge: async (h) =>
+        ({ ...(await juge(h, 0)), local: h === "nas.test" }) as Awaited<ReturnType<RelayJudge>>,
+      approve: async (...d) => (said.push(d), d[0] !== "no.test"),
+      report: (host, _port, v) => void reported.push([host, v.ok || v.rule]),
+      authority: ac,
+    });
+    await other.open();
+    const ask = async (line: string, sitesOnly = ""): Promise<[number, string]> => {
+      const s = connexionNet(path.join(folder, "r.sock"));
+      const host = line.replace(/^\w+ (?:http:\/\/)?([^/ ]+).*$/u, "$1");
+      s.write(
+        `${line} HTTP/1.1\r\nHost: ${host}\r\nProxy-Authorization: Bearer ${JETON}\r\n${sitesOnly}Connection: close\r\n\r\n`,
+      );
+      if (line.startsWith("CONNECT")) s.end();
+      const r = await lireReponse(s);
+      return [r.statut, r.corps];
+    };
+    const only = "Proxy-Elpis-Sites-Only: 1\r\n";
+    const p = port(http);
+    try {
+      expect((await ask(`GET http://a.test:${p}/plage`, only))[0]).toBe(200);
+      expect((await ask(`GET http://a.test:${p}/plage`, only.replace("1", "0")))[0]).toBe(200);
+      expect((await ask(`GET http://nas.test:${p}/plage`))[0]).toBe(200);
+      expect((await ask(`CONNECT a.test:${p}`, only))[0]).toBe(200);
+      const refused = "Blocked by the Elpis browser relay: not approved by the user.";
+      expect(await ask("GET http://no.test/", only)).toEqual([403, refused]);
+      expect(await ask("CONNECT no.test:443")).toEqual([403, refused]);
+      expect((await ask("GET http://interdit.example/", only))[1]).toContain("is not allowed");
+      expect(said).toEqual([
+        ["a.test", p, false, true],
+        ["a.test", p, false, false],
+        ["nas.test", p, true, false],
+        ["a.test", p, false, true],
+        ["no.test", 80, false, true],
+        ["no.test", 443, false, false],
+      ]);
+      expect(reported.slice(-3)).toEqual([
+        ["no.test", "approval"],
+        ["no.test", "approval"],
+        ["interdit.example", "list"],
+      ]);
+      expect(received).toHaveLength(3);
+      expect(received.some((h) => Object.keys(h).some((k) => k.startsWith("proxy-")))).toBe(false);
+    } finally {
+      http.off("request", note);
+      other.close();
     }
   });
 

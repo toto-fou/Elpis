@@ -33,6 +33,10 @@ export const EXCEPTIONS: Readonly<
     ops: ["mkdir"],
     reason: "creates P/work before the container starts",
   },
+  "packages/sandbox/src/closed.ts": {
+    ops: ["realpath", "open-folder"],
+    reason: "whether what the account's rules close still is: owner and rights, links not followed",
+  },
   "packages/sandbox/src/occupation.ts": {
     ops: ["readdir"],
     reason: "disk use (du): names and metadata, links not followed",

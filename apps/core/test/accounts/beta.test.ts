@@ -34,9 +34,9 @@ function withConfig<T>(content: unknown, f: () => T): T {
 }
 
 describe("beta features of an account", () => {
-  it("the registry is empty: no state, and a feature it does not list is off", () => {
+  it("only the features of the registry have a state; one it does not list is off", () => {
     withConfig({}, () => {
-      expect(betaState(undefined, 1)).toEqual({});
+      expect(betaState(undefined, 1)).toEqual({ approvals: { available: true, enabled: false } });
       expect(isBetaActive(undefined, 1, id("fake"))).toBe(false);
     });
   });
@@ -62,7 +62,13 @@ describe("beta features of an account", () => {
       expect(stateOf({ fake: true })["fake"]).toEqual({ available: false, enabled: true });
       expect(isBetaActive({ fake: true }, 1, id("fake"), FAKE)).toBe(false);
       expect(isBetaActive(undefined, null, id("fake"), FAKE)).toBe(false);
-      expect(isBetaActive(undefined, null, id("shy"), FAKE)).toBe(true);
+    });
+  });
+
+  it("without an account, the entry's default applies", () => {
+    withConfig({}, () => {
+      expect(isBetaActive(undefined, null, id("fake"), FAKE)).toBe(true);
+      expect(isBetaActive(undefined, null, id("shy"), FAKE)).toBe(false);
     });
   });
 

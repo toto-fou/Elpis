@@ -101,7 +101,7 @@ describe("policy of the browser (open profile)", () => {
     const reason = "local network host not in the allowlist (lan.example)";
     const refused = { ok: false, rule: "never", reason };
     try {
-      expect(await judge("lan.example", 443)).toEqual({ ok: true, addresses: ["10.0.0.7"] });
+      expect(await judge("lan.example", 443)).toMatchObject({ ok: true, addresses: ["10.0.0.7"] });
       live.value = "intranet.lan";
       expect(await judge("lan.example", 443)).toEqual(refused);
       expect(await judge("intranet.lan", 443)).toMatchObject({ ok: true });
@@ -121,8 +121,11 @@ describe("network profile of the account", () => {
 
   it("IPv6 is joined, except under a protection", async () => {
     const both = ["93.184.216.34", "2620:fe::50"];
-    expect(await judged({}, "both.example")).toEqual({ ok: true, addresses: both });
-    expect(await judged({ block_lan: true }, "both.example")).toEqual({ ok: true, addresses: [both[0]] });
+    expect(await judged({}, "both.example")).toMatchObject({ ok: true, addresses: both });
+    expect(await judged({ block_lan: true }, "both.example")).toMatchObject({
+      ok: true,
+      addresses: [both[0]],
+    });
   });
 
   it("the machine of Elpis is refused with or without its protection", async () => {

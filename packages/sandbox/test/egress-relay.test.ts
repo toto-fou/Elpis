@@ -9,11 +9,11 @@ import path from "node:path";
 import { bareIp, brancherJournal, journalStderr } from "@elpis/common";
 import type { AdresseIp } from "@elpis/common";
 import { relaySettings } from "@elpis/security";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { egressRelay } from "../src/egress-relay";
 import type { EgressRelay } from "../src/egress-relay";
-import { egressJudge } from "../src/egress-rule";
+import { egressAsk, egressJudge } from "../src/egress-rule";
 import type { ProfilReseau } from "../src/profils";
 import { dossierTemporaire, networkProfile } from "./index";
 
@@ -34,6 +34,10 @@ let relay: EgressRelay;
 let profile: ProfilReseau | Error = OPEN;
 let resolutions = 0;
 const reported: string[] = [];
+const asked: string[] = [];
+/** The forwarder is there, as the tool host hears it. */
+let served = false;
+let approve: () => Promise<boolean> = async () => true;
 const opened = new Set<Socket>();
 
 beforeAll(async () => {
@@ -54,6 +58,8 @@ beforeEach(async () => {
   profile = OPEN;
   resolutions = 0;
   reported.length = 0;
+  asked.length = 0;
+  approve = async () => true;
   const machine = { addresses: [bareIp("192.0.2.1") as AdresseIp], containerNetworks: [], networks: [] };
   const now = async (): Promise<ProfilReseau> => {
     if (profile instanceof Error) throw profile;
@@ -71,8 +77,15 @@ beforeEach(async () => {
   });
   relay = egressRelay(
     file,
-    judge,
-    (host, p, v) => void reported.push(`${host} ${p} ${v.ok ? "joined" : v.reason}`),
+    egressAsk(
+      judge,
+      (host, p, v) => void reported.push(`${host} ${p} ${v.ok ? "joined" : v.reason}`),
+      (host, p, local) => {
+        asked.push(`${host} ${p} ${local ? "local" : "internet"}`);
+        return approve();
+      },
+    ),
+    (on) => (served = on),
   );
   await relay.open();
 });
@@ -145,6 +158,38 @@ describe("requests", () => {
       "nowhere.test 80 name not found (nowhere.test)",
       `${HERE} 1 joined`,
     ]);
+  });
+
+  it("a destination the rules allow is joined only once approved; refused, the end without a reply", async () => {
+    let answer: (v: boolean) => void = () => undefined;
+    approve = () => new Promise((ok) => (answer = ok));
+    const c = ask(`C here.test ${port}\n`);
+    await vi.waitFor(() => expect(asked).toEqual([`here.test ${port} local`]));
+    expect(reported).toEqual([]);
+    answer(true);
+    expect(await c.read(1)).toBe("+");
+    approve = async () => false;
+    expect(await ask(`C here.test ${port}\n`).read()).toBe("");
+    approve = () => Promise.reject(new Error("core silent"));
+    expect(await ask(`C here.test ${port}\n`).read()).toBe("");
+    // What the rules refuse is never asked.
+    expect(await ask("C 127.0.0.1 80\n").read()).toBe("");
+    expect(asked).toHaveLength(3);
+  });
+
+  it("connections nobody answers for take half the places at most: the others still go out", async () => {
+    const { maxConnections } = relaySettings;
+    try {
+      relaySettings.maxConnections = 8;
+      approve = () => new Promise(() => undefined);
+      const held = Array.from({ length: 4 }, () => ask(`C here.test ${port}\n`));
+      await vi.waitFor(() => expect(asked).toHaveLength(4));
+      expect(await ask(`C here.test ${port}\n`).read()).toBe("");
+      expect(await ask("R here.test\n").read()).toBe("+");
+      expect([asked.length, held.every((c) => !c.socket.destroyed)]).toEqual([4, true]);
+    } finally {
+      relaySettings.maxConnections = maxConnections;
+    }
   });
 
   it("a refused client that goes on sending and never leaves is closed all the same", async () => {
@@ -262,18 +307,18 @@ describe("profile withdrawn", () => {
 
 describe("forwarder of the container", () => {
   it("runs for as long as it holds its connection, and is let go when the relay closes", async () => {
-    expect(relay.served()).toBe(false);
+    expect(served).toBe(false);
     const first = ask("S\n");
-    expect([await first.read(1), relay.served()]).toEqual(["+", true]);
+    expect([await first.read(1), served]).toEqual(["+", true]);
     const second = ask("S\n");
     expect(await second.read(1)).toBe("+");
     first.socket.end();
     await first.closed;
-    expect(relay.served()).toBe(true);
+    expect(served).toBe(true);
     await relay.review();
     relay.close();
     await cut(second);
-    await expect.poll(() => relay.served()).toBe(false);
+    await expect.poll(() => served).toBe(false);
     expect(reported).toEqual([]);
   });
 });
@@ -293,8 +338,7 @@ describe("forwarder in trouble", () => {
     const forwarder = ask("S\n");
     expect(await forwarder.read(1)).toBe("+");
     forwarder.socket.write("x".repeat(100_000));
-    await forwarder.closed;
-    expect(relay.served()).toBe(false);
+    await expect.poll(() => served).toBe(false);
   });
 
   it("what it says goes into the log of the host, cut short", async () => {
@@ -305,7 +349,7 @@ describe("forwarder in trouble", () => {
     forwarder.socket.write(`OSError(24, 'Too many open files')${"x".repeat(5000)}`);
     await expect.poll(() => warned.join("\n")).toContain("Too many open files");
     expect(warned.join("\n").length).toBeLessThan(500);
-    expect(relay.served()).toBe(true);
+    expect(served).toBe(true);
   });
 });
 

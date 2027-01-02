@@ -9,14 +9,17 @@ type Kind = "boolean" | "number" | "string";
 
 /** A value of the type the contract declares for a key, and one of another type, or `null` when the contract accepts anything. */
 function samples(schema: z.ZodType): { valid: unknown; other: unknown } | null {
-  const js = z.toJSONSchema(schema, { io: "input", unrepresentable: "any" }) as { type?: Kind };
+  const js = z.toJSONSchema(schema, { io: "input", unrepresentable: "any" }) as {
+    type?: Kind;
+    enum?: string[];
+  };
   if (js.type === "boolean") return { valid: true, other: "x" };
   if (js.type === "number") return { valid: 1.5, other: "x" };
-  if (js.type === "string") return { valid: "x", other: 5 };
+  if (js.type === "string") return { valid: js.enum?.[0] ?? "x", other: 5 };
   return null;
 }
 
-/** Keys the stored schema leaves opaque: values other lots own. */
+/** Keys the stored schema leaves opaque: values other lots own, or that their reader validates. */
 const OPAQUE = ["mcp_servers", "shared_mcp_visible", "custom_agents", "image_prefs"];
 
 describe("stored settings schema and PUT contract", () => {
@@ -27,7 +30,7 @@ describe("stored settings schema and PUT contract", () => {
     for (const [key, schema] of Object.entries(contract)) {
       const kinds = samples(schema);
       const declared = (value: unknown): boolean => key in parseStoredSettings({ [key]: value }).settings;
-      if (kinds === null) continue;
+      if (kinds === null || OPAQUE.includes(key)) continue;
       if (!declared(kinds.valid)) continue;
       shared++;
       expect(parseStoredSettings({ [key]: kinds.valid }).fallbacks, `${key} reads its own type`).toEqual([]);

@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { invalidateConfigCache, overrideConfig } from "@elpis/config";
+import { AgentError } from "../../../src/files";
 import type { AgentClient } from "../../../src/files";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -100,9 +101,19 @@ const fileEntry = (over: Entry = {}): Entry => ({
   dev: 66306,
   ...over,
 });
-const agentOf = (entries: Entry[]): AgentClient => ({ stat: async () => entries }) as unknown as AgentClient;
+const agentOf = (entries: Entry[], read = async (): Promise<unknown> => ({})): AgentClient =>
+  ({ stat: async () => entries, read }) as unknown as AgentClient;
 
 describe("the state of the source file, from the agent's stat", () => {
+  it("a file the agent may not open is not found, a preview already made included", async () => {
+    config({});
+    const denied = agentOf([fileEntry()], async () => {
+      throw new AgentError("denied", "permission denied");
+    });
+    const open = openSource(denied, path.join(tmp, "w", "work"), "docs/a.docx");
+    await expect(open).rejects.toMatchObject({ code: "not_found", status: 404 });
+  });
+
   it("every kind an entry can have, and the fields of a file", async () => {
     const root = path.join(tmp, "w", "work");
     const open = async (e: Entry[], p = "docs/a.docx"): Promise<unknown> => {

@@ -147,6 +147,26 @@
     },
     {
       "call_id": "legacy_0_0",
+      "state": "done",
+      "type": "tool_done"
+    },
+    {
+      "call_id": "legacy_0_1",
+      "state": "done",
+      "type": "tool_done"
+    },
+    {
+      "call_id": "legacy_0_2",
+      "state": "done",
+      "type": "tool_done"
+    },
+    {
+      "call_id": "legacy_0_3",
+      "state": "failed",
+      "type": "tool_done"
+    },
+    {
+      "call_id": "legacy_0_0",
       "name": "zeta_echo",
       "result": "{\"ok\":true,\"echo\":{\"msg\":\"a\"}}",
       "type": "tool_result"

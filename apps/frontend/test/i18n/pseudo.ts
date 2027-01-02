@@ -29,6 +29,7 @@ const SIGN_KINDS = {
   tools: [
     String.raw`(?:· )?(?:read|shell|task|todowrite|shell_job|read, shell)\(?`,
     "path|command|action|start|agent|/[a-z]+",
+    String.raw`(?:skill_delete|memory|git_submit|desktop_act|pw_login|destructiveHint|execute_shell)(?:[,; ·].*)?`,
   ],
   generation: ["temperature|top_p|top_k|min_p|max_tokens|max_tool_iterations|repeat_penalty"],
   keyboard: [String.raw`F2|Ctrl(?: Alt)? [KPS/]|Ctrl\+(?:Alt\+)?[S/]`],

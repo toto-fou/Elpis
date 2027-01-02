@@ -444,6 +444,7 @@ describe("rangée courte", () => {
       [
         key(PAGE_DOMAIN_KEY),
         etat({
+          approvalGrants: [],
           voiceCanDictate: false,
           composerPlusRef: null,
           planMode: false,

@@ -32,12 +32,12 @@ import type {
   DonneesEnvoi,
   ExtractReport,
 } from "@elpis/sandbox";
-import { creerFauxDocker } from "@elpis/sandbox/test";
+import { creerFauxDocker, proxyWithoutContainer } from "@elpis/sandbox/test";
 import type { FauxDocker } from "@elpis/sandbox/test";
 import type { Dict } from "@elpis/common";
 import { overrideConfig } from "@elpis/config";
 import { creerIdentite, IDENTITY_HEADER, forgetAuditConfiguration, sign } from "@elpis/security";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { nomDossierInstantanes } from "../src/sandbox/instantanes";
 import { oublierCachesMe } from "../src/sandbox/routes-me";
@@ -366,6 +366,7 @@ describe("/api/internal/sandbox/network (profil réseau changé)", () => {
 
   it("bac en marche : mis en réseau une seule fois, conteneur gardé ; bac absent : rien n'est créé ; sans enveloppe : 401", async () => {
     const lancement = path.join(docker.etat, "elpis-sb-hugo.run");
+    onTestFinished(await proxyWithoutContainer());
     expect((await appliquer("isolated")).json()).toEqual({ ok: true });
     expect([existsSync(lancement), ...reseau()]).toEqual([false, [], false]);
     await requete("GET", "/api/sandbox/me");

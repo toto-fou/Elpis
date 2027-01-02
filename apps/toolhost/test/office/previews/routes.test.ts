@@ -76,6 +76,8 @@ const WORDS =
   '<page width="600" height="800"><line xMin="50" yMin="90" xMax="700" yMax="100"><word>Too</word> <word>wide</word></line></page>';
 const drawn = { code: 0, out: Buffer.from(`${WORDS.length} 0 5 \n${WORDS}IMAGE`) };
 
+/** For each agent asked for, whether it is the assistant's. */
+const askedFor: boolean[] = [];
 let folder: string;
 let cleanUp: () => void;
 let sandbox: BacTest;
@@ -125,7 +127,14 @@ beforeEach(async () => {
       {
         nom: "office",
         routes: officeRoutes({
-          bac: { racine: async () => accountRoot, agent: async () => agent, run: async () => drawn },
+          bac: {
+            racine: async () => accountRoot,
+            agent: async (_uid, o) => {
+              askedFor.push(o?.assistant === true);
+              return agent;
+            },
+            run: async () => drawn,
+          },
           rappel: NO_CALLBACK,
           journal: journalMuet,
         }),
@@ -290,6 +299,7 @@ describe.skipIf(!PYTHON)("Office preview routes (Python agent without a containe
     writeFileSync(path.join(work, "seen.docx"), ooxml(CT_DOCX));
     const look = async (query: string): Promise<Dict> =>
       (await read(`/api/sandbox/office/look?${query}`)).json<Dict>();
+    askedFor.length = 0;
     expect(await look("path=seen.docx")).toEqual({
       ok: true,
       image: Buffer.from("IMAGE").toString("base64"),
@@ -301,6 +311,8 @@ describe.skipIf(!PYTHON)("Office preview routes (Python agent without a containe
         "page 2 holds only 1 line(s): shorten the text to save it",
       ],
     });
+    await prepare("seen.docx");
+    expect(askedFor).toEqual([true, false]);
     expect(await look("path=seen.docx&pages=2")).toMatchObject({ shown: "2" });
     expect(await look("path=seen.docx&pages=9")).toEqual({ ok: false, error: "the document has 3 page(s)" });
     expect(await look("path=none.docx")).toEqual({ ok: false, error: "file not found" });

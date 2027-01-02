@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/test/browser-sandbox-e2e.test.ts — end to end of the browser in the sandbox: real container elpis/sandbox:1.8.1, service launched inside, host's secret relay, real core (vault); site served in the sandbox driven by pw_*, download in /work, outside URL refused by the no-network profile, web-login over http and https (strict TLS, instance authority), Basic and Digest; the value reaches neither the model nor the sandbox. Opt-in: ELPIS_TEST_SANDBOX_BROWSER=1 (Docker, image 1.8.0, headless shell). */
+/** apps/toolhost/test/browser-sandbox-e2e.test.ts — end to end of the browser in the sandbox: real container elpis/sandbox:1.8.1, service launched inside, host's secret relay, real core (vault); site served in the sandbox driven by pw_*, download in /work, outside URL refused by the no-network profile, web-login over http and https (strict TLS, instance authority), Basic and Digest; the user's answer about a site; the value reaches neither the model nor the sandbox. Opt-in: ELPIS_TEST_SANDBOX_BROWSER=1 (Docker, image 1.8.0, headless shell). */
 import { execFile, execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -12,7 +12,12 @@ import path from "node:path";
 import { promisify } from "node:util";
 
 import { creerGardes, dependancesParDefaut, installerAuth } from "@elpis/auth";
-import { definirFabriqueAgent, browserMountSources } from "@elpis/sandbox";
+import {
+  browserMountSources,
+  definirFabriqueAgent,
+  networkApproval,
+  setNetworkApproval,
+} from "@elpis/sandbox";
 import { networkProfile } from "@elpis/sandbox/test";
 import type { Dict } from "@elpis/common";
 import { overrideConfig } from "@elpis/config";
@@ -123,6 +128,12 @@ function site(req: IncomingMessage, res: ServerResponse): void {
         .writeHead(200, { "content-type": "text/html" })
         .end(`${loginForm}<p role="alert">Refused</p>`);
     }
+    if (url === "/linked")
+      return void res
+        .writeHead(200, { "content-type": "text/html" })
+        .end(
+          `<title>Linked</title><img src="http://cdn.test:${port(http)}/a.png"><a href="http://no.test:${port(http)}/">Next</a>`,
+        );
     if (url === "/tableau" && String(req.headers["cookie"] ?? "").includes("sid=ok"))
       return void res
         .writeHead(200, { "content-type": "text/html" })
@@ -173,7 +184,7 @@ beforeAll(async () => {
   // Relay judge: the test sites (*.test) are the host's; the rest follows the sandbox's real profile (isolated: nothing).
   const isolatedJudge = browserJudge(() => networkProfile({ mode: "none" }));
   browserOverrides.judge = () => async (h, p) =>
-    h.endsWith(".test") ? { ok: true, addresses: ["127.0.0.1"] } : isolatedJudge(h, p);
+    h.endsWith(".test") ? { ok: true, addresses: ["127.0.0.1"], local: false } : isolatedJudge(h, p);
   browserOverrides.upstreamCa = [upstreamAuthority.certPem];
   t = ouvrirBaseDeTest("sqlite");
   await initDb(t.base);
@@ -372,6 +383,66 @@ describe.skipIf(!ENABLED)("browser in the sandbox, end to end (Docker, relay, co
       shell("rm -f /run/elpis/browser.sock 2>/dev/null; test -S /run/elpis/browser.sock && echo kept"),
     ).toBe("kept");
   }, 60_000);
+
+  it("the agent's shell cannot go out through the local relay of the browser", async () => {
+    let received = 0;
+    const count = (): void => void received++;
+    http.on("request", count);
+    const ports = shell(`awk '$4 == "0A" && $8 == 10002 { split($2, a, ":"); print a[2] }' /proc/net/tcp`)
+      .split("\n")
+      .filter(Boolean)
+      .map((p) => Number.parseInt(p, 16));
+    expect(ports.length).toBeGreaterThan(0);
+    for (const p of ports) {
+      const curl = `curl -s -m 5 -o /dev/null -w '%{http_code}' -x http://127.0.0.1:${p} http://login.test:${port(http)}/ || true`;
+      const { stdout } = await dockerAsync("docker", [
+        ...["exec", "-u", "10001:10001", CONTAINER, "sh", "-c", curl],
+      ]);
+      expect(stdout).toBe("000");
+    }
+    http.off("request", count);
+    expect(received).toBe(0);
+  }, 60_000);
+
+  it("the user's answer decides: a refused site is never joined, an accepted one comes with what it loads, a script of the agent is asked again", async () => {
+    const before = networkApproval();
+    const asked: string[] = [];
+    setNetworkApproval({
+      asks: () => true,
+      approved: async (_uid, d) => {
+        if (d.covered !== true) asked.push(d.host);
+        return d.covered === true || d.host !== "no.test";
+      },
+    });
+    const received: string[] = [];
+    const note = (req: IncomingMessage): void => void received.push(String(req.headers.host).split(":")[0]!);
+    http.on("request", note);
+    const at = (host: string, p = ""): string => `http://${host}.test:${port(http)}/${p}`;
+    try {
+      const refusal = { ok: false, error: "site_not_approved" };
+      expect(await callTool("pw_session", { action: "start", url: at("no") })).toMatchObject(refusal);
+      const s = await callTool("pw_session", { action: "start", url: at("page", "linked"), isolated: true });
+      expect(s).toMatchObject({ status: "started", title: "Linked" });
+      const session_id = String(s["session_id"]);
+      await vi.waitFor(() => expect(received).toContain("cdn.test"));
+      expect(asked).toEqual(["no.test", "page.test"]);
+      const script = `fetch("${at("fresh")}", { mode: "no-cors" }).then(() => "sent")`;
+      const sent = await callTool("pw_page", { session_id, action: "eval", value: script });
+      expect(JSON.stringify(sent)).toContain("sent");
+      expect(asked).toEqual(["no.test", "page.test", "fresh.test"]);
+      const click = { session_id, action: "click", target: "text=Next" };
+      expect(await callTool("pw_act", click)).toMatchObject(refusal);
+      expect(await callTool("pw_page", { session_id, action: "text" })).toMatchObject(refusal);
+      expect(await callTool("pw_act", { session_id, action: "back" })).not.toMatchObject({ ok: false });
+      await callTool("pw_session", { action: "stop", session_id });
+      expect([...new Set(received)].sort()).toEqual(["cdn.test", "fresh.test", "page.test"]);
+      // Chromium goes nowhere by itself.
+      expect([...new Set(asked)].sort()).toEqual(["fresh.test", "no.test", "page.test"]);
+    } finally {
+      http.off("request", note);
+      setNetworkApproval(before);
+    }
+  }, 120_000);
 
   it("while the host is down, the agent's shell cannot take the place of its relay, and the browser sends nothing", async () => {
     const s = await callTool("pw_session", {

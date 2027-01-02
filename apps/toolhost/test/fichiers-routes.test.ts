@@ -27,6 +27,8 @@ let nettoyer: () => void = () => undefined;
 let restaurer: () => void = () => undefined;
 let bac: BacTest;
 let agent: AgentClient;
+/** For each agent asked for, whether it is the assistant's. */
+const askedFor: boolean[] = [];
 let h: HoteTest;
 let W = "";
 
@@ -135,7 +137,15 @@ describe.skipIf(!PYTHON)("routes de fichiers de l'hôte TS (agent Python réel)"
     });
     oublierOccupations();
     execFileSync("sh", ["-c", `rm -rf "${W}"/* "${W}"/.[!.]* 2>/dev/null; true`]);
-    h = await hoteTest(configTest(), { filesSandbox: { racine: async () => W, agent: async () => agent } });
+    h = await hoteTest(configTest(), {
+      filesSandbox: {
+        racine: async () => W,
+        agent: async (_uid, o) => {
+          askedFor.push(o?.assistant === true);
+          return agent;
+        },
+      },
+    });
   });
 
   afterEach(async () => {
@@ -594,7 +604,10 @@ describe.skipIf(!PYTHON)("routes de fichiers de l'hôte TS (agent Python réel)"
     expect(zip.rawPayload.subarray(0, 2).toString()).toBe("PK");
     expect((await appel("GET", "/api/sandbox/download?path=absent")).json()).toEqual({ detail: "Not found" });
     writeFileSync(path.join(W, "dz", "i.png"), "0123456789");
+    askedFor.length = 0;
     const servi = await appel("GET", "/api/sandbox/serve/dz/i.png");
+    await appel("GET", "/api/sandbox/serve/dz/i.png?assistant");
+    expect(askedFor).toEqual([false, true]);
     expect([servi.statusCode, servi.body, servi.headers["content-type"]]).toEqual([
       200,
       "0123456789",

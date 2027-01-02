@@ -5,6 +5,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import fs from "fs";
 import http from "http";
 import net from "net";
 import type { AddressInfo } from "net";
@@ -61,6 +62,7 @@ function connect(relaisPort: number, cible: string): Promise<{ socket: net.Socke
       if (tampon.includes("\r\n\r\n")) resolve({ socket: s, entete: tampon.split("\r\n")[0]! });
     });
     s.on("error", reject);
+    s.on("close", () => reject(new Error("closed")));
   });
 }
 
@@ -157,6 +159,82 @@ test("un client qui coupe (RST) pendant le jugement ne fait pas tomber le servic
   } finally {
     process.removeListener("uncaughtException", capter);
     await relais.close();
+  }
+});
+
+test("another user of the sandbox cannot go out through the relay of the browser", async () => {
+  const target = await serveurCible();
+  const judged: string[] = [];
+  const relay = await startRelay({ verify: (host) => (judged.push(host), verifier(host)) });
+  const url = `http://permis.test:${(target.address() as AddressInfo).port}/`;
+  const own = process.getuid!;
+  try {
+    process.getuid = () => own() + 1;
+    await assert.rejects(viaRelais(relay.port, url));
+    await assert.rejects(connect(relay.port, url.slice(7, -1)));
+    assert.deepEqual(judged, []);
+    process.getuid = own;
+    assert.equal((await viaRelais(relay.port, url)).status, 200);
+  } finally {
+    process.getuid = own;
+    await relay.close();
+    target.close();
+  }
+});
+
+test("connections opened together: each one is told from those of another user, by a reading shared with the others", async () => {
+  const target = await serveurCible();
+  const relay = await startRelay({ verify: verifier });
+  const url = `http://permis.test:${(target.address() as AddressInfo).port}/`;
+  const reading = fs.promises.readFile;
+  let readings = 0;
+  fs.promises.readFile = ((...args: Parameters<typeof reading>) => {
+    readings++;
+    return reading(...args);
+  }) as typeof reading;
+  try {
+    const all = await Promise.all(Array.from({ length: 40 }, () => viaRelais(relay.port, url)));
+    assert.deepEqual(new Set(all.map((r) => r.status)), new Set([200]));
+    assert.ok(readings < 40, `${readings} readings`);
+  } finally {
+    fs.promises.readFile = reading;
+    await relay.close();
+    target.close();
+  }
+});
+
+test("the judge is told when the browser is done with a destination, ended or left half-way", async () => {
+  const target = http.createServer((req, res) => void (req.url === "/held" ? res.write("…") : res.end("ok")));
+  await new Promise<void>((r) => target.listen(0, "127.0.0.1", r));
+  const port = (target.address() as AddressInfo).port;
+  let open = 0;
+  const relay = await startRelay({
+    verify: async (host) => ({ ...(await verifier(host)), over: () => void open-- }),
+  });
+  const counted = async (left: number): Promise<void> => {
+    for (let i = 0; open !== left && i < 50; i++) await new Promise((r) => setTimeout(r, 20));
+    assert.equal(open, left);
+  };
+  try {
+    open = 1;
+    await viaRelais(relay.port, `http://permis.test:${port}/`);
+    await counted(0);
+    open = 1;
+    const held = await ouvrir(relay.port);
+    held.write(`GET http://permis.test:${port}/held HTTP/1.1\r\nHost: permis.test\r\n\r\n`);
+    await new Promise((r) => held.once("data", r));
+    assert.equal(open, 1);
+    held.destroy();
+    await counted(0);
+    open = 1;
+    const tunnel = await connect(relay.port, `permis.test:${port}`);
+    assert.equal(open, 1);
+    tunnel.socket.destroy();
+    await counted(0);
+  } finally {
+    await relay.close();
+    target.closeAllConnections();
+    target.close();
   }
 });
 

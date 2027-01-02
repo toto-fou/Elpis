@@ -2139,7 +2139,7 @@ except Exception: print(100)' "$ROOT/config.json" 2>/dev/null)"  # unreadable co
     check "sandbox browser: service, modules and headless shell readable by the sandbox UID (o+rx)" "chmod o+rx ${nm:-services/browser/node_modules} services/browser/dist ; chmod o+r services/browser/dist/main.mjs" \
         test "$(find "${checked[@]}" -maxdepth 0 -perm -o+rx 2>/dev/null | wc -l)" = "${#checked[@]}" -a -n "$(find "$ROOT/services/browser/dist/main.mjs" -perm -o+r 2>/dev/null)"
     check "sandbox network: program of the proxy readable by its account (o+r)" "chmod o+r apps/toolhost/dist/egress.mjs, or ./install.sh when it is missing" \
-        test -n "$(find "$ROOT/apps/toolhost/dist/egress.mjs" -perm -o+r 2>/dev/null)"
+        test -n "$(find "$ROOT/apps/toolhost/dist/egress.mjs" -type f -perm -o+r 2>/dev/null)"
     if separate_targeted; then sb="$SANDBOX_DIR"; else sb="$(core_cmd config SANDBOX_DIR 2>/dev/null)"; fi  # core unavailable: empty value
     # Service tokens: runtime directory of the tool host (systemd unit) or, without systemd, $RUN_DIR/navigateur.
     tokens_dir="$RUN_DIR/navigateur"

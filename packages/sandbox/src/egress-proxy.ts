@@ -56,7 +56,8 @@ export const proxyArgs = (folder: string, image: string): string[] => [
   `--user=${PROXY_USER}`,
   `--volume=${folder}:${PROXY_NET}`,
   `--volume=${realpathSync(process.execPath)}:/opt/elpis/node:ro`,
-  `--volume=${path.join(racineDepot(), "apps/toolhost/dist/egress.mjs")}:/opt/elpis/egress.mjs:ro`,
+  // Missing, it is an error: `--volume` would make a folder of this name.
+  `--mount=type=bind,source=${path.join(racineDepot(), "apps/toolhost/dist/egress.mjs")},target=/opt/elpis/egress.mjs,readonly`,
   "--workdir=/",
   "--entrypoint=/opt/elpis/node",
   image,
@@ -107,6 +108,11 @@ let current: Proxy | null = null;
 function start(folder: string, image: string): Proxy {
   const [binary, args] = proxySettings.command(folder, image);
   const proc: ChildProcessWithoutNullStreams = spawn(binary, [...args], { stdio: "pipe" });
+  // Out of descriptors, Node gives no stream, and the error later.
+  if ((proc.stdout as unknown) === undefined) {
+    proc.once("error", (e) => warnThrottled("[sandbox] proxy not started", e));
+    throw new Error("proxy: no descriptor left");
+  }
   const orders = new Map<number, (error: string | undefined) => void>();
   let last = 0;
   let complaint = "";

@@ -208,7 +208,7 @@ async function putBack(userId: number, exit: Exit): Promise<void> {
   if (leadsOut(relay)) exit.missed = 0;
 }
 
-/** What nothing announces (config.json, account deleted, core silent, forwarder killed): open connections judged again, then the containers that lack their network put back on it, a few at a time: one that hangs does not hold up the others; an account at rest costs nothing. */
+/** What nothing announces (config.json, account deleted, core silent, forwarder killed): open connections judged again, then the containers that lack their network put back on it, a few at a time: one that hangs does not hold up the others; an account at rest costs next to nothing. */
 export async function sweepNetwork(): Promise<void> {
   await inParallel([...exits.values()], 4, ({ relay }) =>
     bestEffort("[sandbox] open connections not judged again", () => relay.review()),

@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/images/acces.ts — who may generate (instance, allowed groups, switches of the account) and preferences brought within the engine's limits. */
-import { getUserGroups, ligneUtilisateur, readUserSettings } from "@elpis/auth";
+/** apps/core/src/images/acces.ts — who may generate (engine, right and switches of the account) and preferences brought within the engine's limits. */
+import { readUserSettings } from "@elpis/auth";
 import type { StoredSettings } from "@elpis/auth";
 import { integerFromText } from "@elpis/common";
 import type { Executeur } from "@elpis/db";
 import { z } from "zod";
 
+import { rightOf } from "../accounts/rights";
 import { journal } from "../journal";
 import { lenient } from "../llm/providers/schema-parts";
 import { effectiveMaxN, getImageConfig, imageReady, RATIOS, sidesFor } from "./config";
@@ -17,34 +18,16 @@ export const PREFS_DEFAULTS = { ratio: "1:1", side: 1024, n: 1, enhance: false }
 
 type PrefsImage = { ratio: string; side: number; n: number; enhance: boolean };
 
-/** Le compte est-il dans un groupe autorisé (ou l'accès ouvert) ? Groupes illisibles : refus journalisé. */
-export async function userAllowed(
+/** The engine is ready and the account may generate: what it can be offered. */
+export async function readyFor(
   base: Executeur,
-  userId: number,
-  cfg?: ConfigImage | null,
+  uid: number,
+  cfg: ConfigImage = getImageConfig(),
 ): Promise<boolean> {
-  const c = cfg ?? getImageConfig();
-  const groupes = new Set(c.groups);
-  if (groupes.size === 0) return true;
-  let miens: Set<number>;
-  try {
-    const row = await ligneUtilisateur(base, Math.trunc(userId));
-    if (row !== undefined && Number(row.is_admin) === 1) return true;
-    miens = new Set((await getUserGroups(base, Math.trunc(userId))).map((g) => Number(g.id)));
-  } catch (e) {
-    log.warn({ err: e }, `groups of account ${userId} unreadable: access denied`);
-    return false;
-  }
-  return [...miens].some((g) => groupes.has(g));
+  return imageReady(cfg) && (await rightOf(base, uid, "images"));
 }
 
-/** Moteur prêt ET compte autorisé : ce que le compte peut se voir proposer. */
-export async function readyFor(base: Executeur, userId: number, cfg?: ConfigImage | null): Promise<boolean> {
-  const c = cfg ?? getImageConfig();
-  return imageReady(c) && (await userAllowed(base, userId, c));
-}
-
-/** Réglages du compte, ou `null` s'ils sont illisibles. */
+/** Settings of the account, or `null` when unreadable. */
 export async function readSettings(base: Executeur, userId: number): Promise<StoredSettings | null> {
   try {
     return await readUserSettings(base, Math.trunc(userId), (m) => log.error(m));
@@ -54,12 +37,12 @@ export async function readSettings(base: Executeur, userId: number): Promise<Sto
   }
 }
 
-/** Case « Images » du compte (cochée par défaut) ; réglages illisibles : non. */
+/** The account's "Images" box (ticked by default); unreadable settings: no. */
 export function enabledIn(settings: StoredSettings | null): boolean {
   return settings !== null && settings.image_enabled;
 }
 
-/** Case « Par le modèle », sous la case « Images ». */
+/** "By the model" box, under the "Images" box. */
 export function toolEnabledIn(settings: StoredSettings | null): boolean {
   return settings !== null && settings.image_enabled && settings.image_tool_enabled;
 }
@@ -85,7 +68,7 @@ const prefsSchema = z.object({
   enhance: lenient(z.boolean(), "[images] image preference enhance"),
 });
 
-/** Préférences du compte ramenées aux limites du moteur : format connu, taille proposée la plus proche, nombre borné. */
+/** Preferences of the account brought within the engine's limits: known format, nearest offered size, bounded number. */
 export function cleanPrefs(raw: unknown, cfg?: ConfigImage | null): PrefsImage {
   const c = cfg ?? getImageConfig();
   const parsed = prefsSchema.safeParse(raw);

@@ -10,6 +10,6 @@ defineProps<{ checked: boolean }>();
     :class="checked ? 'bg-blue-600 border-blue-600' : 'border-current text-slate-400'"
     aria-hidden="true"
   >
-    <i v-if="checked" class="ph ph-check text-white text-[10px]"></i>
+    <i v-if="checked" class="ph ph-check text-[color:var(--accent-fg)] text-[10px]"></i>
   </span>
 </template>

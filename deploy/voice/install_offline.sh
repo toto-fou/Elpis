@@ -223,7 +223,7 @@ case "$LISTEN" in
     0.0.0.0)   ;;
     *)         IP="$LISTEN" ;;
 esac
-echo "Enter in Elpis (Admin console > Models & services > Voice):"
+echo "Enter in Elpis (Admin console > Models > Voice):"
 [ "$WITH_STT" = "1" ] && echo "    STT address: http://$IP:8090"
 [ "$WITH_TTS" = "1" ] && echo "    TTS address: http://$IP:8091"
 echo

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/events/canal.ts — canal interne main → admin (décision 4) : SSE à tampon circulaire, reprise par `Last-Event-ID`. */
+/** apps/core/src/events/canal.ts — internal channel main → admin: SSE with a ring buffer, resumed with `Last-Event-ID`. */
 import { randomBytes } from "node:crypto";
 
 import { bestEffort, dormirMs, trimEndChars } from "@elpis/common";
@@ -17,7 +17,7 @@ const EVENEMENT_PERTE = "perte";
 const SEUIL_ALERTE_MS = 60_000;
 const RAPPEL_ALERTE_MS = 600_000;
 
-/** Ce que la console doit voir des diffusions de main (`apps/frontend/src/features/auth/sse-systeme.ts`) ; les `log` passent par le journal commun. */
+/** What the console must see of main's broadcasts (`apps/frontend/src/features/auth/sse-systeme.ts`); the `log` ones go through the shared log. */
 export const TYPES_CONSOLE: ReadonlySet<string> = new Set([
   "model_status",
   "model_changed",
@@ -31,7 +31,7 @@ interface Entree {
   readonly donnees: string;
 }
 
-/** Tampon circulaire des diffusions de main ; identifiants `<génération>-<n>`, la génération change à chaque démarrage. */
+/** Ring buffer of main's broadcasts; ids `<generation>-<n>`, the generation changes at each start. */
 export class CanalInterne {
   readonly generation: string;
   readonly capacite: number;
@@ -48,7 +48,7 @@ export class CanalInterne {
     return this.seq;
   }
 
-  /** Flux de `servirCanal` en attente d'une publication. */
+  /** `servirCanal` streams waiting for a publication. */
   get attentes(): number {
     return this.enAttente.size;
   }
@@ -68,7 +68,7 @@ export class CanalInterne {
     for (const reveiller of [...this.enAttente]) reveiller();
   }
 
-  /** Point de reprise d'un abonné : exact dans le tampon, sinon perte signalée (autre génération : tout le tampon). */
+  /** Resume point of a subscriber: exact within the buffer, else a loss is reported (another generation: the whole buffer). */
   reprise(dernierId: string | undefined): { curseur: number; perte: boolean } {
     if (dernierId === undefined || dernierId === "") return { curseur: this.seq, perte: false };
     const m = /^([0-9a-f]+)-(\d{1,15})$/u.exec(dernierId);
@@ -79,13 +79,13 @@ export class CanalInterne {
     return { curseur: seq, perte: false };
   }
 
-  /** Entrées après `curseur` ; `perte` quand le tampon a déjà tourné au-delà (abonné trop lent). */
+  /** Entries after `curseur`; `perte` when the buffer has already rotated past it (subscriber too slow). */
   lire(curseur: number): { entrees: readonly Entree[]; perte: boolean } {
     const premier = this.premierSeq;
     return { entrees: this.tampon.slice(Math.max(0, curseur + 1 - premier)), perte: curseur < premier - 1 };
   }
 
-  /** Attend une publication postérieure à `curseur`, l'échéance ou l'abandon. */
+  /** Waits for a publication after `curseur`, the deadline or the abort. */
   attendre(curseur: number, delaiMs: number, signal: AbortSignal): Promise<void> {
     if (this.seq > curseur || signal.aborted) return Promise.resolve();
     return new Promise((suite) => {
@@ -106,12 +106,12 @@ function tramePerte(canal: CanalInterne, curseur: number): string {
   return encoderEvenementSse("{}", canal.id(curseur), EVENEMENT_PERTE);
 }
 
-/** Identifiant seul (aucun événement) : l'abonné connaît sa position avant même le premier message. */
+/** An id alone (no event): the subscriber knows its position before the first message. */
 function trameRepere(canal: CanalInterne, curseur: number): string {
   return `id: ${canal.id(curseur)}\r\n\r\n`;
 }
 
-/** `GET /api/internal/events` : repère ou perte, rejeu, puis direct ; ping après `pingMs` de silence ; fin sur `arret` ou déconnexion. */
+/** `GET /api/internal/events`: marker or loss, replay, then live; ping after `pingMs` of silence; ends on `arret` or disconnection. */
 export async function servirCanal(
   reponse: FastifyReply,
   canal: CanalInterne,
@@ -160,7 +160,7 @@ export async function servirCanal(
   }
 }
 
-/** Attente croissante bornée : `initial`, ×2 à chaque échec, plafonnée à `max`. */
+/** Bounded growing wait: `initial`, ×2 at each failure, capped at `max`. */
 export function delaiReconnexion(tentative: number, initialMs: number, maxMs: number): number {
   return Math.min(maxMs, initialMs * 2 ** Math.min(tentative, 30));
 }
@@ -184,7 +184,7 @@ export interface OptionsAbonnement {
   fetch?: typeof fetch;
 }
 
-/** Abonnement de l'admin : republie dans son bus ce que la console doit voir, se reconnecte avec attente croissante. */
+/** The admin's subscription: republishes on its bus what the console must see, reconnects with a growing wait. */
 export class AbonnementCanal {
   dernierId: string | undefined;
   connexions = 0;
@@ -217,7 +217,7 @@ export class AbonnementCanal {
     }
   }
 
-  /** Configuration refusée : erreur tout de suite ; panne réseau : avertissement après le seuil ; rappel espacé, sinon débogage. */
+  /** Configuration refused: error at once; network outage: warning past the threshold; repeated at intervals, else debug. */
   private echec(raison: string, configuration: boolean): void {
     const maintenant = Date.now();
     this.debutPanne ??= maintenant;
@@ -245,7 +245,7 @@ export class AbonnementCanal {
     this.derniereAlerte = undefined;
   }
 
-  /** Une connexion : vrai si le flux s'est ouvert (l'attente repart alors de zéro). */
+  /** One connection: true when the stream opened (the wait then starts again from zero). */
   private async unePasse(arret: AbortSignal): Promise<boolean> {
     const coupure = new AbortController();
     let inactivite: NodeJS.Timeout | undefined;
@@ -333,7 +333,7 @@ export interface AppelInterne {
   fetch?: typeof fetch;
 }
 
-/** Admin → main sur la boucle locale (`POST /api/internal/events`) : révocation, bannière ; jamais d'exception. */
+/** Admin → main over the loopback (`POST /api/internal/events`): revocation, banner; never throws. */
 export async function publierVersMain(evenement: Message, appel: AppelInterne): Promise<boolean> {
   try {
     const reponse = await (appel.fetch ?? fetch)(urlInterne(appel.url, "/api/internal/events"), {
@@ -353,21 +353,26 @@ export async function publierVersMain(evenement: Message, appel: AppelInterne): 
   return false;
 }
 
-/** `GET /api/internal/status` de main ; `null` si main ne répond pas (redémarrage en cours) ou répond mal. */
-export async function lireStatutMain(appel: AppelInterne): Promise<StatutMain | null> {
+/** What main answers to a GET of the console; `null` when it does not answer (restarting) or answers badly. */
+export async function readMain(appel: AppelInterne, path: string): Promise<unknown> {
   try {
-    const reponse = await (appel.fetch ?? fetch)(urlInterne(appel.url, "/api/internal/status"), {
+    const reponse = await (appel.fetch ?? fetch)(urlInterne(appel.url, path), {
       headers: { authorization: `Bearer ${appel.jeton()}` },
       signal: AbortSignal.timeout(appel.delaiMs ?? 5_000),
     });
     if (!reponse.ok) {
-      await bestEffort("[events] cancel status response body", async () => reponse.body?.cancel());
+      await bestEffort("[events] cancel main response body", async () => reponse.body?.cancel());
       return null;
     }
-    const statut = (await reponse.json()) as Partial<StatutMain> | null;
-    return statut !== null && Array.isArray(statut.pending) ? (statut as StatutMain) : null;
+    return await reponse.json();
   } catch (e) {
-    appel.journal?.debug({ err: e }, "main status unreadable");
+    appel.journal?.debug({ err: e }, `main unreadable: ${path}`);
     return null;
   }
+}
+
+/** Settings of main that wait for a restart (`GET /api/internal/status`). */
+export async function lireStatutMain(appel: AppelInterne): Promise<StatutMain | null> {
+  const statut = (await readMain(appel, "/api/internal/status")) as Partial<StatutMain> | null;
+  return statut !== null && Array.isArray(statut.pending) ? (statut as StatutMain) : null;
 }

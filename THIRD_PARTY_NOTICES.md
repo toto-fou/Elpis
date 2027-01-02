@@ -82,9 +82,8 @@ chunks (editor, language workers) imported only when the editor opens. License t
 | i18next-vue | 5.4.0 | MIT | entry chunks (`i18next-vue`) | https://github.com/i18next/i18next-vue — text in `THIRD_PARTY_LICENSES/npm-web.txt` |
 | highlight.js (browser build and `github-dark` theme) | 11.13.0 | BSD-3-Clause | `highlight.min.js`, `styles/github-dark.min.css` (`@highlightjs/cdn-assets`) | https://github.com/highlightjs/highlight.js |
 | Mermaid | 11.17.2 | MIT | `dist/mermaid.min.js` (`mermaid`) | https://github.com/mermaid-js/mermaid |
-| Apache ECharts (chat charts) | 6.1.0 | Apache-2.0 (NOTICE and embedded d3.js BSD-3-Clause parts in `THIRD_PARTY_LICENSES/echarts.txt`) | `dist/echarts.min.js`, `i18n/langFR.js` (`echarts`) | https://github.com/apache/echarts |
+| Apache ECharts (charts of the chat and of the console) | 6.1.0 | Apache-2.0 (NOTICE and embedded d3.js BSD-3-Clause parts in `THIRD_PARTY_LICENSES/echarts.txt`) | `dist/echarts.min.js`, `i18n/langFR.js` (`echarts`) | https://github.com/apache/echarts |
 | ZRender (bundled in `echarts.min.js`) | 6.1.0 | BSD-3-Clause | `dist/echarts.min.js` (`echarts`) | https://github.com/ecomfe/zrender |
-| Chart.js (admin dashboard) | 4.6.4 | MIT | `dist/chart.umd.js` (`chart.js`) | https://github.com/chartjs/Chart.js |
 | xterm.js | 6.0.0 | MIT | `lib/xterm.js`, `css/xterm.css` (`@xterm/xterm`) | https://github.com/xtermjs/xterm.js |
 | xterm addon-fit | 0.11.0 | MIT | `lib/addon-fit.js` (`@xterm/addon-fit`) | https://github.com/xtermjs/xterm.js |
 | Monaco Editor (ESM build, its workers and CSS; loaded on demand when the editor opens) | 0.58.0 | MIT | `esm/vs/` (`monaco-editor`): chunks `monaco-*.js`, `editor.api-*.js`, `*.worker-*.js`, `editorWebWorkerMain-*.js`, `monaco-*.css`; its bundled DOMPurify copy is replaced at build time by the `dompurify` package above (own instance) | https://github.com/microsoft/monaco-editor |
@@ -104,7 +103,6 @@ installed by the lock file; same licenses and copyright holders).
 | `echarts-ssr.cjs` (charts of the docx/pptx tools without an Office equivalent, built by `apps/frontend/build-ssr.mts` from the npm packages) | Apache ECharts, ZRender, tslib | 6.1.0, 6.1.0, 2.3.0 | Apache-2.0, BSD-3-Clause, **0BSD** — texts in `THIRD_PARTY_LICENSES/echarts.txt`, `THIRD_PARTY_LICENSES/zrender.txt`, `THIRD_PARTY_LICENSES/npm-web.txt` |
 | `editor.api-*.js` (Monaco) | marked | 14.0.0 | MIT — text in `THIRD_PARTY_LICENSES/marked.txt` |
 | `editor.api-*.js`, `editor.worker-*.js` (Monaco) | @vscode/diff | 0.0.2-145 | MIT — text in `THIRD_PARTY_LICENSES/npm-web.txt` |
-| `chart.umd.js` | @kurkle/color | ^0.3.0 | MIT |
 | `mermaid.min.js` | DOMPurify | 3.4.12 (banner) | Apache-2.0 OR MPL-2.0 (Apache-2.0 retained) — text in `THIRD_PARTY_LICENSES/dompurify.txt` |
 | `mermaid.min.js` | js-yaml | 4.x (no version banner) | MIT — text in `THIRD_PARTY_LICENSES/js-yaml.txt` (copied from https://github.com/nodeca/js-yaml; not shipped by an installed package) |
 | `mermaid.min.js` | marked | ^16.3.0 | MIT — text in `THIRD_PARTY_LICENSES/marked.txt` |

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/chat/routes-chats.ts — historique des conversations du compte (chatbot_app/routes/saved_chats.py) et boîte de réception. */
+/** apps/core/src/chat/routes-chats.ts — the account's conversation history and inbox. */
 import { randomBytes } from "node:crypto";
 
 import { getUsernameById } from "@elpis/auth";
@@ -41,7 +41,7 @@ import { requestAccountId } from "../accounts/routes";
 import { JOBS } from "../core-module";
 import type { CoreModule } from "../core-module";
 
-/** `_no_cache` (routes/_helpers.py). */
+/** Headers that forbid any caching. */
 const SANS_CACHE_STRICT = {
   "cache-control": "no-cache, no-store, must-revalidate",
   pragma: "no-cache",
@@ -63,6 +63,10 @@ const mainSession = routesOf(["main"], "session");
 
 export function creerFamilleChats(dep: DependancesChats): Famille {
   const base = dep.base;
+  const logFor = async (uid: number, event: string, value: number): Promise<void> => {
+    if (value > 0)
+      dep.logMetric?.(event, value, { user: (await getUsernameById(base, uid)) || `user_${uid}` });
+  };
   return {
     nom: "chats",
     routes: [
@@ -87,9 +91,8 @@ export function creerFamilleChats(dep: DependancesChats): Famille {
           await setChatApprovalMode(base, uid, chatId, body.approval_mode);
         const noProject =
           !!body.project_id && (await setChatProject(base, uid, chatId, body.project_id)) === null;
-        await archiveChatsBeyondCap(base, uid);
-        const nom = (await getUsernameById(base, uid)) || `user_${uid}`;
-        dep.logMetric?.("new_chat", 1, { user: nom });
+        await logFor(uid, "chat_archived", await archiveChatsBeyondCap(base, uid));
+        await logFor(uid, "new_chat", 1);
         return { id: chatId, ...(noProject ? { project_id: null } : {}) };
       }),
       mainSession("GET", "/api/saved/chats/:chat_id", async (req, rep) => {
@@ -154,17 +157,19 @@ export function creerFamilleChats(dep: DependancesChats): Famille {
         const { ids } = parseBody(req, schemaCorpsIdsChats);
         let n = 0;
         for (const cid of ids) if (await archiveChat(base, uid, cid)) n++;
+        await logFor(uid, "chat_archived", n);
         return { ok: true, archived: n };
       }),
       mainSession("POST", "/api/saved/chats/:chat_id/archive", async (req) => {
         const uid = requestAccountId(req);
         if (!(await archiveChat(base, uid, chatIdOf(req)))) throw new HttpError(404, "chat not found");
+        await logFor(uid, "chat_archived", 1);
         return { ok: true };
       }),
       mainSession("POST", "/api/saved/chats/:chat_id/unarchive", async (req) => {
         const uid = requestAccountId(req);
         if (!(await unarchiveChat(base, uid, chatIdOf(req)))) throw new HttpError(404, "chat not found");
-        await archiveChatsBeyondCap(base, uid);
+        await logFor(uid, "chat_archived", await archiveChatsBeyondCap(base, uid));
         return { ok: true };
       }),
       mainSession("GET", "/api/inbox/count", async (req) => {

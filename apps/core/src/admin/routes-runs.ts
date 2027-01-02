@@ -1,296 +1,194 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/admin/routes-runs.ts — console › Supervision › Runs: cost per account, list, timeline and export of a run. */
-import { estDict, HttpError } from "@elpis/common";
-import type { Executeur, Valeur } from "@elpis/db";
+/** apps/core/src/admin/routes-runs.ts — console › Activity: runs and failed tool calls of a period, timeline and export of a run. */
+import { bestEffort, estDict, HttpError } from "@elpis/common";
+import type { Dict } from "@elpis/common";
+import { METRICS_ORIGINS, TOOL_FAILURE_CAUSES } from "@elpis/contracts";
+import type { Dialecte, Executeur, Valeur } from "@elpis/db";
+import { intParam, parseParams, textParam } from "@elpis/http";
 import type { FastifyRequest } from "fastify";
+import { z } from "zod";
 
-import { exporter, masquer, runAccessible, timeline } from "../executions/chronologie";
-import { getRun, KINDS, numberColumns } from "../executions/registre";
-import { CacheLecture } from "../observability/cache-lecture";
-import { clauseTri, conditionRecherche, decalage } from "./liste-paginee";
+import { requestAccountId } from "../accounts/routes";
 import { auditerRequete } from "../audit-log/auditer";
 import type { CoreModule } from "../core-module";
+import { exporter, masquer, runAccessible, timeline } from "../executions/chronologie";
+import { getRun, numberColumns } from "../executions/registre";
+import { storedCount, storedLabel } from "../observability/figures-schema";
+import { RUN_FAILED, listedRows, RUN_CAUSE, TOOL_CAUSE } from "../observability/measures";
+import type { FigureScope } from "../observability/measures";
+import { scopeOf, scopeParams } from "../observability/metrics-routes";
 import { routesOf } from "../routes";
 import type { Famille } from "../routes";
-import { requestAccountId } from "../accounts/routes";
 import { exigerLectureConsole } from "./garde-console";
-import { intParam, parseParams, textParam } from "@elpis/http";
+import { orderBy, searchCondition } from "./list-query";
 
-type Dict = Record<string, unknown>;
+const RUN_ID = /^[a-z]{1,16}-[A-Za-z0-9_-]{1,64}$/u;
+const LISTED =
+  "id, kind, model, engine, started_at, ended_at, status, input_tokens, cache_read_tokens, output_tokens, tool_calls";
+/** Name of the account a row belongs to, read without a join so that the columns of the row stay unambiguous. */
+const accountOf = (table: string): string => `(SELECT username FROM users WHERE users.id = ${table}.user_id)`;
+const ROUTINE = "(SELECT name FROM editor_routines WHERE editor_routines.id = runs.routine_id)";
 
-const ID = /^[a-z]{1,16}-[A-Za-z0-9_-]{1,64}$/u;
-const STATUT = /^[a-z_]{1,24}$/u;
-const COLONNES_LISTE = [
-  "id",
-  "kind",
-  "user_id",
-  "chat_id",
-  "routine_id",
-  "model",
-  "engine",
-  "started_at",
-  "ended_at",
-  "status",
-  "error_kind",
-  "input_tokens",
-  "output_tokens",
-  "cache_read_tokens",
-  "thinking_tokens",
-  "tool_tokens",
-  "llm_calls",
-  "prefill_ms",
-  "decode_ms",
-  "tool_calls",
-  "tool_errors",
-  "files_changed",
-  "sandbox_cpu_peak",
-  "sandbox_mem_peak_mb",
-];
+/** Columns a list of runs is sorted by; a run in progress has lasted until now. */
+const sorts = (): Readonly<Record<string, string>> => ({
+  started_at: "started_at",
+  username: accountOf("runs"),
+  kind: "kind",
+  model: "model",
+  duration: `(COALESCE(ended_at, ${Date.now() / 1000}) - started_at)`,
+  input_tokens: "input_tokens",
+  output_tokens: "output_tokens",
+  tool_calls: "tool_calls",
+  status: "status",
+});
 
-/** `_masquer_objet` : secrets masqués dans chaque texte d'une chronologie (vue d'un compte tiers). */
-function masquerObjet(v: unknown): unknown {
-  if (typeof v === "string") return masquer(v);
-  if (Array.isArray(v)) return v.map(masquerObjet);
-  if (estDict(v)) {
-    const out: Dict = {};
-    for (const [k, x] of Object.entries(v)) out[k] = masquerObjet(x);
-    return out;
+const OUTCOMES = {
+  failed: RUN_FAILED,
+  stopped: "status IN ('cancelled', 'tool_limit')",
+  unfinished: "status NOT IN ('ok', 'running')",
+} as const;
+
+interface RunQuery extends FigureScope {
+  readonly outcome?: keyof typeof OUTCOMES | undefined;
+  /** Words found in the account, the model, the engine or the id; the whole id of a run finds it whatever its period and its kind. */
+  readonly search: string;
+  /** Origins whose name matches the search. */
+  readonly origins: readonly string[];
+  readonly sort: string;
+  readonly dir: string;
+  readonly limit: number;
+}
+
+function selectedRuns(d: Dialecte, o: RunQuery): { conditions: string[]; values: Valeur[] } {
+  const { conditions, values } = listedRows(d, "runs", o, o.origins.length > 0 || undefined);
+  if (o.outcome) conditions.push(OUTCOMES[o.outcome]);
+  const found = searchCondition(o.search, [accountOf("runs"), "model", "engine", "id"]);
+  if (found) {
+    conditions.push(`(${[found.sql, ...o.origins.map(() => "kind = ?")].join(" OR ")})`);
+    values.push(...found.params, ...o.origins);
   }
-  return v;
+  return { conditions, values };
 }
 
-function heures(h: number): number {
-  return Math.max(1, Math.min(720, h));
+export async function listRuns(x: Executeur, o: RunQuery): Promise<{ items: Dict[]; total: number }> {
+  const named = RUN_ID.test(o.search) && (await getRun(x, o.search)) !== null;
+  const { conditions, values } = named
+    ? { conditions: ["id = ?"], values: [o.search] }
+    : selectedRuns(x.dialecte, o);
+  const from = `FROM runs WHERE ${conditions.join(" AND ")}`;
+  const order = orderBy(o.sort, o.dir, sorts());
+  const [rows, count] = await Promise.all([
+    x.all(
+      `SELECT ${LISTED}, ${RUN_CAUSE} AS cause, ${accountOf("runs")} AS username, ${ROUTINE} AS routine ${from} ${order} LIMIT ?`,
+      [...values, o.limit],
+    ),
+    x.valeurs(`SELECT COUNT(*) ${from}`, values),
+  ]);
+  return { items: rows.map(numberColumns), total: storedCount(count[0]?.[0], "run count") };
 }
 
-/** Agrégat par compte : `runs` seul est groupé d'abord (≤ 500 lignes), puis `users` n'est joint que sur ces lignes (plus rapide qu'une jointure avant le groupement, mêmes lignes). */
-export async function parCompte(
-  x: Executeur,
-  hours: number,
-  maintenant = Date.now() / 1000,
-): Promise<Dict[]> {
-  const ordre = "llm_ms DESC, input_tokens DESC, user_id";
-  const colonnes =
-    "runs failed subagents input_tokens output_tokens thinking_tokens cache_read_tokens cache_creation_tokens tool_tokens llm_ms prefill_ms decode_ms tool_calls tool_errors files_changed sandbox_cpu_peak sandbox_mem_peak_mb last_at"
-      .split(" ")
-      .map((c) => `a.${c}`)
-      .join(", ");
-  const lignes = await x.all(
-    `SELECT a.user_id, u.username, ${colonnes} ` +
-      "FROM (SELECT r.user_id, " +
-      "SUM(CASE WHEN r.parent_id = '' THEN 1 ELSE 0 END) AS runs, " +
-      "SUM(CASE WHEN r.parent_id = '' AND r.status NOT IN ('ok', 'running') THEN 1 ELSE 0 END) AS failed, " +
-      "SUM(CASE WHEN r.kind = 'subagent' THEN 1 ELSE 0 END) AS subagents, " +
-      "COALESCE(SUM(r.input_tokens), 0) AS input_tokens, " +
-      "COALESCE(SUM(r.output_tokens), 0) AS output_tokens, " +
-      "COALESCE(SUM(r.thinking_tokens), 0) AS thinking_tokens, " +
-      "COALESCE(SUM(r.cache_read_tokens), 0) AS cache_read_tokens, " +
-      "COALESCE(SUM(r.cache_creation_tokens), 0) AS cache_creation_tokens, " +
-      "COALESCE(SUM(r.tool_tokens), 0) AS tool_tokens, " +
-      "COALESCE(SUM(r.prefill_ms + r.decode_ms), 0) AS llm_ms, " +
-      "COALESCE(SUM(r.prefill_ms), 0) AS prefill_ms, " +
-      "COALESCE(SUM(r.decode_ms), 0) AS decode_ms, " +
-      "COALESCE(SUM(r.tool_calls), 0) AS tool_calls, " +
-      "COALESCE(SUM(r.tool_errors), 0) AS tool_errors, " +
-      "COALESCE(SUM(r.files_changed), 0) AS files_changed, " +
-      "MAX(r.sandbox_cpu_peak) AS sandbox_cpu_peak, " +
-      "MAX(r.sandbox_mem_peak_mb) AS sandbox_mem_peak_mb, " +
-      "MAX(r.started_at) AS last_at " +
-      `FROM runs r WHERE r.started_at > ? GROUP BY r.user_id ORDER BY ${ordre} LIMIT 500) a ` +
-      `LEFT JOIN users u ON u.id = a.user_id ORDER BY a.llm_ms DESC, a.input_tokens DESC, a.user_id`,
-    [maintenant - hours * 3600],
+/** What a failed call says: the text of its `error`, its result when it has none; secrets are masked. */
+export function failureText(result: string): string {
+  const said = /"error"\s*:\s*("(?:[^"\\]|\\.)*)/u.exec(result)?.[1];
+  const read = said && bestEffort("[metrics] text of a failure", (): unknown => JSON.parse(`${said}"`));
+  return masquer(typeof read === "string" ? read : result);
+}
+
+interface FailureQuery extends FigureScope {
+  readonly search: string;
+  /** Causes whose name matches the search. */
+  readonly causes: readonly string[];
+  readonly limit: number;
+}
+
+export async function listToolFailures(x: Executeur, o: FailureQuery) {
+  const { conditions, values } = listedRows(x.dialecte, "calls", o);
+  // The status alone lets SQLite read the partial index of the failures.
+  conditions.push("status <> 'success'", `(${TOOL_CAUSE}) <> ''`);
+  const account = accountOf("tool_call_metrics");
+  const found = searchCondition(o.search, [account, "error_short", "run_id"]);
+  if (found) {
+    const causes = o.causes.map(() => `(${TOOL_CAUSE}) = ?`);
+    conditions.push(`(${[found.sql, ...causes].join(" OR ")})`);
+    values.push(...found.params, ...o.causes);
+  }
+  const from = `FROM tool_call_metrics WHERE ${conditions.join(" AND ")}`;
+  const rows = await x.all(
+    `SELECT ts, tool_name AS tool, COALESCE(${account}, '') AS username, ${TOOL_CAUSE} AS cause, ` +
+      `COALESCE(error_short, '') AS message, duration_ms, run_id ${from} ORDER BY ts DESC, id DESC LIMIT ?`,
+    [...values, o.limit],
   );
-  return lignes.map(numberColumns);
+  const tools = found ? await x.valeurs(`SELECT DISTINCT tool_name ${from}`, values) : [];
+  return {
+    items: rows.map((row) => ({
+      ...numberColumns(row),
+      message: failureText(storedLabel(row["message"], "")),
+    })),
+    tools: tools.map(([name]) => storedLabel(name, "")),
+  };
 }
 
-interface FiltreListe {
-  hours: number;
-  userId: number | null;
-  kind: string;
-  status: string;
-  limit: number;
-  offset?: number;
-  q?: string;
-  /** Identifiant exact d'une exécution (remplace genre et premier niveau). */
-  runId?: string;
-  sort?: string;
-  dir?: string;
+/** Every text of a timeline with its secrets masked, since the console shows the runs of other accounts; a failure is put into words. */
+function masked(v: unknown, name = ""): unknown {
+  if (typeof v === "string") return name === "error_short" ? failureText(v) : masquer(v);
+  if (Array.isArray(v)) return v.map((x) => masked(x));
+  return estDict(v) ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, masked(x, k)])) : v;
 }
 
-/** Tri permis : clé de la requête vers expression SQL (liste blanche). */
-const TRIS_LISTE: Readonly<Record<string, string>> = {
-  started_at: "r.started_at",
-  username: "u.username",
-  kind: "r.kind",
-  status: "r.status",
-  duration: "(r.ended_at - r.started_at)",
-  input_tokens: "r.input_tokens",
-  output_tokens: "r.output_tokens",
-  tool_calls: "r.tool_calls",
-  engine: "r.engine",
-};
+/** Words of a list, separated by commas: none by default. */
+const listOf = (words: readonly string[]) =>
+  z
+    .string()
+    .transform((text) => text.split(",").filter(Boolean))
+    .pipe(z.array(z.enum(words)))
+    .default([]);
 
-/** Conditions communes à la liste et au total (un run_id se lit par clé primaire, sans période) ; `jointure` : la recherche lit `users`. */
-function conditions(
-  filtre: FiltreListe,
-  maintenant: number,
-): { where: string[]; params: Valeur[]; jointure: boolean } {
-  const where: string[] = [];
-  const params: Valeur[] = [];
-  if (filtre.runId) {
-    where.push("r.id = ?");
-    params.push(filtre.runId);
-  } else {
-    where.push("r.started_at > ?");
-    params.push(maintenant - filtre.hours * 3600);
-    if (filtre.kind) {
-      where.push("r.kind = ?");
-      params.push(filtre.kind);
-    } else where.push("(r.parent_id || '') = ''"); // `|| ''` : sinon SQLite préfère `idx_runs_parent`.
-  }
-  if (filtre.userId !== null) {
-    where.push("r.user_id = ?");
-    params.push(filtre.userId);
-  }
-  if (filtre.status) {
-    where.push("r.status = ?");
-    params.push(filtre.status);
-  }
-  const rech = conditionRecherche(filtre.q ?? "", ["u.username", "r.model", "r.engine", "r.id"]);
-  if (rech !== null) {
-    where.push(rech.sql);
-    params.push(...rech.params);
-  }
-  return { where, params, jointure: rech !== null };
-}
-
-/** SQL et paramètres du total : la jointure `users` n'y figure que si la recherche en a besoin. */
-export function requeteTotal(filtre: FiltreListe, maintenant: number): { sql: string; params: Valeur[] } {
-  const { where, params, jointure } = conditions(filtre, maintenant);
-  const from = jointure ? "runs r LEFT JOIN users u ON u.id = r.user_id" : "runs r";
-  return { sql: `SELECT COUNT(*) AS n FROM ${from} WHERE ${where.join(" AND ")}`, params };
-}
-
-export async function liste(
-  x: Executeur,
-  filtre: FiltreListe,
-  maintenant = Date.now() / 1000,
-): Promise<Dict[]> {
-  const { where, params } = conditions(filtre, maintenant);
-  const ordre = clauseTri(
-    filtre.sort ?? "",
-    filtre.dir ?? "",
-    TRIS_LISTE,
-    { expr: "r.started_at", sens: "DESC" },
-    "r.id",
-  );
-  const lignes = await x.all(
-    `SELECT ${COLONNES_LISTE.map((c) => `r.${c}`).join(", ")}, u.username ` +
-      `FROM runs r LEFT JOIN users u ON u.id = r.user_id WHERE ${where.join(" AND ")} ` +
-      `${ordre} LIMIT ? OFFSET ?`,
-    [...params, filtre.limit, decalage(filtre.offset ?? 0)],
-  );
-  return lignes.map(numberColumns);
-}
-
-/** Nombre de lignes de la liste pour les mêmes filtres (toujours bornée par la période). */
-export async function total(
-  x: Executeur,
-  filtre: FiltreListe,
-  maintenant = Date.now() / 1000,
-): Promise<number> {
-  const { sql, params } = requeteTotal(filtre, maintenant);
-  const ligne = await x.all(sql, params);
-  return Number(ligne[0]?.["n"] ?? 0);
-}
-
-interface DependancesAdminRuns {
-  readonly base: Executeur;
-  readonly maintenant?: () => number;
-  /** Horloge (ms) du cache des comptes : injectée par les tests. */
-  readonly horlogeCache?: () => number;
-}
-
-/** Durée de vie du cache des comptes (agrégat lourd, relancé à chaque entrée sur l'onglet). */
-const TTL_COMPTES_MS = 30_000;
-
-const adminStaff = routesOf(["admin"], "staff");
-const adminOnly = routesOf(["admin"], "admin");
-
-export function creerFamilleAdminRuns(dep: DependancesAdminRuns): Famille {
-  const maintenant = (): number => (dep.maintenant ? dep.maintenant() : Date.now() / 1000);
-  const comptes = new CacheLecture<Dict[]>(TTL_COMPTES_MS, dep.horlogeCache);
-  /** `_run_admin` : identifiant au format, exécution existante (l'admin voit celles de tous les comptes). */
-  const runAdmin = async (req: FastifyRequest): Promise<Dict> => {
-    const uid = requestAccountId(req);
-    const runId = parseParams(req, { path: { run_id: textParam() } }).path.run_id;
-    if (!ID.test(runId)) throw new HttpError(404, "Run not found");
-    const run = await getRun(dep.base, runId);
-    if (run === null || !runAccessible(run, uid, true)) throw new HttpError(404, "Run not found");
+export function runFamily(base: Executeur): Famille {
+  const staff = routesOf(["admin"], "staff");
+  const admin = routesOf(["admin"], "admin");
+  const requestedRun = async (req: FastifyRequest): Promise<Dict> => {
+    const { run_id: id } = parseParams(req, { path: { run_id: textParam() } }).path;
+    const run = RUN_ID.test(id) ? await getRun(base, id) : null;
+    if (run === null || !runAccessible(run, requestAccountId(req), true))
+      throw new HttpError(404, "Run not found");
     return run;
   };
+  const listParams = { ...scopeParams, q: textParam({ max: 100 }).default("") };
   return {
     nom: "admin-runs",
     routes: [
-      adminStaff("GET", "/api/admin/runs/accounts", async (req) => {
-        const { query } = parseParams(req, {
-          query: { hours: intParam().default(24), fresh: intParam().default(0) },
-        });
-        const h = heures(query.hours);
-        const items = await comptes.lire(
-          String(h),
-          () => parCompte(dep.base, h, maintenant()),
-          query.fresh === 1,
-        );
-        return { hours: h, items };
-      }),
-      adminStaff("GET", "/api/admin/runs", async (req) => {
+      staff("GET", "/api/admin/runs", (req) => {
         const { query } = parseParams(req, {
           query: {
-            hours: intParam().default(24),
-            user_id: intParam().optional(),
-            kind: textParam().default(""),
-            status: textParam().default(""),
-            limit: intParam().default(200),
-            offset: intParam().default(0),
-            q: textParam().default(""),
-            run_id: textParam().default(""),
+            ...listParams,
+            origins: listOf(METRICS_ORIGINS),
+            outcome: z.enum(["failed", "stopped", "unfinished"]).optional(),
             sort: textParam().default(""),
             dir: textParam().default(""),
-            count: intParam().default(1),
+            limit: intParam({ min: 1, max: 1000 }).default(40),
           },
         });
-        if (query.kind && !(KINDS as readonly string[]).includes(query.kind))
-          throw new HttpError(400, "Unknown run kind");
-        if (query.status && !STATUT.test(query.status)) throw new HttpError(400, "Unknown status");
-        if (query.run_id && !ID.test(query.run_id)) throw new HttpError(400, "Invalid run id");
-        const filtre: FiltreListe = {
-          hours: heures(query.hours),
-          userId: query.user_id ?? null,
-          kind: query.kind,
-          status: query.status,
-          limit: Math.max(1, Math.min(1000, query.limit)),
-          offset: decalage(query.offset),
-          q: query.q,
-          runId: query.run_id,
-          sort: query.sort,
-          dir: query.dir,
-        };
-        const now = maintenant();
-        // `count=0` : page ou tri seuls changent, le client garde son total (`total: null`) et le COUNT n'est pas refait.
-        const [items, nb] = await Promise.all([
-          liste(dep.base, filtre, now),
-          query.count === 0 ? Promise.resolve(null) : total(dep.base, filtre, now),
-        ]);
-        return { items, total: nb, offset: filtre.offset, limit: filtre.limit };
+        const { q: search, origins, outcome, sort, dir, limit } = query;
+        return listRuns(base, { ...scopeOf(query), search, origins, outcome, sort, dir, limit });
       }),
-      adminOnly("GET", "/api/admin/runs/:run_id/timeline", async (req) =>
-        masquerObjet(await timeline(dep.base, await runAdmin(req))),
+      staff("GET", "/api/admin/tool-failures", (req) => {
+        const { query } = parseParams(req, {
+          query: {
+            ...listParams,
+            causes: listOf(TOOL_FAILURE_CAUSES),
+            limit: intParam({ min: 1, max: 200 }).default(20),
+          },
+        });
+        const { q: search, causes, limit } = query;
+        return listToolFailures(base, { ...scopeOf(query), search, causes, limit });
+      }),
+      admin("GET", "/api/admin/runs/:run_id/timeline", async (req) =>
+        masked(await timeline(base, await requestedRun(req))),
       ),
-      adminOnly("GET", "/api/admin/runs/:run_id/export", async (req, rep) => {
+      admin("GET", "/api/admin/runs/:run_id/export", async (req, rep) => {
         exigerLectureConsole(req);
-        const run = await runAdmin(req);
-        const corps = await exporter(dep.base, run);
+        const run = await requestedRun(req);
+        const body = await exporter(base, run);
         auditerRequete(req, "admin.runs.export", { run_id: run["id"] });
         return rep
           .type("application/json")
@@ -298,7 +196,7 @@ export function creerFamilleAdminRuns(dep: DependancesAdminRuns): Famille {
             "content-disposition": `attachment; filename="execution-${String(run["id"])}.json"`,
             "cache-control": "no-store",
           })
-          .send(JSON.stringify(corps, null, 2));
+          .send(JSON.stringify(body, null, 2));
       }),
     ],
   };
@@ -306,5 +204,5 @@ export function creerFamilleAdminRuns(dep: DependancesAdminRuns): Famille {
 
 export const module: CoreModule = {
   name: "admin-runs",
-  routes: (ctx) => creerFamilleAdminRuns({ base: ctx.base }),
+  routes: (ctx) => runFamily(ctx.base),
 };

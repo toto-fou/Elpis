@@ -582,6 +582,15 @@ export default defineConfig(
     ignores: [WEB_FILES],
     rules: { "no-restricted-imports": ["error", { patterns: PRODUCTION_PATHS }] },
   },
+  {
+    files: [`${WEB_APP}/src/**`],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        { name: "@elpis/common", message: "Its index needs Node: a browser takes @elpis/common/<file>." },
+      ],
+    },
+  },
   { files: [RATIO], rules: { "no-restricted-syntax": ["error", ...tokenRequests] } },
   {
     files: ["packages/*/src/**/*.ts"],

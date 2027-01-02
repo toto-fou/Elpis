@@ -34,7 +34,7 @@ then by each theme.
 | Warning | `--warn*` | pending, to watch |
 | Danger | `--danger-surface`, `--danger-border(-soft)`, `--danger-text`, `--danger-strong`, `--danger-icon-bg/fg` | error, destructive action |
 | Admin role | `--role-admin-text/surface/border` | role badge only |
-| Rail | `--rail-bg`, `--rail-bg-2`, `--rail-border`, `--rail-text(-strong)`, `--rail-muted`, `--rail-hover`, `--rail-active-bg`… | sidebars (chat and console), dark by default; the chat's derives its fills from the text and the accent (a personal skin keeps its own), and takes `--rail-fill` (a gradient) and `--rail-radius` from a skin |
+| Rail | `--rail-bg`, `--rail-bg-2`, `--rail-border`, `--rail-text(-strong)`, `--rail-muted`, `--rail-hover`, `--rail-active-bg`… | the side rail (chat and console), dark by default; it derives its fills from the text and the accent (a personal skin keeps its own), and takes `--rail-fill` (a gradient) and `--rail-radius` from a skin |
 | Code | `--code-bg`, `--code-fg`, `--code-border`, `--code-header-bg/fg`, `--code-inline-*` | code blocks (dark in both modes) and inline code |
 | Prose | `--prose-body`, `--prose-heading`, `--prose-strong`, `--prose-link(-hover)` | Markdown rendering of messages |
 | Misc | `--toast-*`, `--hl-bg/fg`, `--scrollbar-*` | toasts (stable inverted surface), search highlight, scrollbars |
@@ -166,30 +166,24 @@ De facto scale, to follow so a new layer finds its place:
   `--courbe-entree` (menu entries, dialogs, toasts, the save bar),
   `--courbe-volet` (sliding panels).
 - Animate `opacity` and `transform`, never layout properties, with two
-  exceptions: the width of the console rail and of the composer column when a
-  panel moves it; the height of a network profile card that unfolds in the
-  console (the rows of its grid, `.np-depli`) and of the activity dock above the
-  composer (`elpis-dock` transition: fixed height, the chat follows), both cut
-  under reduced motion.
-- Sliding panels (`.elpis-slide-panel`: chat sidebar, console rail, MCP,
-  Generation, editor) take `--duree-longue` to open and `--duree` to close. At a
+  exceptions: the width of the composer column when a panel moves it; the height
+  of what unfolds in the console (the rows of a grid: a family of its panel,
+  `.adm-family__fold`) and of the activity
+  dock above the composer (`elpis-dock` transition: fixed height, the chat
+  follows), all cut under reduced motion.
+- Sliding panels (`.elpis-slide-panel`: side rail, MCP, Generation, editor) take `--duree-longue` to open and `--duree` to close. At a
   gesture the page takes its final layout once; then the panel and the blocks it
   moves aside glide to it by `translate`, on the compositor, at the same pace
   (`features/common/glide.ts`). A block that a panel moves aside registers with
   `followSlidePanels`; the composer column also glides its width. A panel that
   leaves is held at its width, out of the flow (`data-slide-out`), above the
-  page already in place. The chat sidebar is uncovered by its edge, its content
-  still (`slideRail`). The console rail gets its width from a CSS transition;
-  its content keeps its final width and enters with the named transition `volet`
-  (opacity on the transition root, `transform` on its children, from the left),
-  and leaves the same way. A panel that is itself the transition root is driven
-  by `features/common/slide-panel.ts`, which also hands the focus over. A panel
+  page already in place. The side rail is uncovered by its edge, its content
+  still (`slideRail`). The other panels are driven by
+  `features/common/slide-panel.ts`, which also hands the focus over. A panel
   wider than 550 px glides proportionally longer, up to 1.5 times (the editor on
   a wide screen: 390 ms to open, 300 ms to close): at equal duration it would
-  move three to four times faster than the others. The transition rules target
-  the direct children marked `.volet-contenu`, never `> *`, and the variables
-  `--volet-duree` and `--slide-width` are not inherited further down: either
-  would restyle the whole content at each class of the transition.
+  move three to four times faster than the others. `--slide-width` is not
+  inherited further down: it would restyle the whole content of the panel.
 - Menus and small floating surfaces open and close through `<TransitionMenu>`
   (`popover` down from the anchor's top edge, `popover-up` up from its bottom
   edge, corner with `.menu-ancre-gauche` / `.menu-ancre-droite`): opacity, a
@@ -240,7 +234,14 @@ it has no text.
 | Prefix | Where | Examples |
 |---|---|---|
 | `set-*` | settings (Settings, console) | `set-input`, `set-select`, `set-textarea`, `set-switch-track`, `set-row` |
-| `adm-*` | admin console | `adm-card`, `adm-rows`/`adm-row`, `adm-btn` (+ `--primary`, `--quiet`, `--icon`, `--danger`, `--warn`), `adm-seg`, `adm-pill`, `adm-table`, `adm-details` (and `--rows` for "Advanced"), `adm-savebar`, `adm-drawer`, `adm-zone`, `adm-kpi`, `adm-palette` |
+| `adm-*` | admin console | `adm-card`, `adm-rows`/`adm-row`, `adm-btn` (+ `--primary`, `--quiet`, `--icon`, `--danger`, `--warn`), `adm-seg`, `adm-pill`, `adm-table`, `adm-savebar`, `adm-drawer`, `adm-palette` |
+| `sv-*` | service pages of the console | `sv-card`, `sv-alerts`, `sv-table`, `sv-more` ("Advanced"), `sv-events` |
+| `hm-*`, `st-*` | home page of the console, first steps | `hm-columns`, `st-guide` |
+| `ac-*`, `rt-*` | accounts and rights of the console | `ac-table`, `ac-detail`, `rt-table` |
+| `sm-*`, `fw-*` | menu beside its button, window of a form | `sm-menu`, `fw-form` |
+| `nw-*` | network page of the console | `nw-profile`, `nw-row`, `nw-drawing` |
+| `mt-*` | rows of figures of the console (Activity) | `mt-row`, `mt-curve`, `mt-axis`, `mt-table`, `mt-list` |
+| `ch-*` | charts of the console (Metrics) | `ch-bar`, `ch-figures`, `ch-grid`, `ch-block`, `ch-canvas`, `ch-tip` |
 | `elpis-*` | chat, editor, banners | `elpis-editor-tab`, `elpis-effect`, `elpis-banner-btn`, `elpis-slide-panel` |
 | `markdown`, `code-*`, `diff-*` | message rendering | prose, code blocks, diffs |
 | `toast`, `modal`, `popover` | layers | notifications, dialogs, menus |
@@ -249,24 +250,70 @@ Composition rules:
 
 - **No card in a card**: one section = one surface; the objects of a list
   are rows, a complex object opens in a drawer or an inline editor.
-- **Chat sidebar** (`elpis-rail-*`, `css/rail.css`): one grid. Rows and buttons
-  are 32 px tall (New chat and the account, 40), icons centered at 24 px, texts start at 44 px; what is added on
+- **Side rail** (`elpis-rail-*`, `css/rail.css`), the same in the chat and in the
+  console: one grid. Rows and buttons are 32 px tall (New chat and the account,
+  40), icons centered at 24 px, texts start at 44 px; what is added on
   the right goes in the columns centered at 24, 56 and 88 px from the edge.
   Folded (56 px), the first column stays. Its menus are one
   bubble (`.elpis-bubble`), in its colors and with its rows, held to their button
   by a tip: More beside it, the account above its name, the
   notifications above the bell and to the right, over the page. The menu
   of a conversation has no button: a right click opens it at the pointer.
+- **Panel of the console** (`adm-family*`, `css/console.css`): the families, then
+  under the chosen one its pages, along a line. One family is unfolded at a time.
+  A page in trouble has a sign on its row; folded, its family counts them. A
+  service switched off is written "Off".
+- **Page of the console**: one service, one page, one column width
+  (`.adm-col`); its title line (`.adm-title`) says how the service is doing and
+  holds "Test" and its switch; it scrolls with the page, and stays at the
+  top of a narrow window, where it holds the button that opens the panel.
+  Under it, in the same order everywhere: what needs attention, the day of the
+  service while it is on, one card of settings, its last events
+  (`ServicePage.vue`).
+- **Rows of figures** (`mt-*`, `css/console-activity.css`; Runs, Tool calls,
+  the day of a service): no card, no legend. One measure is one line: name, figure, unit, curve, peak. The curves
+  share one axis, a whole day, week or month: a slot read or kept on one is on
+  all. What details a measure unfolds under it. One color, the accent; what failed is
+  set apart by a gap and its own column, and only a share of failures from 5 %
+  raises a status color.
+- **Charts of the Metrics** (`ch-*`, `css/console-charts.css`): no card; a
+  title, its main figure and a legend whose names hide a series, apart by space
+  and a hairline. Five colors (`--ch-1` to `--ch-5`) in a fixed order: an
+  account, a model or a tool keeps its own on every chart, the others are grey
+  (`--ch-other`), red (`--ch-bad`) is for failures. One axis a chart. A point
+  leads to what it stands for; "Enlarge" shows the same figures as a table.
+- **Drawing of a network profile** (`nw-*`, `css/console-network.css`): one grid.
+  The headings and the title of the settings stand on one line; profiles and
+  destinations have rows of one height (`--nw-row`) and face each other; Elpis
+  stands on a row, the fourth at most. The settings are always on screen, those
+  of the profile when nothing else is chosen.
+- **List of the console that acts on several** (`AccountsPage.vue`): the search
+  and the filters above it, a box per row; with rows ticked, a line of actions
+  takes the place of the count. A row unfolds in place on its detail.
+- **Rights table** (`RightsPage.vue`): one row per holder, one column per right,
+  the first column stays while the rest scrolls. A value of its own is written
+  in full; an inherited one is dimmed, and its menu gives it back.
+- **Menu beside its button** (`SideMenu.vue`): opens to the right of what it
+  changes, never over it; a box to tick leaves it open. `below`: a list that
+  unfolds under its field.
+- **Choice in the console**: yes or no is a switch, one value among several a
+  list (`ChoiceList.vue`), several values a list of boxes (`CheckMenu.vue`),
+  with a search beyond twelve. No row of chips to press; buttons side by side
+  (`ChoiceBar.vue`) are for the period and the shape of the charts.
+- **Window of a form** (`FormWindow.vue`): only for what is created or typed once
+  (account, password, group, size); what is there already is changed in place
+  and saved with the page.
 - **Setting row**: short label on the left (detail in `title`), control
-  sized to the data on the right, unit as a suffix.
+  sized to the data on the right, unit as a suffix; a value other than the
+  default says what the default is, and gives it back.
 - **Buttons**: one family; a single primary (accent) button per screen;
   destructive actions in the danger variant, confirmed.
-- **Sensitive actions** at the end of the page, in a "Danger zone"
-  (`adm-zone`); the irreversible ones require retyping a word
+- **Sensitive actions**: a quiet danger button on a row of their own, always
+  confirmed; the irreversible ones require retyping a word
   (`openTypedConfirm`).
-- **Rare settings** folded under "Advanced" (`adm-details--rows`); an object
-  (connector…) is edited in a drawer (`adm-drawer`) with its own
-  Save.
+- **Rare settings** folded under "Advanced" (`sv-more`) while they keep their
+  default; changed, they join the others. An object (engine, sign-in source…)
+  unfolds under its row and is saved with the page.
 - **Status color only on anomaly**: "0 errors" stays neutral.
 
 ## Rules

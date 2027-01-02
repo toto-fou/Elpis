@@ -24,7 +24,10 @@ export const routes = contracts("admin-sauvegarde", {
     adminSauvegarde.schemaReponseMotDePasseSauvegarde,
     adminSauvegarde.schemaCorpsMotDePasseSauvegarde,
   ],
-  "POST /api/admin/backup/remote/test": adminSauvegarde.schemaReponseEssaiSauvegarde,
+  "POST /api/admin/backup/remote/test": [
+    adminSauvegarde.schemaReponseEssaiSauvegarde,
+    adminSauvegarde.schemaCorpsEssaiSauvegarde,
+  ],
   "POST /api/admin/backup/remote/send": [
     adminSauvegarde.schemaReponseEssaiSauvegarde,
     adminSauvegarde.schemaCorpsEnvoiSauvegarde,

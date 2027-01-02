@@ -77,9 +77,9 @@ flowchart LR
   `sglang`, `openai`, `anthropic`, `mistral`, `groq`, `openrouter`, `deepseek`,
   `moonshot`, `opencode`, `generic`. The local types (`llamacpp`, `vllm`,
   `sglang`, `generic`) are reserved for shared connectors. A non-admin
-  account can only plug in the cloud types of
-  `llm.allowed_provider_types`: absent or empty, **none**; an admin
-  account is not affected. The list is rechecked at each
+  account can only plug in the cloud types its
+  [rights](configuration/rights.md) open (`own_keys`): **none** by default; an admin
+  account is not affected. They are rechecked at each
   resolution: a personal connector of a closed type is no longer used. The
   `base_url` of a user connector comes from the preset (anti-SSRF); only the
   admin enters a free one.
@@ -107,11 +107,11 @@ flowchart LR
   `error.message`, one line, 220 characters, never an HTML page). Without that,
   a specific refusal arrived as "generation failed for an unexpected
   reason".
-- **Admin console › Models & services › Inference**: the engines are a
-  LIST of rows (built-in + shared connectors), not a drop-down menu —
-  each row shows the address, the key state and carries its actions
-  (test, delete). Same grammar as the archive list of the
-  Settings modal.
+- **Admin console › Models › Engines**: one line per engine (the main one,
+  then the shared connectors) with its name, its address and its state,
+  which unfolds to its settings. The address is tried as it is typed
+  (`llm/engine-probe.ts`): the type, the models and the exact address come
+  from the engine's answer.
 - The **(connector, model) pair is atomic** — it is impossible to route an
   Anthropic model to an OpenAI endpoint by mistake.
 

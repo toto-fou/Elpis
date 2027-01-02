@@ -1,13 +1,10 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/routines/policy.ts — routines policy set in the console (`routines` section of config.json): who may use routines, slots, wait, public webhooks, denied tool categories. */
-import { getUserGroups, ligneUtilisateur } from "@elpis/auth";
+/** apps/core/src/routines/policy.ts — routines policy set in the console (`routines` section of config.json): slots, wait, public webhooks, denied tool categories; and who may use them. */
 import { configFile } from "@elpis/config";
 import { ROUTINE_SLOTS_BOUNDS, ROUTINE_WAIT_MINUTES_BOUNDS } from "@elpis/contracts";
 import type { Executeur } from "@elpis/db";
 
-import { journal } from "../journal";
-
-const log = journal("routines");
+import { rightOf } from "../accounts/rights";
 
 const clamp = (v: number, [min, max]: readonly [number, number]): number => Math.min(max, Math.max(min, v));
 
@@ -15,8 +12,6 @@ const clamp = (v: number, [min, max]: readonly [number, number]): number => Math
 export function routinesPolicy() {
   const c = configFile().routines;
   return {
-    /** Groups allowed; empty: every account. */
-    groups: c.groups,
     slotsPerAccount: clamp(c.slots_per_account, ROUTINE_SLOTS_BOUNDS),
     /** Seconds a due run waits for a free slot; 0: skipped at once. */
     waitMaxS: clamp(c.wait_max_minutes, ROUTINE_WAIT_MINUTES_BOUNDS) * 60,
@@ -26,24 +21,8 @@ export function routinesPolicy() {
   } as const;
 }
 
-/** True when the account may use routines: open policy, administrator, or member of an allowed group; unreadable groups refuse. */
-export async function routinesAllowed(
-  x: Executeur,
-  userId: number,
-  policy = routinesPolicy(),
-): Promise<boolean> {
-  const allowed = new Set(policy.groups);
-  if (allowed.size === 0) return true;
-  try {
-    const row = await ligneUtilisateur(x, userId);
-    if (row !== undefined && Number(row.is_admin) === 1) return true;
-    const own = (await getUserGroups(x, userId)).map((g) => Number(g.id));
-    return own.some((g) => allowed.has(g));
-  } catch (e) {
-    log.warn({ err: e }, `[routines] groups of account ${userId} unreadable: routines refused`);
-    return false;
-  }
-}
+export const routinesAllowed = (x: Executeur, userId: number): Promise<boolean> =>
+  rightOf(x, userId, "routines");
 
 /** Refusal when the account may not use routines: HTTP answer, reason of the skipped run, error of the `routine_save` tool. */
 export const NOT_ALLOWED = "Routines are not enabled for this account: ask your administrator.";

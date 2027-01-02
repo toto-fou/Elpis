@@ -5,6 +5,7 @@
     "off": "Off",
     "unavailable": "Turned off by the administrator: ask them to make it available.",
     "feature": {
+      "projects": "Projects",
       "approvals": "Approvals"
     }
   },

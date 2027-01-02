@@ -5,7 +5,7 @@ import { join } from "node:path";
 
 import { valeurCookie } from "@elpis/auth";
 import type { StoredSettings } from "@elpis/auth";
-import { fixedText } from "@elpis/common";
+import { fixedText, scaledSize } from "@elpis/common";
 import { config, configFile } from "@elpis/config";
 import { formatsFor, LANGUAGE_COOKIE, REFERENCE_LANGUAGE, resolveLanguage } from "@elpis/i18n";
 import type { TextKey, Translate } from "@elpis/i18n";
@@ -60,6 +60,23 @@ export function decimals(value: number, digits = 1): string {
     minimumFractionDigits: digits,
     maximumFractionDigits: digits,
   });
+}
+
+const SIZES: readonly TextKey[] = [
+  "server:size.b",
+  "server:size.kb",
+  "server:size.mb",
+  "server:size.gb",
+  "server:size.tb",
+];
+/** A size, 1,024 of a unit to the next: one decimal at most, from the megabyte. */
+export function formatSize(bytes: number): string {
+  const { value, rank } = scaledSize(bytes);
+  const text = formatsFor(currentLanguage()).number(value, {
+    maximumFractionDigits: rank < 2 ? 0 : 1,
+    useGrouping: false,
+  });
+  return t(SIZES[rank] ?? "server:size.b", { value: text });
 }
 
 /** `t` of the work in progress. */

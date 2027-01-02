@@ -1,45 +1,38 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/observability/prometheus.ts — Prometheus exposition of `/api/admin/metrics/prometheus`: gauges of the database, of the usage per window, of the system, of the process and of the LLM server. */
-import { bestEffort, fixedText, isAscii, safeSlice } from "@elpis/common";
+import { bestEffort, errorMessage, estDict, fixedText, isAscii, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { jsonGet } from "@elpis/db";
-import type { Executeur, Valeur } from "@elpis/db";
+import { jsonGet, localPartInt } from "@elpis/db";
+import type { Dialecte, Executeur, Valeur } from "@elpis/db";
 import { egauxEnTempsConstant } from "@elpis/security";
 
-import { lastHeartbeatAt } from "./echantillonneur";
-import type { Echantillons } from "./echantillonneur";
 import { storedFigure, storedLabel } from "./figures-schema";
-import type { SystemeMetriques } from "./providers/base";
-import { businessSql } from "./providers/usage";
+import { businessHours } from "./period";
+import { lastHeartbeatAt } from "./sampler";
+import type { ProcessGauges } from "./sampler";
+import type { MemoireVirtuelle, UsageDisque } from "./sondes";
 
-const FENETRES: readonly (readonly [string, number])[] = [
+const WINDOWS: readonly (readonly [string, number])[] = [
   ["1d", 86400],
   ["7d", 7 * 86400],
   ["30d", 30 * 86400],
 ];
 
-/** Jeton présenté (`Authorization: Bearer …`, sinon `?token=`) comparé à temps constant ; jamais journalisé. */
-export function scrapeAutorise(
-  jeton: string,
-  authorization: string,
-  tokenRequete: string | undefined,
-): boolean {
-  if (!jeton) return false;
-  let presente = "";
-  if (authorization.toLowerCase().startsWith("bearer ")) presente = authorization.slice(7).trim();
-  if (!presente) presente = (tokenRequete ?? "").trim();
-  if (!presente) return false;
-  if (!isAscii(jeton) || !isAscii(presente)) return false;
-  return egauxEnTempsConstant(Buffer.from(jeton), Buffer.from(presente));
+/** Whether the token shown (`Authorization: Bearer …`, else `?token=`) is the scrape token: compared in constant time, never logged. */
+export function scrapeAllowed(token: string, authorization: string, queryToken: string | undefined): boolean {
+  const bearer = /^bearer /iu.test(authorization) ? authorization.slice(7).trim() : "";
+  const shown = bearer || (queryToken ?? "").trim();
+  if (!token || !shown || !isAscii(token) || !isAscii(shown)) return false;
+  return egauxEnTempsConstant(Buffer.from(token), Buffer.from(shown));
 }
 
-/** `_esc` : valeur de label sans antislash ni guillemet, retours et caractères de contrôle remplacés par une espace (une métrique par ligne), « unknown » si vide, 120 caractères au plus. */
-function echapper(v: unknown): string {
+/** Value of a label on one line: no backslash nor quote, control characters turned into spaces, `unknown` when empty, 120 characters at most. */
+function labelValue(v: unknown): string {
   return safeSlice(
     storedLabel(v, "unknown")
       .replaceAll("\\", "")
       .replaceAll('"', "")
-      // eslint-disable-next-line no-control-regex -- retours et caractères de contrôle retirés d'une étiquette
+      // eslint-disable-next-line no-control-regex -- line ends and control characters taken out of a label
       .replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/gu, " "),
     0,
     120,
@@ -47,214 +40,170 @@ function echapper(v: unknown): string {
 }
 
 /** A cell as the text of a sample: `0` for a null cell, the integer part of a figure, `null` when the cell does not read (no sample is written). */
-function entier(v: unknown): string | null {
+function wholeNumber(v: unknown): string | null {
   if (v === null || v === undefined) return "0";
   const n = storedFigure(v, "scrape count");
   return n === undefined ? null : String(Math.trunc(n) || 0);
 }
 
 /** `round(x, n)` of a cell: `0` for a null or zero cell, `null` when the cell does not read. */
-function arrondiOuZero(v: unknown, n: number): string | null {
+function rounded(v: unknown, n: number): string | null {
   if (v === null || v === undefined) return "0";
   const x = storedFigure(v, "scrape average");
   return x === undefined ? null : x === 0 ? "0" : String(Number(fixedText(x, n)));
 }
 
 /** Age (s) of a timestamp rounded to 0.1: `-1` when there is none (null or 0), `null` when the cell does not read. */
-function age(maintenant: number, quand: unknown): string | null {
-  if (quand === null || quand === undefined) return "-1";
-  const t = storedFigure(quand, "scrape timestamp");
-  return t === undefined ? null : t === 0 ? "-1" : String(Number(fixedText(maintenant - t, 1)));
+function age(when: unknown): string | null {
+  if (when === null || when === undefined) return "-1";
+  const t = storedFigure(when, "scrape timestamp");
+  return t === undefined ? null : t === 0 ? "-1" : String(Number(fixedText(Date.now() / 1000 - t, 1)));
 }
 
 /** One sample line, written only when its value reads. */
-function put(lignes: string[], serie: string, valeur: string | null): void {
-  if (valeur !== null) lignes.push(`${serie} ${valeur}`);
+function put(lines: string[], series: string, value: string | null): void {
+  if (value !== null) lines.push(`${series} ${value}`);
 }
 
-interface SourcesPrometheus {
+function declare(lines: string[], name: string, help: string): void {
+  lines.push(`# HELP ${name} ${help}`, `# TYPE ${name} gauge`);
+}
+
+/** Condition on `ts` outside the office hours, on the clock of the server. */
+function outsideOfficeHours(d: Dialecte): string {
+  const { start, end, days } = businessHours();
+  const hour = localPartInt("%H", "ts", d);
+  const inDays = `${localPartInt("%w", "ts", d)} IN (${days.map((day) => day % 7).join(",")})`;
+  return `NOT (${hour} >= ${start} AND ${hour} < ${end} AND ${inDays})`;
+}
+
+interface ScrapeSources {
   readonly base: Executeur;
-  readonly systeme: Pick<SystemeMetriques, "virtualMemory" | "diskUsage">;
-  readonly cpuPourcent: () => number;
-  readonly echantillons: Echantillons;
+  /** CPU load in percent, memory and disk of the machine. */
+  readonly machine: { cpu: number; memory: MemoireVirtuelle; disk: UsageDisque };
+  readonly gauges: ProcessGauges;
   readonly pid: number;
-  readonly santeLlm: () => Promise<Dict>;
+  readonly llmHealth: () => Promise<Dict>;
 }
 
-async function jaugesBase(x: Executeur, lignes: string[]): Promise<void> {
-  const un = async (sql: string, params: Valeur[] = []): Promise<unknown> =>
+async function baseGauges(x: Executeur, lines: string[]): Promise<void> {
+  const one = async (sql: string, params: Valeur[] = []): Promise<unknown> =>
     ((await x.valeurs(sql, params))[0] ?? [])[0];
-  const maintenant = (): number => Date.now() / 1000;
-  const jauge = (nom: string, aide: string, valeur: string | null): void => {
-    lignes.push(`# HELP ${nom} ${aide}`, `# TYPE ${nom} gauge`);
-    put(lignes, nom, valeur);
+  const ago = (seconds: number): number => Date.now() / 1000 - seconds;
+  const gauge = (name: string, help: string, value: string | null): void => {
+    declare(lines, name, help);
+    put(lines, name, value);
   };
-  jauge("elpis_users_total", "Total registered users", entier(await un("SELECT COUNT(*) FROM users")));
-  jauge(
-    "elpis_chats_active",
-    "Total active chats",
-    entier(await un("SELECT COUNT(*) FROM chats WHERE archived=0")),
+  const events = (type: string, figure: string, since: number): Promise<unknown> =>
+    one(`SELECT ${figure} FROM metric_events WHERE event_type='${type}' AND created_at>?`, [ago(since)]);
+
+  gauge("elpis_users_total", "Total registered users", wholeNumber(await one("SELECT COUNT(*) FROM users")));
+  const active = await one("SELECT COUNT(*) FROM chats WHERE archived=0");
+  gauge("elpis_chats_active", "Total active chats", wholeNumber(active));
+  const role = jsonGet("tags_json", "role", x.dialecte);
+  const messages = await one(
+    `SELECT COUNT(*) FROM metric_events WHERE event_type='message_sent' AND ${role} = 'assistant'`,
   );
-  jauge(
-    "elpis_messages_total",
-    "Total assistant messages",
-    entier(
-      await un(`
-            SELECT COUNT(*) FROM metric_events
-            WHERE event_type='message_sent'
-              AND ${jsonGet("tags_json", "role", x.dialecte)} = 'assistant'
-        `),
-    ),
-  );
-  const depuis24h = maintenant() - 86400;
-  const depuis1h = maintenant() - 3600;
-  const tps = await un("SELECT AVG(value) FROM metric_events WHERE event_type='write_tps' AND created_at>?", [
-    depuis1h,
-  ]);
-  jauge("elpis_avg_tps", "Average tokens per second (1h)", arrondiOuZero(tps, 2));
-  const latence = await un(
-    "SELECT AVG(value) FROM metric_events WHERE event_type='llm_latency' AND created_at>?",
-    [depuis1h],
-  );
-  jauge("elpis_avg_latency_seconds", "Average LLM latency in seconds (1h)", arrondiOuZero(latence, 3));
-  jauge(
-    "elpis_tool_calls_24h",
-    "Tool calls in last 24 hours",
-    entier(
-      await un("SELECT COUNT(*) FROM metric_events WHERE event_type='tool_call' AND created_at>?", [
-        depuis24h,
-      ]),
-    ),
-  );
-  for (const [nom, aide] of [
-    ["elpis_tokens_total", "Tokens consumed over the window"],
-    ["elpis_turns_total", "LLM turns over the window"],
-    ["elpis_tokens_by_model", "Tokens per model over the window"],
-    ["elpis_tokens_by_source", "Tokens per source over the window"],
-    ["elpis_turns_by_source", "LLM turns per source over the window"],
-    ["elpis_turns_by_status", "LLM turns per outcome over the window"],
-    ["elpis_tokens_offhours", "Tokens produced outside business hours"],
-  ])
-    lignes.push(`# HELP ${nom} ${aide}`, `# TYPE ${nom} gauge`);
-  const hors = `NOT ${businessSql(x.dialecte)}`;
-  for (const [fenetre, secondes] of FENETRES) {
-    const depuis = maintenant() - secondes;
-    const [t] = await x.valeurs(
-      "SELECT COALESCE(SUM(input_tokens+output_tokens),0), COUNT(*), " +
-        `COALESCE(SUM(CASE WHEN ${hors} THEN input_tokens+output_tokens ` +
-        "ELSE 0 END),0) FROM usage_events WHERE ts>?",
-      [depuis],
-    );
-    const totaux = t ?? [0, 0, 0];
-    put(lignes, `elpis_tokens_total{window="${fenetre}"}`, entier(totaux[0]));
-    put(lignes, `elpis_turns_total{window="${fenetre}"}`, entier(totaux[1]));
-    put(lignes, `elpis_tokens_offhours{window="${fenetre}"}`, entier(totaux[2]));
-    for (const r of await x.valeurs(
-      "SELECT model, COALESCE(SUM(input_tokens+output_tokens),0) FROM usage_events WHERE ts>? GROUP BY model",
-      [depuis],
-    ))
-      put(lignes, `elpis_tokens_by_model{window="${fenetre}",model="${echapper(r[0])}"}`, entier(r[1]));
-    for (const r of await x.valeurs(
-      "SELECT source, COALESCE(SUM(input_tokens+output_tokens),0), COUNT(*) " +
-        "FROM usage_events WHERE ts>? GROUP BY source",
-      [depuis],
-    )) {
-      const source = echapper(r[0]);
-      put(lignes, `elpis_tokens_by_source{window="${fenetre}",source="${source}"}`, entier(r[1]));
-      put(lignes, `elpis_turns_by_source{window="${fenetre}",source="${source}"}`, entier(r[2]));
+  gauge("elpis_messages_total", "Total assistant messages", wholeNumber(messages));
+  const speed = rounded(await events("write_tps", "AVG(value)", 3600), 2);
+  gauge("elpis_avg_tps", "Average tokens per second (1h)", speed);
+  const latency = rounded(await events("llm_latency", "AVG(value)", 3600), 3);
+  gauge("elpis_avg_latency_seconds", "Average LLM latency in seconds (1h)", latency);
+  const calls = wholeNumber(await events("tool_call", "COUNT(*)", 86400));
+  gauge("elpis_tool_calls_24h", "Tool calls in last 24 hours", calls);
+
+  declare(lines, "elpis_tokens_total", "Tokens consumed over the window");
+  declare(lines, "elpis_turns_total", "LLM turns over the window");
+  declare(lines, "elpis_tokens_by_model", "Tokens per model over the window");
+  declare(lines, "elpis_tokens_by_source", "Tokens per source over the window");
+  declare(lines, "elpis_turns_by_source", "LLM turns per source over the window");
+  declare(lines, "elpis_turns_by_status", "LLM turns per outcome over the window");
+  declare(lines, "elpis_tokens_offhours", "Tokens produced outside business hours");
+  const tokens = "COALESCE(SUM(input_tokens+output_tokens),0)";
+  const late = `COALESCE(SUM(CASE WHEN ${outsideOfficeHours(x.dialecte)} THEN input_tokens+output_tokens ELSE 0 END),0)`;
+  for (const [window, seconds] of WINDOWS) {
+    const usage = (figures: string, column?: string): Promise<unknown[][]> =>
+      x.valeurs(
+        `SELECT ${column ? `${column}, ` : ""}${figures} FROM usage_events WHERE ts>?${column ? ` GROUP BY ${column}` : ""}`,
+        [ago(seconds)],
+      );
+    const [total = [0, 0, 0]] = await usage(`${tokens}, COUNT(*), ${late}`);
+    put(lines, `elpis_tokens_total{window="${window}"}`, wholeNumber(total[0]));
+    put(lines, `elpis_turns_total{window="${window}"}`, wholeNumber(total[1]));
+    put(lines, `elpis_tokens_offhours{window="${window}"}`, wholeNumber(total[2]));
+    for (const [model, n] of await usage(tokens, "model"))
+      put(lines, `elpis_tokens_by_model{window="${window}",model="${labelValue(model)}"}`, wholeNumber(n));
+    for (const [source, n, turns] of await usage(`${tokens}, COUNT(*)`, "source")) {
+      const labels = `{window="${window}",source="${labelValue(source)}"}`;
+      put(lines, `elpis_tokens_by_source${labels}`, wholeNumber(n));
+      put(lines, `elpis_turns_by_source${labels}`, wholeNumber(turns));
     }
-    for (const r of await x.valeurs("SELECT status, COUNT(*) FROM usage_events WHERE ts>? GROUP BY status", [
-      depuis,
-    ]))
-      put(lignes, `elpis_turns_by_status{window="${fenetre}",status="${echapper(r[0])}"}`, entier(r[1]));
+    for (const [status, turns] of await usage("COUNT(*)", "status"))
+      put(
+        lines,
+        `elpis_turns_by_status{window="${window}",status="${labelValue(status)}"}`,
+        wholeNumber(turns),
+      );
   }
-  lignes.push(
-    "# HELP elpis_routine_runs Routine runs per status over the window",
-    "# TYPE elpis_routine_runs gauge",
-  );
-  for (const [fenetre, secondes] of FENETRES)
-    for (const r of await x.valeurs(
+
+  declare(lines, "elpis_routine_runs", "Routine runs per status over the window");
+  for (const [window, seconds] of WINDOWS)
+    for (const [status, n] of await x.valeurs(
       "SELECT status, COUNT(*) FROM editor_routine_runs WHERE started_at>? GROUP BY status",
-      [maintenant() - secondes],
+      [ago(seconds)],
     ))
-      put(lignes, `elpis_routine_runs{window="${fenetre}",status="${echapper(r[0])}"}`, entier(r[1]));
-  const vivant = await lastHeartbeatAt(x);
-  lignes.push(
-    "# HELP elpis_scheduler_last_seen_seconds Age of the last scheduler heartbeat (-1 = never)",
-    "# TYPE elpis_scheduler_last_seen_seconds gauge",
-  );
-  put(lignes, "elpis_scheduler_last_seen_seconds", age(maintenant(), vivant));
-  const entretien = await un("SELECT MAX(created_at) FROM metric_events WHERE event_type='maintenance_pass'");
-  lignes.push(
-    "# HELP elpis_maintenance_last_run_seconds Age of the last upkeep pass (-1 = never)",
-    "# TYPE elpis_maintenance_last_run_seconds gauge",
-  );
-  put(lignes, "elpis_maintenance_last_run_seconds", age(maintenant(), entretien));
-  const sautees = await un(
-    "SELECT COALESCE(SUM(value),0) FROM metric_events WHERE event_type='scheduler_skip' AND created_at>?",
-    [depuis24h],
-  );
-  lignes.push(
-    "# HELP elpis_scheduler_skipped_minutes_24h Cron minutes never evaluated in last 24h",
-    "# TYPE elpis_scheduler_skipped_minutes_24h gauge",
-  );
-  put(lignes, "elpis_scheduler_skipped_minutes_24h", entier(sautees));
+      put(lines, `elpis_routine_runs{window="${window}",status="${labelValue(status)}"}`, wholeNumber(n));
+
+  const seen = "elpis_scheduler_last_seen_seconds";
+  gauge(seen, "Age of the last scheduler heartbeat (-1 = never)", age(await lastHeartbeatAt(x)));
+  const upkeep = await one("SELECT MAX(created_at) FROM metric_events WHERE event_type='maintenance_pass'");
+  gauge("elpis_maintenance_last_run_seconds", "Age of the last upkeep pass (-1 = never)", age(upkeep));
+  const skipped = wholeNumber(await events("scheduler_skip", "COALESCE(SUM(value),0)", 86400));
+  gauge("elpis_scheduler_skipped_minutes_24h", "Cron minutes never evaluated in last 24h", skipped);
 }
 
 /** LLM server lines; an unreadable health stops the section by throwing. */
-function jaugesLlm(h: Dict, lignes: string[]): void {
-  lignes.push(
-    "# HELP elpis_llm_server_up LLM server reachable",
-    "# TYPE elpis_llm_server_up gauge",
-    `elpis_llm_server_up ${h["server_reachable"] === true ? 1 : 0}`,
-  );
-  const kv = Object.hasOwn(h, "kv_cache") ? h["kv_cache"] : {};
-  if (kv === null || typeof kv !== "object" || Array.isArray(kv)) throw new Error("kv_cache unreadable");
-  const k = kv as Dict;
-  const total = Object.hasOwn(k, "total") ? k["total"] : 0;
+function llmGauges(h: Dict, lines: string[]): void {
+  declare(lines, "elpis_llm_server_up", "LLM server reachable");
+  lines.push(`elpis_llm_server_up ${h["server_reachable"] === true ? 1 : 0}`);
+  const slots = Object.hasOwn(h, "kv_cache") ? h["kv_cache"] : {};
+  if (!estDict(slots)) throw new Error("kv_cache unreadable");
+  const total = Object.hasOwn(slots, "total") ? slots["total"] : 0;
   if (typeof total !== "number" || !Number.isFinite(total) || !(total > 0)) return;
-  lignes.push("# HELP elpis_kv_cache_used KV cache slots used", "# TYPE elpis_kv_cache_used gauge");
-  const used = storedFigure(k["used"], "kv cache used");
+  declare(lines, "elpis_kv_cache_used", "KV cache slots used");
+  const used = storedFigure(slots["used"], "kv cache used");
   if (used === undefined) throw new Error("kv_cache.used unreadable");
-  lignes.push(`elpis_kv_cache_used ${used}`);
-  lignes.push(
-    "# HELP elpis_kv_cache_total KV cache slots total",
-    "# TYPE elpis_kv_cache_total gauge",
-    `elpis_kv_cache_total ${total}`,
-  );
+  lines.push(`elpis_kv_cache_used ${used}`);
+  declare(lines, "elpis_kv_cache_total", "KV cache slots total");
+  lines.push(`elpis_kv_cache_total ${total}`);
 }
 
-/** `api_admin_metrics_prometheus` : texte d'exposition ; une erreur de base devient une ligne `# Error`, le reste est toujours écrit. */
-export async function textePrometheus(s: SourcesPrometheus): Promise<string> {
-  const lignes = ["# HELP elpis_up Application is running", "# TYPE elpis_up gauge", "elpis_up 1"];
+/** Text of a scrape; a base that fails becomes an `# Error` line, the rest is always written. */
+export async function prometheusText(s: ScrapeSources): Promise<string> {
+  const lines: string[] = [];
+  const gauge = (name: string, help: string, value: number): void => {
+    declare(lines, name, help);
+    lines.push(`${name} ${value}`);
+  };
+  gauge("elpis_up", "Application is running", 1);
   try {
-    await jaugesBase(s.base, lignes);
+    await baseGauges(s.base, lines);
   } catch (e) {
-    lignes.push(`# Error: ${e instanceof Error ? e.message : String(e)}`);
+    lines.push(`# Error: ${errorMessage(e)}`);
   }
-  lignes.push("# HELP elpis_cpu_percent CPU usage percent", "# TYPE elpis_cpu_percent gauge");
-  lignes.push(`elpis_cpu_percent ${String(s.cpuPourcent())}`);
-  const memoire = s.systeme.virtualMemory();
-  lignes.push("# HELP elpis_memory_used_bytes Memory used in bytes", "# TYPE elpis_memory_used_bytes gauge");
-  lignes.push(`elpis_memory_used_bytes ${memoire.used}`);
-  lignes.push(
-    "# HELP elpis_memory_total_bytes Total memory in bytes",
-    "# TYPE elpis_memory_total_bytes gauge",
-  );
-  lignes.push(`elpis_memory_total_bytes ${memoire.total}`);
-  const disque = s.systeme.diskUsage("/");
-  lignes.push("# HELP elpis_disk_used_bytes Disk used in bytes", "# TYPE elpis_disk_used_bytes gauge");
-  lignes.push(`elpis_disk_used_bytes ${disque.used}`);
-  lignes.push("# HELP elpis_disk_total_bytes Disk total in bytes", "# TYPE elpis_disk_total_bytes gauge");
-  lignes.push(`elpis_disk_total_bytes ${disque.total}`);
-  lignes.push("# HELP elpis_proc Per-process resource & app counters (live)", "# TYPE elpis_proc gauge");
-  for (const [nom, accesseur] of s.echantillons) {
-    const valeur = bestEffort(`[observability] prometheus sample ${nom}`, () => Number(accesseur()));
-    if (valeur === undefined) continue;
-    lignes.push(`elpis_proc{metric="${nom}",pid="${s.pid}"} ${String(valeur)}`);
+  const { cpu, memory, disk } = s.machine;
+  gauge("elpis_cpu_percent", "CPU usage percent", cpu);
+  gauge("elpis_memory_used_bytes", "Memory used in bytes", memory.used);
+  gauge("elpis_memory_total_bytes", "Total memory in bytes", memory.total);
+  gauge("elpis_disk_used_bytes", "Disk used in bytes", disk.used);
+  gauge("elpis_disk_total_bytes", "Disk total in bytes", disk.total);
+  declare(lines, "elpis_proc", "Per-process resource & app counters (live)");
+  for (const [name, read] of s.gauges) {
+    const value = bestEffort(`[observability] prometheus sample ${name}`, () => Number(read()));
+    if (value !== undefined) lines.push(`elpis_proc{metric="${name}",pid="${s.pid}"} ${value}`);
   }
-  const sante = await bestEffort("[observability] prometheus llm health", s.santeLlm, () => true);
-  if (sante !== undefined)
-    bestEffort("[observability] prometheus llm gauges", () => jaugesLlm(sante, lignes));
-  return lignes.join("\n") + "\n";
+  const health = await bestEffort("[observability] prometheus llm health", s.llmHealth, () => true);
+  if (health !== undefined)
+    bestEffort("[observability] prometheus llm gauges", () => llmGauges(health, lines));
+  return lines.join("\n") + "\n";
 }

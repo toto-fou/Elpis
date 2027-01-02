@@ -5,7 +5,6 @@ import { schemaReponseNouveauChat } from "@elpis/contracts";
 import { nextTick } from "vue";
 import { z } from "zod";
 
-import { writeLocal } from "../../../platform/browser-storage";
 import { t } from "../../../platform/i18n";
 import { safely, log } from "../../../platform/log";
 
@@ -303,16 +302,16 @@ export function createGeneration(c: ChatCore, session: SessionManager) {
       const em = String(
         (isObject(detail) && detail["message"]) || t("chat:core.generation.server_unavailable"),
       );
+      const mayChoose = r.settings.value["enable_model_selector"] !== false;
       markError({
         isError: true,
-        errorMessage: em + " " + t("chat:core.generation.pick_other_server"),
+        errorMessage: [em, mayChoose && t("chat:core.generation.pick_other_server")]
+          .filter(Boolean)
+          .join(" "),
         errorKind: "unreachable",
       });
       ctx.showToast(em, "error");
-      if (e.selectedConnector.value) {
-        e.selectedConnector.value = "";
-        writeLocal("selected_connector", "");
-      }
+      e.selectedConnector.value = "";
       void l.loadLlmConnectors();
       void l.loadAvailableModels();
       return;

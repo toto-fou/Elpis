@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/admin/palette.ts — console Ctrl+K search: pages, settings (index generated from the templates) and actions, ranked by sub-word then compact fuzzy match, field reveal. */
+/** apps/frontend/src/features/admin/palette.ts — console Ctrl+K search: pages, settings and actions, ranked by sub-word then compact fuzzy match, field reveal. */
 import type { Ref } from "vue";
 
 import { t } from "../../platform/i18n";
@@ -7,12 +7,14 @@ import type { TextKey } from "../../platform/i18n";
 import { safely } from "../../platform/log";
 import { reducedMotion } from "../../platform/motion";
 import { skinLabel } from "../../utils/look-names";
+import { FOCUSABLE_SELECTOR } from "../../utils/focus";
 import { foldText, fuzzyMatch } from "../../utils/pure-utils";
-import { ADMIN_FIELDS, fieldControl, fieldHint, fieldLabel } from "./field-index";
+import { FOLDERS, placeField } from "./folders";
 import type { SurfaceNavigation } from "./navigation";
+import { SETTINGS } from "./settings";
 import type { BaseAdmin } from "./state";
 
-type ElementKind = "page" | "field" | "action";
+type ElementKind = "page" | "field" | "action" | "place";
 
 interface ElementPalette {
   kind: ElementKind;
@@ -20,7 +22,6 @@ interface ElementPalette {
   meta?: string;
   icon: string;
   page?: string;
-  tab?: string;
   field?: string;
   keywords: string;
   run?: () => unknown;
@@ -46,8 +47,9 @@ const KIND_LABELS = {
   page: "admin:palette.kind.page",
   field: "admin:palette.kind.field",
   action: "admin:palette.kind.action",
+  place: "admin:palette.kind.place",
 } as const satisfies Record<ElementKind, TextKey>;
-const KIND_ORDER: Readonly<Record<ElementKind, number>> = { page: 0, action: 1, field: 2 };
+const KIND_ORDER: Readonly<Record<ElementKind, number>> = { page: 0, action: 1, field: 2, place: 3 };
 const SEPARATOR = /[\s'’›&(/._:-]/;
 
 const range = (start: number, length: number): number[] => Array.from({ length }, (_, k) => start + k);
@@ -100,7 +102,7 @@ function classer(q: string, text: string, blurAllowed: boolean): Ranking | null 
 }
 
 export function createPalette(b: BaseAdmin, navigation: SurfaceNavigation) {
-  const { vue, ctx, e, nav, links, refs } = b;
+  const { vue, ctx, nav, links, refs } = b;
   const { computed, ref, watch } = vue;
   const paletteOpen = ref(false);
   const paletteQuery = ref("");
@@ -153,15 +155,22 @@ export function createPalette(b: BaseAdmin, navigation: SurfaceNavigation) {
     add(
       t("admin:palette.actions.create_account.label"),
       "ph-user-plus",
-      () => links.overviewShortcut("account"),
+      () => links.openNewAccount(),
       t("admin:palette.actions.create_account.keywords"),
       true,
     );
     add(
       t("admin:palette.actions.add_engine.label"),
       "ph-plugs",
-      () => links.overviewShortcut("engine"),
+      () => links.openNewEngine(),
       t("admin:palette.actions.add_engine.keywords"),
+      true,
+    );
+    add(
+      t("admin:palette.actions.add_server.label"),
+      "ph-plugs-connected",
+      () => links.openNewServer(),
+      t("admin:palette.actions.add_server.keywords"),
       true,
     );
     const theme = ctx.themeApi;
@@ -186,55 +195,45 @@ export function createPalette(b: BaseAdmin, navigation: SurfaceNavigation) {
 
   const corpus = computed<ElementPalette[]>(() => {
     const items: ElementPalette[] = [];
-    for (const entry of navigation.adminNav.value) {
-      for (const p of entry.pages) {
-        if (!navigation.adminCanOpen(p.id)) continue;
-        const pageLabel = t(p.labelKey);
-        const groupLabel = t(entry.labelKey);
-        const keywordsKey = nav.pages[p.id]?.keywordsKey;
+    for (const family of navigation.adminNav.value) {
+      for (const p of family.pages) {
         items.push({
           kind: "page",
-          label: pageLabel,
-          meta: groupLabel !== pageLabel ? groupLabel : "",
-          icon: entry.icon,
+          label: p.label,
+          meta: family.pages.length > 1 ? t(family.labelKey) : "",
+          icon: p.icon,
           page: p.id,
-          keywords: keywordsKey ? t(keywordsKey) : "",
+          keywords: p.keywordsKey ? t(p.keywordsKey) : "",
         });
-        const def = nav.pages[p.id];
-        for (const o of def?.tabs ?? []) {
-          if (!navigation.adminCanOpen(p.id, o.id)) continue;
-          items.push({
-            kind: "page",
-            label: pageLabel + " › " + t(o.labelKey),
-            meta: groupLabel,
-            icon: entry.icon,
-            page: p.id,
-            tab: o.id,
-            keywords: "",
-          });
-        }
       }
     }
-    const seen = new Set<string>();
-    for (const f of ADMIN_FIELDS) {
-      const page = nav.pages[f.page];
-      if (!navigation.adminCanOpen(f.page) || !page) continue;
-      const fieldName = fieldLabel(f);
-      const control = fieldControl(f);
-      const label = control && control !== fieldName ? fieldName + " › " + control : fieldName;
-      const key = f.page + "|" + label;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      items.push({
-        kind: "field",
-        label,
-        meta: t(page.labelKey),
-        icon: "ph-sliders-horizontal",
-        page: f.page,
-        field: f.store + ":" + f.path,
-        keywords: fieldHint(f) + " " + f.path,
-      });
+    for (const [id, settings] of Object.entries(SETTINGS)) {
+      const page = nav.pages[id];
+      if (!page || !navigation.adminCanOpen(id)) continue;
+      // The switch of a page bears its name: the page itself is already in the list.
+      for (const s of settings.filter((s) => s.label !== page.labelKey))
+        items.push({
+          kind: "field",
+          label: t(s.label),
+          meta: t(page.labelKey),
+          icon: "ph-sliders-horizontal",
+          page: id,
+          field: s.field,
+          keywords: (s.hint ? t(s.hint) : "") + " " + s.field,
+        });
     }
+    const folders = nav.pages["folders"];
+    if (folders && navigation.adminCanOpen(folders.id))
+      for (const [id, { label }] of Object.entries(FOLDERS))
+        items.push({
+          kind: "place",
+          label: t(label),
+          meta: folders.label,
+          icon: folders.icon,
+          page: folders.id,
+          field: placeField(id),
+          keywords: folders.keywordsKey ? t(folders.keywordsKey) : "",
+        });
     return items.concat(actions());
   });
 
@@ -254,7 +253,7 @@ export function createPalette(b: BaseAdmin, navigation: SurfaceNavigation) {
           if (!alt) continue;
           score = alt.score * 0.3;
         }
-      } else if (it.kind === "field") continue;
+      } else if (it.field) continue;
       notes.push({ it, score, idx });
     }
     notes.sort((x, y) => y.score - x.score || KIND_ORDER[x.it.kind] - KIND_ORDER[y.it.kind]);
@@ -275,8 +274,6 @@ export function createPalette(b: BaseAdmin, navigation: SurfaceNavigation) {
     paletteQuery.value = "";
     paletteIndex.value = 0;
     paletteOpen.value = true;
-    e.adminMeOpen.value = false;
-    e.dashMenu.value = null;
     void ctx.nextTick().then(() => paletteInput.value?.focus());
   }
   function closePalette(keepFocus?: unknown): void {
@@ -303,11 +300,20 @@ export function createPalette(b: BaseAdmin, navigation: SurfaceNavigation) {
     if (!el) return false;
     for (let d = el.closest("details"); d; d = d.parentElement?.closest("details") ?? null) d.open = true;
     el.scrollIntoView({ block: "center", behavior: reducedMotion() ? "auto" : "smooth" });
-    safely("[admin-palette] focus failed", () => el.focus({ preventScroll: true }));
+    const control = el.matches(FOCUSABLE_SELECTOR) ? el : el.querySelector<HTMLElement>(FOCUSABLE_SELECTOR);
+    safely("[admin-palette] focus failed", () => control?.focus({ preventScroll: true }));
     const row = el.closest(".adm-row") ?? el;
     row.classList.add("adm-flash");
     setTimeout(() => row.classList.remove("adm-flash"), 1600);
     return true;
+  }
+
+  /** Opens a page, on one of its settings when it is named. */
+  async function goSetting(page: string, field = ""): Promise<void> {
+    if (!(await links.goAdminPage(page))) return;
+    const account = /^(?:rights:user:|accounts:)(\d+)\./u.exec(field)?.[1];
+    if (account) links.showAccount(Number(account));
+    if (!field || !(await revealField(field))) navigation.focusAdminTitle();
   }
 
   async function runPaletteItem(r: PaletteResult | undefined): Promise<void> {
@@ -317,10 +323,8 @@ export function createPalette(b: BaseAdmin, navigation: SurfaceNavigation) {
       await r.run?.();
       return;
     }
-    closePalette(r.kind === "field");
-    if (!(await links.goAdminPage(r.page ?? "", r.tab))) return;
-    if (r.kind === "field") await revealField(r.field ?? "");
-    else navigation.focusAdminTitle();
+    closePalette(!!r.field);
+    await goSetting(r.page ?? "", r.field);
   }
 
   function onPaletteKey(ev: KeyboardEvent): void {
@@ -368,6 +372,8 @@ export function createPalette(b: BaseAdmin, navigation: SurfaceNavigation) {
     closePalette,
     runPaletteItem,
     onPaletteKey,
+    revealField,
+    goSetting,
     release,
   };
 }

@@ -1,33 +1,33 @@
 <!-- SPDX-License-Identifier: MIT -->
-<!-- apps/frontend/src/components/admin/ConsoleRow.vue — setting row of a console card: label with its help, then the control; read by admin-fields.mts. -->
+<!-- apps/frontend/src/components/admin/ConsoleRow.vue — row of a console card: its words (their detail in the tooltip), then a control, an action or a state. -->
 <script setup lang="ts">
-/** `bare`: label straight in the row, its help as a tooltip only (a row without help is bare); `mono`: label in monospace. The slot may render after the change list, which looks for the fields: one under a condition stays in a plain row. */
-const props = defineProps<{ label: string; hint?: string; for?: string; bare?: boolean; mono?: boolean }>();
+import { useId } from "vue";
+
+/** `for`: id of the only control; without it the label names what the row holds. */
+const props = defineProps<{ label: string; hint?: string; for?: string }>();
+const own = useId();
+const id = (part: string): string => `${props.for ?? own}-${part}`;
 </script>
 
 <template>
-  <div class="adm-row">
+  <div
+    class="adm-row"
+    :role="props.for ? undefined : 'group'"
+    :aria-labelledby="props.for ? undefined : id('label')"
+    :aria-describedby="hint && !props.for ? id('hint') : undefined"
+  >
     <component
       :is="props.for ? 'label' : 'span'"
-      v-if="bare || !hint"
+      :id="id('label')"
       class="adm-row__label"
       :for="props.for"
       :title="hint"
     >
       {{ label }}
     </component>
-    <div v-else>
-      <component
-        :is="props.for ? 'label' : 'span'"
-        class="adm-row__label"
-        :class="{ 'font-mono': mono }"
-        :title="hint"
-        :for="props.for"
-      >
-        {{ label }}
-      </component>
-      <span class="sr-only">{{ hint }}</span>
+    <div class="sv-control">
+      <span v-if="hint" :id="id('hint')" class="sr-only">{{ hint }}</span>
+      <slot></slot>
     </div>
-    <slot></slot>
   </div>
 </template>

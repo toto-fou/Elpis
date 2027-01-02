@@ -281,9 +281,9 @@ files of each `src`.
   `src/features/<domain>/` (typed logic: auth, chat, editor, terminal,
   admin, agents, settings, routines, images, voice, mascot, skills, secrets),
   `src/components/<domain>/` (SFCs), `src/utils/`; network
-  contracts validated by `@elpis/contracts` (Zod). Console: registry
-  `features/admin/registry.ts`, Ctrl+K index = Vite virtual module `virtual:admin-fields`
-  (built from the pages by `apps/frontend/admin-fields.mts`, nothing committed).
+  contracts validated by `@elpis/contracts` (Zod). Console: pages in
+  `features/admin/registry.ts`, their settings in `features/admin/settings/` (one line
+  each, drawn by the pages and read by the Ctrl+K search).
 - Roots `src/components/root/{App,AppConsole}.vue` on `src/app/root/`
   (shared state, session, module mounting, keyboard, notifications);
   `index.html` and `admin.html` are shells. The build embeds the Vue

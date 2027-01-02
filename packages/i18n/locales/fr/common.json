@@ -5,6 +5,7 @@
     "off": "Désactivée",
     "unavailable": "Désactivée par l'administrateur : demandez-lui de la rendre disponible.",
     "feature": {
+      "projects": "Projets",
       "approvals": "Autorisations"
     }
   },

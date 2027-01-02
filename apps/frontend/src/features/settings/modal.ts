@@ -83,7 +83,7 @@ export function createModal(
     void dep.loadArchives();
     showSettingsModal.value = true;
     void nextTick(() => settingsDialogEl.value?.focus());
-    if (settings.value.enable_model_selector) void ctx.loadAvailableModels?.();
+    void ctx.loadAvailableModels?.();
     void loadTab(settingsTab.value);
     const received = await dep.loadSettingsData(base, false);
     if (received === null || !showSettingsModal.value) return;

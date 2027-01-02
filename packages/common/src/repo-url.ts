@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** packages/common/src/repo-url.ts — address of a Git repository and what a Git account applies to (a server, an organization or a repository on it), read the same way by the interface, the core and the tool host (no Node import). */
 import { trimChars, trimEndChars } from "./text-slicing";
+import { trimWhiteSpace } from "./white-space";
 
 /** Ends of the names only a local network serves. */
 export const INTERNAL_SUFFIXES = [".local", ".internal", ".lan", ".home", ".corp", ".intranet"] as const;
@@ -87,6 +88,20 @@ export function readScope(text: string): { host: string; path: string } | null {
   const address = webAddress(text);
   const r = readRepoUrl(address.includes("://") ? address : `https://${trimChars(address, " /")}`);
   return r === null || r.path === null ? null : { host: r.host, path: r.path };
+}
+
+const GIT_HOST =
+  /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*(?::[1-9][0-9]{0,4})?$/u;
+
+/** Git server of a network profile in shape: `host[:port]`, whole or limited to an organization (`host[:port]/organization[/…]`); `null` if it cannot be read. */
+export function gitServerOf(text: string): string | null {
+  const typed = trimEndChars(trimWhiteSpace(text).replace(/^https?:\/\//iu, ""), "/").replace(/\.git$/iu, "");
+  const [server = "", ...path] = typed.split("/");
+  const host = server.toLowerCase();
+  if (!GIT_HOST.test(host) || Number(/:(\d+)$/u.exec(host)?.[1] ?? 0) > 65535) return null;
+  return path.every((x) => PLAIN_SEGMENT.test(x) && x !== "." && x !== "..")
+    ? [host, ...path].join("/")
+    : null;
 }
 
 /** `host[:port]` of a server in lower case, without the default port of the scheme (of either one without a scheme). */

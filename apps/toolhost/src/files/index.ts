@@ -57,4 +57,6 @@ export {
 export type { HistoryContent, HistoryWrite } from "./history";
 export { reviewTickets, stopRelays } from "./git-relay";
 export { runProgram } from "./program";
+export { quotaMb } from "./quota";
+export type { QuotaSource } from "./quota";
 export * from "./verrou-ecriture";

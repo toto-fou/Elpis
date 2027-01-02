@@ -229,24 +229,14 @@
       "count": 5
     }
   },
-  "apps/core/src/observability/demarrage.ts": {
-    "elpis/layer-order": {
-      "count": 2
-    }
-  },
   "apps/core/src/observability/outils-metriques.ts": {
     "elpis/layer-order": {
       "count": 1
     }
   },
-  "apps/core/src/observability/providers/engine.ts": {
-    "elpis/feature-door": {
-      "count": 1
-    }
-  },
   "apps/core/src/observability/routes.ts": {
     "elpis/layer-order": {
-      "count": 4
+      "count": 3
     }
   },
   "apps/core/src/ops/backup.ts": {
@@ -342,11 +332,6 @@
       "count": 2
     }
   },
-  "apps/core/src/settings/document.ts": {
-    "elpis/feature-door": {
-      "count": 1
-    }
-  },
   "apps/core/src/skills/bibliotheque.ts": {
     "elpis/feature-door": {
       "count": 1
@@ -404,7 +389,7 @@
   },
   "apps/core/src/tools/mcp/routes.ts": {
     "elpis/feature-door": {
-      "count": 2
+      "count": 1
     },
     "elpis/layer-order": {
       "count": 2
@@ -649,7 +634,7 @@
   },
   "packages/bureau/src/agent.ts": {
     "elpis/no-silent-failure": {
-      "count": 4
+      "count": 3
     }
   },
   "packages/bureau/src/ancres.ts": {

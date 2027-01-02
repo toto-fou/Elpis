@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/admin/routes-audit.ts — console › journal de sécurité (admins seulement) : recherche, export, vérification d'intégrité ; conservation, gel et centralisation attendue. */
+/** apps/core/src/admin/routes-audit.ts — console › security log (admins only): search, export, integrity check; retention, purge hold and expected forwarding. */
 import { randomBytes } from "node:crypto";
 import { finished, Readable } from "node:stream";
 
@@ -52,7 +52,7 @@ const LISTE_MAX = 100;
 const ISSUES: readonly string[] = ["success", "failure", "unknown"];
 const SANS_CACHE = { "cache-control": "no-store" };
 const TEST_INTERVALLE_MS = 10_000;
-/** Export sans un octet lu ni écrit pendant ce délai : connexion coupée, créneau rendu. */
+/** Export with no byte read or written during this delay: connection cut, slot given back. */
 const EXPORT_INACTIF_MS = 60_000;
 let recherches = 0;
 let exportsEnCours = 0;
@@ -60,7 +60,7 @@ let verification = false;
 let dernierTest = 0;
 
 const jourUtc = (t: number): string => new Date(t).toISOString().slice(0, 10);
-/** Jour AAAA-MM-JJ réel (aller-retour par Date : ni 2026-13-01 ni 2026-02-31). */
+/** A real YYYY-MM-DD day (round trip through Date: neither 2026-13-01 nor 2026-02-31). */
 const jourValide = (j: string): boolean =>
   AUDIT_DAY.test(j) &&
   !Number.isNaN(Date.parse(j)) &&
@@ -69,7 +69,7 @@ const lignesEnCause = (l: readonly { fichier: string; ligne: number }[]): { file
   l.slice(0, LISTE_MAX).map((x) => ({ file: x.fichier, line: x.ligne }));
 const ecartJours = (du: string, au: string): number => (Date.parse(au) - Date.parse(du)) / 86_400_000;
 
-/** 400 sur une date invalide, une période inversée ou de `max` jours ou plus (les bornes absentes ne sont pas contrôlées). */
+/** 400 on an invalid date, a reversed period or one of `max` days or more (absent bounds are not checked). */
 function controlerPeriode(du: string | null, au: string | null, max: number): void {
   if ((du !== null && !jourValide(du)) || (au !== null && !jourValide(au)))
     throw new HttpError(400, "Dates expected in the format YYYY-MM-DD.");
@@ -90,7 +90,7 @@ const FILTER_PARAMS = {
   q: textParam().default(""),
 };
 
-/** Filtres lus dans la query : période (7 derniers jours par défaut), action, compte, résultat, IP, service, texte ; 400 sur une date invalide. */
+/** Filters read from the query: period (last 7 days by default), action, account, outcome, IP, service, text; 400 on an invalid date. */
 function lireFiltres(
   query: Readonly<Record<keyof typeof FILTER_PARAMS, string>>,
   maxJours: number,
@@ -111,7 +111,7 @@ function lireFiltres(
   };
 }
 
-/** Filtres actifs, pour l'audit d'un export (sans la période, déjà portée à part). */
+/** Active filters, for the audit of an export (without the period, already carried apart). */
 function filtresActifs(f: FiltresJournal): Record<string, string> {
   const actifs: Record<string, string> = {};
   for (const [cle, v] of Object.entries({
@@ -161,7 +161,7 @@ async function rechercher(req: FastifyRequest, rep: FastifyReply): Promise<unkno
       curseur: query.cursor || null,
     }),
   );
-  // Chaque page tracée, après coup pour rester hors de ses résultats ; clé sans le curseur : les pages d'une même recherche sont comptées.
+  // Each page is logged, after the read so as to stay out of its own results; the key leaves out the cursor: the pages of one search are counted.
   const actifs = filtresActifs(filtres);
   auditerLecture(req, "admin.audit.search", `events|${filtres.du}|${filtres.au}|${JSON.stringify(actifs)}`, {
     from: filtres.du,
@@ -172,7 +172,7 @@ async function rechercher(req: FastifyRequest, rep: FastifyReply): Promise<unkno
   return { ...page, from: filtres.du, to: filtres.au };
 }
 
-/** Export en flux (POST, sous la garde CSRF ; deux à la fois) : refusé sans trace écrite ; arrêté à la coupure du client ou après 60 s d'inactivité. */
+/** Streamed export (POST, under the CSRF guard; two at a time): refused without a written record; stopped when the client disconnects or after 60 s of inactivity. */
 async function exporter(req: FastifyRequest, rep: FastifyReply, journal: Journal): Promise<FastifyReply> {
   if (estInterSite(req.headers)) throw new HttpError(403, "Export refused: request from another site.");
   const { query } = parseParams(req, { query: { ...FILTER_PARAMS, format: textParam().default("csv") } });
@@ -201,7 +201,7 @@ async function exporter(req: FastifyRequest, rep: FastifyReply, journal: Journal
     }
   };
   const arret = new AbortController();
-  // `finished` rappelle aussi une réponse déjà fermée (client parti pendant les gardes) : le créneau ne fuit pas.
+  // `finished` also calls back for a response already closed (client gone during the guards): the slot does not leak.
   finished(rep.raw, () => {
     if (!rep.raw.writableEnded) arret.abort();
     liberer();
@@ -236,7 +236,7 @@ async function exporter(req: FastifyRequest, rep: FastifyReply, journal: Journal
     .send(Readable.from(flux()));
 }
 
-/** Vérification des signatures et de la continuité sur la période (une à la fois), listes d'anomalies bornées à 100. */
+/** Check of the signatures and of continuity over the period (one at a time), anomaly lists capped at 100. */
 async function verifier(req: FastifyRequest, rep: FastifyReply): Promise<unknown> {
   const corps = parseBody(req, schemaCorpsVerificationJournal.optional()) ?? {};
   const du = corps.from || null;
@@ -244,7 +244,7 @@ async function verifier(req: FastifyRequest, rep: FastifyReply): Promise<unknown
   controlerPeriode(du, au, PERIODE_MAX_JOURS);
   if (verification) throw new HttpError(429, "A verification is already running.", { "Retry-After": "2" });
   verification = true;
-  // Client parti : la vérification s'arrête au fichier suivant au lieu de relire tout le journal.
+  // Client gone: the check stops at the next file instead of reading the whole log again.
   const arret = new AbortController();
   const cesser = finished(rep.raw, () => {
     if (!rep.raw.writableEnded) arret.abort();
@@ -340,7 +340,7 @@ function vue(r: ReglagesJournalLus): Record<string, unknown> {
   return { ...vueReglages(r), bounds: { min: RETENTION_MIN, max: RETENTION_MAX, default: RETENTION_DEFAUT } };
 }
 
-/** Événement de test (nonce aléatoire) à retrouver dans le collecteur ; un toutes les 10 s au plus. */
+/** Test event (random nonce) to find again in the collector; at most one every 10 s. */
 async function ecrireTest(req: FastifyRequest): Promise<unknown> {
   const t = Date.now();
   if (t - dernierTest < TEST_INTERVALLE_MS)
@@ -354,7 +354,7 @@ async function ecrireTest(req: FastifyRequest): Promise<unknown> {
 }
 
 export function creerFamilleAdminAudit(dep: DependancesAdminAudit): Famille {
-  /** Réglages relus et réécrits sous le verrou de config.json ; chaque changement est audité (avant, après). */
+  /** Settings read and rewritten under the config.json lock; every change is audited (before, after). */
   async function ecrire(req: FastifyRequest): Promise<Record<string, unknown>> {
     const corps = parseBody(req, schemaCorpsReglagesJournal);
     const dossier = auditWriteState().dossier;
@@ -364,7 +364,7 @@ export function creerFamilleAdminAudit(dep: DependancesAdminAudit): Famille {
         const securite = sectionDict(cfg, "security");
         const section = securite["audit"];
         const lus = reglagesAvecTemoin(section, dossier);
-        // Durée illisible sur disque : un PUT d'un autre champ ne la remplace pas en silence par la valeur par défaut.
+        // Unreadable retention on disk: a PUT of another field does not silently replace it with the default.
         if (lus.invalide && corps.retention_days === undefined)
           throw new HttpError(
             400,
@@ -381,12 +381,12 @@ export function creerFamilleAdminAudit(dep: DependancesAdminAudit): Famille {
       dep.journal.warn(`[audit] hold marker not ${apres.hold ? "set" : "removed"} in ${dossier}`);
     if (!ecrireTemoinReglages(dossier, apres))
       dep.journal.warn(`[audit] settings marker not written in ${dossier}`);
-    // Valeur écrite à la main (texte, flottant…) normalisée par ce PUT : sa forme d'origine est gardée dans la trace.
+    // A hand-written value (text, float…) normalised by this PUT: its original form is kept in the record.
     const normalisee = brut !== undefined && brut !== avant.retention_days;
     const changes = CHAMPS_REGLAGES.filter(
       (k) => avant[k] !== apres[k] || (k === "retention_days" && normalisee),
     ).map((k) => ({
-      field: k,
+      path: `security.audit.${k}`,
       before: k === "retention_days" && normalisee ? brut : avant[k],
       after: apres[k],
     }));
@@ -394,7 +394,7 @@ export function creerFamilleAdminAudit(dep: DependancesAdminAudit): Famille {
       auditerRequete(req, "admin.audit.settings", { changes });
       dep.journal.info(
         `[audit] security log settings changed by uid=${String(req.utilisateur?.id)}: ` +
-          `${changes.map((c) => c.field).join(", ")}`,
+          `${changes.map((c) => c.path).join(", ")}`,
       );
     }
     forgetSecurityLogState();
@@ -406,7 +406,7 @@ export function creerFamilleAdminAudit(dep: DependancesAdminAudit): Famille {
     routes: [
       route("GET", "/api/admin/audit/status", async (_req, rep) => {
         void rep.headers(SANS_CACHE);
-        // Réglages relus à chaque appel : s'ils ont changé sur disque (édition de config.json), l'état gardé est recalculé.
+        // Settings read at each call: if they changed on disk (config.json edited), the cached state is recomputed.
         const gardes = await securityLogState();
         const r = lireReglagesJournal(auditWriteState().dossier);
         const vu: Record<string, unknown> = vueReglages(r);

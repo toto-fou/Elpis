@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/admin/mcp-tools.ts — console › Models & services › MCP tools: mcp.json manifest (read, reload, export) and OAuth clients. */
+/** apps/frontend/src/features/admin/mcp-tools.ts — console › MCP servers: what mcp.json declares (read, reload, export), and the OAuth clients. */
 import {
   schemaReponseClientsOauth,
   schemaReponseExportManifeste,
@@ -12,23 +12,30 @@ import type { Ref } from "vue";
 import type { HttpClient } from "../../platform/http/client";
 import { valueOrNull } from "../../platform/http/result";
 import { t } from "../../platform/i18n";
+import { copyText } from "../../utils/clipboard";
 import type { PageDialogs } from "../../utils/dialogs";
+import { pageReader } from "./load-tracking";
 
 type ClientOauth = (typeof schemaReponseClientsOauth)["_output"]["items"][number];
 type Manifest = (typeof schemaReponseManifesteAdmin)["_output"]["manifest"];
+export type ManifestServer = Manifest["servers"][number];
 
 export function setupAdminMcp(ctx: PageDialogs | null | undefined, http: HttpClient) {
   const toast = (m: string, type?: string): void => ctx?.showToast?.(m, type);
-  const oauthClients: Ref<ClientOauth[]> = ref([]);
+  /** `null` until they are read. */
+  const oauthClients: Ref<ClientOauth[] | null> = ref(null);
   const mcpManifest: Ref<Manifest | null> = ref(null);
   const mcpManifestBusy = ref(false);
   const mcpExportTransport = ref("http");
   const mcpExportToken = ref(false);
 
-  async function loadOauthClients(): Promise<void> {
-    const d = valueOrNull(await http.get("/api/admin/oauth/clients", schemaReponseClientsOauth));
-    oauthClients.value = d?.items ?? [];
-  }
+  const loadOauthClients = pageReader(
+    http,
+    "loadOauthClients",
+    "/api/admin/oauth/clients",
+    schemaReponseClientsOauth,
+    (reply) => (oauthClients.value = reply.items),
+  );
 
   async function deleteOauthClient(c: ClientOauth): Promise<void> {
     const ok = await ctx?.openConfirm?.(
@@ -46,10 +53,13 @@ export function setupAdminMcp(ctx: PageDialogs | null | undefined, http: HttpCli
     await loadOauthClients();
   }
 
-  async function loadMcpManifest(): Promise<void> {
-    const d = valueOrNull(await http.get("/api/admin/mcp/manifest", schemaReponseManifesteAdmin));
-    mcpManifest.value = d ? d.manifest : null;
-  }
+  const loadMcpManifest = pageReader(
+    http,
+    "loadMcpManifest",
+    "/api/admin/mcp/manifest",
+    schemaReponseManifesteAdmin,
+    (reply) => (mcpManifest.value = reply.manifest),
+  );
 
   async function reloadMcpManifest(): Promise<void> {
     if (mcpManifestBusy.value) return;
@@ -88,7 +98,10 @@ export function setupAdminMcp(ctx: PageDialogs | null | undefined, http: HttpCli
         toast(t("admin:connections.mcp.export_failed"), "error");
         return;
       }
-      await navigator.clipboard.writeText(JSON.stringify({ mcpServers: d.mcpServers }, null, 2));
+      if (!(await copyText(JSON.stringify({ mcpServers: d.mcpServers }, null, 2)))) {
+        toast(t("admin:connections.mcp.export_failed"), "error");
+        return;
+      }
       const n = Object.keys(d.mcpServers).length;
       if (d.omis.length) {
         toast(
@@ -107,19 +120,11 @@ export function setupAdminMcp(ctx: PageDialogs | null | undefined, http: HttpCli
     }
   }
 
-  const mcpManifestRoleLabel = (role: string): string =>
-    role === "toolhost"
-      ? t("admin:connections.mcp.role.toolhost")
-      : role === "app"
-        ? t("admin:connections.mcp.role.app")
-        : t("admin:connections.mcp.role.external");
-
   return {
     mcpManifest,
     mcpManifestBusy,
     loadMcpManifest,
     reloadMcpManifest,
-    mcpManifestRoleLabel,
     oauthClients,
     loadOauthClients,
     deleteOauthClient,
@@ -128,3 +133,4 @@ export function setupAdminMcp(ctx: PageDialogs | null | undefined, http: HttpCli
     copyMcpExport,
   };
 }
+export type AdminMcp = ReturnType<typeof setupAdminMcp>;

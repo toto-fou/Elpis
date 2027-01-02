@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/relay/index.ts — famille du relais vers l'hôte d'outils : routes HTTP et WebSocket des préfixes relayés, registre des terminaux, arrêt. */
+/** apps/core/src/relay/index.ts — family of the relay to the tool host: HTTP and WebSocket routes of the relayed prefixes, terminal registry, shutdown. */
 import { compteSuspendu, dependancesParDefaut, estInterSite, metaSession, revaliderFlux } from "@elpis/auth";
 import type { MetaSession } from "@elpis/auth";
 import type { DependancesAuth } from "@elpis/auth";
@@ -34,21 +34,22 @@ export const SESSION_RECHECK_MS = 60_000;
 
 export interface OptionsRelais {
   readonly journal?: Journal;
-  /** `cycle.signalArret` : WebSocket relayées fermées en 1012 et flux SSE terminés dès l'annonce de l'arrêt. */
+  /** `cycle.signalArret`: relayed WebSockets closed with 1012 and SSE streams ended as soon as the stop is announced. */
   readonly arret?: AbortSignal;
   readonly delaiConnexionMs?: number;
   readonly battementMs?: number;
-  /** `_CLOSE_TIMEOUT_S` : au-delà, une fermeture sans réponse coupe le transport (5 s). */
+  /** Past this delay, a close without an answer cuts the transport (5 s). */
   readonly delaiFermetureMs?: number;
-  /** Dépendances de la revalidation des sessions (`revaliderFlux`) ; défaut : celles de production sur la base du core. */
+  /** Dependencies of session revalidation (`revaliderFlux`); default: the production ones on the core's database. */
   readonly auth?: DependancesAuth;
   readonly revalidationMs?: number;
 }
 
 export interface Relais {
   readonly famille: Famille;
-  /** Révocation (bus d'événements) : WebSocket relayées du compte (avec `sid`, de cette seule session) closes comme à l'expiration (4001 des deux côtés, l'hôte tue les PTY) ; `null` = toutes (rend -1). */
+  /** Revocation (event bus): relayed WebSockets of the account (with `sid`, of this session only) closed as on expiry (4001 on both sides, the host kills the PTYs); `null` = all (returns -1). */
   fermerTerminauxDuCompte(uid: number | null, sid?: string): number;
+  openTerminals(): number;
   fermer(): Promise<void>;
 }
 
@@ -57,7 +58,7 @@ function estRouteApercu(requete: FastifyRequest): boolean {
   return PREVIEW_PREFIXES.some((p) => motif.startsWith(p));
 }
 
-/** Identité du chemin d'aperçu (décodé), ou celle de la session posée par la garde. */
+/** Identity of the preview path (decoded), or that of the session set by the guard. */
 function uidDeLaRequete(requete: FastifyRequest): {
   uid: number | null;
   apercu: boolean;
@@ -87,7 +88,7 @@ export function creerRelais(options: OptionsRelais = {}): Relais {
   const preparations = new WeakMap<FastifyRequest, PreparationWs>();
   const enGarde = new WeakSet<FastifyRequest>();
 
-  /** Fermetures en cours (bornées), attendues par l'arrêt du relais. */
+  /** Closings in progress (bounded), awaited by the relay's shutdown. */
   const enFermeture = new Set<Promise<void>>();
   const suivre = (fin: Promise<void>): void => {
     enFermeture.add(fin);
@@ -100,7 +101,7 @@ export function creerRelais(options: OptionsRelais = {}): Relais {
     suivre(c.fin);
   };
 
-  /** Compte d'un jeton d'aperçu : présent, non suspendu, et jeton émis après le plancher de session du compte (le jeton ne vérifie que sa signature). */
+  /** Account of a preview token: present, not suspended, and token issued after the account's session floor (the token only checks its signature). */
   async function apercuAutorise(uid: number, emisLe: number | null): Promise<boolean> {
     const ligne = await base().get<{ suspended_at: unknown; session_min_ts: unknown }>(
       "SELECT suspended_at, session_min_ts FROM users WHERE id=?",
@@ -111,7 +112,7 @@ export function creerRelais(options: OptionsRelais = {}): Relais {
     return emisLe !== null && !(plancher > 0 && emisLe + 1 < plancher);
   }
 
-  /** `_session_valide` : session du navigateur toujours valide ? Une erreur remonte au garde du flux. */
+  /** Is the browser session still valid? An error goes up to the stream guard. */
   function sessionValide(uid: number, loginTs: unknown, sid: unknown, meta: MetaSession): Promise<boolean> {
     return revaliderFlux(
       options.auth ?? (authParDefaut ??= dependancesParDefaut(base())),
@@ -127,7 +128,7 @@ export function creerRelais(options: OptionsRelais = {}): Relais {
     return typeof sid === "string" && sid !== "" ? sid : undefined;
   }
 
-  /** Revalidation de la session lue à l'ouverture. */
+  /** Revalidation of the session read at opening. */
   function revalidation(requete: FastifyRequest, uid: number): Revalidation {
     const loginTs = requete.session.get("_login_ts");
     const sid = requete.session.get("_sid");
@@ -135,7 +136,7 @@ export function creerRelais(options: OptionsRelais = {}): Relais {
     return guardRevalidation(() => sessionValide(uid, loginTs, sid, meta));
   }
 
-  /** Ordre de `SandboxRelayASGI` : identité, hôte du compte (affectation `by_user` enregistrée au passage), jeton, puis relais. */
+  /** Order: identity, host of the account (`by_user` assignment recorded on the way), token, then relay. */
   const traiter: Traitement = async (requete, reponse) => {
     if (!isRelayedPath(cheminDecode(requete))) throw new HttpError(404);
     const { uid, apercu, emisLe } = uidDeLaRequete(requete);
@@ -155,7 +156,7 @@ export function creerRelais(options: OptionsRelais = {}): Relais {
     );
   };
 
-  /** Contrôles d'avant l'upgrade, dans l'ordre de `_relay_ws` ; tout refus devient un 403 à la poignée de main (comme uvicorn). */
+  /** Checks before the upgrade; any refusal becomes a 403 at the handshake. */
   async function preparerWs(requete: FastifyRequest): Promise<PreparationWs | null> {
     const { uid, apercu } = uidDeLaRequete(requete);
     if (uid === null || apercu || !isRelayedPath(cheminDecode(requete))) return null;
@@ -272,6 +273,7 @@ export function creerRelais(options: OptionsRelais = {}): Relais {
       for (const c of cibles) c.expirer();
       return uid === null ? -1 : cibles.length;
     },
+    openTerminals: () => toutes().length,
     async fermer() {
       arreter();
       await Promise.all([agent.destroy(), ...enFermeture]);
@@ -285,7 +287,7 @@ export { PREVIEW_PREFIXES, RELAY_PREFIXES } from "./chemins";
 export { sandboxHostFor } from "./hotes";
 export { entetesRelais, identiteRelais } from "./identite";
 
-const RELAY = memoKey<Relais>("relay");
+export const RELAY = memoKey<Relais>("relay");
 
 /** Relay to the tool host, closed with the process; a revoked account loses its terminals. */
 export const module: CoreModule = {

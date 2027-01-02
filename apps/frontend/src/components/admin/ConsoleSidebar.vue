@@ -1,277 +1,303 @@
 <!-- SPDX-License-Identifier: MIT -->
-<!-- apps/frontend/src/components/admin/ConsoleSidebar.vue — dark navigation sidebar of the console. -->
+<!-- apps/frontend/src/components/admin/ConsoleSidebar.vue — panel of the console, built like the chat's: search, families, the pages of the chosen one unfolded under it, account; folded, its first column stays; a drawer over the page in a narrow window. -->
 <script setup lang="ts">
-import { ref } from "vue";
+import { computed, ref, useTemplateRef, watch } from "vue";
 
 import { useAdminDomain } from "../../features/admin/domain";
-import { consoleChapter } from "../../features/admin/help";
-import { useSlidePanel } from "../../features/common/slide-panel";
-import TransitionMenu from "../common/TransitionMenu.vue";
-import ExpandedConsoleNav from "./ExpandedConsoleNav.vue";
+import type { PageSignal } from "../../features/admin/page-state";
+import type { FamilyAdmin, PageAdmin } from "../../features/admin/registry";
+import { slideRail } from "../../features/common/glide";
 import { t } from "../../platform/i18n";
+import { isNarrow } from "../../utils/dom";
+import { focusKeeper } from "../../utils/focus";
 import { skinDescription, skinLabel } from "../../utils/look-names";
+import RailMenu from "../common/RailMenu.vue";
 
 const adm = useAdminDomain();
-/** Help opened on the chapter of the page on screen. */
-const openHelp = (): unknown => adm.openHelp(consoleChapter(adm.adminPage.id, adm.adminCurrentTab));
-const mini = ref<HTMLElement | null>(null);
-// Expanded view: kept until its exit ends, the width follows the gesture; focus moves from one view to the other.
-const {
-  expanded: isExpanded,
-  wide: large,
-  hooks: crochets,
-} = useSlidePanel(
+const rail = useTemplateRef<HTMLElement>("rail");
+const opener = focusKeeper();
+
+// Folded or open: the page glides aside; a drawer covers it, and gives the focus back.
+watch(
   () => adm.showSidebar,
-  () => mini.value,
+  (open) => {
+    if (!isNarrow()) void slideRail(rail.value!, open);
+    else if (open) opener.remember();
+    else if (rail.value?.contains(globalThis.document.activeElement)) opener.restore();
+  },
+  { flush: "sync" },
 );
+
+/** The family of the page on screen shows its pages, until a press on it folds them. */
+const folded = ref(false);
+watch(
+  () => adm.adminTab,
+  () => (folded.value = false),
+);
+const isHere = (f: FamilyAdmin): boolean => f.id === adm.adminPage.family;
+const isOpen = (f: FamilyAdmin): boolean => f.pages.length > 1 && isHere(f) && !folded.value;
+
+async function open(page: PageAdmin | undefined): Promise<void> {
+  if (page && (await adm.goAdminPage(page.id)) && isNarrow()) adm.showSidebar = false;
+}
+function press(f: FamilyAdmin): void {
+  if (f.pages.length > 1 && isHere(f)) folded.value = !folded.value;
+  else void open(f.pages[0]);
+}
+
+const SIGNAL_ICONS = { down: "ph-x-circle", warn: "ph-warning" } as const;
+const signalOf = (p: PageAdmin): PageSignal | undefined => adm.pageSignals.get(p.id);
+const troubleOf = (p: PageAdmin): "down" | "warn" | null => {
+  const state = signalOf(p)?.state;
+  return state === "down" || state === "warn" ? state : null;
+};
+const pagesInTrouble = (f: FamilyAdmin): number =>
+  isOpen(f) ? 0 : f.pages.filter((p) => p.id !== "overview" && troubleOf(p)).length;
+function pageTitle(p: PageAdmin): string {
+  const signal = signalOf(p);
+  return [p.label, signal?.state === "off" ? t("admin:nav.off") : signal?.detail].filter(Boolean).join(" · ");
+}
+
+const role = computed(() =>
+  adm.user?.role === "admin"
+    ? t("admin:common.role.admin")
+    : adm.user?.role === "moderator"
+      ? t("admin:common.role.moderator")
+      : t("admin:common.role.user"),
+);
+const MODES = [
+  { id: "system", label: "admin:shell.mode.system", icon: "ph-monitor" },
+  { id: "light", label: "admin:shell.mode.light", icon: "ph-sun" },
+  { id: "dark", label: "admin:shell.mode.dark", icon: "ph-moon" },
+] as const;
+const currentSkin = computed(() => adm.settings.skin || "");
+async function signOut(): Promise<void> {
+  if (await adm.adminConfirmLeave()) adm.logout();
+}
 </script>
 
 <template>
+  <div
+    v-show="adm.showSidebar"
+    aria-hidden="true"
+    class="elpis-voile-volet lg:hidden fixed inset-0 z-[45] bg-slate-900/50"
+    @click="adm.showSidebar = false"
+  ></div>
   <aside
-    class="adm-rail h-full flex flex-col shrink-0 border-r z-50 overflow-hidden elpis-slide-panel"
-    :class="large ? 'adm-rail--open' : 'adm-rail--mini'"
+    ref="rail"
+    data-slide-rail
+    class="elpis-slide-panel elpis-rail"
+    :data-folded="adm.showSidebar ? null : ''"
     :aria-label="t('admin:shell.sidebar.label')"
   >
-    <div v-show="!isExpanded" ref="mini" class="adm-rail__mini">
+    <div class="elpis-rail-body">
+      <header class="elpis-rail-head">
+        <img :src="adm.appLogo" alt="" />
+        <b :data-brand="adm.brandName">{{ adm.brandName }}</b>
+        <button
+          type="button"
+          class="elpis-rail-tool elpis-rail-fold"
+          :title="adm.showSidebar ? t('admin:shell.sidebar.collapse') : t('admin:shell.sidebar.expand')"
+          :aria-expanded="adm.showSidebar"
+          @click="adm.showSidebar = !adm.showSidebar"
+        >
+          <i
+            class="ph"
+            :class="adm.showSidebar ? 'ph-caret-double-left' : 'ph-caret-double-right'"
+            aria-hidden="true"
+          ></i>
+        </button>
+      </header>
       <button
         type="button"
-        class="adm-rail__icon"
-        :title="t('admin:shell.sidebar.expand')"
-        :aria-label="t('admin:shell.sidebar.expand')"
-        @click="adm.showSidebar = true"
-      >
-        <i class="ph ph-caret-double-right" aria-hidden="true"></i>
-      </button>
-      <button
-        type="button"
-        class="adm-rail__icon"
+        class="elpis-rail-row adm-rail-search"
         :title="t('admin:shell.sidebar.search_title')"
-        :aria-label="t('admin:shell.sidebar.search')"
         aria-keyshortcuts="Control+K"
+        data-console-search
         @click="adm.openPalette"
       >
         <i class="ph ph-magnifying-glass" aria-hidden="true"></i>
+        <span>{{ t("admin:shell.sidebar.search") }}</span>
+        <kbd aria-hidden="true">{{ t("admin:shell.shortcut.palette") }}</kbd>
       </button>
-      <nav class="adm-rail__mini-nav" :aria-label="t('admin:shell.sidebar.mini_nav')">
-        <button
-          v-for="e in adm.adminNav"
-          :key="'m-' + e.id"
-          type="button"
-          class="adm-rail__icon"
-          :class="{ 'is-active': adm.adminPage.entry === e.id }"
-          :title="t(e.labelKey)"
-          :aria-label="t(e.labelKey)"
-          :aria-current="adm.adminPage.entry === e.id ? 'page' : undefined"
-          @click="adm.goAdminEntry(e)"
-        >
-          <i class="ph" :class="e.icon" aria-hidden="true"></i>
-          <span
-            v-if="e.id === 'overview' && adm.overviewAttention"
-            class="adm-rail__dot"
-            aria-hidden="true"
-          ></span>
-        </button>
-      </nav>
-      <div class="adm-rail__mini-foot">
-        <button
-          type="button"
-          class="adm-rail__icon"
-          :title="t('admin:shell.help')"
-          :aria-label="t('admin:shell.help')"
-          @click="openHelp"
-        >
-          <i class="ph ph-question" aria-hidden="true"></i>
-        </button>
-        <button
-          type="button"
-          class="adm-rail__icon"
-          :title="adm.appDark ? t('admin:shell.sidebar.to_light') : t('admin:shell.sidebar.to_dark')"
-          :aria-label="adm.appDark ? t('admin:shell.sidebar.to_light') : t('admin:shell.sidebar.to_dark')"
-          @click="adm.toggleThemeMode"
-        >
-          <i class="ph" :class="adm.appDark ? 'ph-sun' : 'ph-moon'" aria-hidden="true"></i>
-        </button>
-        <a
-          :href="adm.mainAppUrl || '/'"
-          class="adm-rail__icon"
-          :title="t('admin:shell.back_to_chat')"
-          :aria-label="t('admin:shell.back_to_chat')"
-          @click.prevent="adm.goToMainApp"
-        >
-          <i class="ph ph-arrow-u-up-left" aria-hidden="true"></i>
-        </a>
-      </div>
-    </div>
 
-    <Transition name="volet" v-bind="crochets">
-      <div v-show="adm.showSidebar" class="adm-rail__full">
-        <div class="adm-rail__brand">
-          <div class="adm-rail__logo" aria-hidden="true"><i class="ph ph-shield-check"></i></div>
-          <div class="min-w-0 flex-1">
-            <div class="adm-rail__name truncate">
-              {{ (adm.settings && adm.settings.assistant_name) || "Elpis" }}
-            </div>
-            <div class="adm-rail__sub">{{ t("admin:shell.sidebar.subtitle") }}</div>
-          </div>
-          <button
-            type="button"
-            class="adm-rail__icon"
-            :title="t('admin:shell.sidebar.collapse')"
-            :aria-label="t('admin:shell.sidebar.collapse')"
-            @click="adm.showSidebar = false"
-          >
-            <i class="ph ph-caret-double-left" aria-hidden="true"></i>
-          </button>
-        </div>
-
-        <ExpandedConsoleNav />
-
-        <div class="adm-rail__foot" data-adm-me>
-          <button type="button" class="adm-rail__link w-full text-left" data-adm-help @click="openHelp">
-            <i class="ph ph-question" aria-hidden="true"></i> {{ t("admin:shell.help") }}
-          </button>
-          <a :href="adm.mainAppUrl || '/'" class="adm-rail__link" @click.prevent="adm.goToMainApp">
-            <i class="ph ph-arrow-u-up-left" aria-hidden="true"></i> {{ t("admin:shell.back_to_chat") }}
-          </a>
-          <div class="adm-me">
-            <img
-              v-if="adm.user && adm.user.avatar"
-              :src="'/avatars/' + adm.user.avatar"
-              class="adm-me__avatar object-cover"
-              alt=""
-            />
-            <div v-else class="adm-me__avatar" aria-hidden="true">
-              {{ ((adm.user && adm.user.username) || "??").substring(0, 2).toUpperCase() }}
-            </div>
-            <div class="min-w-0 flex-1">
-              <div class="adm-me__name truncate">{{ adm.user && adm.user.username }}</div>
-              <div class="adm-me__role">
-                {{
-                  adm.user && adm.user.role === "admin"
-                    ? t("admin:common.role.admin")
-                    : adm.user && adm.user.role === "moderator"
-                      ? t("admin:common.role.moderator")
-                      : t("admin:common.role.user")
-                }}
-              </div>
-            </div>
-            <button
-              type="button"
-              class="adm-rail__icon"
-              :title="adm.appDark ? t('admin:shell.sidebar.to_light') : t('admin:shell.sidebar.to_dark')"
-              :aria-label="adm.appDark ? t('admin:shell.sidebar.to_light') : t('admin:shell.sidebar.to_dark')"
-              @click="adm.toggleThemeMode"
-            >
-              <i class="ph" :class="adm.appDark ? 'ph-sun' : 'ph-moon'" aria-hidden="true"></i>
-            </button>
-            <button
-              type="button"
-              class="adm-rail__icon"
-              :aria-label="t('admin:shell.account_appearance')"
-              :title="t('admin:shell.account_appearance')"
-              aria-haspopup="dialog"
-              :aria-expanded="adm.adminMeOpen ? 'true' : 'false'"
-              @click="adm.adminMeOpen = !adm.adminMeOpen"
-            >
-              <i class="ph ph-dots-three" aria-hidden="true"></i>
-            </button>
-          </div>
-
-          <TransitionMenu up>
-            <div
-              v-if="adm.adminMeOpen"
-              class="adm-menu"
-              role="dialog"
-              :aria-label="t('admin:shell.account_appearance')"
-            >
-              <div class="adm-menu__sec">{{ t("admin:shell.appearance") }}</div>
-              <div class="adm-menu__row">
-                <div class="adm-seg adm-seg--sm" role="radiogroup" :aria-label="t('admin:shell.mode.label')">
-                  <button
-                    v-for="m in [
-                      { v: 'system', l: t('admin:shell.mode.system') },
-                      { v: 'light', l: t('admin:shell.mode.light') },
-                      { v: 'dark', l: t('admin:shell.mode.dark') },
-                    ]"
-                    :key="m.v"
-                    type="button"
-                    role="radio"
-                    :aria-checked="adm.themeMode === m.v ? 'true' : 'false'"
-                    class="adm-seg__btn"
-                    :class="adm.themeMode === m.v ? 'is-active' : ''"
-                    @click="adm.setThemeMode(m.v)"
-                  >
-                    {{ m.l }}
-                  </button>
-                </div>
-              </div>
+      <div class="elpis-rail-scroll">
+        <div class="elpis-rail-top">
+          <nav :aria-label="t('admin:nav.label')">
+            <div v-for="f in adm.adminNav" :key="f.id" class="adm-family" :class="{ 'is-open': isOpen(f) }">
               <button
-                v-for="sk in adm.APP_SKINS.length > 1 ? adm.APP_SKINS : []"
-                :key="'skin-' + sk.id"
                 type="button"
-                class="adm-menu__item"
-                :aria-pressed="((adm.settings && adm.settings.skin) || '') === sk.id ? 'true' : 'false'"
-                :title="skinDescription(sk)"
-                @click="adm.setAppSkin(sk.id)"
+                class="elpis-rail-row"
+                :class="{ 'adm-family__here': f.pages.length > 1 && isHere(f) }"
+                :title="t(f.labelKey)"
+                :aria-current="f.pages.length === 1 && isHere(f) ? 'page' : undefined"
+                :aria-controls="f.pages.length > 1 ? 'adm-family-' + f.id : undefined"
+                :aria-expanded="f.pages.length > 1 ? isOpen(f) : undefined"
+                :data-family="f.id"
+                @click="press(f)"
               >
-                <span
-                  class="adm-swatch"
-                  aria-hidden="true"
-                  :style="{ '--sw-rail': sk.sw[0], '--sw-bg': sk.sw[1], '--sw-acc': sk.sw[2] }"
-                ></span>
-                <span class="flex-1">{{ skinLabel(sk) }}</span>
+                <i class="ph" :class="f.icon" aria-hidden="true"></i>
+                <span>{{ t(f.labelKey) }}</span>
+                <em
+                  v-if="pagesInTrouble(f)"
+                  class="adm-family__count"
+                  :title="t('admin:nav.attention', { count: pagesInTrouble(f) })"
+                  ><span aria-hidden="true">{{ pagesInTrouble(f) }}</span
+                  ><span class="sr-only">{{
+                    t("admin:nav.attention", { count: pagesInTrouble(f) })
+                  }}</span></em
+                >
                 <i
-                  v-if="((adm.settings && adm.settings.skin) || '') === sk.id"
-                  class="ph ph-check adm-menu__check"
+                  v-if="f.pages.length > 1"
+                  class="ph ph-caret-right adm-family__caret"
                   aria-hidden="true"
                 ></i>
               </button>
-              <template v-if="adm.severalLanguages">
-                <div class="adm-menu__sec">{{ t("settings:language.menu") }}</div>
-                <button
-                  v-for="l in adm.languagesOffered"
-                  :key="'lang-' + l.code"
-                  type="button"
-                  class="adm-menu__item"
-                  :lang="l.code"
-                  :aria-pressed="adm.chosenLanguage === l.code ? 'true' : 'false'"
-                  @click="adm.setLanguage(l.code)"
-                >
-                  <span class="flex-1">{{ l.name }}</span>
-                  <i
-                    v-if="adm.chosenLanguage === l.code"
-                    class="ph ph-check adm-menu__check"
-                    aria-hidden="true"
-                  ></i>
-                </button>
-              </template>
-              <div class="adm-menu__sep" role="separator"></div>
-              <button
-                type="button"
-                class="adm-menu__item"
-                role="switch"
-                :aria-checked="adm.adminAutoOpen ? 'true' : 'false'"
-                @click="adm.toggleAdminAutoOpen"
-              >
-                <i class="ph ph-squares-four" aria-hidden="true"></i>
-                <span class="flex-1">{{ t("admin:shell.open_on_sign_in") }}</span>
-                <i v-if="adm.adminAutoOpen" class="ph ph-check adm-menu__check" aria-hidden="true"></i>
-              </button>
-              <button
-                type="button"
-                class="adm-menu__item"
-                @click="
-                  adm.adminMeOpen = false;
-                  adm.adminConfirmLeave().then((ok) => ok && adm.logout());
-                "
-              >
-                <i class="ph ph-sign-out" aria-hidden="true"></i
-                ><span class="flex-1">{{ t("admin:shell.sign_out") }}</span>
-              </button>
+              <!-- Folded: out of the tab order (visibility), its height follows the grid row. -->
+              <div v-if="f.pages.length > 1" :id="'adm-family-' + f.id" class="adm-family__fold">
+                <div class="adm-family__pages">
+                  <button
+                    v-for="p in f.pages"
+                    :key="p.id"
+                    type="button"
+                    class="elpis-rail-row"
+                    :title="pageTitle(p)"
+                    :aria-current="adm.adminTab === p.id ? 'page' : undefined"
+                    :data-page="p.id"
+                    @click="open(p)"
+                  >
+                    <i class="ph" :class="p.icon" aria-hidden="true"></i>
+                    <span>{{ p.label }}</span>
+                    <i
+                      v-if="troubleOf(p)"
+                      class="ph adm-family__signal"
+                      :class="[SIGNAL_ICONS[troubleOf(p)!], { 'is-down': troubleOf(p) === 'down' }]"
+                      aria-hidden="true"
+                    ></i>
+                    <small v-else-if="signalOf(p)?.state === 'off'">{{ t("admin:nav.off") }}</small>
+                  </button>
+                </div>
+              </div>
             </div>
-          </TransitionMenu>
+          </nav>
         </div>
       </div>
-    </Transition>
+
+      <footer class="elpis-rail-foot">
+        <RailMenu
+          up
+          class="elpis-rail-account"
+          :label="t('admin:shell.account_appearance')"
+          :title="adm.user?.username"
+          :aria-label="t('admin:shell.account_button', { name: adm.user?.username ?? '' })"
+          data-menu-compte
+        >
+          <template #button>
+            <img v-if="adm.user?.avatar" :src="'/avatars/' + adm.user.avatar" alt="" />
+            <span v-else class="elpis-rail-disc">{{
+              (adm.user?.username ?? "").slice(0, 2).toUpperCase()
+            }}</span>
+            <b>{{ adm.user?.username }}</b>
+            <i class="ph ph-caret-up-down" aria-hidden="true"></i>
+          </template>
+          <header data-compte-identite>
+            <b>{{ adm.user?.username }}</b>
+            <small>{{ role }}</small>
+          </header>
+          <hr />
+          <div class="adm-looks" role="group" :aria-label="t('admin:shell.mode.label')">
+            <span>{{ t("admin:shell.mode.label") }}</span>
+            <button
+              v-for="m in MODES"
+              :key="m.id"
+              type="button"
+              role="menuitemradio"
+              class="elpis-rail-tool"
+              :title="t(m.label)"
+              :aria-checked="adm.themeMode === m.id"
+              @click="adm.setThemeMode(m.id)"
+            >
+              <i class="ph" :class="m.icon" aria-hidden="true"></i>
+            </button>
+          </div>
+          <div
+            v-if="adm.APP_SKINS.length > 1"
+            class="adm-looks adm-looks--skins"
+            role="group"
+            :aria-label="t('admin:shell.skin')"
+          >
+            <button
+              v-for="sk in adm.APP_SKINS"
+              :key="'skin-' + sk.id"
+              type="button"
+              role="menuitemradio"
+              class="elpis-rail-tool"
+              :title="[skinLabel(sk), skinDescription(sk)].filter(Boolean).join(' · ')"
+              :aria-label="skinLabel(sk)"
+              :aria-checked="currentSkin === sk.id"
+              @click="adm.setAppSkin(sk.id)"
+            >
+              <span
+                class="adm-swatch"
+                aria-hidden="true"
+                :style="{ '--sw-rail': sk.sw[0], '--sw-bg': sk.sw[1], '--sw-acc': sk.sw[2] }"
+              ></span>
+            </button>
+          </div>
+          <template v-if="adm.severalLanguages">
+            <hr />
+            <button
+              v-for="l in adm.languagesOffered"
+              :key="'lang-' + l.code"
+              type="button"
+              role="menuitemradio"
+              class="elpis-rail-row"
+              :lang="l.code"
+              :aria-checked="adm.chosenLanguage === l.code"
+              @click="adm.setLanguage(l.code)"
+            >
+              <i class="ph" :class="{ 'ph-check': adm.chosenLanguage === l.code }" aria-hidden="true"></i>
+              <span>{{ l.name }}</span>
+            </button>
+          </template>
+          <hr />
+          <button
+            type="button"
+            role="menuitemcheckbox"
+            class="elpis-rail-row"
+            :title="t('admin:shell.open_on_sign_in_title')"
+            :aria-checked="!!adm.adminAutoOpen"
+            @click="adm.toggleAdminAutoOpen"
+          >
+            <i class="ph" :class="{ 'ph-check': adm.adminAutoOpen }" aria-hidden="true"></i>
+            <span>{{ t("admin:shell.open_on_sign_in") }}</span>
+          </button>
+          <button type="button" role="menuitem" class="elpis-rail-row" data-compte-sortie @click="signOut">
+            <i class="ph ph-sign-out" aria-hidden="true"></i>
+            <span>{{ t("admin:shell.sign_out") }}</span>
+          </button>
+        </RailMenu>
+        <div class="elpis-rail-tools">
+          <button
+            type="button"
+            class="elpis-rail-tool"
+            :title="t('admin:shell.page_help')"
+            data-adm-help
+            @click="adm.openHelp(adm.adminPage.chapter)"
+          >
+            <i class="ph ph-question" aria-hidden="true"></i>
+          </button>
+          <a
+            :href="adm.mainAppUrl || '/'"
+            class="elpis-rail-tool elpis-rail-admin"
+            :title="t('admin:shell.back_to_chat')"
+            data-adm-chat
+            @click.prevent="adm.goToMainApp"
+          >
+            <i class="ph ph-chat-circle" aria-hidden="true"></i>
+          </a>
+        </div>
+      </footer>
+    </div>
   </aside>
 </template>

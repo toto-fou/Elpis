@@ -15,24 +15,6 @@ export const routes = contracts("admin-comptes", {
   "GET /api/admin/users-with-groups": adminComptes.schemaReponseComptesConsole,
   "POST /api/admin/users/:target_id/suspend": adminComptes.schemaReponseSuspension,
   "POST /api/admin/users/:target_id/unsuspend": schemaOk,
-  "PUT /api/admin/users/:target_id/desktop-targets": [
-    adminComptes.schemaReponseMachinesCompte,
-    adminComptes.schemaCorpsMachinesCompte,
-  ],
-  "GET /api/admin/llm/engine-options": adminComptes.schemaReponseMoteursChoisissables,
-  "GET /api/admin/users/:target_id/llm-access": adminComptes.schemaAccesLlmCompte,
-  "PUT /api/admin/users/:target_id/llm-access": [
-    adminComptes.schemaReponseAccesLlmCompteEcrit,
-    adminComptes.schemaCorpsAccesLlm,
-  ],
-  "POST /api/admin/users/:target_id/sandbox-quota": [
-    adminComptes.schemaReponseQuotaBac,
-    adminComptes.schemaCorpsQuotaBac,
-  ],
-  "POST /api/admin/users/:target_id/network-profile": [
-    adminComptes.schemaReponseProfilReseau,
-    adminComptes.schemaCorpsProfilReseau,
-  ],
   "GET /api/admin/users/:target_id/access": adminComptes.schemaReponseAccesCompte,
   "POST /api/admin/users/:target_id/access/revoke": adminComptes.schemaReponseRevocationAcces,
   "GET /api/admin/groups": adminComptes.schemaReponseGroupesConsole,
@@ -42,11 +24,6 @@ export const routes = contracts("admin-comptes", {
   "PUT /api/admin/users/:target_id/groups": [
     adminComptes.schemaReponseGroupesCompte,
     adminComptes.schemaCorpsGroupesCompte,
-  ],
-  "GET /api/admin/groups/:group_id/llm-access": adminComptes.schemaAccesLlmGroupe,
-  "PUT /api/admin/groups/:group_id/llm-access": [
-    adminComptes.schemaReponseAccesLlmGroupeEcrit,
-    adminComptes.schemaCorpsAccesLlm,
   ],
   "GET /api/admin/oauth/clients": adminComptes.schemaReponseClientsOauth,
   "DELETE /api/admin/oauth/clients": schemaOk,

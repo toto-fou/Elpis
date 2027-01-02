@@ -138,7 +138,7 @@ export function createRoutinesFamily(dep: RoutinesDeps): Famille {
           items: await listRoutines(base, uid),
           slots: policy.slotsPerAccount,
           wait_max_minutes: policy.waitMaxS / 60,
-          allowed: await routinesAllowed(base, uid, policy),
+          allowed: await routinesAllowed(base, uid),
           public_webhooks: policy.publicWebhooks,
           builtin_engine: builtinEngine().profil.libelle,
         };

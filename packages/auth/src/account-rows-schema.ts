@@ -66,6 +66,10 @@ export const accountListRowSchema = z.object({
     .string()
     .nullish()
     .transform((v) => v ?? null),
+  last_login_at: z
+    .number()
+    .nullish()
+    .transform((v) => v ?? 0),
   group_names: z
     .string()
     .nullish()

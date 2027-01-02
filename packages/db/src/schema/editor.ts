@@ -82,6 +82,7 @@ export const editorRoutineRuns: Table = {
     { name: "idx_editor_runs_running", cols: ["owner_user_id", "status"], where: "status='running'" },
     { name: "idx_editor_runs_waiting", cols: ["owner_user_id", "started_at"], where: "status='waiting'" },
     { name: "idx_editor_runs_routine", cols: ["routine_id", "started_at DESC"] },
+    { name: "idx_editor_runs_started", cols: ["started_at DESC"] },
   ],
 };
 

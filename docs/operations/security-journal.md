@@ -65,7 +65,7 @@ Checks the signature of each line and the continuity of the numbers (`seq`) of e
 | 3 | `non_verifie` (unsigned lines, unknown key, start or end of the journal not established, reason printed) or `vide` (nothing in the period) |
 
 The command is itself written to the journal (`cli.audit.verify`). The same check is available in
-the console (Monitoring › Logs › Security › Verify integrity). On a central copy, use the same
+the console (Activity › Security log › Verify integrity). On a central copy, use the same
 command with `ELPIS_AUDIT_DIR` and `--key` (see the rsyslog README).
 
 ## What `./elpis doctor` checks
@@ -93,7 +93,7 @@ nothing is.
 
 - **Hold.** `hold` with a mandatory reason keeps every file, for an investigation or an authority's
   request. A `.hold` marker in the journal folder doubles it. Set and lifted in Admin console ›
-  System › Logging.
+  Data › Security log.
 - **Expected forwarding.** With `forwarding_expected` on, files are deleted only once the syslog
   agent is installed, active according to systemd, and has a rule reading the journal folder. Turn
   it on when forwarding is in place: nothing is then erased that was not sent.

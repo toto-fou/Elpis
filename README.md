@@ -93,8 +93,8 @@ machine or VM. Threat model and reporting: [SECURITY.md](SECURITY.md).
 By default, a non-admin account cannot connect any cloud provider
 (Anthropic, OpenAI, Mistral…) with its own key: it uses the instance's
 engine and the connectors shared by the administrator. The administrator
-opens the chosen providers in Admin console › Users & access › Default
-permissions › Allowed providers (`llm.allowed_provider_types`,
+opens the chosen providers in Admin console › Users › Groups and rights ›
+Personal key (`llm.allowed_provider_types`,
 [docs/configuration.md](docs/configuration/llm-engine.md#cloud-providers-for-accounts-llmallowed_provider_types)).
 
 ## Requirements

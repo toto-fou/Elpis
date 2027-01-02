@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/terminal/routes.ts — `/api/terminal/*` et `/ws/terminal[/{sid}]` (terminal/routes.py) sous jeton de service et enveloppe : session par défaut (frappe, taille, flux SSE, arrêt), sessions nommées, WebSocket. */
+/** apps/toolhost/src/terminal/routes.ts — `/api/terminal/*` and `/ws/terminal[/{sid}]` behind the service token and identity envelope: default session (input, size, SSE stream, kill), named sessions, WebSocket. */
 import { estInterSite } from "@elpis/auth";
 import { HttpError, warnThrottled } from "@elpis/common";
 import {
@@ -8,7 +8,6 @@ import {
   schemaCorpsSaisieTerminal,
   schemaCorpsTailleTerminal,
 } from "@elpis/contracts";
-import type { Base } from "@elpis/db";
 import { ouvrirFlux, parseBody } from "@elpis/http";
 import { avecIdentite } from "@elpis/security";
 import type { FastifyReply, FastifyRequest } from "fastify";
@@ -17,6 +16,7 @@ import type { z } from "zod";
 
 import type { DefinitionRoute, Famille } from "../app";
 import { routesOf } from "../routes";
+import type { QuotaSource } from "../files";
 import { uidDe } from "../sandbox/routes-me";
 import type { Journal } from "../journal";
 import { introuvable } from "../porte";
@@ -33,7 +33,7 @@ import { redactedCause } from "../redacted-cause";
 interface ContexteTerminal {
   readonly terminaux: Terminaux;
   readonly sessions: SessionsTerminal;
-  readonly base: () => Promise<Base>;
+  readonly rappel: QuotaSource;
   readonly journal: Journal;
   readonly arret?: AbortSignal | undefined;
 }
@@ -41,7 +41,7 @@ interface ContexteTerminal {
 const KEEPALIVE_MS = 15_000;
 const SONDE_TOUS_LES = 33;
 
-/** `POST /api/terminal/input` : frappe vers le PTY par défaut (créé au besoin) ; rien d'envoyé pour un texte vide. */
+/** `POST /api/terminal/input`: input to the default PTY (created if needed); nothing sent for an empty text. */
 async function entree(
   ctx: ContexteTerminal,
   requete: FastifyRequest,
@@ -61,7 +61,7 @@ async function entree(
   return jsonReply(reponse, { ok: true });
 }
 
-/** `POST /api/terminal/resize` : lignes et colonnes validées (400) avant la création éventuelle du PTY. */
+/** `POST /api/terminal/resize`: rows and columns validated (400) before the PTY is possibly created. */
 async function taille(
   ctx: ContexteTerminal,
   requete: FastifyRequest,
@@ -74,11 +74,11 @@ async function taille(
   return jsonReply(reponse, { ok: true });
 }
 
-/** `GET /api/terminal/stream` : sortie du PTY par défaut en SSE (base64), battement toutes les 15 s, quota sondé toutes les 33 trames. */
+/** `GET /api/terminal/stream`: output of the default PTY over SSE (base64), heartbeat every 15 s, quota probed every 33 frames. */
 async function flux(ctx: ContexteTerminal, requete: FastifyRequest, reponse: FastifyReply): Promise<void> {
   const uid = uidDe(requete);
   const term = await ctx.terminaux.obtenir(uid);
-  const quota = await quotaOctets(ctx.base, uid);
+  const quota = await quotaOctets(ctx.rappel, uid);
   const sortie = ouvrirFlux(
     reponse,
     {
@@ -161,7 +161,7 @@ async function flux(ctx: ContexteTerminal, requete: FastifyRequest, reponse: Fas
   term.attacher(consommateur);
 }
 
-/** `POST /api/terminal/sessions` : nom donné (64 caractères au plus) ou premier « Terminal N » libre ; 429 au-delà de 4. */
+/** `POST /api/terminal/sessions`: the name given (64 characters at most) or the first free "Terminal N"; 429 beyond 4. */
 async function creerSession(
   ctx: ContexteTerminal,
   requete: FastifyRequest,
@@ -204,7 +204,7 @@ async function renommer(
   return jsonReply(reponse, { ok: true });
 }
 
-/** `DELETE /api/terminal/sessions/{sid}` : ligne supprimée puis PTY de ce process tué (même sans ligne). */
+/** `DELETE /api/terminal/sessions/{sid}`: row deleted, then this process's PTY killed (even without a row). */
 async function supprimer(
   ctx: ContexteTerminal,
   requete: FastifyRequest,
@@ -219,7 +219,7 @@ async function supprimer(
   return jsonReply(reponse, { ok: true });
 }
 
-/** `/ws/terminal[/{sid}]` : accepté puis fermé avec un code lisible (4003 inter-site, 4002 sid invalide, 4004 session inconnue, 1011 PTY impossible). */
+/** `/ws/terminal[/{sid}]`: accepted then closed with a readable code (4003 cross-site, 4002 invalid sid, 4004 unknown session, 1011 PTY impossible). */
 async function terminalWs(
   ctx: ContexteTerminal,
   socket: WebSocket,
@@ -261,7 +261,7 @@ async function terminalWs(
   await boucleWs(socket, term, ctx, tampon);
 }
 
-/** Requête HTTP ordinaire sur un chemin WebSocket : le montage `/` du service MCP répond 404 en texte. */
+/** Plain HTTP request on a WebSocket path: the MCP service's `/` mount answers 404 as text. */
 function pasUnWs(_requete: FastifyRequest, reponse: FastifyReply): FastifyReply {
   return introuvable(reponse);
 }

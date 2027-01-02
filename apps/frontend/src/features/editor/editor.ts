@@ -121,7 +121,7 @@ export function setupEditor(session: SessionManager, refs: SharedRefs, ctxIn: Ed
     save: (o) => saving.saveEditorContentOk(o),
   });
   const vis = setupEditorViewers(
-    { openTabs, activeTabPath, settings, showEditor, features: ctx.features, monacoRef },
+    { openTabs, activeTabPath, settings, showEditor, monacoRef },
     { http, showToast },
     {
       url: sandboxUrl,

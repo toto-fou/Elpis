@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/src/rest/mcp.ts — serveurs MCP côté panneau : catégories d'outils, manifeste, bibliothèque partagée, bouton « Tester ». */
+/** packages/contracts/src/rest/mcp.ts — MCP servers as the panel sees them: tool categories, manifest, shared library, "Test" button. */
 import { z } from "zod";
 
 import { entier } from "./commun";
@@ -35,13 +35,13 @@ export const schemaReponseManifesteMcp = z.object({
   servers: z.array(schemaServeurManifeste),
 });
 
-/** Paire d'en-tête ou de variable : la valeur n'est jamais rendue, `has_value` dit seulement qu'elle existe. */
+/** Header or variable pair: the value is never returned, `has_value` only says that it exists. */
 export const schemaPaireMasquee = z.object({
   name: z.string(),
   value: z.literal(""),
   has_value: z.boolean(),
 });
-/** Vue d'un compte ordinaire : de quoi reconnaître le serveur ; la vue administrateur y ajoute le détail sans secret. */
+/** View of an ordinary account: enough to recognise the server; the administrator view adds the detail, without secrets. */
 export const schemaServeurPartage = z.object({
   id: z.string(),
   name: z.string(),
@@ -57,14 +57,13 @@ export const schemaServeurPartage = z.object({
   updated_at: z.number().optional(),
   headers: z.array(schemaPaireMasquee).optional(),
   env: z.array(schemaPaireMasquee).optional(),
-  /** Vue administrateur : secret du coffre illisible (`undecryptable`, `key_unavailable`), retiré (`missing`) ou non repris (`not_migrated`). */
+  /** Administrator view: vault secret unreadable (`undecryptable`, `key_unavailable`), removed (`missing`) or not carried over (`not_migrated`). */
   secret_error: z.string().optional(),
 });
 export type ServeurPartage = z.infer<typeof schemaServeurPartage>;
 export const schemaReponseServeursPartages = z.object({
   ok: z.literal(true),
   servers: z.array(schemaServeurPartage),
-  can_publish: z.boolean(),
 });
 export const schemaReponseServeurPartage = z.object({ ok: z.literal(true), server: schemaServeurPartage });
 
@@ -84,16 +83,20 @@ export const schemaCorpsServeurPartage = z.object({
 });
 export type CorpsServeurPartage = z.infer<typeof schemaCorpsServeurPartage>;
 
-/** Brouillon d'un serveur à éprouver : `id` vise un serveur déjà enregistré (secret laissé vide = inchangé). */
+/** Server to try as it is typed: `id` names one already kept (a secret left empty is its own), `manifest` one that mcp.json declares; `detect` looks for the connection behind the address of a shared one. */
 export const schemaCorpsTestMcp = z.looseObject({
   id: z.string().optional(),
   shared: z.boolean().optional(),
+  manifest: z.string().optional(),
+  detect: z.boolean().optional(),
   name: z.string().optional(),
   type: z.string().nullable().optional(),
   url: z.string().optional(),
   command: z.string().optional(),
 });
+/** Where a server was found behind its address. */
+const foundAt = { type: z.string().optional(), url: z.string().optional() };
 export const schemaReponseTestMcp = z.union([
-  z.object({ ok: z.literal(true), tools: z.array(z.string()), ms: entier }),
-  z.object({ ok: z.literal(false), error: z.string() }),
+  z.object({ ok: z.literal(true), tools: z.array(z.string()), ms: entier, ...foundAt }),
+  z.object({ ok: z.literal(false), error: z.string(), ...foundAt }),
 ]);

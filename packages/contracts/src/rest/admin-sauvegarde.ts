@@ -44,6 +44,10 @@ export const schemaCorpsSauvegardeDistante = schemaConfigSauvegardeDistante
   .omit({ key_present: true, password_present: true })
   .extend({ port: clearableNumber(entier), schedule_every: clearableNumber(entier) })
   .partial();
+/** What a test tries: the form as it is on screen, with the password just typed; without a body, what is saved. */
+export const schemaCorpsEssaiSauvegarde = schemaCorpsSauvegardeDistante
+  .extend({ password: z.string().optional() })
+  .optional();
 export const schemaReponseEnregistrementSauvegarde = z.object({
   ok: z.literal(true),
   config: schemaConfigSauvegardeDistante,

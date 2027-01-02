@@ -253,6 +253,7 @@ export function setupChat(
       showModelManager: e.showModelManager,
       selectedConnector: e.selectedConnector,
       selectedEngineMeta: e.selectedEngineMeta,
+      modelChoice: Vue.computed(() => settings.value["enable_model_selector"] !== false),
     } as ModelsRefs,
     ctx,
   );

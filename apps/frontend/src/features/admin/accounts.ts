@@ -1,968 +1,421 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/admin/accounts.ts — console › Users & access: account table (sort, filter, pages), inline account editor, groups, access to the inference servers, password reset. */
-import { trackLoading } from "./load-tracking";
+/** apps/frontend/src/features/admin/accounts.ts — console › Users › Accounts: the list (search, one group at a time, order, pages, ticked rows), the role and the groups of each, and what is done to one account or to several. */
 import {
-  CLE_TOUS_MOTEURS,
-  resolveAccess,
   schemaReponseAccesCompte,
   schemaReponseComptesConsole,
-  schemaReponseGroupesConsole,
+  schemaReponseSuppressionCompte,
 } from "@elpis/contracts";
-import type { CompteConsole, PolitiqueAcces, schemaMoteurChoisissable } from "@elpis/contracts";
-import type { Ref } from "vue";
-
-import { compareText, formatNumber } from "../../platform/format";
-import { t } from "../../platform/i18n";
-import type { TextKey } from "../../platform/i18n";
-import { asObjectArray, asObject } from "../../utils/json-read";
-import { profileName } from "../../utils/network-profile";
-import { objectSchema, reportFailure, reportReadFailure, send } from "./failure";
-import { localDateTime } from "./timestamps";
-import type { BaseAdmin, DisplayedGroup } from "./state";
-import { readPath } from "./state";
+import type { CompteConsole } from "@elpis/contracts";
+import { computed, ref, shallowRef, watch } from "vue";
 import { z } from "zod";
 
-type ChoosableEngine = z.infer<typeof schemaMoteurChoisissable> & { base_url?: string };
-type AccessAccount = z.infer<typeof schemaReponseAccesCompte>;
+import { compareText, formatList, formatNumber } from "../../platform/format";
+import type { ApiResult } from "../../platform/http/result";
+import { t } from "../../platform/i18n";
+import type { TextKey } from "../../platform/i18n";
+import { actionRefusal, reportReadFailure, saveRefusal, send, whileBusy } from "./failure";
+import { trackLoading } from "./load-tracking";
+import { holderOfAccount } from "./rights";
+import { diffLeaves, takeBlock } from "./state";
+import type { AccountForm, BaseAdmin, GroupWindow, Saved } from "./state";
+import { localDateTime } from "./timestamps";
 
-/** Mutation refused: the server's detail; outcome unknown (network, server outage, unreadable response): the administrator checks the list. */
-const DETAILED = { detail: true, unconfirmed: "admin:accounts.unconfirmed" } as const;
-/** Suspension: only the propagation hint counts, its absence does not undo the action. */
-const schemaSuspension = z.looseObject({ propagated: z.boolean().optional() });
+const URL = "/api/admin/users";
 const PAGE_SIZE = 25;
-
-type EnginesMode = "inherit" | "all" | "list";
-type ManagementMode = "inherit" | "allow" | "deny";
-
-interface AccessForm {
-  engineMode: EnginesMode;
-  engineKeys: string[];
-  manage: ManagementMode;
-  _origKeys: string | null;
-  _origManage: boolean | null;
-}
-
-interface EditAccount extends AccessForm {
-  id: number;
-  user: CompteConsole;
-  saving: boolean;
-  role: string;
-  groups: number[];
-  quota: number | string;
-  network: string;
-  desktop: string[];
-  _orig: string;
-  access?: AccessAccount;
-}
-
-/** Group editor expanded under its row; `id` at `null` = new group. */
-interface EditGroup extends AccessForm {
-  id: number | null;
-  name: string;
-  description: string;
-  membres: number[];
-  saving: boolean;
-  _orig: string;
-}
-
-/** What the input would give: each server, open or not, and what opens it (groups, Account, Default, Admin). */
-export interface AccessResult {
-  servers: { key: string; label: string; ok: boolean; via: string; own: boolean }[];
-  models: { ok: boolean; via: string; own: boolean };
-}
-
-const ACCESS_SOURCES: Readonly<Record<string, TextKey>> = {
-  admin: "admin:accounts.access.source.admin",
-  user: "admin:accounts.access.source.user",
-  groups: "admin:accounts.access.source.groups",
-  default: "admin:accounts.access.source.default",
+/** From the least to the most allowed. */
+const ROLES = ["user", "moderator", "admin"] as const;
+type Role = AccountForm["role"];
+export const ROLE_NAMES: Readonly<Record<Role, TextKey>> = {
+  user: "admin:common.role.user",
+  moderator: "admin:common.role.moderator",
+  admin: "admin:common.role.admin",
 };
-const accessSource = (source: string): string => (ACCESS_SOURCES[source] ? t(ACCESS_SOURCES[source]) : "");
-/** Short origin of an access, under the value; `groups`: the groups that open it. */
-const ORIGINS: Readonly<Record<string, TextKey>> = {
-  admin: "admin:accounts.access.origin.admin",
-  user: "admin:accounts.access.origin.user",
-  default: "admin:accounts.access.origin.default",
-  unreadable: "admin:accounts.access.origin.unreadable",
-};
-const origin = (source: string, groups: readonly string[]): string =>
-  source === "groups"
-    ? groups.length
-      ? t("admin:accounts.access.origin.via", { groups: groups.join(", ") })
-      : t("admin:accounts.access.origin.groups")
-    : ORIGINS[source]
-      ? t(ORIGINS[source])
-      : "";
-
-function accessForm(
-  keys: readonly string[] | null | undefined,
-  management: boolean | null | undefined,
-): AccessForm {
-  const k = Array.isArray(keys) ? keys : null;
-  return {
-    engineMode: k === null ? "inherit" : k.includes("*") ? "all" : "list",
-    engineKeys: k ? k.filter((x) => x !== "*") : [],
-    manage: management === true ? "allow" : management === false ? "deny" : "inherit",
-    _origKeys: k ? JSON.stringify(k) : null,
-    _origManage: management === true || management === false ? management : null,
-  };
-}
-
-function loadedAccess(m: AccessForm): {
-  body: { engine_keys: string[] | null; can_manage_models: boolean | null };
-  changed: boolean;
-} {
-  const keys =
-    m.engineMode === "inherit"
-      ? null
-      : m.engineMode === "all"
-        ? ["*"]
-        : m.engineKeys.filter((x) => x !== "*");
-  const manage = m.manage === "allow" ? true : m.manage === "deny" ? false : null;
-  const changed = (keys === null ? null : JSON.stringify(keys)) !== m._origKeys || manage !== m._origManage;
-  return { body: { engine_keys: keys, can_manage_models: manage }, changed };
-}
-
-const deletionNote = (): string => t("admin:accounts.deletion_note");
-
-const roleOf = (u: CompteConsole): string =>
+export const roleOf = (u: CompteConsole): Role =>
   u.is_admin === 1 ? "admin" : u.is_admin === 2 ? "moderator" : "user";
 
+/** Accounts listed: all, the administrators, those of a group (its id), those without any. */
+export type AccountFilter = "all" | "admin" | "none" | number;
+function isListed(u: CompteConsole, filter: AccountFilter): boolean {
+  if (filter === "admin") return u.is_admin === 1;
+  if (filter === "none") return !u.group_ids.length;
+  return filter === "all" || u.group_ids.includes(filter);
+}
+
+/** What each column is ordered by, as saved: no row moves while it is edited. */
+const ORDERS = {
+  username: (u) => u.username,
+  role: (u) => -ROLES.indexOf(roleOf(u)),
+  groups: (u) => u.group_names,
+  disk: (u) => u.sandbox_used_mb,
+  last: (u) => u.last_login_at,
+} as const satisfies Record<string, (u: CompteConsole) => string | number>;
+export type AccountOrder = keyof typeof ORDERS;
+
+/** What a window over the page asks for. */
+export type AccountWindow =
+  | { kind: "account"; username: string; password: string; role: Role; groups: number[] }
+  | { kind: "password"; id: number; username: string; password: string }
+  | GroupWindow
+  /** Room of a sandbox, in gigabytes. */
+  | { kind: "size"; holder: string; size: number | "" };
+type WindowOf<K extends AccountWindow["kind"]> = Extract<AccountWindow, { kind: K }>;
+
 export function createAccounts(b: BaseAdmin) {
-  const { vue, ctx, e, links, refs, http } = b;
-  const { computed, ref, watch } = vue;
+  const { ctx, e, links, refs, http } = b;
   const { showToast, openConfirm } = ctx;
-  const { usersList, usersNetProfiles, usersDesktopTargets, groupsList } = e;
+  const { usersList, groupsList, accountForms } = e;
+  const isMe = (u: { readonly id: number }): boolean => u.id === refs.user.value?.["id"];
 
-  // ── Account table ────────────────────────────────────────────────────
+  // ── List ────────────────────────────────────────────────────────────────────
   const usersSearch = ref("");
-  const usersSort = ref({ field: "id", dir: 1 as 1 | -1 });
-  const usersPage = ref(1);
-  const usersFilters: Ref<string[]> = ref([]);
-  const ACCOUNT_FILTERS: Readonly<Record<string, (u: CompteConsole) => boolean>> = {
-    admin: (u) => u.is_admin === 1,
-    "sans-groupe": (u) => !u.group_names,
-  };
-  /** Sort value of a column: text or number, compared field by field. */
-  function sortValue(u: CompteConsole, field: string): string | number {
-    switch (field) {
-      case "role":
-        return u.is_admin === 1 ? 0 : u.is_admin === 2 ? 1 : 2;
-      case "servers":
-        return u.is_admin === 1 || u.llm_effective_engine_keys == null
-          ? Number.MAX_SAFE_INTEGER
-          : u.llm_effective_engine_keys.length;
-      case "models":
-        return !u || u.llm_effective_can_manage_models !== false ? 1 : 0;
-      case "sandbox":
-        return u.sandbox_quota_mb > 0 ? (u.sandbox_used_mb || 0) / u.sandbox_quota_mb : 0;
-      case "machines":
-        return allowedMachines(u).length;
-      default: {
-        const v = (u as Record<string, unknown>)[field];
-        return typeof v === "string" ? v : Number(v) || 0;
-      }
-    }
-  }
-  const filteredSortedUsers = computed(() => {
-    const q = usersSearch.value.trim().toLowerCase();
-    let items = usersList.value;
-    if (q)
-      items = items.filter(
-        (u) =>
-          (u.username || "").toLowerCase().includes(q) || (u.group_names || "").toLowerCase().includes(q),
-      );
-    for (const f of usersFilters.value) {
-      const test = ACCOUNT_FILTERS[f];
-      if (test) items = items.filter(test);
-    }
-    const { field, dir } = usersSort.value;
-    return [...items].sort((a, c) => {
-      const va = sortValue(a, field);
-      const vb = sortValue(c, field);
-      if (typeof va === "string" || typeof vb === "string") {
-        return compareText(String(va), String(vb), { numeric: true }) * dir;
-      }
-      return (va - vb) * dir;
-    });
-  });
-  const usersPageCount = computed(() => Math.max(1, Math.ceil(filteredSortedUsers.value.length / PAGE_SIZE)));
-  const pagedUsers = computed(() => {
-    const page = Math.min(usersPage.value, usersPageCount.value);
-    return filteredSortedUsers.value.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
-  });
-  function toggleUsersSort(field: string): void {
-    const s = usersSort.value;
-    usersSort.value = s.field === field ? { field, dir: s.dir === 1 ? -1 : 1 } : { field, dir: 1 };
-  }
-  function toggleUsersFilter(f: string): void {
-    usersFilters.value = usersFilters.value.includes(f)
-      ? usersFilters.value.filter((x) => x !== f)
-      : [...usersFilters.value, f];
-  }
-  watch([usersSearch, usersFilters], () => {
-    usersPage.value = 1;
-  });
+  const chosenFilter = ref<AccountFilter>("all");
+  const usersSort = ref<{ by: AccountOrder; dir: 1 | -1 }>({ by: "username", dir: 1 });
+  const chosenPage = ref(1);
 
-  // ── Selection and bulk actions ────────────────────────────────────────
-  const selectedAccounts: Ref<number[]> = ref([]);
-  const chosenAccounts = computed(() => usersList.value.filter((u) => selectedAccounts.value.includes(u.id)));
-  const wholePageChosen = computed(
-    () => pagedUsers.value.length > 0 && pagedUsers.value.every((u) => selectedAccounts.value.includes(u.id)),
+  /** A group that is gone lists everyone again. */
+  const usersFilter = computed<AccountFilter>({
+    get: () => {
+      const filter = chosenFilter.value;
+      return typeof filter !== "number" || groupsList.value.some(({ id }) => id === filter) ? filter : "all";
+    },
+    set: (filter) => (chosenFilter.value = filter),
+  });
+  const countOf = (filter: AccountFilter): number =>
+    usersList.value.filter((u) => isListed(u, filter)).length;
+  const listedUsers = computed(() => {
+    const words = usersSearch.value.trim().toLowerCase();
+    const { by, dir } = usersSort.value;
+    const order = ORDERS[by];
+    return usersList.value
+      .filter((u) => isListed(u, usersFilter.value))
+      .filter((u) => `${u.username}\n${u.group_names}`.toLowerCase().includes(words))
+      .sort((a, c) => {
+        const [x, y] = [order(a), order(c)];
+        const gap = typeof x === "number" ? x - Number(y) : compareText(x, String(y), { numeric: true });
+        return gap * dir || compareText(a.username, c.username, { numeric: true });
+      });
+  });
+  const usersPageCount = computed(() => Math.max(1, Math.ceil(listedUsers.value.length / PAGE_SIZE)));
+  /** The last one once the list has shortened. */
+  const usersPage = computed({
+    get: () => Math.min(chosenPage.value, usersPageCount.value),
+    set: (page) => (chosenPage.value = page),
+  });
+  const pagedUsers = computed(() =>
+    listedUsers.value.slice((usersPage.value - 1) * PAGE_SIZE, usersPage.value * PAGE_SIZE),
   );
-  function toggleChosenAccount(id: number): void {
-    selectedAccounts.value = selectedAccounts.value.includes(id)
-      ? selectedAccounts.value.filter((x) => x !== id)
-      : [...selectedAccounts.value, id];
+  function sortUsers(by: AccountOrder): void {
+    const { by: before, dir } = usersSort.value;
+    usersSort.value = { by, dir: before === by && dir === 1 ? -1 : 1 };
   }
-  function toggleAllChosen(): void {
-    const ids = pagedUsers.value.map((u) => u.id);
-    selectedAccounts.value = wholePageChosen.value
-      ? selectedAccounts.value.filter((x) => !ids.includes(x))
-      : [...new Set([...selectedAccounts.value, ...ids])];
-  }
-  const clearAccountSelection = (): void => {
-    selectedAccounts.value = [];
-  };
-  watch(usersList, (list) => {
-    selectedAccounts.value = selectedAccounts.value.filter((id) => list.some((u) => u.id === id));
-  });
-  const othersThanMe = (): CompteConsole[] =>
-    chosenAccounts.value.filter((u) => u.id !== refs.user.value?.id);
+  watch([usersSearch, usersFilter], () => (usersPage.value = 1));
 
-  /** Adds the chosen accounts to the group, without removing their other groups. */
-  async function addSelectionToGroup(groupId: number): Promise<void> {
-    const targets = chosenAccounts.value.filter((u) => !u.group_ids.includes(groupId));
-    let failures = 0;
-    for (const u of targets) {
-      const r = await http.put(`/api/admin/users/${u.id}/groups`, { group_ids: [...u.group_ids, groupId] });
-      if (r.type !== "ok") failures += 1;
-    }
-    await loadUsers();
-    await loadGroups();
-    const ok = targets.length - failures;
-    showToast(
-      failures
-        ? t("admin:accounts.toast.added_failed", { ok, failed: failures })
-        : t("admin:accounts.toast.added", { count: ok, n: formatNumber(ok) }),
-      failures ? "warning" : "success",
-    );
-  }
-  /** Deletes the chosen accounts (yours excepted) after the word is typed; the sandbox follows the choice of the second question. */
-  async function deleteSelection(): Promise<void> {
-    const targets = othersThanMe();
-    if (!targets.length) return;
-    const names = targets.map((u) => u.username).join(", ");
-    const confirmed = await ctx.openTypedConfirm(
-      t("admin:accounts.delete_many.title", { count: targets.length, n: formatNumber(targets.length) }),
-      t("admin:accounts.delete_many.text", { names }) +
-        (targets.some((u) => u.identity) ? " " + deletionNote() : ""),
-      t("admin:accounts.delete_word"),
-      t("common:actions.delete"),
-    );
-    if (!confirmed) return;
-    const withSandbox = await openConfirm(
-      t("admin:accounts.delete_many.sandboxes_title"),
-      t("admin:accounts.delete_many.sandboxes_text"),
-      true,
-      t("admin:accounts.delete_many.sandboxes_confirm"),
-      t("admin:accounts.keep"),
-    );
-    let failures = 0;
-    for (const u of targets) {
-      const r = await http.delete(`/api/admin/users/${u.id}` + (withSandbox ? "?delete_sandbox=true" : ""));
-      if (r.type !== "ok") failures += 1;
-    }
-    clearAccountSelection();
-    await loadUsers();
-    void links.loadAdminStats();
-    const ok = targets.length - failures;
-    showToast(
-      failures
-        ? t("admin:accounts.toast.deleted_failed", { ok, failed: failures })
-        : t("admin:accounts.toast.deleted", { count: ok, n: formatNumber(ok) }),
-      failures ? "warning" : "success",
-    );
-  }
-
-  // ── Access to the inference servers ───────────────────────────────────────
-  const admLlmAccessOptions: Ref<ChoosableEngine[]> = ref([]);
-  let optionsLoaded = false;
-
-  async function loadAdmLlmAccessOptions(force?: boolean): Promise<void> {
-    if (optionsLoaded && !force) return;
-    const r = await http.get("/api/admin/llm/engine-options", objectSchema);
-    if (r.type === "ok") {
-      admLlmAccessOptions.value = asObjectArray(r.value["engines"]) as ChoosableEngine[];
-      optionsLoaded = true;
-    } else reportReadFailure(ctx, r, t("admin:accounts.servers_list_unavailable"));
-  }
-  const engineLabel = (key: string): string =>
-    admLlmAccessOptions.value.find((o) => o.key === key)?.label ?? key;
-
-  function admLlmAccessServersLabel(u: CompteConsole | null | undefined): string {
-    const eff = u?.llm_effective_engine_keys;
-    if (!u || u.is_admin === 1 || eff == null) return t("admin:accounts.access.all");
-    if (!eff.length) return t("admin:accounts.access.none");
-    const total = admLlmAccessOptions.value.length;
-    return total ? `${eff.length} / ${total}` : String(eff.length);
-  }
-  function admLlmAccessServersTitle(u: CompteConsole | null | undefined): string {
-    if (!u) return "";
-    const src = accessSource(u.llm_engine_source);
-    const eff = u.llm_effective_engine_keys;
-    if (u.is_admin === 1 || eff == null) return src;
-    return (
-      src +
-      (eff.length ? " — " + eff.map(engineLabel).join(", ") : " — " + t("admin:accounts.access.no_server"))
-    );
-  }
-  const admLlmAccessManageLabel = (u: CompteConsole | null | undefined): string =>
-    !u || u.llm_effective_can_manage_models !== false
-      ? t("admin:accounts.access.yes")
-      : t("admin:accounts.access.no");
-  const admLlmAccessManageTitle = (u: CompteConsole | null | undefined): string =>
-    u ? t("admin:accounts.access.manage_title", { source: accessSource(u.llm_manage_source) }) : "";
-
-  const groupsOf = (ids: readonly number[]): DisplayedGroup[] =>
-    ids.map((id) => groupsList.value.find((g) => g.id === id)).filter((g): g is DisplayedGroup => !!g);
-  const policyOf = (g: DisplayedGroup): PolitiqueAcces => ({
-    engine_keys: g.llm_engine_keys,
-    can_manage_models: g.llm_can_manage_models,
-  });
-  const opens = (g: DisplayedGroup, key: string): boolean =>
-    !!g.llm_engine_keys && (g.llm_engine_keys.includes(CLE_TOUS_MOTEURS) || g.llm_engine_keys.includes(key));
-
-  /** Rule of a group in a few words: "2 servers · models no", "No rule". */
-  function groupRule(g: DisplayedGroup): string {
-    const k = g.llm_engine_keys;
-    const n = k ? k.filter((x) => x !== CLE_TOUS_MOTEURS).length : 0;
-    const srv = !k
-      ? ""
-      : k.includes(CLE_TOUS_MOTEURS)
-        ? t("admin:accounts.group_rule.all_servers")
-        : n
-          ? t("admin:accounts.group_rule.servers", { count: n, n: formatNumber(n) })
-          : t("admin:accounts.group_rule.no_server");
-    const mod =
-      g.llm_can_manage_models === null
-        ? ""
-        : g.llm_can_manage_models
-          ? t("admin:accounts.group_rule.models_yes")
-          : t("admin:accounts.group_rule.models_no");
-    return [srv, mod].filter(Boolean).join(" · ") || t("admin:accounts.group_rule.none");
-  }
-
-  /** Result of the common `resolveAccess` rule for an input (own rule, groups, role). */
-  function accessResult(own: PolitiqueAcces, groupIds: readonly number[], admin: boolean): AccessResult {
-    const gs = groupsOf(groupIds);
-    const r = resolveAccess(own, gs.map(policyOf), { isAdmin: admin });
-    const servers = admLlmAccessOptions.value.map((o) => {
-      const ok = r.engine_keys === null || r.engine_keys.has(o.key);
-      const via = gs.filter((g) => opens(g, o.key)).map((g) => g.name);
-      return {
-        key: o.key,
-        label: o.label,
-        ok,
-        via: ok ? origin(r.engine_source, via) : "",
-        own: r.engine_source === "user",
-      };
-    });
-    const viaModels = gs.filter((g) => g.llm_can_manage_models === r.can_manage_models).map((g) => g.name);
-    return {
-      servers,
-      models: {
-        ok: r.can_manage_models,
-        via: origin(r.manage_source, viaModels),
-        own: r.manage_source === "user",
-      },
-    };
-  }
-
-  /** Origin of the servers of a saved account: the groups with a server rule, or Account, Default, Admin. */
-  function admLlmAccessServersVia(u: CompteConsole): string {
-    const gs = groupsOf(u.group_ids).filter((g) => g.llm_engine_keys !== null);
-    return origin(
-      u.llm_engine_source,
-      gs.map((g) => g.name),
-    );
-  }
-  /** Origin of the right to manage models: the groups that give the retained value, or Account, Default, Admin. */
-  function admLlmAccessManageVia(u: CompteConsole): string {
-    const gs = groupsOf(u.group_ids).filter(
-      (g) => g.llm_can_manage_models === u.llm_effective_can_manage_models,
-    );
-    return origin(
-      u.llm_manage_source,
-      gs.map((g) => g.name),
-    );
-  }
-
-  async function saveAccess(url: string, m: AccessForm): Promise<boolean> {
-    const { body, changed } = loadedAccess(m);
-    if (!changed) return true;
-    return !!(await send(b, "PUT", url, "admin:accounts.access_not_saved", { json: body, ...DETAILED }));
-  }
-
-  // ── Loading the accounts ───────────────────────────────────────────────
   async function loadUsers(notify?: unknown): Promise<void> {
-    if (!refs.user.value?.is_admin) return;
+    if (!b.isAdmin()) return;
     const ok = await trackLoading(
       "loadUsers",
       async () => {
-        const r = await http.get("/api/admin/users-with-groups", schemaReponseComptesConsole);
+        const r = await http.get(`${URL}-with-groups`, schemaReponseComptesConsole);
         if (r.type !== "ok") return false;
-        const d = r.value;
-        usersList.value = d.users;
-        usersNetProfiles.value = d.network_profiles as typeof usersNetProfiles.value;
-        usersDesktopTargets.value = d.desktop_targets;
-        void loadAdmLlmAccessOptions(notify === true);
+        usersList.value = r.value.users;
+        const forms = r.value.users.map((u): [string, AccountForm] => [
+          String(u.id),
+          { role: roleOf(u), groups: u.group_ids.toSorted((a, c) => a - c) },
+        ]);
+        takeBlock(e, "accounts", accountForms, Object.fromEntries(forms));
         return true;
       },
       () => loadUsers(),
     );
-    if (notify === true) {
-      if (ok) showToast(t("admin:accounts.toast.list_reloaded"), "success");
-      else showToast(t("admin:accounts.toast.reload_failed"), "error");
-    }
+    if (notify !== true) return;
+    if (ok) showToast(t("admin:accounts.toast.list_reloaded"), "success");
+    else showToast(t("admin:accounts.toast.reload_failed"), "error");
   }
 
-  async function deleteUser(u: CompteConsole): Promise<void> {
+  // ── Role and groups ─────────────────────────────────────────────────────────
+  /** The roles an account can be given: one that comes from its provider is only lowered, yours stays. */
+  function roleChoices(u: CompteConsole): { value: Role; text: string; locked?: string }[] {
+    const highest = u.role_managed ? ROLES.indexOf(roleOf(u)) : ROLES.length;
+    const reason = isMe(u) ? "admin:accounts.own_role" : "admin:accounts.role_managed_title";
+    return ROLES.map((value, i) => ({
+      value,
+      text: t(ROLE_NAMES[value]),
+      ...(isMe(u) || i > highest ? { locked: t(reason) } : {}),
+    }));
+  }
+  /** Puts accounts in a group or takes them out; the bar saves it. */
+  function setMembership(ids: readonly number[], group: number, member: boolean): void {
+    for (const id of ids) {
+      const form = accountForms.value[id];
+      const others = form?.groups.filter((g) => g !== group);
+      if (form && others) form.groups = member ? [...others, group].sort((a, c) => a - c) : others;
+    }
+  }
+  /** Sends the roles and the groups that differ, one account after the other; what is refused stays to save. */
+  async function saveAccounts(): Promise<Saved> {
+    const kept: unknown = JSON.parse(e.adminPristine.value.accounts ?? "{}");
+    const refusals: (string | null)[] = [];
+    for (const { path, after } of diffLeaves(kept, accountForms.value)) {
+      const [id = "", key] = path.split(".");
+      const r = await (key === "role"
+        ? http.post(`${URL}/${id}/role`, { role: after })
+        : http.put(`${URL}/${id}/groups`, { group_ids: after }));
+      if (r.type !== "ok") refusals.push(saveRefusal(r));
+    }
+    await Promise.all([loadUsers(), links.loadGroups()]);
+    const [refusal] = refusals;
+    return refusal === undefined ? { held: e.adminPristine.value.accounts } : { refusal };
+  }
+
+  // ── Ticked accounts ─────────────────────────────────────────────────────────
+  const selectedAccounts = ref<number[]>([]);
+  const chosenAccounts = computed(() => usersList.value.filter((u) => selectedAccounts.value.includes(u.id)));
+  function selectAllAccounts(): void {
+    selectedAccounts.value = listedUsers.value.map((u) => u.id);
+  }
+  function clearAccountSelection(): void {
+    selectedAccounts.value = [];
+  }
+  watch(usersList, (list) => {
+    selectedAccounts.value = selectedAccounts.value.filter((id) => list.some((u) => u.id === id));
+  });
+
+  // ── Unfolded account ────────────────────────────────────────────────────────
+  const openedAccount = ref<number | null>(null);
+  const accountAccess = shallowRef<z.infer<typeof schemaReponseAccesCompte> | null>(null);
+  /** Reads the tokens and the applications of the unfolded account. */
+  async function loadAccess(): Promise<void> {
+    const id = openedAccount.value;
+    accountAccess.value = null;
+    if (id === null) return;
+    const r = await http.get(`${URL}/${id}/access`, schemaReponseAccesCompte);
+    if (id !== openedAccount.value) return;
+    if (r.type === "ok") accountAccess.value = r.value;
+    else reportReadFailure(ctx, r, t("admin:accounts.token_access_unavailable"));
+  }
+  watch(openedAccount, loadAccess);
+  /** Unfolds an account, wherever the list has it. */
+  function showAccount(id: number): void {
+    const account = usersList.value.find((u) => u.id === id);
+    if (!account) return;
+    if (!listedUsers.value.includes(account)) {
+      usersSearch.value = "";
+      usersFilter.value = "all";
+    }
+    // After the search and the filter, which go back to the first page.
+    void ctx.nextTick().then(() => {
+      usersPage.value = Math.floor(listedUsers.value.indexOf(account) / PAGE_SIZE) + 1;
+      openedAccount.value = id;
+    });
+  }
+  async function showGroupAccounts(id: number): Promise<void> {
+    usersFilter.value = id;
+    await links.goAdminPage("accounts");
+  }
+
+  // ── What is done at once ────────────────────────────────────────────────────
+  const sending = ref(false);
+  /** Sends a request for each account, one after the other: the replies; the first refusal says why. */
+  async function sendEach<T>(
+    targets: readonly CompteConsole[],
+    request: (u: CompteConsole) => Promise<ApiResult<T>>,
+    refusal: TextKey,
+  ): Promise<T[]> {
+    const replies: T[] = [];
+    let failure = "";
+    // One series at a time: a second click adds nothing.
+    if (sending.value) return replies;
+    await whileBusy(sending, async () => {
+      for (const u of targets) {
+        const r = await request(u);
+        if (r.type === "ok") replies.push(r.value);
+        else failure ||= actionRefusal(r, refusal, "admin:accounts.unconfirmed") ?? "";
+      }
+    });
+    if (failure) showToast(failure, "error");
+    return replies;
+  }
+  const namesOf = (targets: readonly CompteConsole[]): string => formatList(targets.map((u) => u.username));
+  const deletionNote = (targets: readonly CompteConsole[]): string =>
+    targets.some((u) => u.identity) ? ` ${t("admin:accounts.deletion_note")}` : "";
+
+  /** Deletes accounts, yours excepted, once the word is typed; what their sandboxes hold follows the second question. */
+  async function deleteAccounts(chosen: readonly CompteConsole[]): Promise<void> {
+    const targets = chosen.filter((u) => !isMe(u));
+    if (!targets.length) return showToast(t("admin:accounts.delete.own"), "warning");
+    const said = { count: targets.length, n: formatNumber(targets.length), names: namesOf(targets) };
     const confirmed = await ctx.openTypedConfirm(
-      t("admin:accounts.delete_one.title", { name: u.username }),
-      t("admin:accounts.delete_one.text") + (u.identity ? " " + deletionNote() : ""),
+      t("admin:accounts.delete.title", said),
+      t("admin:accounts.delete.text", said) + deletionNote(targets),
       t("admin:accounts.delete_word"),
       t("common:actions.delete"),
     );
     if (!confirmed) return;
-    const withSandbox = await openConfirm(
-      t("admin:accounts.delete_one.sandbox_title"),
-      t("admin:accounts.delete_one.sandbox_text", { name: u.username }),
-      true,
-      t("admin:accounts.delete_one.sandbox_confirm"),
-      t("admin:accounts.keep"),
+    const sandbox = await ctx.openChoice(
+      t("admin:accounts.delete.sandbox_title", said),
+      t("admin:accounts.delete.sandbox_text", said),
+      [
+        { id: "keep", label: t("admin:accounts.keep"), tone: "neutral" },
+        { id: "delete", label: t("admin:accounts.delete.sandbox_confirm", said), tone: "danger" },
+      ],
+      t("common:actions.cancel"),
     );
-    const url = `/api/admin/users/${u.id}` + (withSandbox ? "?delete_sandbox=true" : "");
-    const r = await send(b, "DELETE", url, "admin:accounts.delete_failed", {
-      schema: objectSchema,
-      detail: true,
-      unconfirmed: "admin:accounts.delete_user_unconfirmed",
-    });
-    if (!r) return;
-    const data = r.value;
-    if (data["sandbox_deleted"]) {
-      showToast(t("admin:accounts.toast.user_and_sandbox_deleted"));
-    } else if (data["sandbox_error"]) {
-      const sandboxError = String(data["sandbox_error"]);
-      showToast(t("admin:accounts.toast.user_deleted_sandbox_kept", { error: sandboxError }), "warning");
-    } else {
-      showToast(
-        withSandbox
-          ? t("admin:accounts.toast.user_deleted_no_sandbox")
-          : t("admin:accounts.toast.user_deleted"),
-      );
-    }
-    void loadUsers();
-    void links.loadAdminStats();
-  }
-
-  // ── Password reset ─────────────────────────────────────────
-  const resetTarget: Ref<CompteConsole | null> = ref(null);
-  const newPasswordInput = ref("");
-  function openResetModal(u: CompteConsole): void {
-    if (u.has_local_password === false) return;
-    resetTarget.value = u;
-    newPasswordInput.value = "";
-  }
-  /** One account at a time: a common temporary password would open each account to the other holders. */
-  function resetSelection(): void {
-    const [target, ...others] = othersThanMe();
-    if (target && !others.length) openResetModal(target);
-  }
-  function closeReset(): void {
-    resetTarget.value = null;
-  }
-  const resetLabel = computed(() => resetTarget.value?.username ?? "");
-  async function confirmReset(): Promise<void> {
-    const target = resetTarget.value;
-    if (!target || !newPasswordInput.value) return;
-    const r = await send(b, "POST", "/api/admin/reset-password", "admin:accounts.reset_failed", {
-      json: { target_id: target.id, new_password: newPasswordInput.value },
-      detail: true,
-    });
-    if (!r) return;
-    showToast(t("admin:accounts.toast.ok"));
-    closeReset();
-    newPasswordInput.value = "";
-  }
-
-  // ── Groupes ──────────────────────────────────────────────────────────────
-  const groupEdit: Ref<EditGroup | null> = ref(null);
-  const groupEditFilter = ref("");
-
-  async function loadGroups(): Promise<void> {
-    await trackLoading(
-      "loadGroups",
-      async () => {
-        const r = await http.get("/api/admin/groups", schemaReponseGroupesConsole);
-        if (r.type !== "ok") return false;
-        groupsList.value = r.value.groups;
-        return true;
+    if (!sandbox) return;
+    const more = sandbox === "delete" ? "?delete_sandbox=true" : "";
+    const gone: number[] = [];
+    const replies = await sendEach(
+      targets,
+      async ({ id }) => {
+        const r = await http.delete(`${URL}/${id}${more}`, schemaReponseSuppressionCompte);
+        if (r.type === "ok") gone.push(id);
+        return r;
       },
-      () => loadGroups(),
+      "admin:accounts.delete_failed",
     );
-  }
-  const groupSnapshot = (ed: EditGroup): string =>
-    JSON.stringify({
-      name: ed.name.trim(),
-      description: ed.description.trim(),
-      llm: loadedAccess(ed).body,
-      membres: [...ed.membres].sort((a, b) => a - b),
-    });
-  const groupEditOpen = (g: DisplayedGroup | null): boolean =>
-    !!groupEdit.value && groupEdit.value.id === (g ? g.id : null);
-  const closeGroupEdit = (): void => {
-    groupEdit.value = null;
-  };
-  /** Expands the editor of a group, or of a new group (`null`); a second click collapses it. */
-  function toggleGroupEdit(g: DisplayedGroup | null): void {
-    if (groupEditOpen(g)) {
-      closeGroupEdit();
-      return;
-    }
-    const ed: EditGroup = {
-      id: g ? g.id : null,
-      name: g ? g.name : "",
-      description: g ? g.description || "" : "",
-      ...accessForm(g ? g.llm_engine_keys : null, g ? g.llm_can_manage_models : null),
-      membres: g ? usersList.value.filter((u) => u.group_ids.includes(g.id)).map((u) => u.id) : [],
-      saving: false,
-      _orig: "",
-    };
-    ed._orig = groupSnapshot(ed);
-    groupEdit.value = ed;
-    groupEditFilter.value = "";
-    void loadAdmLlmAccessOptions(true);
-    void ctx.nextTick().then(() => {
-      document.querySelector<HTMLInputElement>(`#group-edit-${g ? g.id : "nouveau"} input`)?.focus();
-    });
-  }
-  const groupEditDirty = computed(
-    () => !!groupEdit.value && groupSnapshot(groupEdit.value) !== groupEdit.value._orig,
-  );
-  /** Accounts of the group editor, filtered by name. */
-  const groupEditAccounts = computed(() => {
-    const q = groupEditFilter.value.trim().toLowerCase();
-    return q ? usersList.value.filter((u) => u.username.toLowerCase().includes(q)) : usersList.value;
-  });
-  /** Ticked members that have their own rule: it takes precedence over the group's. */
-  const groupEditOwnRules = computed(() => {
-    const ed = groupEdit.value;
-    if (!ed) return [];
-    return usersList.value
-      .filter(
-        (u) => ed.membres.includes(u.id) && (u.llm_engine_keys !== null || u.llm_can_manage_models !== null),
-      )
-      .map((u) => {
-        const what = [
-          u.llm_engine_keys !== null ? t("admin:accounts.own_rules.servers") : "",
-          u.llm_can_manage_models !== null ? t("admin:accounts.own_rules.models") : "",
-        ];
-        return `${u.username} (${what.filter(Boolean).join(", ")})`;
-      });
-  });
-  /** A single Save: name and description, access, then one PUT per account whose membership changes. */
-  async function saveGroupEdit(): Promise<void> {
-    const ed = groupEdit.value;
-    if (!ed || ed.saving || !ed.name.trim() || !groupEditDirty.value) return;
-    const o = asObject(JSON.parse(ed._orig));
-    ed.saving = true;
-    let gid = ed.id;
-    if (gid === null || ed.name.trim() !== o["name"] || ed.description.trim() !== o["description"]) {
-      const url = gid === null ? "/api/admin/groups" : `/api/admin/groups/${gid}`;
-      const r = await send(b, gid === null ? "POST" : "PUT", url, "admin:accounts.group_not_saved", {
-        json: { name: ed.name.trim(), description: ed.description.trim() },
-        schema: objectSchema,
-        ...DETAILED,
-      });
-      if (!r) {
-        ed.saving = false;
-        return;
-      }
-      if (gid === null) gid = typeof r.value["id"] === "number" ? r.value["id"] : null;
-    }
-    if (gid === null) {
-      ed.saving = false;
-      showToast(t("admin:accounts.group_unconfirmed"), "warning");
-      await loadGroups();
-      return;
-    }
-    const isNew = ed.id === null;
-    ed.id = gid;
-    let ok = await saveAccess(`/api/admin/groups/${gid}/llm-access`, ed);
-    const before = new Set(Array.isArray(o["membres"]) ? (o["membres"] as number[]) : []);
-    for (const u of usersList.value) {
-      if (!ok) break;
-      const inside = ed.membres.includes(u.id);
-      if (inside === before.has(u.id)) continue;
-      const ids = inside ? [...u.group_ids, gid] : u.group_ids.filter((x) => x !== gid);
-      ok = !!(await editCall(`/api/admin/users/${u.id}/groups`, "PUT", { group_ids: ids }, u.username));
-    }
-    ed.saving = false;
-    await loadGroups();
-    await loadUsers();
-    if (ok) {
-      closeGroupEdit();
-      showToast(isNew ? t("admin:accounts.toast.group_created") : t("admin:accounts.toast.group_modified"));
-    }
-  }
-  async function confirmDeleteGroup(g: DisplayedGroup): Promise<void> {
-    const ok = await openConfirm(
-      t("admin:accounts.group_delete.title", { name: g.name }),
-      t("admin:accounts.group_delete.text", { count: g.member_count, n: formatNumber(g.member_count) }),
-      true,
-    );
-    if (!ok) return;
-    const r = await send(b, "DELETE", `/api/admin/groups/${g.id}`, "admin:accounts.delete_failed", {
-      unconfirmed: "admin:accounts.delete_group_unconfirmed",
-    });
-    if (!r) return;
-    if (groupEditOpen(g)) closeGroupEdit();
-    await loadGroups();
-    await loadUsers();
-    showToast(t("admin:accounts.toast.group_deleted"));
+    const count = replies.length;
+    if (count) showToast(t("admin:accounts.toast.deleted", { count, n: formatNumber(count) }), "success");
+    const error = replies.find((reply) => reply.sandbox_error)?.sandbox_error;
+    if (error) showToast(t("admin:accounts.toast.sandbox_kept", { error }), "warning");
+    // The rules being written for them go with them.
+    for (const id of gone) delete e.rights.value[holderOfAccount(id)];
+    await Promise.all([loadUsers(), links.loadGroups(), links.loadRights()]);
   }
 
-  // ── Inline account editor ───────────────────────────────────────
-  const userEdit: Ref<EditAccount | null> = ref(null);
-  const rolesByLevel = (): { value: string; label: string }[] => [
-    { value: "admin", label: t("admin:common.role.admin") },
-    { value: "moderator", label: t("admin:common.role.moderator") },
-    { value: "user", label: t("admin:common.role.user") },
-  ];
-  const admRoleLabel = (u: CompteConsole): string =>
-    rolesByLevel().find((r) => r.value === roleOf(u))?.label ?? t("admin:common.role.user");
-  const demotableRoles = (u: CompteConsole): { value: string; label: string }[] =>
-    rolesByLevel().slice(rolesByLevel().findIndex((r) => r.value === roleOf(u)));
-  function admNetProfileName(id: string): string {
-    const p = usersNetProfiles.value.find((x) => x.id === id);
-    return p ? profileName(p) : id || "—";
-  }
-  function allowedMachines(u: CompteConsole): string[] {
-    const ts = usersDesktopTargets.value;
-    if (u.is_admin === 1) return ts.map((t) => t.name);
-    return ts
-      .filter((t) => t.access !== "list" || (t.allowed_users || []).includes(u.username))
-      .map((t) => t.name);
-  }
-  function admDesktopLabel(u: CompteConsole): string {
-    const total = usersDesktopTargets.value.length;
-    if (!total) return "—";
-    const n = allowedMachines(u).length;
-    return n === total
-      ? t("admin:accounts.machines.all")
-      : n
-        ? `${n} / ${total}`
-        : t("admin:accounts.machines.none");
-  }
-  function admDesktopTitle(u: CompteConsole): string {
-    if (u.is_admin === 1) return t("admin:accounts.machines.admin_all");
-    const names = allowedMachines(u);
-    return names.length ? names.join(", ") : t("admin:accounts.machines.no_machine");
-  }
-  function editSnapshot(ed: EditAccount): string {
-    return JSON.stringify({
-      role: ed.role,
-      groups: [...ed.groups].sort(),
-      llm: loadedAccess(ed).body,
-      quota: ed.quota,
-      network: ed.network,
-      desktop: [...ed.desktop].sort(),
-    });
-  }
-  /** Token access of the account (personal tokens, OAuth applications): everything is cut in one gesture. */
-  async function loadUserAccess(id: number): Promise<void> {
-    const r = await http.get(`/api/admin/users/${id}/access`, schemaReponseAccesCompte);
-    if (r.type === "ok") {
-      if (userEdit.value && userEdit.value.id === id) userEdit.value = { ...userEdit.value, access: r.value };
-    } else reportReadFailure(ctx, r, t("admin:accounts.token_access_unavailable"));
-  }
-  async function revokeUserAccess(u: CompteConsole): Promise<void> {
+  /** Cuts the personal tokens and the applications of accounts. */
+  async function revokeAccess(targets: readonly CompteConsole[]): Promise<void> {
     const ok = await openConfirm(
       t("admin:accounts.revoke_access.title"),
-      t("admin:accounts.revoke_access.text", { name: u.username }),
+      t("admin:accounts.revoke_access.text", { name: namesOf(targets) }),
       true,
       t("admin:accounts.revoke_access.confirm"),
     );
     if (!ok) return;
-    const url = `/api/admin/users/${u.id}/access/revoke`;
-    if (!(await send(b, "POST", url, "admin:accounts.revoke_access.failed"))) return;
-    showToast(t("admin:accounts.toast.token_access_revoked"));
-    void loadUserAccess(u.id);
+    const request = ({ id }: CompteConsole) => http.post(`${URL}/${id}/access/revoke`);
+    if ((await sendEach(targets, request, "admin:accounts.revoke_access.failed")).length)
+      showToast(t("admin:accounts.toast.token_access_revoked"));
+    void loadAccess();
   }
-  /** Deactivation date as a tooltip, with the author when it is an administrator. */
+
+  /** Since when an account is disabled, and by whom when it is an administrator. */
   function deactivationTitle(u: CompteConsole): string {
     const when = localDateTime(u.suspended_at);
     return u.suspended_by === "admin" ? t("admin:accounts.suspended_by_admin", { when }) : when;
   }
-  /** Deactivates or reactivates an account after confirmation; a server refusal (400, 409) is shown with its message. */
-  async function changeDeactivation(u: CompteConsole, deactivate: boolean): Promise<void> {
-    const ok = deactivate
-      ? await openConfirm(
-          t("admin:accounts.suspend.title", { name: u.username }),
+  /** Disables an account, or enables it again; `propagated` false: its running tasks stop at their next step. */
+  async function setSuspended(u: CompteConsole, suspended: boolean): Promise<void> {
+    const name = u.username;
+    const [title, text, action] = suspended
+      ? [
+          t("admin:accounts.suspend.title", { name }),
           t("admin:accounts.suspend.text"),
-          true,
           t("admin:accounts.suspend.confirm"),
-        )
-      : await openConfirm(
-          t("admin:accounts.unsuspend.title", { name: u.username }),
+        ]
+      : [
+          t("admin:accounts.unsuspend.title", { name }),
           t("admin:accounts.unsuspend.text"),
-          false,
           t("admin:accounts.unsuspend.confirm"),
-        );
+        ];
+    const ok = await openConfirm(title, text, suspended, action);
     if (!ok) return;
-    const url = `/api/admin/users/${u.id}/${deactivate ? "suspend" : "unsuspend"}`;
+    const url = `${URL}/${u.id}/${suspended ? "suspend" : "unsuspend"}`;
     const r = await send(b, "POST", url, "admin:accounts.update_failed", {
-      schema: schemaSuspension,
-      ...DETAILED,
+      schema: z.looseObject({ propagated: z.boolean().optional() }),
+      detail: true,
+      unconfirmed: "admin:accounts.unconfirmed",
     });
     if (!r) return;
-    const propagated = deactivate ? (r.value.propagated ?? true) : true;
-    if (propagated)
-      showToast(
-        deactivate
-          ? t("admin:accounts.toast.disabled", { name: u.username })
-          : t("admin:accounts.toast.enabled", { name: u.username }),
-      );
-    else showToast(t("admin:accounts.toast.disabled_pending", { name: u.username }), "warning");
+    if (!suspended) showToast(t("admin:accounts.toast.enabled", { name }));
+    else if (r.value.propagated === false)
+      showToast(t("admin:accounts.toast.disabled_pending", { name }), "warning");
+    else showToast(t("admin:accounts.toast.disabled", { name }));
     await loadUsers();
   }
-  const userEditOpen = (u: CompteConsole): boolean => !!(userEdit.value && userEdit.value.id === u.id);
-  const closeUserEdit = (): void => {
-    userEdit.value = null;
-  };
-  function toggleUserEdit(u: CompteConsole): void {
-    if (userEditOpen(u)) {
-      closeUserEdit();
-      return;
-    }
-    const ed: EditAccount = {
-      id: u.id,
-      user: u,
-      saving: false,
-      role: roleOf(u),
-      groups: u.group_ids ? [...u.group_ids] : [],
-      ...accessForm(u.llm_engine_keys, u.llm_can_manage_models),
-      quota: Number(u.sandbox_quota_mb) || 0,
-      network: u.forced_network_profile_id || "",
-      desktop: usersDesktopTargets.value
-        .filter((t) => t.access === "list" && (t.allowed_users || []).includes(u.username))
-        .map((t) => t.name),
-      _orig: "",
-    };
-    ed._orig = editSnapshot(ed);
-    userEdit.value = ed;
-    userEditGroupFilter.value = "";
-    void loadAdmLlmAccessOptions(true);
-    void loadUserAccess(u.id);
-    void ctx.nextTick().then(() => {
-      const el =
-        document.querySelector<HTMLElement>(`#user-edit-${u.id} [data-user-edit-first]`) ??
-        document.querySelector<HTMLInputElement | HTMLSelectElement>(
-          `#user-edit-${u.id} input, #user-edit-${u.id} select`,
-        );
-      if (el && !(el as HTMLInputElement).disabled) el.focus();
-    });
-  }
-  const userEditDirty = computed(
-    () => !!userEdit.value && editSnapshot(userEdit.value) !== userEdit.value._orig,
-  );
-  const userEditGroupFilter = ref("");
-  /** Groups of the account editor, filtered by name. */
-  const userEditGroups = computed(() => {
-    const q = userEditGroupFilter.value.trim().toLowerCase();
-    return q ? groupsList.value.filter((g) => g.name.toLowerCase().includes(q)) : groupsList.value;
-  });
-  const userEditResult = computed((): AccessResult | null => {
-    const ed = userEdit.value;
-    return ed ? accessResult(loadedAccess(ed).body, ed.groups, ed.role === "admin") : null;
-  });
 
-  async function editCall(
-    url: string,
-    method: string,
-    body: unknown,
-    what: string,
-  ): Promise<Record<string, unknown> | null> {
-    const r = await http.request(url, { method }, { json: body, schema: objectSchema });
-    if (r.type === "ok") return r.value;
-    reportFailure(ctx, r, t("admin:accounts.edit_failed", { what }), {
+  // ── Windows ─────────────────────────────────────────────────────────────────
+  const accountWindow = ref<AccountWindow | null>(null);
+  const windowBusy = ref(false);
+  function startAccount(): void {
+    accountWindow.value = { kind: "account", username: "", password: "", role: "user", groups: [] };
+  }
+  function startPassword({ id, username }: CompteConsole): void {
+    accountWindow.value = { kind: "password", id, username, password: "" };
+  }
+  /** Asks for a room of its own, from the one that applies. */
+  function startSize(holder: string, megabytes: number): void {
+    accountWindow.value = { kind: "size", holder, size: megabytes ? megabytes / 1024 : "" };
+  }
+  async function createAccount(asked: WindowOf<"account">): Promise<boolean> {
+    const { username, password, role, groups } = asked;
+    const json = { username, password, role, group_ids: groups };
+    const r = await send(b, "POST", `${URL}/new`, "admin:accounts.create_failed", { json, detail: true });
+    if (!r) return false;
+    showToast(t("admin:accounts.toast.created"));
+    void Promise.all([loadUsers(), links.loadGroups()]);
+    return true;
+  }
+  async function changePassword({ id, password }: WindowOf<"password">): Promise<boolean> {
+    const r = await send(b, "POST", "/api/admin/reset-password", "admin:accounts.reset_failed", {
+      json: { target_id: id, new_password: password },
       detail: true,
-      ambigu: t("admin:accounts.unconfirmed"),
     });
-    return null;
+    if (r) showToast(t("admin:accounts.toast.password_changed"));
+    return !!r;
   }
-
-  /** The `allowed_users` lists live in config.json: the loaded Connections form must take them over, without believing itself modified. */
-  function syncMachinesForm(targets: unknown): void {
-    if (!Array.isArray(targets)) return;
-    const machines = targets as { name: string; os: string; access: string; allowed_users: string[] }[];
-    usersDesktopTargets.value = machines;
-    const form = e.configForm.value?.desktop?.targets;
-    if (!Array.isArray(form)) return;
-    const wasClean =
-      e.adminPristine.value.config === null || e.adminPristine.value.config === links.storeSnapshot("config");
-    for (const t of form) {
-      const n = machines.find((x) => x.name === t.name);
-      if (n) t.allowed_users = [...(n.allowed_users || [])];
-    }
-    const raw = readPath(e.configRaw, "desktop.targets");
-    if (raw.found && Array.isArray(raw.value)) {
-      for (const t of raw.value as { name?: string; allowed_users?: string[] }[]) {
-        const n = machines.find((x) => x.name === t.name);
-        if (n) t.allowed_users = [...(n.allowed_users || [])];
-      }
-    }
-    if (wasClean) links.markAdminStoreClean("config");
+  function setSize({ holder, size }: WindowOf<"size">): boolean {
+    links.setRule(holder, "disk", Math.round(Number(size) * 1024));
+    return true;
   }
-
-  /** A single Save sends only what changed, in the order role, groups, inference, quota, network, machines. */
-  async function saveUserEdit(): Promise<void> {
-    const ed = userEdit.value;
-    if (!ed || ed.saving || !userEditDirty.value) return;
-    const u = ed.user;
-    const o = asObject(JSON.parse(ed._orig));
-    const quota = parseInt(String(ed.quota), 10);
-    if (isNaN(quota) || quota < 0) {
-      showToast(t("admin:accounts.toast.quota_invalid"), "error");
-      return;
-    }
-    if (ed.network && ed.network !== o["network"]) {
-      const prof = usersNetProfiles.value.find((p) => p.id === ed.network);
-      const ok = await openConfirm(
-        t("admin:accounts.network.force_title", {
-          profile: prof ? profileName(prof) : ed.network,
-          name: u.username,
-        }),
-        t("admin:accounts.network.force_locked_text"),
-        false,
-        t("admin:accounts.network.force"),
-      );
-      if (!ok) return;
-    }
-    ed.saving = true;
-    const base = `/api/admin/users/${u.id}`;
-    let ok = true;
-    if (ok && ed.role !== o["role"])
-      ok = !!(await editCall(`${base}/role`, "POST", { role: ed.role }, t("admin:accounts.edit.role")));
-    if (ok && JSON.stringify([...ed.groups].sort()) !== JSON.stringify(o["groups"]))
-      ok = !!(await editCall(
-        `${base}/groups`,
-        "PUT",
-        { group_ids: ed.groups },
-        t("admin:accounts.edit.groups"),
-      ));
-    if (ok) ok = await saveAccess(`${base}/llm-access`, ed);
-    if (ok && quota !== o["quota"])
-      ok = !!(await editCall(
-        `${base}/sandbox-quota`,
-        "POST",
-        { quota_mb: quota },
-        t("admin:accounts.edit.quota"),
-      ));
-    if (ok && ed.network !== o["network"])
-      ok = !!(await editCall(
-        `${base}/network-profile`,
-        "POST",
-        { profile_id: ed.network || null },
-        t("admin:accounts.edit.network"),
-      ));
-    if (ok && JSON.stringify([...ed.desktop].sort()) !== JSON.stringify(o["desktop"])) {
-      const r = await editCall(
-        `${base}/desktop-targets`,
-        "PUT",
-        { targets: ed.desktop },
-        t("admin:accounts.edit.machines"),
-      );
-      ok = !!r;
-      if (r) syncMachinesForm(r["desktop_targets"]);
-    }
-    ed.saving = false;
-    await loadUsers();
-    if (ok) {
-      closeUserEdit();
-      showToast(t("admin:accounts.toast.settings_saved", { name: u.username }));
-    }
+  /** Does what the open window asks for; it closes once this is done. */
+  async function submitWindow(): Promise<void> {
+    const asked = accountWindow.value;
+    if (!asked || windowBusy.value) return;
+    await whileBusy(windowBusy, async () => {
+      const done =
+        asked.kind === "account"
+          ? await createAccount(asked)
+          : asked.kind === "password"
+            ? await changePassword(asked)
+            : asked.kind === "group"
+              ? await links.saveGroup(asked)
+              : setSize(asked);
+      if (done) accountWindow.value = null;
+    });
   }
 
   return {
     usersList,
-    usersNetProfiles,
-    usersDesktopTargets,
+    accountForms,
+    isMe,
     usersSearch,
+    usersFilter,
+    countOf,
+    listedUsers,
     usersSort,
-    usersFilters,
-    toggleUsersFilter,
-    selectedAccounts,
-    chosenAccounts,
-    wholePageChosen,
-    toggleChosenAccount,
-    toggleAllChosen,
-    clearAccountSelection,
-    addSelectionToGroup,
-    deleteSelection,
-    resetSelection,
-    resetLabel,
-    closeReset,
+    sortUsers,
     usersPage,
     usersPageCount,
     pagedUsers,
-    filteredSortedUsers,
-    toggleUsersSort,
     loadUsers,
-    deleteUser,
-    resetTarget,
-    newPasswordInput,
-    openResetModal,
-    confirmReset,
-    groupsList,
-    loadGroups,
-    groupRule,
-    groupEdit,
-    groupEditFilter,
-    groupEditOpen,
-    toggleGroupEdit,
-    closeGroupEdit,
-    groupEditDirty,
-    groupEditAccounts,
-    groupEditOwnRules,
-    saveGroupEdit,
-    confirmDeleteGroup,
-    admLlmAccessOptions,
-    loadAdmLlmAccessOptions,
-    admLlmAccessServersLabel,
-    admLlmAccessServersTitle,
-    admLlmAccessManageLabel,
-    admLlmAccessManageTitle,
-    admLlmAccessServersVia,
-    admLlmAccessManageVia,
-    userEdit,
-    userEditDirty,
-    userEditGroupFilter,
-    userEditGroups,
-    userEditResult,
-    userEditOpen,
-    toggleUserEdit,
-    closeUserEdit,
-    saveUserEdit,
-    revokeUserAccess,
+    roleChoices,
+    setMembership,
+    saveAccounts,
+    selectedAccounts,
+    chosenAccounts,
+    selectAllAccounts,
+    clearAccountSelection,
+    openedAccount,
+    accountAccess,
+    showAccount,
+    showGroupAccounts,
+    deleteAccounts,
+    revokeAccess,
     deactivationTitle,
-    changeDeactivation,
-    admRoleLabel,
-    demotableRoles,
-    admNetProfileName,
-    admDesktopLabel,
-    admDesktopTitle,
-    deletionNote,
+    setSuspended,
+    accountWindow,
+    windowBusy,
+    startAccount,
+    startPassword,
+    startSize,
+    submitWindow,
   };
 }

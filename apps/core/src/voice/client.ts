@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/voice/client.ts — seul client des services vocaux du LAN (whisper.cpp, OpenAI, llama-audio ; elpis-tts, piper, OpenAI) : URL venue de la config seule, pannes traduites en messages actionnables. */
+/** apps/core/src/voice/client.ts — the only client of the LAN voice services (whisper.cpp, OpenAI, llama-audio; elpis-tts, piper, OpenAI): URL from the config only, failures translated into actionable messages. */
 import {
   parseStoredJson,
   bestEffort,
@@ -46,7 +46,7 @@ import type { ClientVoix } from "./ports";
 
 const log = journal("voice");
 
-/** Section `stt` ou `tts` lue par `configVoix`. */
+/** `stt` or `tts` section read by `configVoix`. */
 export type SectionVoix = SttConfig | TtsConfig;
 
 const STT_DELAI_FIXE_SEC = 10;
@@ -70,7 +70,7 @@ class UnsupportedProtocol extends TransportError {
 const THINK = /<think>[\s\S]*?<\/think>/giu;
 const FENCES = /^```[a-zA-Z]*\n?|\n?```$/gu;
 
-/** `max(timeout_sec, 10 + 3 × durée)`, la part proportionnelle plafonnée à 180 s. */
+/** `max(timeout_sec, 10 + 3 × duration)`, the proportional part capped at 180 s. */
 export function delaiStt(timeoutSec: number, dureeMs: number): number {
   const proportionnel = STT_DELAI_FIXE_SEC + (STT_DELAI_PAR_SEC * Math.max(dureeMs, 0.0)) / 1000.0;
   return Math.trunc(Math.max(Math.trunc(timeoutSec), Math.min(proportionnel, STT_DELAI_PLAFOND_SEC)));
@@ -246,7 +246,7 @@ function corpsJson(valeur: unknown): Corps {
 
 export type Transcription = { text: string; avg_logprob: number | null; no_speech_prob: number | null };
 
-/** WAV 16 kHz mono → texte et scores, dans le dialecte de la section (`whisper.cpp`, `openai`, `llama-audio`). */
+/** 16 kHz mono WAV → text and scores, in the dialect of the section (`whisper.cpp`, `openai`, `llama-audio`). */
 export async function transcribe(wav: Uint8Array, cfg: SttConfig, dureeMs: number): Promise<Transcription> {
   const timeout = delaiStt(cfg.timeout_sec, dureeMs);
   const tete = entetes(cfg.token);
@@ -312,7 +312,7 @@ export async function transcribe(wav: Uint8Array, cfg: SttConfig, dureeMs: numbe
   return { text, avg_logprob: logprob, no_speech_prob: silence };
 }
 
-/** Voie de dépannage : GGUF audio servi par llama-server, audio en `input_audio` d'un chat, sans score. */
+/** Fallback route: audio GGUF served by llama-server, audio as `input_audio` of a chat, without score. */
 async function transcribeLlama(
   wav: Uint8Array,
   cfg: SttConfig,
@@ -360,7 +360,7 @@ async function transcribeLlama(
   return { text: resultat, avg_logprob: null, no_speech_prob: null };
 }
 
-/** Texte → `(octets audio, type MIME)` ; la voix vient de la section, jamais du navigateur. */
+/** Text → `(audio bytes, MIME type)`; the voice comes from the section, never from the browser. */
 export async function synthesize(texteADire: string, cfg: TtsConfig): Promise<[Uint8Array, string]> {
   const timeout = cfg.timeout_sec;
   const tete = entetes(cfg.token);
@@ -423,7 +423,7 @@ async function synthesePiper(
   return poste(base + "/", o);
 }
 
-/** WAV d'une seconde de silence (16 kHz mono 16 bits), comme le module `wave`. */
+/** WAV of one second of silence (16 kHz mono 16-bit). */
 export function silenceWav(): Uint8Array {
   const donnees = 16000 * 2;
   const tete = Buffer.alloc(44);
@@ -442,19 +442,19 @@ export function silenceWav(): Uint8Array {
   return Buffer.concat([tete, Buffer.alloc(donnees)]);
 }
 
-/** Bouton « Tester » (reconnaissance) : une seconde de silence ; une transcription vide est un succès. */
+/** "Test" button (recognition): one second of silence; an empty transcription is a success. */
 async function sondeStt(cfg: SttConfig): Promise<Dict> {
   const r = await transcribe(silenceWav(), cfg, 1000.0);
   return { text: r.text, format: cfg.format };
 }
 
-/** Bouton « Tester » (synthèse) : trois mots, octets rendus et voix installées. */
+/** "Test" button (synthesis): a short sentence, bytes returned and installed voices. */
 async function sondeTts(cfg: TtsConfig): Promise<Dict> {
   const [audio, mime] = await synthesize(t("server:voice_test.sample"), cfg);
   return { bytes: audio.length, mime, voices: await voixDisponibles(cfg) };
 }
 
-/** Voix installées (`elpis-tts`, `piper-http`) ; `[]` sur toute panne, jamais bloquant. */
+/** Installed voices (`elpis-tts`, `piper-http`); `[]` on any failure, never blocking. */
 export async function voixDisponibles(cfg: TtsConfig): Promise<string[]> {
   if ((cfg.format !== "elpis-tts" && cfg.format !== "piper-http") || cfg.endpoint_url === "") return [];
   let liste: ModelList;
@@ -497,12 +497,11 @@ export function courant(
   return ids.length === 1 ? (ids[0] ?? null) : null;
 }
 
-/** Modèles ou voix d'un service : `current` est l'élément en service, `source` la requête qui les a donnés. */
+/** Models or voices of a service: `current` is the one in use, `source` the request that gave them. */
 export type ModelList = {
   models: { id: string; label: string }[];
   current: string | null;
   source: string;
-  detail?: string;
 };
 
 async function modelesOpenai(cfg: SectionVoix): Promise<ModelList> {
@@ -556,7 +555,6 @@ async function modelesWhisper(cfg: SectionVoix): Promise<ModelList> {
     models: [{ id: "", label: t("server:voice_test.server_model") }],
     current: "",
     source,
-    detail: t("server:voice_test.whisper_model"),
   };
 }
 
@@ -599,7 +597,7 @@ async function voixPiper(cfg: TtsConfig): Promise<ModelList> {
   };
 }
 
-/** `liste_modeles` : `{models, current, source, detail?}` selon la section et son format. */
+/** Models or voices of a section, read the way its format gives them. */
 export async function listeModeles(section: "stt" | "tts", cfg: SectionVoix): Promise<ModelList> {
   if (section === "stt") return cfg.format === "whisper.cpp" ? modelesWhisper(cfg) : modelesOpenai(cfg);
   if (!("voice" in cfg)) return modelesOpenai(cfg);
@@ -608,5 +606,5 @@ export async function listeModeles(section: "stt" | "tts", cfg: SectionVoix): Pr
   return modelesOpenai(cfg);
 }
 
-/** Client du moteur vocal pour la console d'administration (port `ClientVoix`), branché par `composer`. */
+/** Voice engine client for the administration console (`ClientVoix` port), wired by `composer`. */
 export const CLIENT_VOIX: ClientVoix = { sondeStt, sondeTts, listeModeles };

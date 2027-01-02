@@ -47,7 +47,8 @@ Rules to follow without exception:
   sandbox network, resolved at assembly time from the account's applied profile
   (`context/reseau.ts`: none; the allowed domains and ports, with only the
   number of address ranges and DNS resolvers, never an address range or
-  resolver; or full access minus the ticked protections; on both, TCP over IPv4
+  resolver; or full access minus the ticked protections, with what its groups open
+  all the same; on both, TCP over IPv4
   only for the shell, where every port looks open, and what the browser relay
   always refuses; the Git relay rule and the refusals it shares; no root in a
   hardened sandbox), not frozen prose and never the profile's name. Its lists

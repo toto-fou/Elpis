@@ -1,62 +1,48 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/admin/prometheus.ts — console › Metrics: Prometheus scrape token (`/api/admin/metrics/scrape-token`) and URL to copy. */
+/** apps/frontend/src/features/admin/prometheus.ts — console › Metrics: address and token a Prometheus server collects the metrics with. */
+import { scrapeTokenSchema } from "@elpis/contracts";
 import { ref } from "vue";
-import { schemaReponseJetonScrape } from "@elpis/contracts";
-import type { z } from "zod";
 
 import type { HttpClient } from "../../platform/http/client";
 import { t } from "../../platform/i18n";
-import type { PageDialogs } from "../../utils/dialogs";
+import { copyText } from "../../utils/clipboard";
+import { whileBusy } from "./failure";
+import type { CtxAdmin } from "./types";
 
-export function setupAdminPrometheus(ctx: PageDialogs | null | undefined, http: HttpClient) {
-  const toast = (m: string, type?: string): void => ctx?.showToast?.(m, type);
-  const scrapeToken = ref({ configured: false, token: null as string | null, loading: false });
-  const set = (j: z.infer<typeof schemaReponseJetonScrape>): void => {
-    scrapeToken.value = { configured: j.configured, token: j.token, loading: false };
-  };
+const PATH = "/api/admin/metrics/scrape-token";
+
+type Dialogs = Pick<CtxAdmin, "showToast" | "openConfirm">;
+
+export function setupAdminPrometheus({ showToast, openConfirm }: Dialogs, http: HttpClient) {
+  const sending = ref(false);
+  /** `null` until it is read. */
+  const scrapeToken = ref<{ configured: boolean; token: string | null } | null>(null);
 
   async function loadScrapeToken(): Promise<void> {
-    scrapeToken.value.loading = true;
-    const r = await http.get("/api/admin/metrics/scrape-token", schemaReponseJetonScrape);
-    if (r.type === "ok") set(r.value);
-    else scrapeToken.value.loading = false;
+    const r = await http.get(PATH, scrapeTokenSchema);
+    if (r.type === "ok") scrapeToken.value = r.value;
+    else showToast(t("admin:common.server_no_answer"), "error");
   }
 
-  async function setScrapeToken(action: string): Promise<void> {
-    if (action === "revoke") {
-      const ok = await ctx?.openConfirm?.(
-        t("admin:metrics.token.revoke_title"),
-        t("admin:metrics.token.revoke_text"),
-        true,
-        t("admin:metrics.token_revoke"),
-      );
-      if (!ok) return;
-    }
-    const r = await http.post("/api/admin/metrics/scrape-token", { action }, schemaReponseJetonScrape);
-    if (r.type !== "ok") {
-      toast(t("admin:metrics.token.refused"), "error");
-      return;
-    }
-    set(r.value);
-    const message =
-      action === "revoke" ? t("admin:metrics.token.revoked") : t("admin:metrics.token.generated");
-    toast(message, "success");
+  async function setScrapeToken(action: "generate" | "revoke"): Promise<void> {
+    const revoke = action === "revoke";
+    const title = t(revoke ? "admin:metrics.token.revoke_title" : "admin:metrics.token.regenerate_title");
+    const act = t(revoke ? "admin:metrics.token.revoke" : "admin:metrics.token.regenerate");
+    const cuts = revoke || scrapeToken.value?.configured;
+    if (cuts && !(await openConfirm(title, t("admin:metrics.token.revoke_text"), true, act))) return;
+    if (sending.value) return;
+    const r = await whileBusy(sending, () => http.post(PATH, { action }, scrapeTokenSchema));
+    if (r.type !== "ok") return showToast(t("admin:metrics.token.refused"), "error");
+    scrapeToken.value = r.value;
+    showToast(revoke ? t("admin:metrics.token.revoked") : t("admin:metrics.token.generated"), "success");
   }
 
-  function copy(text: string, success: string): void {
-    navigator.clipboard.writeText(text).then(
-      () => toast(success),
-      () => toast(t("admin:metrics.token.copy_failed"), "error"),
-    );
+  const prometheusUrl = (): string => `${window.location.origin}/api/admin/metrics/prometheus`;
+  /** Copies what a click asks for, and says whether it worked. */
+  async function copyToClipboard(text: string): Promise<void> {
+    if (await copyText(text)) showToast(t("admin:common.copied"));
+    else showToast(t("admin:common.copy_failed"), "error");
   }
 
-  function copyScrapeToken(): void {
-    const token = scrapeToken.value.token;
-    if (token) copy(token, t("admin:metrics.token.copied"));
-  }
-
-  const prometheusUrl = (): string => window.location.origin + "/api/admin/metrics/prometheus";
-  const copyPrometheusUrl = (): void => copy(prometheusUrl(), t("admin:metrics.token.url_copied"));
-
-  return { scrapeToken, loadScrapeToken, setScrapeToken, copyScrapeToken, prometheusUrl, copyPrometheusUrl };
+  return { scrapeToken, loadScrapeToken, setScrapeToken, prometheusUrl, copyToClipboard };
 }

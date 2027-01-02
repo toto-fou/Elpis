@@ -8,7 +8,7 @@ import type { ExecutorsSection } from "@elpis/config";
 
 import { effectiveImage } from "./image";
 import type { SandboxConfig } from "./container";
-import { configBacDepuis, networkProfileFrom, signalerUneFois } from "./profils";
+import { configBacDepuis, networkProfilesFrom, signalerUneFois } from "./profils";
 import type { Avertir, ProfilReseau } from "./profils";
 
 // ── Sections written by hand: the typed view of a raw literal, for tests of the readers ──
@@ -33,9 +33,8 @@ export function sandboxConfigOf(raw: unknown): SandboxConfig {
 
 /** One raw profile entry, read as config.json reads it; throws when the entry names no valid profile. */
 export function profilReseauDepuis(raw: unknown, warn: Avertir = signalerUneFois): ProfilReseau {
-  const [entry] = sectionFromRaw({ network_profiles: [raw] }, warn).network_profiles;
-  const profile = entry === undefined ? null : networkProfileFrom(entry, warn);
-  if (profile === null) throw new RangeError("network profile not read");
+  const [profile] = networkProfilesFrom(sectionFromRaw({ network_profiles: [raw] }, warn), warn);
+  if (profile === undefined) throw new RangeError("network profile not read");
   return profile;
 }
 

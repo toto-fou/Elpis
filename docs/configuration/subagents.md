@@ -14,7 +14,7 @@ accept it using on its own, or disable their write tools in the MCP panel.
 # Subagent thinking (`agents.thinking`)
 
 A subagent (`task` tool) is the best place to think: its thinking
-stays in its isolated context and only its report comes back. Admin console › Sandbox ›
+stays in its isolated context and only its report comes back. Admin console › Assistant ›
 Subagents sets the mode per agent type, and the Agents page does it per
 account agent.
 

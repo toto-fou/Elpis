@@ -3,7 +3,6 @@
 <script setup lang="ts">
 import { computed, useTemplateRef, watch } from "vue";
 
-import { isNarrow } from "../../../features/chat/history/history";
 import { roleLabel } from "../../../features/chat/page/account";
 import { BAR_DOMAIN_KEY, useDomain } from "../../../features/chat/page/domains";
 import { slideRail } from "../../../features/common/glide";
@@ -11,11 +10,12 @@ import { ELPIS_LOGO } from "../../../features/common/logo";
 import { useProjects } from "../../../features/projects/projects";
 import { t } from "../../../platform/i18n";
 import { chatTitle } from "../../../utils/chat-title";
+import { isNarrow } from "../../../utils/dom";
 import { focusKeeper } from "../../../utils/focus";
 import BetaBadge from "../../common/BetaBadge.vue";
+import RailMenu from "../../common/RailMenu.vue";
 import HistoryRow from "./HistoryRow.vue";
 import NotificationsBell from "./NotificationsBell.vue";
-import RailMenu from "./RailMenu.vue";
 
 const b = useDomain(BAR_DOMAIN_KEY);
 const p = useProjects();
@@ -156,7 +156,7 @@ const currentPage = (view: string): "page" | undefined => (b.currentView === vie
               <span>{{ t("chat:page.sidebar.routines") }}</span>
             </button>
             <button
-              v-if="p"
+              v-if="p?.projectsAvailable"
               type="button"
               class="elpis-rail-row"
               :title="b.showSidebar ? t('projects:subtitle') : t('projects:title')"

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/admin/skins.ts — console › System › Appearance: instance skins (activation, default, import, token editor) via `/api/admin/skins*`. */
+/** apps/frontend/src/features/admin/skins.ts — console › Appearance › Skins: those offered to the accounts, the one everybody gets, import, export and the editor of a skin (`/api/admin/skins*`). */
 import {
   schemaDetailSkin,
   schemaReponseSkinEcrit,
@@ -7,7 +7,8 @@ import {
   schemaReponseSkinsConsole,
 } from "@elpis/contracts";
 import type { DetailSkin, SkinConsole } from "@elpis/contracts";
-import { computed, ref } from "vue";
+import type { z } from "zod";
+import { computed, ref, shallowRef } from "vue";
 import type { Ref } from "vue";
 
 import type { HttpClient } from "../../platform/http/client";
@@ -18,6 +19,8 @@ import { safelyOrWarn, log } from "../../platform/log";
 import { t } from "../../platform/i18n";
 import type { TextKey } from "../../platform/i18n";
 import type { PageDialogs } from "../../utils/dialogs";
+import { declareDraft } from "./drafts";
+import { pageReader } from "./load-tracking";
 
 interface SkinToken {
   k: string;
@@ -86,6 +89,14 @@ interface SkinEditor {
 
 interface CtxSkinsAdmin extends PageDialogs {
   reloadAppSkins?(): unknown;
+}
+
+type Answer = Pick<z.infer<typeof schemaReponseSkinsConsole>, "skins" | "default" | "enforced">;
+/** What can be chosen of the skins, as the server takes it: only what is given changes. */
+interface Choices {
+  enabled?: Record<string, boolean>;
+  default?: string;
+  enforced?: boolean;
 }
 
 /** Text of a failed call: the server's detail for a refusal, `unconfirmed` for a write of unknown outcome; `null` once the session guard has spoken. */
@@ -172,77 +183,74 @@ export function skinHex(v: unknown): string {
 
 export function setupAdminSkins(ctx: CtxSkinsAdmin | null | undefined, http: HttpClient) {
   const toast = (m: string, type?: string): void => ctx?.showToast?.(m, type);
-  const skinAdm = ref({
-    loading: false,
-    loaded: false,
-    error: "",
-    list: [] as SkinConsole[],
-    default: "",
-    /** Every account gets the default skin. */
-    enforced: false,
-  });
+  /** What the server last said, and what the page shows of it with the choices made since. */
+  const read = shallowRef<Answer>({ skins: [], default: "", enforced: false });
+  const skinAdm = ref({ list: [] as SkinConsole[], default: "", enforced: false });
   const skinAdmBusy = ref("");
-  const skinImportInput: Ref<HTMLInputElement | null> = ref(null);
   const skinImportErr = ref("");
   const skinEd: Ref<SkinEditor | null> = ref(null);
 
-  function apply(d: { skins: SkinConsole[]; default: string; enforced: boolean }): void {
-    skinAdm.value.list = d.skins;
-    skinAdm.value.default = d.default;
-    skinAdm.value.enforced = d.enforced;
+  /** Choices made on screen and not saved yet. */
+  const choices = computed<Choices>(() => {
+    const { list, default: usual, enforced } = skinAdm.value;
+    const before = new Map(read.value.skins.map((s) => [s.id, s.enabled]));
+    const enabled = list.filter((s) => s.enabled !== before.get(s.id)).map((s) => [s.id, s.enabled]);
+    return {
+      ...(enabled.length ? { enabled: Object.fromEntries(enabled) as Record<string, boolean> } : {}),
+      ...(usual === read.value.default ? {} : { default: usual }),
+      ...(enforced === read.value.enforced ? {} : { enforced }),
+    };
+  });
+  /** Takes the answer of the server; the choices not saved yet stay on screen. */
+  function apply(answer: Answer, kept: Choices = choices.value): void {
+    read.value = answer;
+    skinAdm.value = {
+      list: answer.skins.map((s) => ({ ...s, enabled: kept.enabled?.[s.id] ?? s.enabled })),
+      default: kept.default ?? answer.default,
+      enforced: kept.enforced ?? answer.enforced,
+    };
   }
+  /** The skin everybody gets, and the plain one, are always offered. */
+  const skinLocked = (sk: SkinConsole): boolean => sk.id === "" || sk.id === skinAdm.value.default;
   function rereadAccount(): void {
     safelyOrWarn("[admin-skins] account skins reload failed", () => {
       void ctx?.reloadAppSkins?.();
     });
   }
 
-  async function loadAdminSkins(): Promise<void> {
-    skinAdm.value.loading = true;
-    skinAdm.value.error = "";
-    try {
-      const r = await http.get("/api/admin/skins", schemaReponseSkinsConsole);
-      if (r.type === "ok") {
-        apply(r.value);
-        skinAdm.value.loaded = true;
-      } else {
-        skinAdm.value.error = failureText(r, t("admin:appearance.skins.load_failed")) ?? "";
-      }
-    } finally {
-      skinAdm.value.loading = false;
-    }
-  }
+  const loadAdminSkins = pageReader(
+    http,
+    "loadAdminSkins",
+    "/api/admin/skins",
+    schemaReponseSkinsConsole,
+    apply,
+  );
 
-  async function putState(body: unknown, busyId: string): Promise<boolean> {
-    skinAdmBusy.value = busyId;
-    try {
-      const r = await http.put("/api/admin/skins", body, schemaReponseSkinsConsole);
-      if (r.type !== "ok") {
-        const message = failureText(
-          r,
-          t("admin:appearance.skins.update_failed"),
-          t("admin:appearance.skins.update_unconfirmed"),
-        );
-        if (message !== null) toast(message, "error");
-        return false;
-      }
+  async function send(body: Choices): Promise<boolean> {
+    const r = await http.put("/api/admin/skins", body, schemaReponseSkinsConsole);
+    if (r.type === "ok") {
       apply(r.value);
       rereadAccount();
       return true;
-    } finally {
-      skinAdmBusy.value = "";
     }
+    const message = failureText(
+      r,
+      t("admin:appearance.skins.update_failed"),
+      t("admin:appearance.skins.update_unconfirmed"),
+    );
+    if (message !== null) toast(message, "error");
+    return false;
   }
-
-  const skinToggle = (sk: SkinConsole): Promise<boolean> | undefined =>
-    sk.locked ? undefined : putState({ enabled: { [sk.id]: !sk.enabled } }, sk.id);
-  const skinSetDefault = (sk: SkinConsole): Promise<boolean> | undefined =>
-    sk.is_default ? undefined : putState({ default: sk.id }, sk.id);
-  /** The switch follows the click, and goes back if the write fails. */
-  async function skinEnforce(on: boolean | undefined): Promise<void> {
-    skinAdm.value.enforced = on === true;
-    if (!(await putState({ enforced: on === true }, "__enforced"))) skinAdm.value.enforced = on !== true;
-  }
+  declareDraft({
+    id: "skins",
+    page: "skins",
+    get label() {
+      return t("admin:nav.pages.skins.label");
+    },
+    inProgress: () => Object.keys(choices.value).length > 0,
+    save: () => send(choices.value),
+    discard: () => apply(read.value, {}),
+  });
 
   function skinExport(sk: SkinConsole): void {
     const a = document.createElement("a");
@@ -282,11 +290,6 @@ export function setupAdminSkins(ctx: CtxSkinsAdmin | null | undefined, http: Htt
     }
   }
 
-  function skinImportPick(): void {
-    skinImportErr.value = "";
-    skinImportInput.value?.click();
-  }
-
   const sendZip = (file: File, overwrite: boolean) => {
     const form = new FormData();
     form.append("file", file);
@@ -298,20 +301,17 @@ export function setupAdminSkins(ctx: CtxSkinsAdmin | null | undefined, http: Htt
     );
   };
 
-  async function proposedActivation(sk: SkinConsole, title: string, fallback: string): Promise<void> {
-    if (sk.id && !sk.enabled) {
-      const accepted = await ctx?.openConfirm?.(
-        title,
-        t("admin:appearance.skins.activate_body"),
-        false,
-        t("admin:appearance.skins.activate"),
-        t("admin:appearance.skins.later"),
-      );
-      if (accepted) await putState({ enabled: { [sk.id]: true } }, sk.id);
-    } else {
-      toast(fallback);
-      rereadAccount();
-    }
+  /** A skin just added is offered to nobody yet: proposes to offer it. */
+  async function offerActivation(sk: SkinConsole, title: string): Promise<void> {
+    if (!sk.id || sk.enabled) return rereadAccount();
+    const accepted = await ctx?.openConfirm?.(
+      title,
+      t("admin:appearance.skins.activate_body"),
+      false,
+      t("admin:appearance.skins.activate"),
+      t("admin:appearance.skins.later"),
+    );
+    if (accepted) await send({ enabled: { [sk.id]: true } });
   }
 
   async function skinImportFile(ev: Event): Promise<void> {
@@ -344,19 +344,12 @@ export function setupAdminSkins(ctx: CtxSkinsAdmin | null | undefined, http: Htt
       }
       apply(r.value);
       const sk = r.value.skin;
-      await proposedActivation(
-        sk,
-        t("admin:appearance.skins.imported_title", { name: sk.label || sk.id }),
-        t("admin:appearance.skins.imported_toast"),
-      );
+      toast(t("admin:appearance.skins.imported_toast"));
+      await offerActivation(sk, t("admin:appearance.skins.imported_title", { name: sk.label || sk.id }));
     } finally {
       skinAdmBusy.value = "";
     }
   }
-
-  const skinBases = computed(() =>
-    skinAdm.value.list.filter((s) => s.source === "builtin" || s.source === "plugin"),
-  );
 
   async function fillFrom(editor: SkinEditor, baseId: string): Promise<void> {
     const base = skinAdm.value.list.find((s) => s.id === baseId);
@@ -463,10 +456,6 @@ export function setupAdminSkins(ctx: CtxSkinsAdmin | null | undefined, http: Htt
     skinEd.value = editor;
   }
 
-  const skinEdClose = (): void => {
-    skinEd.value = null;
-  };
-
   const skinPreviewStyle = computed<Tokens>(() => {
     const editor = skinEd.value;
     if (!editor) return {};
@@ -486,9 +475,9 @@ export function setupAdminSkins(ctx: CtxSkinsAdmin | null | undefined, http: Htt
     return editor ? Object.keys(editor.extra.light).length + Object.keys(editor.extra.dark).length : 0;
   });
 
-  async function skinEdSave(): Promise<void> {
+  async function skinEdSave(): Promise<boolean> {
     const editor = skinEd.value;
-    if (!editor || editor.saving) return;
+    if (!editor || editor.saving) return false;
     editor.error = "";
     const tokens: Record<Modes, Tokens> = { light: {}, dark: {} };
     for (const m of ["light", "dark"] as const) {
@@ -522,44 +511,46 @@ export function setupAdminSkins(ctx: CtxSkinsAdmin | null | undefined, http: Htt
             t("admin:appearance.skins.save_failed"),
             t("admin:appearance.skins.save_unconfirmed"),
           ) ?? "";
-        return;
+        return false;
       }
       apply(r.value);
       skinEd.value = null;
       const sk = r.value.skin;
-      await proposedActivation(
-        sk,
-        t("admin:appearance.skins.created_title", { name: sk.label || sk.id }),
-        t("admin:appearance.skins.saved"),
-      );
+      await offerActivation(sk, t("admin:appearance.skins.created_title", { name: sk.label || sk.id }));
+      return true;
     } finally {
       editor.saving = false;
     }
   }
+  declareDraft({
+    id: "skin-editor",
+    page: "skins",
+    get label() {
+      return skinEd.value?.label || t("admin:appearance.editor.new");
+    },
+    inProgress: () => skinEd.value !== null,
+    save: skinEdSave,
+    discard: () => {
+      skinEd.value = null;
+    },
+  });
 
   return {
     SKIN_TOKENS,
     skinAdm,
     skinAdmBusy,
-    skinImportInput,
+    skinLocked,
     skinImportErr,
     skinEd,
-    skinBases,
     skinPreviewStyle,
     skinEdExtraCount,
     loadAdminSkins,
-    skinToggle,
-    skinSetDefault,
-    skinEnforce,
     skinExport,
     skinDelete,
-    skinImportPick,
     skinImportFile,
     skinNew,
     skinEdBase,
     skinEdit,
-    skinEdClose,
-    skinEdSave,
     skinHex,
   };
 }

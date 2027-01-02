@@ -3,9 +3,9 @@
 import { ref } from "vue";
 import { z } from "zod";
 
+import { downloadBlob } from "../../utils/download.ts";
 import { fmtTokenCount, rowBreakdown } from "../../utils/pure-utils.ts";
 import type { TokenRow } from "../../utils/pure-utils.ts";
-import { downloadBlob } from "./export.ts";
 import type { HttpClient } from "../../platform/http/client";
 import { formatNumber, formatTime } from "../../platform/format";
 import { failureMessage } from "../../platform/http/result";

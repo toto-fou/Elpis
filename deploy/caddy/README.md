@@ -43,7 +43,7 @@ hostname (different ports), so the host-scoped session cookie stays
 shared (a login on the app also works for the admin console).
 
 Caddy runs **permanently**; switching between HTTPS and direct HTTP is driven
-from the admin console (Users & access › HTTPS access), which toggles the
+from the admin console (System › HTTPS), which toggles the
 core binds `0.0.0.0` ↔ `127.0.0.1` and then restarts the app. With HTTPS mode
 off, Caddy keeps running alongside, harmlessly.
 

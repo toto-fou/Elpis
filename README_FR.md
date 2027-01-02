@@ -93,7 +93,8 @@ machine ou une VM dédiée. Modèle de menace et signalement :
 Par défaut, un compte non administrateur ne peut brancher aucun fournisseur
 cloud (Anthropic, OpenAI, Mistral…) avec sa propre clé : il utilise le moteur
 de l'instance et les connecteurs partagés par l'administrateur. L'administrateur
-ouvre les fournisseurs voulus dans Console › Modèles › Accès utilisateurs
+ouvre les fournisseurs voulus dans Administration › Utilisateurs › Groupes et
+droits › Clés personnelles
 (`llm.allowed_provider_types`, [docs/configuration.md](docs/configuration.md)).
 
 ## Prérequis

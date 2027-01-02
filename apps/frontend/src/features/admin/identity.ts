@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/admin/identity.ts — console › Users & access › SSO OpenID Connect: reading and writing the `auth` settings, the provider drawer, the trial and the local-password and public-address cards. */
+/** apps/frontend/src/features/admin/identity.ts — console › Users › SSO: reading and writing the `auth` settings, the form of a source, its trial, who keeps a local password and the address of the application. */
 import {
   adminsToujoursRefuses,
   AMR_MULTI_FACTEUR,
@@ -27,14 +27,15 @@ import type { Ref } from "vue";
 
 import { serverNowSeconds } from "../../platform/clock";
 import { httpsUrl } from "../auth/sso";
-import { focusKeeper as creerGardeFocus, trapTab } from "../../utils/focus";
-import { copyText } from "../../utils/dom";
-import { foldText } from "../../utils/pure-utils";
+import { slugOf } from "../../utils/pure-utils";
 import { failureMessage } from "../../platform/http/result";
 import type { ApiResult } from "../../platform/http/result";
+import { declareDraft } from "./drafts";
 import { whileBusy } from "./failure";
+import type { Status } from "./status";
 import type { BaseAdmin } from "./state";
 import { trackLoading } from "./load-tracking";
+import { SSO_TEMPLATES, templateOf } from "./sso-templates";
 import { t } from "../../platform/i18n";
 import type { TextKey } from "../../platform/i18n";
 const LOADER_NAME = "loadEnterpriseAuth";
@@ -113,22 +114,11 @@ export function decisionPhrase(d: ResultatEssaiBlanc["decision"]): string {
     : t("admin:sso.trial.refused_for", { name, reason });
 }
 
-/** State label of a provider; `alert` when it is enabled but not active (inoperative). */
-export function providerState(p: { enabled: boolean; active: boolean }): {
-  label: string;
-  alert: boolean;
-} {
-  if (p.active) return { label: t("admin:sso.state.active"), alert: false };
-  return p.enabled
-    ? { label: t("admin:sso.state.inoperative"), alert: true }
-    : { label: t("admin:sso.state.off"), alert: false };
-}
-
 interface ActivationCondition {
   ok: boolean;
   /** What to do before enabling. */
   reason: string;
-  /** Cause and remedy when the provider is already enabled but inoperative (only what is still doable is offered). */
+  /** Cause and remedy when the source is on without working (only what is still doable is offered). */
   inoperative: string;
 }
 
@@ -168,21 +158,16 @@ function activationConditions(state: ReglagesAuthConsole, p: FournisseurAuth | n
   ];
 }
 
-/** Reason written on the row of a provider enabled but inoperative. */
-export function inoperativeReason(state: ReglagesAuthConsole, p: FournisseurAuth): string {
-  return activationConditions(state, p).find((c) => !c.ok)?.inoperative ?? t("admin:sso.conditions.missing");
+/** How a source is doing: at work, off, or on without working and why. */
+export function sourceStatus(state: ReglagesAuthConsole, p: FournisseurAuth): Status {
+  if (p.active) return { sign: "ok", text: t("admin:sso.state.active") };
+  if (!p.enabled) return { sign: "off", text: t("admin:sso.state.off") };
+  const reason =
+    activationConditions(state, p).find((c) => !c.ok)?.inoperative ?? t("admin:sso.conditions.missing");
+  return { sign: "down", text: t("admin:sso.state.inoperative", { reason }) };
 }
 
 const ID_MAX = 31;
-
-/** Identifier derived from a label: without accents, in lowercase, each run of other characters becomes a dash. */
-function idOf(label: string): string {
-  return foldText(label)
-    .replace(/[^a-z0-9]+/gu, "-")
-    .replace(/^-+/u, "")
-    .slice(0, ID_MAX)
-    .replace(/-+$/u, "");
-}
 
 const PROOFS = { acr: "admin:sso.proofs.acr", amr: "admin:sso.proofs.amr" } as const;
 
@@ -426,7 +411,7 @@ function typedInt(v: string | number, name: string): number | undefined | string
 const REQUIRED: readonly (readonly [keyof ProviderForm, TextKey])[] = [
   ["id", "admin:sso.fields.identifier"],
   ["label", "admin:sso.fields.name"],
-  ["issuer", "admin:sso.fields.issuer"],
+  ["issuer", "admin:sso.editor.provider"],
   ["client_id", "admin:sso.fields.client_id"],
 ];
 
@@ -505,7 +490,7 @@ interface Reply {
 }
 
 export function createIdentity(b: BaseAdmin) {
-  const { vue, ctx, e, http } = b;
+  const { vue, ctx, e, links, http } = b;
   const { computed, ref, watch } = vue;
   const { showToast } = ctx;
 
@@ -514,12 +499,11 @@ export function createIdentity(b: BaseAdmin) {
   const authMode: Ref<LocalMode> = ref("all");
   const authUrlError = ref("");
   const authModeError = ref("");
-  const authListError = ref("");
   const authBusy = ref(false);
   const authForm: Ref<ProviderForm | null> = ref(null);
-  const authDrawerError = ref("");
-  const authDrawer: Ref<HTMLElement | null> = ref(null);
-  const focusGuard = creerGardeFocus();
+  /** The unfolded source: its identifier, `""` for the one being added; `null`: none. Folded back, it keeps its form. */
+  const authShown: Ref<string | null> = ref(null);
+  const authFormError = ref("");
   const authCheck: Ref<ReponseEssaiFournisseur | null> = ref(null);
   const authCheckRunning = ref(false);
   const authCheckError = ref("");
@@ -536,8 +520,11 @@ export function createIdentity(b: BaseAdmin) {
   let keyTrial = "";
   const keyCheck = (f: ProviderForm | null): string => (f ? JSON.stringify(bodyCheck(f)) : "");
 
-  const authUrlChanged = computed(
-    () => authState.value !== null && authUrl.value.trim() !== authState.value.public_url,
+  /** Address shown: the saved one, else the one the application is read at, when it is one single sign-on takes. */
+  const addressOf = (state: ReglagesAuthConsole): string =>
+    state.public_url || httpsUrl(new URL(ctx.mainAppUrl?.value || location.href).origin) || "";
+  const authUrlTyped = computed(
+    () => authState.value !== null && authUrl.value.trim() !== addressOf(authState.value),
   );
   const authModeChanged = computed(
     () => authState.value !== null && authMode.value !== authState.value.local.mode,
@@ -592,10 +579,10 @@ export function createIdentity(b: BaseAdmin) {
 
   /** Copies the read state; a settings field changed on screen is only overwritten for the saved card (`force`). */
   function apply(r: ReglagesAuthConsole, force: "url" | "mode" | null = null): void {
-    const keepUrl = authUrlChanged.value && force !== "url";
+    const keepUrl = authUrlTyped.value && force !== "url";
     const keepMode = authModeChanged.value && force !== "mode";
     authState.value = r;
-    if (!keepUrl) authUrl.value = r.public_url;
+    if (!keepUrl) authUrl.value = addressOf(r);
     if (!keepMode) authMode.value = r.local.mode;
   }
 
@@ -629,16 +616,18 @@ export function createIdentity(b: BaseAdmin) {
     );
   }
 
-  /** Saves the "Public address" or "Local passwords" card: only its field is sent. */
+  /** Saves the address or who keeps a local password: only that is sent. */
   async function authSaveSettings(part: "url" | "mode"): Promise<boolean> {
     const state = authState.value;
     if (!state || authBusy.value) return false;
     const body: Record<string, unknown> = {};
-    if (part === "url" && authUrlChanged.value) body["public_url"] = authUrl.value.trim();
+    const url = authUrl.value.trim();
+    if (part === "url" && url !== state.public_url) body["public_url"] = url;
     if (part === "mode" && authModeChanged.value) body["local"] = { mode: authMode.value };
     if (Object.keys(body).length === 0) return true;
     if (body["local"] && authMode.value === "admins") {
-      if (authModeAdminsReason.value !== "") return false;
+      authModeError.value = authModeAdminsReason.value;
+      if (authModeError.value) return false;
       const ok = await ctx.openConfirm(
         t("admin:sso.local.restricted_title"),
         t("admin:sso.local.restricted_body"),
@@ -656,7 +645,6 @@ export function createIdentity(b: BaseAdmin) {
         return false;
       }
       apply(r, part);
-      showToast(t("admin:sso.settings_saved"), "success");
       return true;
     });
   }
@@ -682,43 +670,26 @@ export function createIdentity(b: BaseAdmin) {
     authTrialPending.value = false;
   }
 
-  /** After rendering, puts focus on a control of the drawer (on the drawer itself if it is greyed out). */
-  function focusInDrawer(selector: string): void {
-    void ctx.nextTick().then(() => {
-      const drawer = authDrawer.value;
-      const target = drawer?.querySelector<HTMLInputElement>(selector) ?? null;
-      (target && !target.disabled ? target : drawer)?.focus();
-    });
+  /** Unfolds a source (`""`: a new one) or folds it back (`null`), its form kept; what the one before still holds is saved or dropped first, or the screen goes back to it. */
+  async function authShow(id: string | null): Promise<void> {
+    if (id !== null && id !== formId.value) {
+      if (!authDirty.value || (await links.adminConfirmLeave())) {
+        const p = authState.value?.providers.find((x) => x.id === id);
+        open(p ? formOf(p) : emptyForm());
+      } else {
+        authShown.value = id;
+        await ctx.nextTick();
+        id = formId.value ?? null;
+      }
+    }
+    authShown.value = id;
   }
-
-  function openDrawer(f: ProviderForm): void {
-    if (!authForm.value) focusGuard.remember();
+  function open(f: ProviderForm | null): void {
+    clearTrial();
     stopTrialWait();
-    authDrawerError.value = "";
+    authFormError.value = "";
     authForm.value = f;
-    clearTrial();
-    void ctx.nextTick().then(() => {
-      const el = authDrawer.value;
-      (el?.querySelector<HTMLElement>("input, select, textarea") ?? el)?.focus();
-    });
-  }
-  function authNew(): void {
-    openDrawer(emptyForm());
-  }
-  function authEdit(id: string): void {
-    const f = authState.value?.providers.find((p) => p.id === id);
-    if (f) openDrawer(formOf(f));
-  }
-  function authClose(): void {
-    clearTrial();
-    stopTrialWait();
-    const open = authForm.value !== null;
-    authForm.value = null;
-    authDrawerError.value = "";
-    if (open) focusGuard.restore();
-  }
-  function authKey(ev: KeyboardEvent): void {
-    trapTab(ev, authDrawer.value);
+    if (!f) authShown.value = null;
   }
 
   // The check result clears as soon as the checked settings change on screen.
@@ -729,7 +700,7 @@ export function createIdentity(b: BaseAdmin) {
     },
   );
 
-  // Enabled, even from another session: the drawer is re-read from the server (typed label and freshness kept); never a typed secret.
+  // Enabled, even from another session: the form is read again from the server (typed label and freshness kept); never a typed secret.
   watch(authProvider, (p, before) => {
     const f = authForm.value;
     if (!f || !p?.enabled) return;
@@ -742,15 +713,12 @@ export function createIdentity(b: BaseAdmin) {
     () => authForm.value?.label,
     (label) => {
       const f = authForm.value;
-      if (f && f.isNew && !f.id_touche) f.id = idOf(label ?? "");
+      if (f && f.isNew && !f.id_touche) f.id = slugOf(label ?? "", ID_MAX);
     },
   );
 
   watch(e.adminTab, (page) => {
-    if (page !== "oidc") {
-      stopTrialWait();
-      authForm.value = null;
-    }
+    if (page !== "oidc") open(null);
   });
 
   function authAddGroup(key: GroupList = "required_groups"): void {
@@ -761,7 +729,7 @@ export function createIdentity(b: BaseAdmin) {
     const max =
       key === "required_groups" ? (authState.value?.bounds.required_groups_max ?? 0) : ROLE_GROUPS_MAX;
     if (f[key].length >= max) {
-      authDrawerError.value = t("admin:sso.drawer.groups_max", { max });
+      authFormError.value = t("admin:sso.drawer.groups_max", { max });
       return;
     }
     if (!f[key].includes(g)) f[key].push(g);
@@ -775,7 +743,7 @@ export function createIdentity(b: BaseAdmin) {
     const external = f?.map_externe.trim() ?? "";
     if (!f || external === "" || f.map_groupe < 1) return;
     if (f.map.length >= MATCHES_MAX) {
-      authDrawerError.value = t("admin:sso.drawer.mappings_max", { max: MATCHES_MAX });
+      authFormError.value = t("admin:sso.drawer.mappings_max", { max: MATCHES_MAX });
       return;
     }
     if (!f.map.some((c) => c.external === external && c.group_id === f.map_groupe))
@@ -795,15 +763,15 @@ export function createIdentity(b: BaseAdmin) {
     return p.enabled && !EDITABLE_ACTIVE.includes(field) ? t("admin:sso.drawer.locked_active") : "";
   }
 
-  /** Drawer banner: what can no longer be changed (empty text: everything can). */
-  const authStateDrawer = computed(() => {
+  /** What can no longer be changed in the open form (empty text: everything can). */
+  const authFormState = computed(() => {
     const p = authProvider.value;
     if (!authForm.value || !p) return "";
     if (p.enabled) return t("admin:sso.drawer.state_active_editable");
     return p.identities > 0 ? t("admin:sso.drawer.state_frozen") : "";
   });
 
-  /** True when the drawer differs from the saved settings (typed secret included): what would be sent on save. */
+  /** True when the form differs from the saved settings (typed secret included): what would be sent on save. */
   const authChanged = computed(() => {
     const f = authForm.value;
     const p = authProvider.value;
@@ -811,7 +779,17 @@ export function createIdentity(b: BaseAdmin) {
     return f.secret !== "" || JSON.stringify(bodyProvider(f)) !== JSON.stringify(bodyProvider(formOf(p)));
   });
 
-  /** Activation conditions from the saved settings, then the drawer's: nothing pending a save. */
+  /** The form holds something to save: a new one is empty as long as nothing is typed. */
+  const authDirty = computed(() =>
+    authProvider.value
+      ? authChanged.value
+      : !!authForm.value && JSON.stringify(authForm.value) !== JSON.stringify(emptyForm()),
+  );
+  const formId = computed(() => (authForm.value?.isNew ? "" : authForm.value?.id));
+  /** A source is being added: folded back with nothing typed, it goes away. */
+  const authAdding = computed(() => formId.value === "" && (authShown.value === "" || authDirty.value));
+
+  /** Activation conditions from the saved settings, then the form's: nothing pending a save. */
   const authConditions = computed((): ActivationCondition[] =>
     authState.value
       ? [
@@ -828,19 +806,20 @@ export function createIdentity(b: BaseAdmin) {
     return authConditions.value.find((c) => !c.ok)?.reason ?? "";
   });
 
-  /** Reason "Test" is unavailable (empty text: available). */
+  /** Reason the trial is unavailable (empty text: available, once saved what is typed). */
   const authTrialReason = computed(() => {
     const f = authForm.value;
     if (!f) return "";
-    if (f.isNew || !authProvider.value) return t("admin:sso.drawer.source_unsaved");
-    if (authProvider.value.enabled) return t("admin:sso.drawer.disable_first");
-    return authState.value?.public_url === "" ? t("admin:sso.conditions.base_url") : "";
+    if (authProvider.value?.enabled) return t("admin:sso.drawer.disable_first");
+    if (authUrl.value.trim() === "") return t("admin:sso.conditions.base_url");
+    const missing = REQUIRED.find(([key]) => String(f[key]).trim() === "");
+    return missing ? t("admin:sso.errors.missing", { name: t(missing[1]) }) : "";
   });
 
   /** Addresses to declare at an OIDC provider; empty until the public address or identifier is missing. */
   const authAddresses = computed(() => {
     const f = authForm.value;
-    const base = authState.value?.public_url ?? "";
+    const base = authUrl.value.trim();
     const id = f?.id.trim() ?? "";
     if (!f || base === "" || !REGEX_ID_FOURNISSEUR.test(id)) return null;
     return {
@@ -851,7 +830,7 @@ export function createIdentity(b: BaseAdmin) {
   /** What is missing to write the addresses to declare (empty text: nothing). */
   const authAddressesMissing = computed(() => {
     const id = authForm.value?.id.trim() ?? "";
-    if ((authState.value?.public_url ?? "") === "") return t("admin:sso.conditions.base_url");
+    if (authUrl.value.trim() === "") return t("admin:sso.conditions.base_url");
     if (id === "") return t("admin:sso.drawer.id_missing");
     return REGEX_ID_FOURNISSEUR.test(id) ? "" : t("admin:sso.drawer.id_invalid");
   });
@@ -859,21 +838,25 @@ export function createIdentity(b: BaseAdmin) {
   async function sendSecret(id: string, secret: string): Promise<boolean> {
     const { r, error } = await call("PUT", `/providers/${encodeURIComponent(id)}/secret`, { secret });
     if (!r) {
-      authDrawerError.value = error ?? "";
+      authFormError.value = error ?? "";
       return false;
     }
     apply(r);
     return true;
   }
 
-  /** Creates or updates the drawer's provider, then stores the typed secret if it stays disabled; the drawer stays open, re-read from the saved settings. */
+  /** Creates or updates the source of the form, then stores the typed secret if it stays disabled; the form stays open, re-read from the saved settings. */
   async function authSave(): Promise<boolean> {
     const f = authForm.value;
     const state = authState.value;
     if (!f || !state || authBusy.value) return false;
-    authDrawerError.value = "";
+    authFormError.value = "";
     const enabledProvider = authProvider.value?.enabled ? authProvider.value : null;
-    if (!enabledProvider && authRolesLocked.value) return false;
+    if (!enabledProvider && authRolesLocked.value) {
+      authFormError.value = t("admin:sso.editor.roles_blocked");
+      return false;
+    }
+    if (!authUrlFrozen.value && !(await authSaveSettings("url"))) return false;
     const confirm = !enabledProvider && authAdminToConfirm.value;
     if (
       confirm &&
@@ -887,14 +870,13 @@ export function createIdentity(b: BaseAdmin) {
       return false;
     if (authBusy.value) return false;
     authBusy.value = true;
-    const add = f.isNew;
     const keyBefore = keyCheck(f);
     let secretSent = false;
     try {
       if (enabledProvider) {
         const body = bodyActive(f, enabledProvider);
         if (typeof body === "string") {
-          authDrawerError.value = body;
+          authFormError.value = body;
           return false;
         }
         const saved = { ...formOf(enabledProvider), label: f.label, freshness_days: f.freshness_days };
@@ -903,7 +885,7 @@ export function createIdentity(b: BaseAdmin) {
         if (body) {
           const { r, error } = await call("PUT", `/providers/${encodeURIComponent(f.id)}`, body);
           if (!r) {
-            authDrawerError.value = error ?? "";
+            authFormError.value = error ?? "";
             return false;
           }
           apply(r);
@@ -911,13 +893,13 @@ export function createIdentity(b: BaseAdmin) {
         if (discarded) {
           const p = authProvider.value;
           if (p && authForm.value === f) authForm.value = reread(p, f, enabledProvider);
-          authDrawerError.value = t("admin:sso.drawer.active_only_name");
+          authFormError.value = t("admin:sso.drawer.active_only_name");
           return false;
         }
       } else {
         const body = bodyProvider(f);
         if (typeof body === "string") {
-          authDrawerError.value = body;
+          authFormError.value = body;
           return false;
         }
         if (confirm) body["confirm_admin_mapping"] = true;
@@ -925,15 +907,16 @@ export function createIdentity(b: BaseAdmin) {
           ? await call("POST", "/providers", body)
           : await call("PUT", `/providers/${encodeURIComponent(f.id)}`, body);
         if (!r) {
-          authDrawerError.value = error ?? "";
+          authFormError.value = error ?? "";
           return false;
         }
         apply(r);
-        f.isNew = false;
         f.id = f.id.trim();
+        if (f.isNew && authShown.value === "") authShown.value = f.id;
+        f.isNew = false;
         if (f.secret !== "") {
           if (authProvider.value?.enabled) {
-            authDrawerError.value = t("admin:sso.drawer.secret_not_saved");
+            authFormError.value = t("admin:sso.drawer.secret_not_saved");
             return false;
           }
           if (!(await sendSecret(f.id, f.secret))) return false;
@@ -941,7 +924,6 @@ export function createIdentity(b: BaseAdmin) {
           secretSent = true;
         }
       }
-      if (add) showToast(t("admin:sso.source_added"), "success");
       const p = authProvider.value;
       if (p && authForm.value === f) {
         authForm.value = formOf(p);
@@ -965,16 +947,19 @@ export function createIdentity(b: BaseAdmin) {
     );
     if (!ok) return;
     await whileBusy(authBusy, async () => {
-      authDrawerError.value = "";
+      authFormError.value = "";
       await sendSecret(f.id, "");
     });
   }
 
-  /** Tests the form settings as they are; the result clears as soon as these settings change on screen. */
+  /** Tries the form settings as they are, and names a new source after its provider; the result clears as soon as these settings change on screen. */
   async function authTest(): Promise<void> {
     const f = authForm.value;
     const state = authState.value;
     if (!f || !state || authCheckRunning.value) return;
+    const { name } = SSO_TEMPLATES[templateOf(f.issuer.trim())];
+    if (f.isNew && !f.label.trim()) f.label = typeof name === "string" ? name : "SSO";
+    await ctx.nextTick();
     const body = bodyCheck(f);
     if (typeof body === "string") {
       authCheckError.value = body;
@@ -1023,11 +1008,12 @@ export function createIdentity(b: BaseAdmin) {
     trialTimer = setTimeout(() => void turn(), TRIAL_STEP_MS);
   }
 
-  /** Launches the sign-in trial: steps, then, if they pass, the address opens in a new tab. */
+  /** Launches the sign-in trial, what is typed saved first: steps, then, if they pass, the address opens in a new tab. */
   async function authTryConnection(): Promise<void> {
-    const f = authForm.value;
-    if (!f || f.isNew || authTrialRunning.value) return;
-    const id = f.id;
+    if (authTrialRunning.value || authTrialReason.value !== "") return;
+    if ((authDirty.value || authUrlTyped.value) && !(await authSave())) return;
+    const id = authForm.value?.id;
+    if (!id) return;
     const previous = authTrial.value?.at ?? 0;
     stopTrialWait();
     const since = serverNowSeconds();
@@ -1061,7 +1047,7 @@ export function createIdentity(b: BaseAdmin) {
     }
   }
 
-  /** Enables or disables the drawer's provider, then reloads the drawer from the rendered state; focus stays on the button. */
+  /** Enables or disables the source of the form, then reads the form again from the new state. */
   async function authToggle(activer: boolean): Promise<boolean> {
     const f = authForm.value;
     const p = authProvider.value;
@@ -1080,14 +1066,14 @@ export function createIdentity(b: BaseAdmin) {
       if (!ok) return false;
     }
     authBusy.value = true;
-    authDrawerError.value = "";
+    authFormError.value = "";
     try {
       const { r, error } = await call(
         "POST",
         `/providers/${encodeURIComponent(f.id)}/${activer ? "enable" : "disable"}`,
       );
       if (!r) {
-        authDrawerError.value = error ?? "";
+        authFormError.value = error ?? "";
         return false;
       }
       apply(r);
@@ -1096,12 +1082,11 @@ export function createIdentity(b: BaseAdmin) {
       return true;
     } finally {
       authBusy.value = false;
-      focusInDrawer("[data-bascule] input");
     }
   }
 
-  /** Deletes a provider after typing its identifier; `ouvert`: called from the drawer. */
-  async function authDelete(id: string, open = true): Promise<boolean> {
+  /** Deletes a source once its identifier is typed. */
+  async function authDelete(id: string): Promise<boolean> {
     if (authBusy.value || id === "") return false;
     const ok = await ctx.openTypedConfirm(
       t("admin:sso.delete_title"),
@@ -1111,16 +1096,15 @@ export function createIdentity(b: BaseAdmin) {
     );
     if (!ok) return false;
     authBusy.value = true;
-    authDrawerError.value = "";
-    authListError.value = "";
+    authFormError.value = "";
     try {
       const { error } = await call("DELETE", `/providers/${encodeURIComponent(id)}`);
       if (error !== undefined) {
-        if (open) authDrawerError.value = error;
-        else authListError.value = error;
+        if (id === formId.value) authFormError.value = error;
+        else showToast(error, "error");
         return false;
       }
-      if (open) authClose();
+      if (id === formId.value) open(null);
       showToast(t("admin:sso.deleted"), "success");
     } finally {
       authBusy.value = false;
@@ -1129,14 +1113,53 @@ export function createIdentity(b: BaseAdmin) {
     return true;
   }
 
-  async function authCopy(text: string): Promise<void> {
-    try {
-      await copyText(text);
-      showToast(t("admin:sso.address_copied"), "success");
-    } catch {
-      showToast(t("admin:sso.copy_failed"), "error");
-    }
-  }
+  declareDraft({
+    id: "sso-address",
+    page: "oidc",
+    get label() {
+      return t("admin:sso.page.base_url");
+    },
+    inProgress: () => authUrlTyped.value,
+    save: () => authSaveSettings("url"),
+    discard: () => {
+      if (authState.value) authUrl.value = addressOf(authState.value);
+      authUrlError.value = "";
+    },
+  });
+  declareDraft({
+    id: "sso-source",
+    page: "oidc",
+    get label() {
+      return authProvider.value?.label || authForm.value?.label || t("admin:sso.editor.title_new");
+    },
+    inProgress: () => authDirty.value,
+    save: async () => {
+      const saved = await authSave();
+      // Refused: what is wrong is said inside the source.
+      if (!saved) authShown.value = formId.value ?? null;
+      return saved;
+    },
+    discard: () => {
+      const p = authProvider.value;
+      const shown = authShown.value;
+      open(p ? formOf(p) : null);
+      if (p) authShown.value = shown;
+    },
+  });
+  // After the source: only an active one lets local passwords be kept to administrators.
+  declareDraft({
+    id: "sso-local",
+    page: "oidc",
+    get label() {
+      return t("admin:sso.page.local_password");
+    },
+    inProgress: () => authModeChanged.value,
+    save: () => authSaveSettings("mode"),
+    discard: () => {
+      if (authState.value) authMode.value = authState.value.local.mode;
+      authModeError.value = "";
+    },
+  });
 
   return {
     authState,
@@ -1144,25 +1167,20 @@ export function createIdentity(b: BaseAdmin) {
     authMode,
     authUrlError,
     authModeError,
-    authListError,
-    authUrlChanged,
     authUrlFrozen,
     authModeAdminsReason,
     authModeHelp,
     authBusy,
     authForm,
-    authDrawerError,
-    authDrawer,
+    authFormError,
     authProvider,
     authActive,
     authAdminWithoutSecondFactor,
-    authRolesLocked,
     authAddMapping,
     authRemoveMapping,
     authAddresses,
     authAddressesMissing,
-    authStateDrawer,
-    authChanged,
+    authFormState,
     authActivationReason,
     authTrialReason,
     authCheck,
@@ -1176,18 +1194,14 @@ export function createIdentity(b: BaseAdmin) {
     authTrialError,
     authTryConnection,
     loadEnterpriseAuth,
-    authSaveSettings,
-    authNew,
-    authEdit,
-    authClose,
-    authKey,
+    authShown,
+    authShow,
+    authAdding,
     authAddGroup,
     authRemoveGroup,
     authFrozen,
-    authSave,
     authDeleteSecret,
     authToggle,
     authDelete,
-    authCopy,
   };
 }

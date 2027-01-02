@@ -41,7 +41,7 @@ notes for the startup log; its security journal events are written once the oute
 committed, and dropped if it is rolled back. A pending migration without an implementation in the
 process (admin, tool host, commands), or that throws `MigrationDifferee`, is deferred: not
 stamped, logged as info, and the ones after it wait. A failure is logged as an error and retried
-at the next start. The registry (`MIGRATIONS_TS`) holds eight entries:
+at the next start. The registry (`MIGRATIONS_TS`) holds nine entries:
 
 | Migration | What it does |
 |---|---|
@@ -53,6 +53,7 @@ at the next start. The registry (`MIGRATIONS_TS`) holds eight entries:
 | `0032_connexion_entreprise` | enterprise sign-in: nothing to convert (the schema creates its columns and tables); only the former index on `revoked_sessions.revoked_at` is dropped, the purge now uses the one on `expires_at` |
 | `0033_untitled_chats` | empties the default title once stored in French for a chat without a title; the interface shows it in its own language |
 | `0034_project_public_ids` | gives each project the random id its address and the API use |
+| `0035_access_rules` | copies into `access_rules` the servers opened to a group or an account (`llm_engine_policies`), and the network profile and the quota an administrator had set on an account (`users.settings_json`); the old places stay as they were and are no longer read |
 
 **What a migration may do to an existing install.** It is forward only: there is no
 down step, and a started install is never rolled back by the code. It is additive: it
@@ -89,13 +90,13 @@ erDiagram
 
 | Domain | Tables |
 |---|---|
-| **Accounts** | `users` (`settings_json`, `is_admin`, `must_change_pwd`, avatar), `groups`, `user_groups`, `revoked_sessions` |
+| **Accounts** | `users` (`settings_json`, `is_admin`, `must_change_pwd`, avatar), `groups`, `user_groups`, `access_rules` ([rights](configuration/rights.md)), `revoked_sessions` |
 | **Conversations** | `chats` (`messages_json`, `meta_json` = tool toggles, `archived`), `chat_texts` (what a reader sees of a chat, for the search; made again by the next search once the chat has changed), `saved_prompts`, `shared_prompts`, `prompt_templates` |
 | **Telemetry** | `usage_events` (consumption ledger, 1 row/turn), `metric_events` (counters), `tool_call_metrics`, `llm_calls` |
 | **Memory** | `session_messages` + `session_messages_fts*` (FTS5) |
 | **Routines** | `editor_routines`, `editor_routine_runs`, `editor_webhook_deliveries` |
 | **Desktop** | `editor_action_cache` (memory of live-targeting anchors) |
-| **Connectors** | `git_connectors`, `llm_connectors`, `llm_engine_policies`, `mcp_shared_servers` |
+| **Connectors** | `git_connectors`, `llm_connectors`, `mcp_shared_servers` |
 | **Secrets** | `vault_secrets` (one row per secret of an account, or of the instance when `user_id` is `NULL`; value encrypted, see [Secrets vault](secrets.md#secrets-vault)) |
 | **Images** | `generated_images` (one row per image: account, conversation, model, relative path of the file and its thumbnail, duration measurements; `parent_id`: original of a version, `source`: `generated`, `edited` or `imported`, `pending`: variant not kept yet) |
 | **Misc** | `notifications`, `terminal_sessions`, `sandbox_placements`, `ax_nodes` / `ax_selectors` / `ax_transitions` / `ax_credentials` |

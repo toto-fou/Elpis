@@ -17,7 +17,6 @@ import type { ParametersData, SamplingOverride } from "../../settings/sampling";
 import type { SubAgentRun } from "../tools/types";
 
 interface PageSettings {
-  enable_model_selector?: boolean;
   enable_editor?: boolean;
   chat_width?: number;
 }
@@ -266,6 +265,8 @@ export interface ModelsDomain {
   readonly selectedConnector: string | number | null;
   readonly selectedEngineMeta: { label?: string; n_ctx?: number; llamacpp?: boolean } | null;
   readonly builtinAllowed: boolean;
+  /** The account may choose its model: the lists of models are shown. */
+  readonly modelChoice: boolean;
   readonly noEngineAllowed: boolean;
   readonly canManageModels: boolean;
   readonly builtinEngine: VisibleEngine | null;

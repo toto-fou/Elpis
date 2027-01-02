@@ -188,6 +188,16 @@ export function friendlyMcpError(e: unknown): string {
   return safeSlice(msg, 0, 300);
 }
 
+/** What a failed connection says of the place: a server that wants a key, nothing that answers, or something else than a server. */
+export function failurePlace(e: unknown): "locked" | "silent" | "other" {
+  for (const x of flattenExc(e)) {
+    const status = httpStatus(x);
+    if (status !== null) return status === 401 || status === 403 ? "locked" : "other";
+    if (httpxName(x) !== null) return "silent";
+  }
+  return "other";
+}
+
 /** The same in English, for the log and the model. */
 function englishMcpError(e: unknown): string {
   return inLanguage(REFERENCE_LANGUAGE, () => friendlyMcpError(e));

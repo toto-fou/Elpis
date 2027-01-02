@@ -93,7 +93,7 @@ A row also counts the requests of its turn whose engine **reported** its prompt 
 (`cache_reported_calls`): Anthropic's `cache_read_input_tokens`, `prompt_tokens_details` (OpenAI-compatible
 engines; vLLM with `--enable-prompt-tokens-details`, SGLang with `--enable-cache-report`) or llama.cpp's
 `timings.cache_n`. Among them, `cache_hit_calls` counts those that read part of their input from the cache.
-The "Requests served by the cache" widget shows `cache_hit_calls / cache_reported_calls`: an engine that does
+The "Requests served" measure of the console shows `cache_hit_calls / cache_reported_calls`: an engine that does
 not report its cache is left out rather than counted as misses. Rows written before these columns hold 0.
 
 ## Output reads in two parts: thinking and response
@@ -148,7 +148,7 @@ guard (`LLAMA_THINK_RESUME_MAX` resumes, `LLAMA_THINK_RESUME_TOTAL_TOKENS` =
 131,072 of cumulative reasoning), not a context constraint.
 
 Surfaces: the "thinking" chip (brain icon) in a message's metrics line (+
-detailed tooltip), Settings › Usage (split under "Output"), Admin console › Metrics
+detailed tooltip), Settings › Usage (split under "Output"), Admin console › Activity › Metrics
 ("Thinking" KPI + "Output — thinking vs response" strip). Column
 `usage_events.thinking_tokens` (migration 0014) — **no backfill**: history
 never carried the information. Earlier

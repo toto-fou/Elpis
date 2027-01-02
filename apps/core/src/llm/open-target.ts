@@ -4,9 +4,9 @@ import { HttpError } from "@elpis/common";
 import type { Base } from "@elpis/db";
 
 import { t } from "../language";
-import { exigerMoteurOuvert } from "./acces-moteurs";
 import { EngineUnavailable, resolveLlmTarget } from "./cible";
 import type { LlmTarget } from "./cible";
+import { canUseEngine } from "./engine-access";
 import { BUILTIN_KEY, connectorKey } from "./moteurs";
 
 /** Target of a connector (none: the built-in server); 409 when it is unavailable or closed to this account, 503 when the check could not conclude. */
@@ -24,7 +24,7 @@ export async function resolveOpenTarget(
       throw new HttpError(409, { code: "engine_unavailable", reason: e.reason, message: e.message });
     throw e;
   }
-  if (!(await exigerMoteurOuvert(base, uid, cid ? connectorKey(cid) : BUILTIN_KEY)))
+  if (!(await canUseEngine(base, uid, cid ? connectorKey(cid) : BUILTIN_KEY)))
     throw new HttpError(409, {
       code: "engine_unavailable",
       reason: "forbidden",

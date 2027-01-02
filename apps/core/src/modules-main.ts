@@ -14,6 +14,7 @@ import { module as chatCompression } from "./chat/routes-compression";
 import { module as chatControl } from "./chat/routes-controle";
 import { module as desktop } from "./desktop/routes";
 import { module as events } from "./events";
+import { module as chatLive } from "./executions/live";
 import { module as executions } from "./executions/routes";
 import { module as git } from "./git/routes";
 import { module as ssoDiscovery } from "./identity/oidc/rechauffement";
@@ -27,7 +28,7 @@ import { module as ax } from "./memory/http-routes";
 import { module as memory } from "./memory/routes";
 import { module as notifications } from "./notifications/routes";
 import { module as observabilityPorts } from "./observability/branchements";
-import { module as metricsEngine } from "./observability/demarrage";
+import { module as metricsEngine } from "./observability/engine";
 import { module as journalFeed } from "./observability/journal-feed";
 import { module as usage } from "./observability/routes-usage";
 import { module as backgroundOperations } from "./ops/background";
@@ -47,6 +48,7 @@ import { module as settings } from "./settings";
 import { module as skillsAccounts } from "./skills/ports";
 import { module as skills } from "./skills/routes";
 import { module as toolCategories } from "./tools/categories";
+import { module as mcpLibrary } from "./tools/mcp/library";
 import { inProcess as mcpInProcess, module as mcp } from "./tools/mcp/routes";
 import { module as oauth } from "./tools/mcp/routes-oauth";
 import { module as tools } from "./tools/routes";
@@ -72,6 +74,7 @@ export const MODULES: readonly CoreModule[] = [
   llm,
   mcpVault,
   mcp,
+  mcpLibrary,
   memory,
   ax,
   skillsAccounts,
@@ -84,6 +87,7 @@ export const MODULES: readonly CoreModule[] = [
   appearance,
   charts,
   executions,
+  chatLive,
   chatControl,
   chatApproval,
   images,

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/admin/config-diff.ts — différence feuille par feuille de deux config.json pour le journal de sécurité, secrets masqués à toute profondeur (clés, `env`, `headers`, lignes de commande, URL) et valeurs longues résumées. */
+/** apps/core/src/admin/config-diff.ts — leaf by leaf difference of two config.json for the security log, secrets masked at any depth (keys, `env`, `headers`, command lines, URLs) and long values summarised. */
 import { createHash } from "node:crypto";
 
 import { estDict, suffixSignatureJson } from "@elpis/common";
@@ -15,10 +15,10 @@ import {
 } from "./config-secrets";
 
 export const DIFF_MAX = 50;
-/** Budget des changements sérialisés (octets UTF-8) : la ligne du journal reste sous 4096 octets avec son enveloppe. */
+/** Budget of the serialised changes (UTF-8 bytes): the log line stays under 4096 bytes with its envelope. */
 export const DIFF_OCTETS_MAX = 3000;
 const LONGUEUR_MAX = 200;
-/** Masquage : 2 = toute valeur non vide, 1 = textes, listes et objets non vides, 0 = aucun. */
+/** Masking: 2 = any non-empty value, 1 = non-empty texts, lists and objects, 0 = none. */
 type Niveau = 0 | 1 | 2;
 
 interface ChangementConfig {
@@ -27,7 +27,7 @@ interface ChangementConfig {
   after: unknown;
 }
 
-interface DiffConfig {
+export interface DiffConfig {
   changes: ChangementConfig[];
   more?: number;
 }
@@ -36,7 +36,7 @@ interface DiffConfig {
 const fingerprintText = (v: unknown): string => suffixSignatureJson(v);
 const octets = (v: unknown): number => Buffer.byteLength(JSON.stringify(v), "utf8");
 
-/** Copie présentable : à toute profondeur, secrets masqués selon leur clé, valeurs de `env`/`headers` masquées, lignes de commande et URL nettoyées. */
+/** Presentable copy: at any depth, secrets masked according to their key, `env`/`headers` values masked, command lines and URLs cleaned. */
 function nettoyer(v: unknown, parties: readonly string[], sousConteneur = false): unknown {
   if (estDict(v))
     return Object.fromEntries(
@@ -54,16 +54,17 @@ function nettoyer(v: unknown, parties: readonly string[], sousConteneur = false)
   return v.map((x) => nettoyer(x, parties));
 }
 
-/** Valeur présentable : secret masqué selon son niveau, sinon nettoyée ; longue, réduite à sa longueur et son empreinte ; absence vue comme null. */
+/** Presentable value: a secret masked according to its level, else cleaned; if long, reduced to its length and fingerprint; absence seen as null. */
 function presenter(v: unknown, niveau: Niveau, parties: readonly string[]): unknown {
   if (v === undefined) return null;
   const propre = niveau ? maskedAt(v, niveau) : nettoyer(v, parties, isSecretContainer(parties.at(-1)));
   const texte = fingerprintText(propre);
   if (texte.length <= LONGUEUR_MAX) return propre;
-  return { len: texte.length, sha256: createHash("sha256").update(texte, "utf8").digest("hex").slice(0, 12) };
+  const len = typeof propre === "string" ? propre.length : texte.length;
+  return { len, sha256: createHash("sha256").update(texte, "utf8").digest("hex").slice(0, 12) };
 }
 
-/** Chemin pointé coupé au premier secret connu (les clés des jetons clients du pont MCP sont des jetons) ou à la première clé de secret suivie d'une sous-clé, borné à `LONGUEUR_MAX` caractères. */
+/** Dotted path cut at the first known secret (the keys of the MCP bridge client tokens are tokens) or at the first secret key followed by a sub-key, limited to `LONGUEUR_MAX` characters. */
 export function cheminLisible(parties: readonly string[]): string {
   const n = parties.findIndex(
     (_, i) =>
@@ -74,7 +75,7 @@ export function cheminLisible(parties: readonly string[]): string {
   return p.length <= LONGUEUR_MAX ? p : `${p.slice(0, LONGUEUR_MAX)}…`;
 }
 
-/** Au plus `DIFF_MAX` changements et `DIFF_OCTETS_MAX` octets, dans l'ordre ; le reste compté dans `more`. */
+/** At most `DIFF_MAX` changes and `DIFF_OCTETS_MAX` bytes, in order; the rest counted in `more`. */
 function plafonner(tous: readonly ChangementConfig[]): DiffConfig {
   const changes: ChangementConfig[] = [];
   let total = 0;
@@ -88,7 +89,7 @@ function plafonner(tous: readonly ChangementConfig[]): DiffConfig {
   return more ? { changes, more } : { changes };
 }
 
-/** Parcours des dicts ; un secret (connu, ou nom de secret dont la valeur est un objet) est comparé en bloc, ses clés jamais écrites ; sous `env`/`headers`, chaque valeur masquée. */
+/** Walk of the dicts; a secret (known, or a secret name whose value is an object) is compared as a whole, its keys never written; under `env`/`headers`, each value masked. */
 function parcourir(
   avant: unknown,
   apres: unknown,
@@ -118,7 +119,7 @@ function parcourir(
   });
 }
 
-/** Changements entre deux configs (dicts parcourus, listes et scalaires comparés en bloc, présentés masqués) : bornés en nombre et en octets, le reste compté dans `more`. */
+/** Changes between two configs (dicts walked, lists and scalars compared as a whole, shown masked): bounded in number and in bytes, the rest counted in `more`. */
 export function diffConfig(avant: Dict, apres: Dict): DiffConfig {
   const tous: ChangementConfig[] = [];
   parcourir(avant, apres, [], false, tous);

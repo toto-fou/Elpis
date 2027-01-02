@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/admin/routes-base.ts — admin page « Base de données »: state, test, save, simulation, switch and return to SQLite. */
+/** apps/core/src/admin/routes-base.ts — admin page "Database": state, test, save, simulation, switch and return to SQLite. */
 import { existsSync } from "node:fs";
+import { isDeepStrictEqual } from "node:util";
 
 import { errorMessage, HttpError } from "@elpis/common";
 import { besideDatabase, config, configFile, DB_BACKENDS_RETIRED, dbPassword } from "@elpis/config";
@@ -55,7 +56,7 @@ export function saved(env: NodeJS.ProcessEnv = process.env): Dict {
   };
 }
 
-/** `_target`: the form's server target (postgres only); port absent, `null` or 0 is 5432; an empty password keeps the saved one. */
+/** The form's server target (postgres only); port absent, `null` or 0 is 5432; an empty password keeps the saved one. */
 export function cibleDuFormulaire(corps: CorpsCibleBase): Cible & Dict {
   const host = corps.host.trim();
   const name = corps.name.trim();
@@ -81,10 +82,24 @@ function targetOfRequest(req: FastifyRequest): Cible & Dict {
   return cibleDuFormulaire(parseBody(req, schemaCorpsCibleBase));
 }
 
+const serverOf = (c: { host?: unknown; port?: unknown; user?: unknown }) => [c.host, c.port, c.user];
+const sameServer = (a: object, b: object | null): boolean =>
+  b !== null && isDeepStrictEqual(serverOf(a), serverOf(b));
+
+/** The same, to connect to: without a typed password, the one kept for this very server, else none. */
+function serverOfRequest(req: FastifyRequest): Cible & Dict {
+  const cible = targetOfRequest(req);
+  if (!cible["password"]) {
+    const kept = sameServer(cible, configFile().database.pending) ? pendingPassword() : "";
+    cible["password"] = kept || (sameServer(cible, cibleActive()) ? dbPassword() : "");
+  }
+  return cible;
+}
+
 interface DependancesAdminBase {
   readonly base: Base;
   readonly journal: Journal;
-  /** `_reloader` : rechargement de main puis de ce process. */
+  /** Reload of main then of this process. */
   recharger(): unknown;
   readonly env?: NodeJS.ProcessEnv;
   readonly generations?: SourceGenerations;
@@ -124,7 +139,7 @@ export function creerFamilleAdminBase(dep: DependancesAdminBase): Famille {
         };
       }),
       route("POST", "/api/admin/database/test", async (req) => {
-        const cible = targetOfRequest(req);
+        const cible = serverOfRequest(req);
         try {
           return await checkTarget(cible);
         } catch (e) {
@@ -138,7 +153,7 @@ export function creerFamilleAdminBase(dep: DependancesAdminBase): Famille {
         return { ok: true, saved: saved(env()) };
       }),
       route("POST", "/api/admin/database/simulate", async (req) => {
-        const cible = targetOfRequest(req);
+        const cible = serverOfRequest(req);
         try {
           return await transferer(cibleActive(), cible, { dryRun: true, journal: dep.journal });
         } catch (e) {
@@ -147,11 +162,7 @@ export function creerFamilleAdminBase(dep: DependancesAdminBase): Famille {
         }
       }),
       route("POST", "/api/admin/database/migrate", async (req) => {
-        const cible = targetOfRequest(req);
-        if (!cible["password"]) {
-          const pw = pendingPassword() || dbPassword();
-          if (pw) cible["password"] = pw;
-        }
+        const cible = serverOfRequest(req);
         if (env()["APP_DB_BACKEND"])
           throw new HttpError(409, "Engine forced by APP_DB_BACKEND: remove the variable first");
         dep.journal.warn(

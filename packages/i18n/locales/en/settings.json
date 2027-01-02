@@ -81,8 +81,7 @@
   },
   "language": {
     "label": "Interface language",
-    "hint": "Menus, buttons and messages of the application.",
-    "menu": "Language"
+    "hint": "Menus, buttons and messages of the application."
   },
   "rail": {
     "search": {

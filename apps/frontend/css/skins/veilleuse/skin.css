@@ -276,7 +276,6 @@ body.elpis-skin-veilleuse.elpis-app-dark {
 body.elpis-skin-veilleuse ::selection { background: var(--vl-selection); }
 
 /* ── One field of night: no sheet, no panel, no divider ─────────────────── */
-body.elpis-skin-veilleuse aside.adm-rail { border-right-width: 0; }
 /* MCP and Generation panels: on the same field, only their content floats. */
 body.elpis-skin-veilleuse .elpis-rail + .flex-1 > .elpis-slide-panel {
     border-left-width: 0;
@@ -652,8 +651,7 @@ body.elpis-skin-veilleuse [data-rail-parametres] nav button[aria-current="page"]
     color: var(--accent-text);
 }
 body.elpis-skin-veilleuse [data-rail-parametres] nav button[aria-current="page"] > i { color: inherit; }
-body.elpis-skin-veilleuse [data-rail-parametres] nav button[aria-current="page"]::before,
-body.elpis-skin-veilleuse .adm-nav :is(.adm-nav__entry, .adm-nav__sub)[aria-current="page"]::before {
+body.elpis-skin-veilleuse [data-rail-parametres] nav button[aria-current="page"]::before {
     content: "";
     position: absolute;
     top: 50%;
@@ -670,24 +668,9 @@ body.elpis-skin-veilleuse .elpis-sous-menu { border-bottom-color: var(--border-s
 body.elpis-skin-veilleuse .elpis-reglages-corps .elpis-sous-menu { background-color: var(--vl-raised); }
 
 /* ── Console: the same field; cards light up, without a frame ───────────── */
-body.elpis-skin-veilleuse .adm-main { background: var(--surface); }
-body.elpis-skin-veilleuse .adm-page-head { background: var(--surface); border-bottom: 0; }
-body.elpis-skin-veilleuse .adm-card { border: 0; border-radius: 1rem; background: var(--surface-2); }
+body.elpis-skin-veilleuse .adm-main { --adm-ground: var(--surface); }
+body.elpis-skin-veilleuse .adm-card { --adm-card: var(--surface-2); border: 0; border-radius: 1rem; }
 body.elpis-skin-veilleuse .adm-card__head { border-bottom-color: var(--border-soft); }
-body.elpis-skin-veilleuse .adm-rail__foot { border-top-color: transparent; }
-body.elpis-skin-veilleuse .adm-me__avatar { background: var(--surface-3); color: var(--text-800); }
-body.elpis-skin-veilleuse .adm-nav-arbre__recherche { border-color: transparent; background: var(--surface-2); }
-body.elpis-skin-veilleuse aside.elpis-slide-panel .adm-nav-arbre__recherche input { background: transparent; }
-body.elpis-skin-veilleuse .adm-nav { scrollbar-width: none; }
-body.elpis-skin-veilleuse .adm-nav :is(.adm-nav__entry, .adm-nav__sub) { position: relative; color: var(--rail-text); }
-body.elpis-skin-veilleuse .adm-nav :is(.adm-nav__entry, .adm-nav__sub):hover { background: transparent; color: var(--rail-text-strong); }
-body.elpis-skin-veilleuse .adm-nav :is(.adm-nav__entry, .adm-nav__sub)[aria-current="page"] {
-    background: transparent;
-    color: var(--accent-text);
-}
-
-/* Labels of the console ("Default"…): the accent meant for text, readable at a small size. */
-body.elpis-skin-veilleuse .adm-tag:not(.adm-tag--soft) { color: var(--accent-text); }
 
 /* ── Motion: menus light up softly (shared entrance) and go out like a dimmed lamp; opacity and position only ── */
 body.elpis-skin-veilleuse :is(.popover-leave-active, .popover-up-leave-active) {

@@ -130,7 +130,7 @@ export function createHistory(b: BaseAdmin, settings: Settings) {
     const whole = part ? undefined : setting;
     if (whole?.along && fileKey(whole.field) !== path) return [];
     const owner = ownerOf(path);
-    const field = setting?.field.replace("*", owner?.row ?? "") as Field | undefined;
+    const field = setting?.field.replaceAll("*", () => owner?.row ?? "") as Field | undefined;
     const usual = field && defaultOf(part ? (`${field}.${part}` as Field) : field);
     const before = change.before ?? usual;
     const after = change.after ?? usual;

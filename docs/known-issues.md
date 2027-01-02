@@ -5,6 +5,17 @@
 
 ## Known issues
 
+### Approvals: a connection is tied to the account, not to a command
+
+**Symptom**: a program left running in the background, or a command started by an external MCP client, is
+refused on the local network without a card.
+**Cause**: the network path knows the sandbox a connection comes from, not the program behind it. The
+card goes to the chat whose command names the host, else to the last one that runs a command; when none
+runs, nobody can answer
+([Network approvals](sandbox.md#network-approvals)).
+**Workaround**: allow the rule in Settings › Approvals. An answer for **This chat** holds for such a
+program only while that chat is the last one that ran a command, and until Elpis restarts.
+
 ### Tool-call parser with GLM-4.x
 
 **Symptom**: `parse error at line 1, column 34` in the engine logs, or

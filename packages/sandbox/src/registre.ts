@@ -44,7 +44,7 @@ export async function bacDuCompte(uid: number, username?: string): Promise<UserS
   return getUserSandbox(uid, name, await racineTravail(name));
 }
 
-/** `agent_for`: client of the agent of the account's sandbox. */
+/** `agent_for`: client of the agent that serves the account's own pages. */
 export async function agentFor(uid: number): Promise<AgentBac> {
-  return (await bacDuCompte(uid)).agent;
+  return (await bacDuCompte(uid)).ownAgent;
 }

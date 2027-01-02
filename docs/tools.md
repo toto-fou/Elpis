@@ -270,6 +270,109 @@ AT-SPI). Cycle: `desktop_session` → `desktop_observe` → `desktop_act` →
 - **`todo`** (main) — `todowrite`: session todo list, **hidden** category, always included while MCP
   is on. An ephemeral `<todo_status>` is re-injected each turn while tasks are open.
 
+## Approvals
+
+A call can wait for the user's approval before it runs (`apps/core/src/loop/approvals.ts`). The
+sandbox is the agent's own ground: what acts outside it asks, and what the account chose to watch. In
+beta (`approvals`): off by default, each account turns it on in Settings › Approvals, unless the admin
+withdraws it (`features.approvals: false`). Off, nothing asks.
+
+**What asks**
+
+- **Rule of a tool**: `_meta.policy.confirm`, `{"rule": "<rule>"}`, with an optional condition on its
+  arguments (`"when": {"action": ["remove", "replace", "rewrite"]}`). Without it, an explicit
+  `destructiveHint: true` of a third-party server asks under `mcp_destructive`, and so does an unknown
+  rule; Elpis' own tools ask only through their policy.
+
+  | Rule | Calls | Default |
+  |---|---|---|
+  | `network_lan` | the shell, the browser or Git joins an address that is not known to be on the internet | `ask` |
+  | `network_internet` | the shell, the browser or Git joins an address of the internet | `allow` |
+  | `git_push` | `git_submit`: push and pull request through the Git relay | `ask` |
+  | `desktop_control` | `desktop_act`, `desktop_shell`, `desktop_launch`, `desktop_clipboard`, `desktop_focus`: the user's real computer | `ask` |
+  | `browser_login` | `pw_login`: credentials typed on a site | `ask` |
+  | `mcp_destructive` | a tool its third-party server marks destructive | `ask` |
+  | `memory_skills` | `memory` remove, replace and rewrite; `skill_delete`; `skill_save` update and restore. All can be undone | `allow` |
+
+- **Network** (`apps/core/src/loop/network-approvals.ts`): the network profile decides first, a
+  destination it refuses is never asked ([sandbox.md](sandbox.md#network-approvals)). Three ways lead
+  out of the sandbox: the shell (`execute_shell`, `shell_job`, `skill_run_script`), the browser
+  (`pw_*`, [browser-tool.md](browser-tool.md)) and Git (`git_*`). A host the call gives outright asks
+  before it starts, with its other reasons (`hostsNamed`): an address or a web address in a command,
+  the page a browser tool opens, the repository to clone. Any other connection asks when it is made,
+  and only the way out is known, not the call: the card (`call_id` `<call>#<n>`) answers for the
+  running calls of that way whose text names the host, else for all of them, and shows them all when
+  they are several (`args.commands`). `once` holds for those until the batch is over, a call that
+  starts later asks again; while one that was refused runs, the host stays refused. A card outlives
+  its call: the batch waits for the answer and, if it is yes, the next run of that call in the turn
+  opens the connection, unless the program goes on in the background. The result of the call says
+  what it was refused, or allowed too late (`network`).
+- **Own rules**: `approval_custom_rules`, each `{kind, type | pattern, action}` (`ask` or `deny`; at most
+  100; a stored one that does not read is skipped). `type` names a command type (`delete`,
+  `git_history`, `network`, `packages`, `tests`), `command` a glob on the whole shell command or one of
+  its segments, `path` a glob on the path arguments of the file, Git, Office and image tools and the
+  path-like words of a command, `tool` a glob on the tool name. Types and globs come from
+  `packages/contracts/src/approvals/command-types.ts`, shared with the interface: a guard against
+  mistakes, not a security boundary. A command that only the
+  shell can read (`eval`, a program named by a variable, a pipe into a shell, a quote left open) breaks
+  any `type` or `command` rule under `deny`: the refusal asks for it written out.
+- **Closed paths**: a `path` rule under `deny` that gives a whole path of `/work` (no `*`) holds for
+  scripts too. The core tells each local call what the rules close (`_meta.closed`), and the tool host
+  closes it in the sandbox before the tool runs, or does not run it (`rules_not_applied`); see
+  [sandbox.md](sandbox.md#paths-closed-to-the-assistant). A command that names the path is refused;
+  one whose wildcards only reach it runs (`du -sh *`), the system denies that path alone, unless it
+  would delete it by its own name (`rm -rf *`). A result where permission was denied, or a search that
+  passed over what it could not read (`skipped_unreadable`), then says which paths are closed
+  (`closed_by_user`).
+- **Sensitive files**: `approval_sensitive_paths` (default `APPROVAL_SENSITIVE_DEFAULTS`: `.env`,
+  `.ssh/`, `*.pem`…; a trailing `/` is the folder and everything under it, a name without `/` the base
+  name anywhere) and `approval_sensitive_mode` (default `ask`). Read from the same arguments
+  (`FILE_PATHS`, `apps/core/src/loop/approvals.ts`), `git_query` (`target`), the files `pw_act` uploads,
+  `save_stdout`, and the words of a command. Models without secrets (`.env.example`, `.sample`,
+  `.template`, `.dist`) never ask.
+
+**What decides**
+
+- **Mode of a rule**: the account's choice (`tool_approvals`), else `tools.confirm` in `config.json`:
+  `ask`, `allow` or `deny`.
+- **Mode of the chat**: `meta_json.approval_mode` (`PUT /api/saved/chats/:chat_id/approval-mode`, or
+  `approval_mode` in the body of `POST /api/saved/chats/new`), else the account's
+  `approval_mode_default`, else `standard`. `standard` follows the rules; `auto` runs what would ask,
+  except for a sensitive file; `step` (**Manual**) asks before every call that is not read-only.
+  Read-only: `readOnlyHint: true`, and the core built-ins `view_image`, `ask_user`, `todowrite`,
+  `task_status`, `task_wait` (`apps/core/src/tools/catalogue.ts`). Deny refuses in every mode.
+- **Order** for one call: any Deny (rule, own rule, sensitive files); sensitive files; then, outside
+  `auto`, the rule of the tool, the hosts its command names and the own rules; else, in `step` mode,
+  the call itself. All the reasons of a call are on one card.
+
+**The card**
+
+- `approval_request` gives the `reasons`, the keys an approval is kept as:
+  `<rule>[.<variant>]:<target>` (`git_push:<repo>`, `browser_login:<secret>`, `network_lan:<host>`
+  whatever the port, `memory_skills:<skill>`, `memory_skills.replace:<store>`, else the name of the
+  tool), `sensitive:<pattern>`, `type:<command type>`, `command:`, `path:` or `tool:<pattern>` of an own
+  rule, `step:<tool>`. The interface writes the words (`approvalLabel`, `describeCard`). With them: the
+  `ports`, the arguments of the call, the `scopes` it offers, its rank in the batch.
+- `POST /api/chat/approval` answers `once`, `chat`, `account` or `deny`. `chat` keeps every reason in
+  `meta_json.approval_grants`, `account` in the account's `approval_always`; both are listed with the
+  chat and the settings, and `DELETE /api/chat/approval-grants?key=…&chat_id=…` revokes one (an empty
+  `chat_id`: the account's). `account` is offered when every reason is a network, Git, MCP or memory
+  one: the others open for good in Settings only. `once` is not offered for a connection of a
+  program that may outlive its call (`shell_job`, `background`, `on_timeout="detach_and_wake"`).
+- `deny` can carry a `comment`, the user's instruction: the model reads it in the result
+  (`instruction`) and follows it.
+- The decision is taken before the call takes its execution slot. The calls of a batch that ask wait
+  one at a time, without a delay, each against the mode, the rules and the approvals of that moment;
+  the others run meanwhile. Each call tells its end as it comes (`tool_done`: `done`, `failed`, a
+  command that ends with an error included, or `denied`), the results come together once the batch is
+  over: the page puts the step that waits in front. The run journal brings the card back after a
+  reload or a switch of chat; Stop or a server restart ends the turn and its card (`approval_result`
+  with `expired` for a connection).
+- **Refusals the model reads**: `denied_by_user`, `denied_by_settings` (Deny; an own rule or the
+  sensitive files are named: "The user's rule `rm *` forbids this command."), `approval_required` (a
+  card where nobody can answer: routines, subagents, wake turns). A subagent follows the mode and the
+  approvals of its chat: in `step` mode it only reads.
+
 ## Adding a tool
 
 - **Native family (TypeScript)**: the code goes in

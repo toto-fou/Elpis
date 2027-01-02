@@ -20,6 +20,10 @@ function analyser(contenu: unknown): Dict | null {
   return dernier.d;
 }
 
+/** A command whose program goes on after this result (started in the background, or detached at its timeout): it gives its `pid`. */
+export const programGoesOn = (resultContent: unknown): boolean =>
+  typeof analyser(resultContent)?.["pid"] === "number";
+
 /** Échec si `{"ok": false, …}` ou `{"error": …}` seul ; tout autre contenu (texte libre, liste, données) est un succès. */
 export function resultIsError(resultContent: unknown): boolean {
   const d = analyser(resultContent);

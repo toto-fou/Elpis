@@ -1,26 +1,31 @@
 // SPDX-License-Identifier: MIT
-/** services/browser/src/proxy_guard.ts — local HTTP relay for ALL browser traffic: each connection (http, CONNECT tunnel, WebSocket upgrade) is judged by `verify(host, port)`; the sandbox loopback is joined directly, the rest goes to the host relay (`upstream`), which resolves, judges and injects the secrets. */
+/** services/browser/src/proxy_guard.ts — local HTTP relay for ALL browser traffic, and for it alone: each connection (http, CONNECT tunnel, WebSocket upgrade) is judged by `verify(host, port)`; the sandbox loopback is joined directly, the rest goes to the host relay (`upstream`), which resolves, judges and injects the secrets. */
 import fs from "fs";
 import http from "http";
 import net from "net";
 import type { Socket } from "net";
+import { finished } from "stream";
+import type { Duplex } from "stream";
 import { noteFailure } from "./best-effort.ts";
 
-/** Judgement of a destination: joined directly at `address`, handed to the host relay (`upstream`), or refused with its `pattern`. */
+/** Judgement of a destination: joined directly at `address`, handed to the host relay (`upstream`, with the `headers` of the local one), or refused with its `pattern`; `over`: called once the browser is done with it. */
 export interface Verdict {
   ok: boolean;
   adresse?: string;
   upstream?: boolean;
+  headers?: Record<string, string>;
   motif?: string;
+  over?: () => void;
 }
 
 /** Judges a destination (host, port) of the browser. */
 export type Verifier = (host: string, port: number) => Promise<Verdict>;
 
-/** Host relay: unix socket and token of the sandbox. */
+/** Host relay: unix socket and token of the sandbox; `onlySites`: nothing of the agent runs in the pages. */
 interface Upstream {
   socket: string;
   token: string;
+  onlySites?: () => Promise<boolean>;
 }
 
 /** Started local relay: its port on 127.0.0.1 and its closing (open connections cut). */
@@ -94,10 +99,40 @@ function _refusalPage(reason: string | undefined): string {
     .replace(/</g, "&lt;")}</p>`;
 }
 
-/** CONNECT tunnel opened by the host relay (unix socket `upstream.socket`): the established socket, or a rejection carrying the raw reply of the relay (`e.reply`) when it refuses. */
-function upstreamTunnel(upstream: Upstream, target: string): Promise<Socket> {
+let last: Promise<string> = Promise.resolve("");
+let next: Promise<string> | null = null;
+/** Connections of this sandbox with their users, read one time after another: a connection is in any reading that starts after it. */
+const connections = (): Promise<string> =>
+  (next ??= Promise.allSettled([last]).then(() => {
+    next = null;
+    return (last = fs.promises.readFile("/proc/net/tcp", "latin1"));
+  }));
+
+/** Whether a connection to the relay comes from this very user, the browser: anything else in the sandbox would go out as it. */
+async function isOurs(c: Socket): Promise<boolean> {
+  const end = (port = 0): string => `0100007F:${port.toString(16).toUpperCase().padStart(4, "0")}`;
+  const ends = ` ${end(c.remotePort)} ${end(c.localPort)} `;
+  try {
+    const line = (await connections()).split("\n").find((l) => l.includes(ends));
+    return Number(line?.trim().split(/\s+/)[7]) === process.getuid!();
+  } catch (e) {
+    noteFailure("proxy_guard.owner", e);
+    return false;
+  }
+}
+
+const headerLines = (headers: Readonly<Record<string, string>>): string[] =>
+  Object.entries(headers).map(([k, v]) => `${k}: ${v}`);
+
+/** CONNECT tunnel opened by the host relay on the unix `socket`: the established socket, or a rejection carrying the raw reply of the relay (`e.reply`) when it refuses; it goes with `client`. */
+function upstreamTunnel(
+  client: Duplex,
+  socket: string,
+  target: string,
+  headers: Readonly<Record<string, string>>,
+): Promise<Socket> {
   return new Promise((resolve, reject) => {
-    const s = net.connect(upstream.socket);
+    const s = net.connect(socket);
     let buffer = Buffer.alloc(0);
     const fail = (e: Error) => {
       s.destroy();
@@ -122,22 +157,35 @@ function upstreamTunnel(upstream: Upstream, target: string): Promise<Socket> {
     };
     s.on("data", read);
     s.once("error", fail);
-    s.write(
-      `CONNECT ${target} HTTP/1.1\r\nHost: ${target}\r\nProxy-Authorization: Bearer ${upstream.token}\r\n\r\n`,
-    );
+    client.once("close", () => fail(new Error("browser gone")));
+    s.write([`CONNECT ${target} HTTP/1.1`, `Host: ${target}`, ...headerLines(headers), "", ""].join("\r\n"));
   });
 }
 
 /** Starts the relay on a free port of 127.0.0.1; resolves to its port and `close()`. */
 export function startRelay({ verify, log = () => {}, upstream }: RelayOptions): Promise<Relay> {
   const server = http.createServer();
+  /** Open connections (tunnels included), cut when the relay closes: whether each comes from the browser. */
+  const openSockets = new Map<Duplex, Promise<boolean>>();
 
-  async function judge(host: string, port: number): Promise<Verdict> {
+  async function judge(
+    hp: { host: string; port: number } | null,
+    client: Duplex | http.ServerResponse,
+  ): Promise<Verdict> {
+    const socket = client instanceof http.ServerResponse ? client.req.socket : client;
+    if (!(await openSockets.get(socket))) return { ok: false, motif: "not asked by the browser" };
+    if (!hp) return { ok: false, motif: "malformed address" };
     try {
-      const v = await verify(host, port);
-      return v.upstream && !(upstream && fs.existsSync(upstream.socket))
-        ? { ok: false, motif: "the Elpis server does not answer" }
-        : v;
+      const v = await verify(hp.host, hp.port);
+      if (v.over) finished(client, v.over);
+      if (!v.upstream) return v;
+      if (!upstream || !fs.existsSync(upstream.socket))
+        return { ok: false, motif: "the Elpis server does not answer" };
+      const headers = {
+        "proxy-authorization": `Bearer ${upstream.token}`,
+        "proxy-elpis-sites-only": (await upstream.onlySites?.()) ? "1" : "0",
+      };
+      return { ...v, headers };
     } catch (e) {
       noteFailure("proxy_guard.judge", e);
       return { ok: false, motif: "verification failed" };
@@ -154,7 +202,7 @@ export function startRelay({ verify, log = () => {}, upstream }: RelayOptions): 
       return void res.end("Invalid proxy request.");
     }
     const hp = _hostPort(target.host, 80);
-    const v: Verdict = hp ? await judge(hp.host, hp.port) : { ok: false, motif: "malformed address" };
+    const v = await judge(hp, res);
     if (!v.ok) {
       log(`refused http ${target.host}: ${v.motif}`);
       res.writeHead(403, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
@@ -164,8 +212,7 @@ export function startRelay({ verify, log = () => {}, upstream }: RelayOptions): 
     for (const [k, val] of Object.entries(req.headers)) {
       if (!_HOP_BY_HOP.has(k.toLowerCase())) headers[k] = val;
     }
-    headers.host = target.host;
-    if (v.upstream) headers["proxy-authorization"] = `Bearer ${upstream!.token}`;
+    Object.assign(headers, v.headers, { host: target.host });
     const destination = v.upstream
       ? { socketPath: upstream!.socket, path: target.href }
       : { host: v.adresse, port: hp!.port, path: target.pathname + target.search };
@@ -199,7 +246,7 @@ export function startRelay({ verify, log = () => {}, upstream }: RelayOptions): 
     // BEFORE any await: during the event Node removes its own error listener from the socket, so a client drop while judging would bring the whole service down.
     client.on("error", () => client.destroy());
     const hp = _hostPort(req.url, 443);
-    const v: Verdict = hp ? await judge(hp.host, hp.port) : { ok: false, motif: "malformed address" };
+    const v = await judge(hp, client);
     if (client.destroyed) return;
     if (!v.ok) {
       log(`refused tunnel ${req.url}: ${v.motif}`);
@@ -210,8 +257,10 @@ export function startRelay({ verify, log = () => {}, upstream }: RelayOptions): 
       let s;
       try {
         s = await upstreamTunnel(
-          upstream!,
+          client,
+          upstream!.socket,
           `${hp!.host.includes(":") ? `[${hp!.host}]` : hp!.host}:${hp!.port}`,
+          v.headers ?? {},
         );
       } catch (e) {
         if (!client.destroyed)
@@ -261,7 +310,7 @@ export function startRelay({ verify, log = () => {}, upstream }: RelayOptions): 
     client.on("error", () => client.destroy()); // before any await (see CONNECT)
     const target = URL.parse(req.url!);
     const hp = target ? _hostPort(target.host, 80) : null;
-    const v: Verdict = hp ? await judge(hp.host, hp.port) : { ok: false, motif: "malformed address" };
+    const v = await judge(hp, client);
     if (client.destroyed) return;
     if (!v.ok) {
       client.end("HTTP/1.1 403 Forbidden\r\ncontent-length: 0\r\n\r\n");
@@ -277,7 +326,7 @@ export function startRelay({ verify, log = () => {}, upstream }: RelayOptions): 
         if (/^proxy-/i.test(k)) continue;
         lines.push(`${k}: ${req.rawHeaders[i + 1]}`);
       }
-      if (relayed) lines.push(`Proxy-Authorization: Bearer ${upstream!.token}`);
+      lines.push(...headerLines(v.headers ?? {}));
       upstreamWs.write(lines.join("\r\n") + "\r\n\r\n");
       if (head && head.length) upstreamWs.write(head);
       upstreamWs.pipe(client);
@@ -299,11 +348,11 @@ export function startRelay({ verify, log = () => {}, upstream }: RelayOptions): 
       /* socket already closed */
     }
   });
-  // Open connections (tunnels included), cut when the relay closes.
-  const openSockets = new Set<Socket>();
   server.on("connection", (c) => {
-    openSockets.add(c);
+    const ours = isOurs(c);
+    openSockets.set(c, ours);
     c.once("close", () => openSockets.delete(c));
+    void ours.then((yes) => yes || c.destroy());
   });
 
   return new Promise((resolve, reject) => {
@@ -314,7 +363,7 @@ export function startRelay({ verify, log = () => {}, upstream }: RelayOptions): 
         close: () =>
           new Promise((r) => {
             server.close(() => r());
-            for (const c of openSockets) c.destroy();
+            for (const c of openSockets.keys()) c.destroy();
           }),
       });
     });

@@ -21,13 +21,16 @@ export * from "./docker";
 export {
   closeNetwork,
   liveProfile,
+  networkApproval,
   networkInPlace,
   networkSettings,
   reportEgress,
   reviewNetwork,
+  setNetworkApproval,
   setProfileSource,
   sweepNetwork,
 } from "./egress";
+export type { AskedDestination } from "./egress";
 export * from "./image";
 export { agentDir, agentFingerprint, mountSettings, RELAY_DIR } from "./montages";
 export {
@@ -38,6 +41,7 @@ export {
   browserMountSources,
 } from "./browser";
 export { isEntryAllowed, ENTRY_FORMAT, ACCOUNT_PATH, NPM_PREFIX, SYSTEM_PATH } from "./hardening";
+export { OWN_HOME } from "./closed";
 export * from "./run-options";
 export * from "./suppression";
 export {

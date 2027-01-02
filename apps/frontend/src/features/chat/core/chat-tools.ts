@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/chat/core/chat-tools.ts — per-conversation tools and settings (ported from `app-chat.js`): MCP categories, manifest servers, unchecked tools, per-chat persistence (PUT /tools), plan mode, restored context occupancy, tool sheet. */
+import { approvalChatModeSchema } from "@elpis/contracts";
+import type { ApprovalChatMode } from "@elpis/contracts";
 import { nextTick, watch } from "vue";
 import { z } from "zod";
 
@@ -8,7 +10,7 @@ import type { ApiResult } from "../../../platform/http/result";
 import { t } from "../../../platform/i18n";
 import type { TextKey } from "../../../platform/i18n";
 import { log } from "../../../platform/log";
-import { isObject } from "../../../utils/json-read";
+import { asStringArray, isObject } from "../../../utils/json-read";
 import { categoryLabel } from "../../../utils/tool-categories";
 
 import type { AttachedFile, McpCategory, ManifestServer } from "./state.ts";
@@ -273,6 +275,31 @@ export function createChatTools(c: ChatCore, session: SessionManager) {
     return isDone;
   }
 
+  /** The mode a chat was read with (none: it follows the account's default) and what it keeps allowed. */
+  function applyChatApprovals(mode: unknown, grants: unknown): void {
+    e.approvalMode.value = approvalChatModeSchema.safeParse(mode).data ?? null;
+    e.approvalGrants.value = asStringArray(grants);
+  }
+
+  /** Same rule as the plan mode: the local mirror follows a successful round trip (blank chat: kept for its creation). */
+  async function setApprovalMode(mode: ApprovalChatMode): Promise<boolean> {
+    const id = r.currentChatId.value;
+    if (!id) {
+      e.approvalMode.value = mode;
+      return true;
+    }
+    const res = await ctx.http.put("/api/saved/chats/" + encodeURIComponent(id) + "/approval-mode", {
+      approval_mode: mode,
+    });
+    if (res.type !== "ok") {
+      const message = failureMessage(res, t("chat:approval.mode.failed"));
+      if (message !== null) ctx.showToast(message, "error");
+      return false;
+    }
+    if (r.currentChatId.value === id) e.approvalMode.value = mode;
+    return true;
+  }
+
   function schedulePut(): void {
     const chatId = r.currentChatId.value;
     if (!chatId) return;
@@ -382,6 +409,8 @@ export function createChatTools(c: ChatCore, session: SessionManager) {
     applyChatPlanMode,
     applyChatCtxUsage,
     setPlanMode,
+    applyChatApprovals,
+    setApprovalMode,
     loadMcpUserCategories,
     defaultToolKeys,
   };

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/chat/page/types.ts — domains of the chat page (header, thread, composer, models), read and changed by its components. */
-import type { FoundChat, Secret } from "@elpis/contracts";
+import type { ApprovalAnswer, ApprovalChatMode, FoundChat, Secret } from "@elpis/contracts";
 
 import type { MoveTarget } from "../../projects/projects";
 import type { SurfaceChat } from "../core/chat";
@@ -10,6 +10,7 @@ import type { Attachment } from "../composer/composer";
 import type { SlashView } from "../composer/slash";
 import type { SlashCommand, SlashRow } from "../composer/slash-commands";
 import type { Template } from "../composer/templates";
+import type { Approval } from "../core/state";
 import type { CacheConversation } from "../core/formats";
 import type { Occupancy } from "../core/state";
 import type { ParametersData, SamplingOverride } from "../../settings/sampling";
@@ -145,6 +146,13 @@ export interface ComposerDomain {
   askUserKeydown(e: KeyboardEvent): boolean;
   readonly askUserAnswered: number;
   reopenAskUser(): void;
+  /** Call waiting for the user's approval, shown above the composer. */
+  readonly pendingApproval: Approval | null;
+  /** The input takes what to do instead of the call. */
+  readonly takesInstruction: boolean;
+  readonly hasInstruction: boolean;
+  answerApproval(answer: ApprovalAnswer): unknown;
+  approvalKeydown(e: KeyboardEvent): boolean;
   readonly pinnedSkills: readonly Skill[];
   toggleSkill(skill: Skill): void;
   removePinnedSkill(name: string): void;
@@ -177,6 +185,10 @@ export interface ComposerDomain {
   readonly currentChatId: string | null;
   readonly planMode: boolean;
   setPlanMode(on: boolean): unknown;
+  readonly approvalsOn: boolean;
+  readonly chatApprovalMode: ApprovalChatMode;
+  readonly chatApprovalModeDefault: ApprovalChatMode;
+  setApprovalMode(mode: ApprovalChatMode): Promise<boolean>;
   manualCompress(): unknown;
   /** Catalogue of the "+" and "/" menus: `null` until the list has been read. */
   readonly catalogueSkills: readonly Skill[] | null;
@@ -400,6 +412,9 @@ export type BarDomain = Pick<
 /** Chat column: file drop, composer (input, mentions, mic, plan mode, tasks), mascot perch. */
 export type PageDomain = Pick<
   SurfaceChat,
+  | "approvalGrants"
+  | "approvalsOn"
+  | "chatApprovalMode"
   | "attachedFiles"
   | "chatContainer"
   | "composeColRef"
@@ -434,9 +449,12 @@ export type PageDomain = Pick<
   | "onMentionScroll"
   | "planMode"
   | "removeAttachedFile"
+  | "revokeChatApproval"
   | "openAttachedFile"
   | "selectMention"
+  | "setApprovalMode"
   | "setPlanMode"
+  | "showApprovalMenu"
   | "showMentionDropdown"
   | "todoList"
   | "todoPanelOpen"
@@ -461,6 +479,7 @@ export type PageDomain = Pick<
   readonly perchAnim: string;
   readonly perchAsleep: boolean;
   readonly mascotId: string;
+  openSettingsTab(tab: string): unknown;
   showToast(
     message: string,
     type?: string,

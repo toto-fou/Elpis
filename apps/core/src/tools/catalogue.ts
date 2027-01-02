@@ -10,7 +10,8 @@ import type { Dict } from "@elpis/common";
 import { CTX } from "../context/config-contexte";
 import { journal } from "../journal";
 import { t } from "../language";
-import { categorize, getHiddenCategories, manifestSource } from "./categories";
+import { categorize, extractConfirm, getHiddenCategories, manifestSource } from "./categories";
+import type { Confirmation } from "./categories";
 import { friendlyMcpError, maskAddress, mcpToolToOpenai, poolMcp, resolveMcpClient } from "./mcp/clients";
 import { withoutUnavailableCharts } from "./office-without-charts";
 import { readToolDescriptors } from "./tool-descriptor-schema";
@@ -20,6 +21,9 @@ const log = journal("_collect_mcp_tools");
 
 /** Outils de la mémoire, gouvernés par un interrupteur du compte (désactivé par défaut). */
 const MEMORY_TOOL_NAMES: ReadonlySet<string> = new Set(["memory", "session_search"]);
+
+/** Core built-in tools that touch none of the user's data: read-only for approvals (ask the user, the chat's todo list, read a subagent). */
+const HARMLESS_BUILTINS: ReadonlySet<string> = new Set(["ask_user", "todowrite", "task_status", "task_wait"]);
 
 type Evenement = Dict;
 type SurEvenement = ((e: Evenement) => unknown) | null | undefined;
@@ -224,6 +228,10 @@ export async function collectMcpTools(
   const memoire = options.memoryEnabled ?? true;
   /** Outil → config du serveur qui l'exécute. */
   const toolCfgMap = new Map<string, McpConfig>();
+  /** Tool → approval it waits for from the user (`_meta.policy.confirm`, `destructiveHint` of a third-party server). */
+  const confirmations = new Map<string, Confirmation>();
+  /** Tools that change nothing (`readOnlyHint`, or a harmless built-in): step mode runs them without asking. */
+  const readOnlyTools = new Set<string>();
   let toolsPayload: Dict[] = [];
   const connectes: string[] = [];
   let switchedOff = 0;
@@ -276,6 +284,9 @@ export async function collectMcpTools(
           continue;
         }
         toolCfgMap.set(nom, cfg);
+        const confirmation = extractConfirm(t, !serveurIntegre(cfg));
+        if (confirmation !== null) confirmations.set(nom, confirmation);
+        if (lecture || (serveurIntegre(cfg) && HARMLESS_BUILTINS.has(nom))) readOnlyTools.add(nom);
         const def = mcpToolToOpenai(t);
         toolsPayload.push(options.sousAgent ? pourSousAgent(nom, def) : def);
       }
@@ -322,6 +333,8 @@ export async function collectMcpTools(
           "prevails, the MCP schema is removed",
       );
       toolCfgMap.delete(nom);
+      confirmations.delete(nom);
+      readOnlyTools.delete(nom);
       toolsPayload = toolsPayload.filter((d) => {
         const fn = d["function"];
         return !(estDict(fn) && fn["name"] === nom);
@@ -329,8 +342,16 @@ export async function collectMcpTools(
     }
     toolsPayload.push(info.definition);
     builtinHandlers.set(nom, info.handler);
+    if (lecture || HARMLESS_BUILTINS.has(nom)) readOnlyTools.add(nom);
   }
   if (switchedOff > 0) log.info(`[tools] ${switchedOff} tool(s) switched off (tools.<name>.enabled)`);
   toolsPayload = withoutUnavailableCharts(toolsPayload);
-  return { toolCfgMap, toolsPayload, builtinHandlers, connectedServerNames: connectes };
+  return {
+    toolCfgMap,
+    toolsPayload,
+    builtinHandlers,
+    connectedServerNames: connectes,
+    confirmations,
+    readOnlyTools,
+  };
 }

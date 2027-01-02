@@ -238,6 +238,13 @@ export const RAIL_GROUPS: readonly RailGroup[] = [
         ],
       },
       {
+        id: "approvals",
+        label: "settings:rail.approvals.label",
+        icon: "ph-shield-check",
+        keywords: "settings:rail.approvals.keywords",
+        beta: "approvals",
+      },
+      {
         id: "archives",
         label: "settings:rail.archives.label",
         icon: "ph-archive",

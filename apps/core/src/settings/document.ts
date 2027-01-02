@@ -197,6 +197,10 @@ export async function readAccountSettings(
   saved["mascottes_on"] = on;
   saved["sandbox_path_display"] = sandboxPath((await getUsernameById(base, uid)) || "guest");
   saved["enable_model_selector"] = modelSelector();
+  saved["tool_approvals_defaults"] = { ...config.TOOL_CONFIRM_DEFAULTS };
+  // The page shows the own rules that apply: one that does not read would also block the next save.
+  if (Object.hasOwn(saved, "approval_custom_rules"))
+    saved["approval_custom_rules"] = settings.approval_custom_rules;
   saved["beta"] = betaState(saved["beta_features"], uid);
   const cfg = getImageConfig();
   const ready = await readyFor(base, uid, cfg);

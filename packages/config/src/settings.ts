@@ -848,6 +848,8 @@ export function computeSettings(env: Env, raw: unknown, root: string, configPath
     ...limits,
     ...agents,
     ...folders,
+    /** Default mode of each approval rule (`tools.confirm`). */
+    TOOL_CONFIRM_DEFAULTS: file.tools.confirm,
     SKILLS_CHAR_BUDGET: Math.max(0, envInt(env, "APP_SKILLS_CHAR_BUDGET") ?? skills.char_budget),
     SKILLS_INDEX_BUDGET: Math.max(0, envInt(env, "APP_SKILLS_INDEX_BUDGET") ?? skills.index_budget),
     // Debug capture keeps request bodies: an env value that is not a boolean word turns it off (warned).

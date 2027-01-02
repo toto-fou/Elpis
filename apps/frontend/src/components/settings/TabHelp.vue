@@ -13,7 +13,7 @@ const lineId = useId();
 <template>
   <div>
     <div class="flex items-center gap-2">
-      <h3 class="text-base font-semibold text-slate-800">{{ title }}</h3>
+      <h3 class="text-base font-semibold text-slate-800">{{ title }}<slot name="badge" /></h3>
       <button
         type="button"
         class="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-slate-700 rounded px-1 py-0.5 min-h-6"
@@ -26,6 +26,7 @@ const lineId = useId();
         <i class="ph ph-question text-sm" aria-hidden="true"></i>
         {{ t("settings:help.label") }}
       </button>
+      <slot name="actions" />
     </div>
     <p v-show="open" :id="lineId" class="text-xs text-slate-500 mt-1" data-aide-ligne>
       <slot></slot>

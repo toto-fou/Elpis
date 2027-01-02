@@ -12,6 +12,7 @@ import ImageCropper from "../common/ImageCropper.vue";
 import ConsoleCardHead from "./ConsoleCardHead.vue";
 import ConsoleNumberRow from "./ConsoleNumberRow.vue";
 import ConsoleRow from "./ConsoleRow.vue";
+import BetaBadge from "../common/BetaBadge.vue";
 import ConsoleSwitch from "./ConsoleSwitch.vue";
 import ConsoleSwitchRow from "./ConsoleSwitchRow.vue";
 import ConsoleTextRow from "./ConsoleTextRow.vue";
@@ -797,7 +798,19 @@ const skinColors = computed({
       >
         <ConsoleCardHead icon="ph-flask" :title="t('admin:general.beta.title')" />
         <div class="adm-rows">
-          <!-- A feature in beta adds its row here as a plain adm-row (label, BetaBadge after it, ConsoleSwitch with a static data-field="config:features.<id>"): the console search indexes static fields only. -->
+          <div class="adm-row">
+            <div>
+              <label class="adm-row__label" for="cfg-beta-approvals"
+                >{{ t("common:beta.feature.approvals") }} <BetaBadge
+              /></label>
+              <span class="adm-row__hint">{{ t("admin:general.beta.approvals_help") }}</span>
+            </div>
+            <ConsoleSwitch
+              id="cfg-beta-approvals"
+              v-model="adm.configForm.features.approvals"
+              data-field="config:features.approvals"
+            />
+          </div>
         </div>
       </section>
     </div>

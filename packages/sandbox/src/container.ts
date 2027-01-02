@@ -42,6 +42,7 @@ import { debugClass, warnClass, warnUnlessAbsent } from "./absence";
 import { erreurAgent, estErreurAgent, fabriqueAgent } from "./agent";
 import type { AgentBac, BacPourAgent, EtatBac } from "./agent";
 import { CaptureBornee, execCaptureMaxBytes } from "./capture";
+import { CLOSED_ID, closeOnly, OWN_FOLDER, OWN_HOME, readClosed } from "./closed";
 import { ensureImageLoaded } from "./image-loader";
 import type { ImageLoadState } from "./image-loader";
 import { DockerCli } from "./cli";
@@ -119,10 +120,10 @@ const STATUS_FORMAT = "{{.Id}}|{{.Name}}|{{.State.Running}}|{{.Config.Image}}|{{
 const RIGHTS_SCRIPT =
   'chown "$1" /work && chmod 0755 /work || exit 1; ' +
   '[ "$2" = 1 ] || exit 0; chown -R "$1" /work && chmod -R go-w /work';
-/** `timeout -k 5` in its own group (stdin kept, INT/QUIT not ignored); on expiry, the group and the processes marked `ELPIS_EXEC_ID` (gone through setsid or setpgid) get 5 s then are killed; `$0` (other than `--`) sets the id, which the host uses to kill this exec when abandoned. */
+/** `$3…` in the folder `$2`, entered as the account (Docker would enter it as root, a closed folder included), under `timeout -k 5 $1` in its own group (stdin kept, INT/QUIT not ignored); on expiry, the group and the processes marked `ELPIS_EXEC_ID` (gone through setsid or setpgid) get 5 s then are killed; `$0` (other than `--`) sets the id, which the host uses to kill this exec when abandoned. */
 export const EXEC_WRAPPER =
-  'umask 0022; t="$1"; shift; exec 3<&0; u=$$; read -r u </proc/sys/kernel/random/uuid 2>/dev/null; [ "$0" = -- ] || u="$0"; ' +
-  'env --default-signal=INT,QUIT ELPIS_EXEC_ID="$u" timeout -k 5 "$t" "$@" <&3 3<&- & p=$!; exec 3<&-; ' +
+  'umask 0022; t="$1"; d="$2"; shift 2; exec 3<&0; u=$$; read -r u </proc/sys/kernel/random/uuid 2>/dev/null; [ "$0" = -- ] || u="$0"; ' +
+  'env --default-signal=INT,QUIT -C "$d" ELPIS_EXEC_ID="$u" timeout -k 5 "$t" "$@" <&3 3<&- & p=$!; exec 3<&-; ' +
   'wait "$p" 2>/dev/null; rc=$?; if [ "$rc" -eq 124 ]; then ' +
   'm() { grep -lsxzF "ELPIS_EXEC_ID=$u" /proc/[0-9]*/environ | sed "s,^/proc/,,;s,/.*,,"; }; ' +
   'k=$(m); [ -z "$k" ] || kill -TERM $k 2>/dev/null; n=0; ' +
@@ -390,6 +391,7 @@ export class UserSandbox implements BacPourAgent {
   /** Settings for which the container was verified (`expectedSettings`): once changed, it is verified again. */
   private verifiedFor = "";
   private agentClient: AgentBac | null = null;
+  private ownClient: AgentBac | null = null;
   /** Entry options of the container as Docker gives them (`ENTRY_FORMAT`), once an entry was allowed. */
   private entry: string | null = null;
   /** Container the checks were made on: another one under its name is checked again. */
@@ -665,28 +667,12 @@ export class UserSandbox implements BacPourAgent {
     const doneFor = decoderRemplace(readMarker(marker) ?? Buffer.alloc(0)).trim();
     const everything = doneFor !== owner;
     try {
-      await this.requireEntry(null, signal);
-      const [rc, , err] = await this.call(
-        [
-          "exec",
-          ...ROOT_ENTRY,
-          this.containerName,
-          "sh",
-          "-c",
-          RIGHTS_SCRIPT,
-          "--",
-          owner,
-          everything ? "1" : "0",
-        ],
+      await this.rootStep(
+        ["sh", "-c", RIGHTS_SCRIPT, "--", owner, everything ? "1" : "0"],
         everything ? 600 : 30,
         signal,
       );
-      if (rc !== 0) {
-        journalDe("sandbox").warn(
-          `[sandbox] permissions of /work not taken over (${this.containerName}, rc=${rc}): ` +
-            `${err.length ? safeSlice(decoderRemplace(err), 0, 200) : ""}`,
-        );
-      } else if (everything) {
+      if (everything) {
         bestEffort("[sandbox] permissions marker not written", () => writeMarker(marker, owner));
         for (const legacy of PERMS_MARKER_LEGACY) {
           bestEffort(
@@ -853,6 +839,13 @@ export class UserSandbox implements BacPourAgent {
   accountUser(): string {
     const u = this.cfg.exec_user || IMAGE_USER;
     return this.hardened ? hardenedUser(u) : u;
+  }
+
+  /** User of what the account runs itself (its terminal, the agent of its pages): what is closed to the assistant stays open to it. */
+  ownUser(): string {
+    const user = this.accountUser();
+    const closed = Object.keys(readClosed(this.sandboxPath).paths).length > 0;
+    return closed ? user.replace(/:.*$/u, `:${CLOSED_ID}`) : user;
   }
 
   /** Container checks forgotten (settings changed, other container): mount and options read again, /work rights and entries checked again on next use. */
@@ -1146,23 +1139,59 @@ export class UserSandbox implements BacPourAgent {
     this.entry = entry;
   }
 
-  /** Client of this sandbox's agent (factory set by the composition); without a factory: `agent_unavailable`. */
-  get agent(): AgentBac {
-    if (this.agentClient === null) {
-      const f = fabriqueAgent();
-      if (f === null) throw erreurAgent("agent_unavailable", "agent client not installed");
-      this.agentClient = f(this);
-    }
-    return this.agentClient;
+  /** Id of the container, started if needed. */
+  async started(): Promise<string> {
+    if (!(await this.ensureRunning()).running) throw new ExecError(CANNOT_START);
+    return this.checkedId;
   }
 
-  /** `start_agent`: agent started detached under `exec_user`, entered directly; `replace`: a frozen agent is killed first. */
-  async startAgent(replace = false): Promise<void> {
-    const execUser = this.accountUser();
+  /** What a root step of the host prints in the container; a failure throws. */
+  async rootStep(argv: readonly string[], timeoutS: number, signal?: AbortSignal): Promise<string> {
+    await this.requireEntry(null, signal);
+    const command = ["exec", ...ROOT_ENTRY, this.containerName, ...argv];
+    const [rc, out, err] = await this.call(command, timeoutS, signal);
+    if (rc !== 0)
+      throw new ExecError(`${argv[0]}: ${safeSlice(decoderRemplace(err).trim(), 0, 300) || `code ${rc}`}`);
+    return decoderRemplace(out);
+  }
+
+  /** Closes to the assistant these paths of /work and no other; an assistant set to run as root reads everything. */
+  close(paths: readonly string[]): Promise<void> {
+    return closeOnly(this, /^0+:/u.test(this.accountUser()) ? [] : paths);
+  }
+
+  /** Whether `file` (`/work/…`) is closed to the assistant. */
+  isClosed(file: string): boolean {
+    return Object.keys(readClosed(this.sandboxPath).paths).some((p) => file === p || isUnder(file, p));
+  }
+
+  /** Client of this sandbox's agent (factory set by the composition); without a factory: `agent_unavailable`. */
+  get agent(): AgentBac {
+    return (this.agentClient ??= agentOf(this));
+  }
+
+  /** Client of the agent that serves the account's own pages: the assistant's as long as nothing is closed to it. */
+  get ownAgent(): AgentBac {
+    if (this.ownUser() === this.accountUser()) return this.agent;
+    return (this.ownClient ??= agentOf({
+      sandboxPath: this.sandboxPath,
+      socketFolder: OWN_FOLDER,
+      networkProfile: () => this.networkProfile(),
+      status: () => this.status(),
+      ensureRunning: () => this.ensureRunning(),
+      startAgent: (replace) => this.startAgent(replace, true),
+    }));
+  }
+
+  /** `start_agent`: agent started detached under `exec_user`, entered directly; `replace`: a frozen agent is killed first; `own`: the one of the account's own pages, its socket in a folder that the closing makes, its PATH without the folders where the assistant can put programs. */
+  async startAgent(replace = false, own = false): Promise<void> {
+    if (own) await this.close(Object.keys(readClosed(this.sandboxPath).paths));
+    const execUser = own ? this.ownUser() : this.accountUser();
+    const socket = own ? `${OWN_HOME}/agent.sock` : AGENT_SOCKET;
     await this.requireEntry(execUser);
     if (replace)
       await this.call(
-        ["exec", ...ROOT_ENTRY, this.containerName, "pkill", "-KILL", "-f", `${AGENT_MOUNT}/server.py`],
+        ["exec", ...ROOT_ENTRY, this.containerName, "pkill", "-KILL", "-f", `server.py .*--socket ${socket}`],
         10,
       );
     const [rc, , err] = await this.call(
@@ -1172,7 +1201,7 @@ export class UserSandbox implements BacPourAgent {
         "--user",
         execUser,
         "-e",
-        `PATH=${ACCOUNT_PATH}`,
+        `PATH=${own ? SYSTEM_PATH : ACCOUNT_PATH}`,
         "-e",
         `NPM_CONFIG_PREFIX=${NPM_PREFIX}`,
         this.containerName,
@@ -1183,7 +1212,8 @@ export class UserSandbox implements BacPourAgent {
         "--root",
         "/work",
         "--socket",
-        AGENT_SOCKET,
+        socket,
+        ...(own ? ["--own"] : []),
       ],
       15,
     );
@@ -1245,7 +1275,7 @@ export class UserSandbox implements BacPourAgent {
     this.markActivity();
     const execUser = this.accountUser();
     await this.requireEntry(execUser, signal);
-    const args = ["exec", "--user", execUser, "--workdir", options.workdirInContainer ?? "/work"];
+    const args = ["exec", "--user", execUser, "--workdir", "/work"];
     if (options.stdin !== undefined) args.push("-i");
     const env = new Map(Object.entries(options.env ?? {}));
     if (!env.has("PATH")) env.set("PATH", ACCOUNT_PATH);
@@ -1263,6 +1293,7 @@ export class UserSandbox implements BacPourAgent {
       EXEC_WRAPPER,
       execId ?? "--",
       String(Math.trunc(timeout)),
+      options.workdirInContainer ?? "/work",
       ...cmd,
     );
     signal?.throwIfAborted();
@@ -1349,6 +1380,13 @@ export class UserSandbox implements BacPourAgent {
       journalDe("sandbox").warn(`[sandbox] exec ${id} not killed in ${this.containerName}: ${String(e)}`);
     }
   }
+}
+
+/** Agent client made by the factory of the composition; without one: `agent_unavailable`. */
+function agentOf(sandbox: BacPourAgent): AgentBac {
+  const make = fabriqueAgent();
+  if (make === null) throw erreurAgent("agent_unavailable", "agent client not installed");
+  return make(sandbox);
 }
 
 /** Ping failure: an absent agent or a stopped container is expected (debug), anything else warns; class and code only. */

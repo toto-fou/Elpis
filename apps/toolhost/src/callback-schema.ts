@@ -20,12 +20,17 @@ export const introspectReplySchema = accountReplySchema.extend({
     .transform((v) => v ?? []),
 });
 
+/** `POST /api/internal/network/approval`: whether the connection may open. */
+export const approvalReplySchema = z.object({ approved: z.boolean() });
+
 /** `GET /api/internal/identity`: the account, its network profile and whether it is a full administrator. */
 export const identityReplySchema = accountReplySchema.extend({
   network_profile_id: z
     .string()
     .nullish()
     .transform((v) => v ?? ""),
+  /** Connections of its sandbox the core has to be asked about; absent: all. */
+  connections_asked: z.enum(["none", "local", "all"]).optional(),
   is_admin: z
     .boolean()
     .nullish()

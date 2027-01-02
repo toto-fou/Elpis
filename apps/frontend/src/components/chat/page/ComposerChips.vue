@@ -10,6 +10,7 @@ import { useChatPreferences } from "../../../features/settings/chat-display";
 import { t } from "../../../platform/i18n";
 import TaskItems from "../tools/TaskItems.vue";
 import TransitionMenu from "../../common/TransitionMenu.vue";
+import ApprovalModeChip from "./ApprovalModeChip.vue";
 import ProjectChip from "../../projects/ProjectChip.vue";
 import ContextTokens from "./ContextTokens.vue";
 import ContextGauge from "./ContextGauge.vue";
@@ -28,7 +29,8 @@ const tasks = computed(() => countTasks(p.todoList ?? []));
 const projects = useProjects();
 const startsIn = computed(() => !!projects && !p.currentChatId && !p.messages.length);
 const visible = computed(
-  () => startsIn.value || p.planMode || tasks.value.total > 0 || !!chip.value || tokens.value,
+  () =>
+    p.approvalsOn || startsIn.value || p.planMode || tasks.value.total > 0 || !!chip.value || tokens.value,
 );
 const BULLET =
   "inline-flex items-center gap-1 h-7 px-1.5 rounded-lg text-xs font-medium text-slate-500 transition-colors";
@@ -37,6 +39,7 @@ const BULLET =
 <template>
   <div v-if="visible" class="flex flex-wrap items-center gap-0.5 min-w-0" data-puces-composeur>
     <ProjectChip v-if="startsIn" />
+    <ApprovalModeChip :narrow="props.narrow" />
     <span v-if="p.planMode" data-plan-chip>
       <button
         type="button"

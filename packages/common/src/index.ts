@@ -15,7 +15,8 @@ export {
 export { DecimalJson } from "./json";
 export { ErreurValidation, HttpError } from "./erreurs-http";
 export type { Emplacement } from "./erreurs-http";
-export { hostname, percentDecode, port, urljoin, urlparse, urlsplit, urlunparse, urlunsplit } from "./url";
+export { hostname, normalHost, percentDecode, port } from "./url";
+export { urljoin, urlparse, urlsplit, urlunparse, urlunsplit, webAddress } from "./url";
 export { userInfo } from "./url";
 export type { SplitUrl } from "./url";
 export { asObject, estDict, finiteNumber, hasKeys, textOf } from "./dict";

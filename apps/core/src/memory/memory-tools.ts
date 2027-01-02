@@ -52,7 +52,11 @@ result is short: \`id\` of the entry written (use it to target that entry later
 in this turn; other entries keep their ids) and \`usage\`. A success is final:
 do not repeat it.`,
   hints: [],
-  policy: { serial: true, replay_safe: false },
+  policy: {
+    serial: true,
+    replay_safe: false,
+    confirm: { rule: "memory_skills", when: { action: ["remove", "replace", "rewrite"] } },
+  },
   result: results(
     z.object({
       ok: outcome(true),

@@ -8,6 +8,9 @@ import type { Dict } from "@elpis/common";
 import { inUserDb, readJsonFile } from "@elpis/config";
 import { load as loadManifest } from "@elpis/mcp";
 
+import { APPROVAL_RULES } from "@elpis/contracts";
+import { z } from "zod";
+
 import type { CoreModule } from "../core-module";
 import { journal } from "../journal";
 import { parseCategoryRegistry } from "./category-registry-schema";
@@ -187,6 +190,36 @@ export function extractPolicy(tool: ToolDescriptor): ToolPolicy {
     out = { ...out, ...normalizePolicy(key, v) };
   }
   return out;
+}
+
+/** A call that waits for the user's approval under `rule` (an unknown rule is `mcp_destructive`); with `when`, only if each named argument holds one of its values. */
+const confirmationSchema = z.object({
+  rule: z.enum(APPROVAL_RULES).catch((ctx) => {
+    warnThrottled(
+      "[tools] unknown approval rule",
+      new Error(`${String(ctx.value)} asks under mcp_destructive`),
+    );
+    return "mcp_destructive";
+  }),
+  when: z.record(z.string(), z.array(z.string())).optional(),
+});
+export type Confirmation = z.output<typeof confirmationSchema>;
+
+/** `_meta.policy.confirm` of a tool; without it, an explicit `destructiveHint: true` of a third-party server asks under `mcp_destructive` (Elpis' own tools act in the sandbox unless their policy says otherwise); null: nothing to approve. An unreadable `confirm` asks too, with one throttled warning. */
+export function extractConfirm(tool: ToolDescriptor, thirdParty: boolean): Confirmation | null {
+  const pol = toolMeta(tool)?.["policy"];
+  const v = estDict(pol) ? pol["confirm"] : undefined;
+  if (v === undefined || v === null)
+    return thirdParty && toolAnnotationsOf(tool)?.["destructiveHint"] === true
+      ? { rule: "mcp_destructive" }
+      : null;
+  const r = confirmationSchema.safeParse(v);
+  if (r.success) return r.data;
+  warnThrottled(
+    "[tools] tool policy 'confirm' unreadable",
+    new Error(`'${tool.name}' asks under mcp_destructive`),
+  );
+  return { rule: "mcp_destructive" };
 }
 
 /** A label, icon or colour a category ships: text, or the default when it is none (an empty text is kept). */

@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/settings/routes.ts — `/api/settings`: the settings document of the account, read and written, and the subagent templates its window offers. */
 import { ipDuClient } from "@elpis/auth";
+import { bestEffortDetached } from "@elpis/common";
 import { schemaCorpsReglages } from "@elpis/contracts";
 import { parseBody } from "@elpis/http";
 
 import { accountsDeps, requestAccountId } from "../accounts/routes";
 import type { CoreContext, CoreModule } from "../core-module";
 import type { Famille } from "../routes";
+import { sandboxDriver } from "../sandbox";
 import { reglagesAgents } from "../tools/builtin/task/reglages";
 import { agentTemplates } from "../tools/builtin/task/roster";
 import { readAccountSettings, writeAccountSettings } from "./document";
@@ -54,18 +56,18 @@ function createSettingsFamily(ctx: CoreContext): Famille {
         acces: "session",
         corps: { limite: MAX_SETTINGS_BODY },
         traiter: async (req) => {
-          await writeAccountSettings(
-            base,
-            requestAccountId(req),
-            parseBody(req, schemaCorpsReglages),
-            ctx.mode,
-            deps.journal,
-            {
-              userId: req.utilisateur?.id ?? null,
-              username: req.utilisateur?.username ?? null,
-              ip: ipDuClient(req, deps.mandataires),
-            },
-          );
+          const uid = requestAccountId(req);
+          const body = parseBody(req, schemaCorpsReglages);
+          await writeAccountSettings(base, uid, body, ctx.mode, deps.journal, {
+            userId: req.utilisateur?.id ?? null,
+            username: req.utilisateur?.username ?? null,
+            ip: ipDuClient(req, deps.mandataires),
+          });
+          // What the connections are asked about changes now for a sandbox at work; saving does not wait for it.
+          if (body.tool_approvals !== undefined || body.beta_features !== undefined)
+            bestEffortDetached("[settings] sandbox not told of its rules", () =>
+              sandboxDriver().applyNetworkProfile(uid),
+            );
           return { ok: true };
         },
       },

@@ -173,7 +173,8 @@ function buildLaunchOptions(ctx: ServiceContext): LaunchOptions {
       "--no-sandbox",
       "--disable-setuid-sandbox",
       "--disable-dev-shm-usage", // stability in a container (small /dev/shm)
-      "--disable-blink-features=AutomationControlled", // anti-detection
+      // Anti-detection; and no worker that goes on once its page is closed: whose code runs is told by the pages (`own_code.ts`).
+      "--disable-blink-features=AutomationControlled,SharedWorkerExtendedLifetime",
       // WebRTC: no UDP outside the relay (only proxied TCP goes through).
       "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
     ],

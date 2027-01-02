@@ -70,7 +70,9 @@ export function createSend(c: ChatCore, dep: SendDeps) {
       if (way.chatId) return !file || (await dep.storeFiles(way.chatId));
       const refusal = file
         ? t("chat:composer.drop.store_failed", { name: file })
-        : t("chat:core.send.plan_unsafe");
+        : e.planMode.value
+          ? t("chat:core.send.plan_unsafe")
+          : t("chat:approval.mode.not_created");
       ctx.showToast(refusal, "error", { duration: 10000 });
       return false;
     } finally {
@@ -94,7 +96,8 @@ export function createSend(c: ChatCore, dep: SendDeps) {
     // While another chat opens, the one on screen is not the one the message is for.
     if (dep.slashEnter() || r.isStreaming.value || onItsWay || openingChat.value !== null) return;
     const toStore = e.attachedFiles.value.find(isToStore);
-    const early = toStore || (e.planMode.value && !r.currentChatId.value);
+    const armed = e.planMode.value || e.approvalMode.value !== null;
+    const early = toStore || (armed && !r.currentChatId.value);
     if (early && !(await prepareChat(toStore?.name))) return;
     const text = r.inputMessage.value.trim();
     const draft: Draft = { text, files: e.attachedFiles.value, skills: [...dep.pinnedSkills.value] };

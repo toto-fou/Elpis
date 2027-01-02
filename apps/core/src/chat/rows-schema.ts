@@ -2,6 +2,7 @@
 /** apps/core/src/chat/rows-schema.ts — what a row of `chats` holds on either engine and the keys of `meta_json` the store reads for meaning; writers keep rewriting the raw decoded meta. */
 import { estDict, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
+import { approvalChatModeSchema } from "@elpis/contracts";
 import type { Ligne } from "@elpis/db";
 import { z } from "zod";
 
@@ -108,6 +109,13 @@ const metaSchema = z.object({
     list.default(() => []),
   ),
   ctx_usage: z.preprocess(unsetWhenNull, object.nullable().default(null)),
+  /** What the cards allowed for the rest of the chat, as the keys they showed (`approval_request.reasons`). */
+  approval_grants: z.preprocess(
+    unsetWhenNull,
+    z.array(z.string()).default(() => []),
+  ),
+  /** Approval mode chosen for the chat; absent: the account's default. */
+  approval_mode: z.preprocess(unsetWhenNull, approvalChatModeSchema.optional()),
   llm_user_suffixes: z.preprocess(
     unsetWhenNull,
     object.default(() => ({})),

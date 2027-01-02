@@ -1,4 +1,84 @@
 {
+  "approvals": {
+    "inside": "Le travail dans la sandbox ne demande pas d'autorisation, sauf l'accès à un fichier sensible, dont le contenu part vers le modèle.",
+    "unattended": "Sans personne pour répondre (routine, sous-agent, reprise après une tâche de fond), « Demander » vaut « Interdire ».",
+    "off_hint": "Désactivée : les actions s'exécutent sans autorisation.",
+    "mode": {
+      "ask": "Demander",
+      "allow": "Autoriser",
+      "deny": "Interdire"
+    },
+    "default": "Mode par défaut",
+    "group": {
+      "exits": "Sorties de la sandbox",
+      "inside": "Fichiers et mémoire"
+    },
+    "rule": {
+      "network_lan": {
+        "label": "Réseau local",
+        "hint": "Hôtes du réseau privé : shell, navigateur et Git"
+      },
+      "network_internet": {
+        "label": "Internet",
+        "hint": "Hôtes publics : shell, navigateur et Git"
+      },
+      "git_push": {
+        "hint": "Branches et pull requests"
+      },
+      "sensitive": {
+        "label": "Fichiers sensibles",
+        "hint": ".env, clés SSH, identifiants"
+      },
+      "desktop_control": {
+        "hint": "Souris, clavier et commandes, hors sandbox"
+      },
+      "browser_login": {
+        "hint": "Saisie d'identifiants du coffre"
+      },
+      "mcp_destructive": {
+        "label": "Outils MCP destructifs",
+        "hint": "Marqués comme tels par leur serveur"
+      },
+      "memory_skills": {
+        "label": "Mémoire et skills",
+        "hint": "Remplacement et suppression, réversibles"
+      }
+    },
+    "sensitive": {
+      "add_label": "Fichier ou dossier",
+      "restore": "Liste par défaut"
+    },
+    "lasting": {
+      "title": "Autorisations permanentes",
+      "none": "Aucune autorisation permanente."
+    },
+    "own": {
+      "title": "Règles personnelles",
+      "open": "Ajouter une règle",
+      "hint": "* remplace n'importe quel texte. « Interdire » l'emporte sur « Demander ». Un script peut contourner un motif.",
+      "closes": "Ferme {{path}} à l'assistant, scripts compris. Il n'a plus sudo tant que cette règle existe.",
+      "none": "Aucune règle personnelle.",
+      "kind": "Objet",
+      "value": "Motif",
+      "action": "Action",
+      "remove_of": "Retirer {{rule}}",
+      "try": "Tester une commande",
+      "try_none": "Aucune règle personnelle applicable.",
+      "try_result": "{{action}} : {{rule}}"
+    },
+    "kind": {
+      "type": "Type",
+      "command": "Commande",
+      "path": "Fichier ou dossier",
+      "tool": "Outil"
+    },
+    "example": {
+      "command": "docker *",
+      "path": "/work/client/",
+      "tool": "pw_*",
+      "tried": "rm -rf build"
+    }
+  },
   "language": {
     "label": "Langue de l'interface",
     "hint": "Menus, boutons et messages de l'application.",
@@ -155,7 +235,11 @@
       "label": "Archives",
       "keywords": "conversations archivees"
     },
-    "none_found": "Aucun réglage trouvé."
+    "none_found": "Aucun réglage trouvé.",
+    "approvals": {
+      "label": "Autorisations",
+      "keywords": "autorisations permanentes révoquer demander autoriser interdire réseau hôte internet git push poste bureau navigateur mcp destructif fichiers sensibles bêta mode manuel standard auto défaut"
+    }
   },
   "help": {
     "show": "Afficher l'aide",

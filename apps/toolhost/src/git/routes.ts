@@ -312,8 +312,12 @@ async function pullMode(d: Repo, branch: string, rebase: boolean): Promise<PullM
   return [value, ff].some((v) => NO.includes(v)) || YES.includes(ff) ? "--no-rebase" : "--ff-only";
 }
 
-/** The `.git/HEAD` files read in one request, `git branch --show-current` when HEAD is not a file of the repository. */
-async function currentBranches(agent: AgentClient, repos: readonly string[]): Promise<Map<string, string>> {
+/** The `.git/HEAD` files read in one request, `git branch --show-current` by the agent of the repository (`gitAgent`) when HEAD is not a file of it. */
+async function currentBranches(
+  agent: AgentClient,
+  repos: readonly string[],
+  gitAgent: (repo: string) => Promise<AgentClient>,
+): Promise<Map<string, string>> {
   const heads = new Map(repos.map((p) => [p, p ? `${p}/.git/HEAD` : ".git/HEAD"] as const));
   const contents = await agent.readMany([...heads.values()], {
     maxFile: 4096,
@@ -327,7 +331,7 @@ async function currentBranches(agent: AgentClient, repos: readonly string[]): Pr
       const t = UTF8.lenient.decode(raw).trim();
       result.set(p, t.startsWith("ref: refs/heads/") ? t.slice("ref: refs/heads/".length) : "");
     } else {
-      const r = await run(agent, p, ["branch", "--show-current"], {
+      const r = await run(await gitAgent(p), p, ["branch", "--show-current"], {
         timeoutS: 10,
         maxOut: 4096,
         passive: true,
@@ -438,7 +442,7 @@ async function projectFolder(
 ): Promise<{ present: boolean | null; commit: string | null }> {
   const rel = await relativePath(ctx, uid, repo);
   try {
-    const agent = await ctx.bac.agent(uid);
+    const agent = await ctx.bac.agent(uid, { git: rel });
     const { kind } = firstEntry(await agent.stat([rel], { passive: true }));
     const present = kind === "dir" ? true : kind === "missing" ? false : null;
     if (!present || !withCommit) return { present, commit: null };
@@ -481,7 +485,7 @@ export function gitRoutes(ctx: FilesContext): DefinitionRoute[] {
       ]);
       const repos = found.filter((p) => !/(?:^|\/)\./u.test(p));
       if (["dir", "file"].includes(firstEntry(root).kind)) repos.unshift("");
-      const branches = await currentBranches(agent, repos);
+      const branches = await currentBranches(agent, repos, (git) => ctx.bac.agent(uid, { git }));
       const work = posix.basename(await ctx.bac.racine(uid));
       return {
         repos: repos.map((p) => ({
@@ -541,14 +545,9 @@ export function gitRoutes(ctx: FilesContext): DefinitionRoute[] {
     route("POST", "init", async (q, uid) => {
       const data = parseBody(q, gitInitBodySchema);
       const dir = (data.dir ?? "").trim();
-      const agent = await ctx.bac.agent(uid);
-      const d: Repo = {
-        ctx,
-        uid,
-        agent,
-        rel: dir ? await relativePath(ctx, uid, dir) : "",
-        ownGitFolder: true,
-      };
+      const rel = dir ? await relativePath(ctx, uid, dir) : "";
+      const agent = await ctx.bac.agent(uid, { git: rel });
+      const d: Repo = { ctx, uid, agent, rel, ownGitFolder: true };
       if (d.rel) await d.agent.fsop("mkdir", { path: d.rel, parents: true });
       const r = await git(d, ["init", "-b", "main"]);
       if (r.returncode !== 0) throw new HttpError(500, r.stderr.trim());
@@ -561,9 +560,10 @@ export function gitRoutes(ctx: FilesContext): DefinitionRoute[] {
       const dir = (data.dir ?? "").trim() || folder || "repo";
       // A hidden folder is not among the repositories listed.
       if (/[/\\]|^\./u.test(dir)) throw new HttpError(400, "Invalid folder name");
-      const root: Repo = { ctx, uid, agent: await ctx.bac.agent(uid), rel: "", ownGitFolder: true };
       const rel = await relativePath(ctx, uid, dir);
       if (!rel) throw new HttpError(400, "Invalid folder name");
+      const agent = await ctx.bac.agent(uid, { git: rel });
+      const root: Repo = { ctx, uid, agent, rel: "", ownGitFolder: true };
       const target = firstEntry(await root.agent.stat([rel]));
       const existed = target.kind !== "missing";
       if (

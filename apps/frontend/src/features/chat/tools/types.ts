@@ -57,6 +57,10 @@ export interface ToolStep {
   shellRc?: number | null;
   shellMs?: number;
   shellLiveTruncated?: boolean;
+  /** The call waits for the user's approval. */
+  approvalPending?: boolean;
+  /** Refused by the user or a rule, said before its result comes. */
+  denied?: boolean;
 }
 
 interface DisplayedStep {

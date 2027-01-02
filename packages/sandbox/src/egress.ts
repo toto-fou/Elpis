@@ -7,7 +7,7 @@ import { avecIdentite, beforeAuditStop, creerAgregatAudit, resolveUsername } fro
 import { egressRelay } from "./egress-relay";
 import type { EgressRelay } from "./egress-relay";
 import { egressJudge } from "./egress-rule";
-import type { EgressVerdict } from "./egress-rule";
+import type { EgressOutcome } from "./egress-rule";
 import { AGENT_MOUNT, agentDir } from "./montages";
 import { chargerConfigBac, closedProfile, profilParId } from "./profils";
 import type { ProfilReseau } from "./profils";
@@ -69,6 +69,27 @@ export function setProfileSource(s: ProfileSource): void {
   source = s;
 }
 
+/** A destination its profile allows, asked for by a way out of a sandbox; `covered`: part of what the user already let through (a site its browser opened, a push). */
+export interface AskedDestination {
+  readonly host: string;
+  readonly port: number;
+  readonly local: boolean;
+  readonly by: "shell" | "browser" | "git";
+  readonly covered?: boolean;
+}
+/** The say of the user in the destinations of the sandboxes. */
+export interface NetworkApproval {
+  /** Something may have to be asked for this account. */
+  asks(userId: number): boolean;
+  /** The user, or their rules, let the sandbox join it. */
+  approved(userId: number, d: AskedDestination): Promise<boolean>;
+}
+let approval: NetworkApproval = { asks: () => false, approved: async () => true };
+export function setNetworkApproval(a: NetworkApproval): void {
+  approval = a;
+}
+export const networkApproval = (): NetworkApproval => approval;
+
 interface Reading {
   readonly at: number;
   /** Profile id and time of the core's last answer; `null` when it is too old. */
@@ -112,7 +133,7 @@ const destinations = creerAgregatAudit({
 beforeAuditStop(() => destinations.vider());
 
 /** Writes a destination asked by a sandbox, its browser included, in the security journal. */
-export function reportEgress(userId: number, host: string, port: number | null, v: EgressVerdict): void {
+export function reportEgress(userId: number, host: string, port: number | null, v: EgressOutcome): void {
   destinations.signaler(`${userId} ${host} ${port} ${v.ok}`, {
     userId,
     username: resolveUsername(userId),
@@ -145,7 +166,9 @@ export function connectNetwork(
     let exit = exits.get(userId);
     if (exit === undefined) {
       const judge = egressJudge(() => liveProfile(userId));
-      const relay = egressRelay(file, judge, reportEgress.bind(null, userId));
+      const relay = egressRelay(file, judge, reportEgress.bind(null, userId), (host, port, local) =>
+        approval.approved(userId, { host, port, local, by: "shell" }),
+      );
       exits.set(userId, (exit = { relay, again, missed: 0 }));
     }
     const { relay } = exit;

@@ -1,6 +1,14 @@
 // SPDX-License-Identifier: MIT
 /** packages/auth/src/stored-settings-schema.ts — `users.settings_json` read through one schema: the forms each key the server reads accepts, its default, and the value an unreadable protection key falls back to. */
-import { estDict, journalDe, parseStoredJson } from "@elpis/common";
+import { estDict, journalDe, parseStoredJson, readEach } from "@elpis/common";
+import {
+  APPROVAL_SENSITIVE_DEFAULTS,
+  approvalChatModeSchema,
+  approvalCustomRuleSchema,
+  approvalModeSchema,
+  approvalRulesSchema,
+  approvalSensitivePathsSchema,
+} from "@elpis/contracts";
 import { z } from "zod";
 
 /** `null` reads as unset: the key takes its default, without a trace. */
@@ -79,6 +87,25 @@ const storedSettingsSchema = z.object({
   shared_mcp_visible: opaque([]),
   custom_agents: opaque([]),
   image_prefs: opaque(),
+  /** A choice that does not read is left out: the others, Deny among them, still hold. */
+  tool_approvals: z.preprocess((v) => {
+    if (!estDict(v)) return unsetWhenNull(v);
+    const choices = Object.entries(v).map(([rule, mode]) => ({ [rule]: mode }));
+    return Object.assign({}, ...readEach(approvalRulesSchema, choices, "[users] approval rules")) as unknown;
+  }, approvalRulesSchema.default({})),
+  approval_mode_default: z.preprocess(unsetWhenNull, approvalChatModeSchema.default("standard")),
+  /** A rule that does not read is left out: the others, Deny among them, still hold. */
+  approval_custom_rules: z.preprocess(
+    (v) =>
+      Array.isArray(v) ? readEach(approvalCustomRuleSchema, v, "[users] own approval rules") : (v ?? []),
+    z.array(approvalCustomRuleSchema),
+  ),
+  approval_sensitive_paths: z.preprocess(
+    unsetWhenNull,
+    approvalSensitivePathsSchema.default([...APPROVAL_SENSITIVE_DEFAULTS]),
+  ),
+  approval_sensitive_mode: z.preprocess(unsetWhenNull, approvalModeSchema.default("ask")),
+  approval_always: z.preprocess(unsetWhenNull, z.array(z.string()).default([])),
   beta_features: opaque(),
 });
 

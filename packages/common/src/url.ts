@@ -1,10 +1,27 @@
 // SPDX-License-Identifier: MIT
-/** packages/common/src/url.ts — `urlsplit` / `urlunsplit` URL splitting and joining (the JS URL class normalizes, this does not). */
+/** packages/common/src/url.ts — `urlsplit` / `urlunsplit` URL splitting and joining (the JS URL class normalizes, this does not); where an http(s) address leads. */
 import { isIP } from "node:net";
 
 import { isAscii } from "./code-points";
 
 export type SplitUrl = ReturnType<typeof urlsplit>;
+
+/** Comparable host name: lower case, brackets and final dot removed (`example.com.` is `example.com`). */
+export const normalHost = (h: string): string =>
+  h
+    .toLowerCase()
+    .replace(/^\[|\]$/gu, "")
+    .replace(/\.+$/u, "");
+
+/** Where an http(s) address leads, `null` for any other text. */
+export function webAddress(
+  url: string,
+): { readonly scheme: "http" | "https"; readonly host: string; readonly port: number } | null {
+  const u = URL.parse(url);
+  const scheme = u?.protocol.slice(0, -1);
+  if (u === null || (scheme !== "http" && scheme !== "https")) return null;
+  return { scheme, host: normalHost(u.hostname), port: Number(u.port || (scheme === "https" ? 443 : 80)) };
+}
 
 const SCHEME_CHARS = /^[A-Za-z0-9+\-.]+$/;
 const USES_NETLOC = new Set([

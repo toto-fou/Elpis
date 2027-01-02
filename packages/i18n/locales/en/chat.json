@@ -1,4 +1,63 @@
 {
+  "approval": {
+    "required": "Approval required",
+    "step_of": "{{n}} of {{total}}",
+    "answer": {
+      "once": "Allow once",
+      "chat": "This chat",
+      "account": "Always allow",
+      "deny": "Deny"
+    },
+    "covers": {
+      "once": "This request only ({{key}})",
+      "chat": "{{what}}: allowed until the end of the chat ({{key}})",
+      "account": "{{what}}: allowed in every chat. Revocable in Settings › Approvals ({{key}})",
+      "deny": "Deny (Esc)"
+    },
+    "detail": {
+      "lan": "local network",
+      "internet": "Internet",
+      "port_one": "port {{ports}}",
+      "port_other": "ports {{ports}}",
+      "commands_one": "asked by the command",
+      "commands_other": "{{count}} commands concerned",
+      "page": "asked by the page",
+      "pull_request": "pull request",
+      "draft": "draft pull request",
+      "reading": "read",
+      "writing": "change",
+      "outside": "outside the sandbox",
+      "login": "types credentials",
+      "destructive": "marked destructive by its server",
+      "reversible": "reversible",
+      "own": "own rule",
+      "mode": "{{mode}} mode"
+    },
+    "content": "Requested action",
+    "cut_one": "… {{count}} more character",
+    "cut_other": "… {{count}} more characters",
+    "instruction": {
+      "placeholder": "Deny and give an instruction…",
+      "send": "Deny and send the instruction",
+      "given": "Instruction: {{text}}"
+    },
+    "state": {
+      "pending": "Waiting"
+    },
+    "denied": "Denied",
+    "send_failed": "Answer not sent: try again.",
+    "granted": "Approvals of this chat",
+    "mode": {
+      "title": "Approval mode",
+      "chip": "Approval mode: {{mode}}",
+      "settings": "Manage approvals",
+      "failed": "Mode not changed: try again.",
+      "not_created": "Message not sent: the chat could not be created with its mode. Try again.",
+      "slash_label": "Mode",
+      "slash_desc": "Approval mode of this chat",
+      "is_default": "default"
+    }
+  },
   "page": {
     "welcome": {
       "logo_label": "ELPIS",

@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/settings/types.ts — shared types of the account settings: `settings` document, MCP servers, agents, host context and links between families. */
-import type { BetaChoices, BetaState, ModeReflexionAgent, UserSettings } from "@elpis/contracts";
+import type {
+  ApprovalMode,
+  ApprovalRule,
+  BetaChoices,
+  BetaState,
+  ModeReflexionAgent,
+  UserSettings,
+} from "@elpis/contracts";
 import type * as Vue from "vue";
 import type { Ref } from "vue";
 
@@ -71,6 +78,9 @@ export type AppSettings = Omit<UserSettings, keyof NarrowedFields> &
     assistant_name?: string;
     sandbox_path_display?: string;
     enable_model_selector?: boolean;
+    tool_approvals_defaults?: Partial<Record<ApprovalRule, ApprovalMode>>;
+    /** What the account keeps allowed (`approvalLabel`), written by the approval routes. */
+    approval_always?: string[];
     beta?: BetaState;
     beta_features?: BetaChoices;
     [key: string]: unknown;

@@ -11,6 +11,16 @@ import InputArea from "../composer/InputArea.vue";
 const p = useDomain(PAGE_DOMAIN_KEY);
 const comp = useDomain(COMPOSER_DOMAIN_KEY);
 const questionnaireOpen = computed(() => !!comp.askUserPanel?.open);
+// Words of the input when it is not the next message: other answer of the questionnaire, instruction given instead of an approval.
+const label = computed(() => {
+  if (questionnaireOpen.value) return t("chat:page.composer_input.other_answer_label");
+  return comp.takesInstruction ? t("chat:approval.instruction.placeholder") : undefined;
+});
+const placeholder = computed(() => {
+  if (questionnaireOpen.value) return t("chat:page.composer_input.other_answer_placeholder");
+  if (comp.takesInstruction) return t("chat:approval.instruction.placeholder");
+  return p.isStreaming ? t("chat:page.composer_input.streaming_placeholder") : p.composerPlaceholder;
+});
 // Open list below the input (combobox) and active option, for the screen reader.
 const openList = computed(() => {
   if (comp.slashView) return comp.slashView.rows.length ? "slash-list" : null;
@@ -30,21 +40,15 @@ function onPaste(e: ClipboardEvent): void {
 </script>
 
 <template>
-  <!-- Input ACTIVE during the stream (preparing the next message); SEND stays blocked: the button becomes Stop and Enter inserts a line break (see handleInputKeydown). -->
+  <!-- Input ACTIVE during the stream (next message, or an instruction to an approval card); SEND stays blocked: the button becomes Stop and Enter inserts a line break (see handleInputKeydown). -->
   <InputArea
     v-model:text="p.inputMessage"
     :new-chat="p.messages.length === 0"
     :list-id="openList"
     :option-active="optionActive"
-    :label="questionnaireOpen ? t('chat:page.composer_input.other_answer_label') : undefined"
+    :label="label"
     :described-by="questionnaireOpen ? 'elpis-ask-question' : undefined"
-    :placeholder="
-      questionnaireOpen
-        ? t('chat:page.composer_input.other_answer_placeholder')
-        : p.isStreaming
-          ? t('chat:page.composer_input.streaming_placeholder')
-          : p.composerPlaceholder
-    "
+    :placeholder="placeholder"
     @element="p.inputRef = $event"
     @key="p.handleInputKeydown"
     @input="p.handleInputInput"

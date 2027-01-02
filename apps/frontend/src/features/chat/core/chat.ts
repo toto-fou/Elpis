@@ -49,6 +49,8 @@ import { createSend } from "./send";
 import { createChatState, createStreamState } from "./state";
 import type { UnsentMessage } from "./state";
 import * as formats from "./formats";
+import { createApproval } from "./approval";
+import { betaOn } from "../../settings/beta";
 import { createGeneration } from "./generation";
 import type { ChatCore, ChatLinks } from "./links";
 import { createChatTools } from "./chat-tools";
@@ -127,6 +129,10 @@ export function setupChat(
   }
 
   const tools = createChatTools(c, session);
+  // Approvals: the chat's own mode, else the account's default; the chip and /mode exist while the beta is on.
+  const chatApprovalModeDefault = Vue.computed(() => settings.value.approval_mode_default ?? "standard");
+  const chatApprovalMode = Vue.computed(() => e.approvalMode.value ?? chatApprovalModeDefault.value);
+  const approvalsOn = Vue.computed(() => betaOn(settings.value, "approvals"));
   const secretsChat = createSecretsChat({
     api: modules.secrets?.() ?? createSecretsApi(new HttpClient(session)),
     currentChatId,
@@ -229,10 +235,9 @@ export function setupChat(
   );
   const streamView = createStreamView(c);
   const generation = createGeneration(c, session);
-  const questionnaire = createQuestionnaire(
-    c,
-    () => !!composer.showSlash.value || !!composer.showMentionDropdown.value,
-  );
+  const inputMenuOpen = (): boolean => !!composer.showSlash.value || !!composer.showMentionDropdown.value;
+  const questionnaire = createQuestionnaire(c, inputMenuOpen);
+  const approval = createApproval(c, () => inputMenuOpen() || !!e.askUserPanel.value?.open);
   const segments = createViewSegments(c, (s) => memoryCards.toolStepsForDisplay(s));
   const models = setupChatModels(
     Vue,
@@ -316,6 +321,7 @@ export function setupChat(
       resetAskUser: questionnaire.resetAskUser,
       closeTaskModal: segments.closeTaskModal,
       applyChatPlanMode: tools.applyChatPlanMode,
+      applyChatApprovals: tools.applyChatApprovals,
       applyChatSecrets: (ids: unknown, id: string) => secretsChat.applyFromChat(ids, id),
       applyChatCtxUsage: (u: unknown, id: string) => tools.applyChatCtxUsage(u, id),
     } as unknown as HistoryDeps,
@@ -558,6 +564,10 @@ export function setupChat(
     ...runs,
     ...composer,
     ...questionnaire,
+    ...approval,
+    approvalsOn,
+    chatApprovalMode,
+    chatApprovalModeDefault,
     ...send,
     ...chatRender,
     ...history,
@@ -580,9 +590,9 @@ export function setupChat(
     toggleSecret: secretsChat.toggle,
     messageSearchCount,
     togglePanel,
-    // The open questionnaire comes before the composer, unless a "/" or "@" menu awaits the key.
+    // The open questionnaire, then the approval card, come before the composer, unless a "/" or "@" menu awaits the key.
     handleInputKeydown: (ev: KeyboardEvent) => {
-      if (!questionnaire.askUserKeydown(ev)) composer.handleInputKeydown(ev);
+      if (!questionnaire.askUserKeydown(ev) && !approval.approvalKeydown(ev)) composer.handleInputKeydown(ev);
     },
     fmtElapsed,
     fmtElapsedMs,

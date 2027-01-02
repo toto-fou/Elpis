@@ -64,8 +64,8 @@ function pair(entries: readonly StatEntry[]): [StatEntry, StatEntry] {
 
 /** Repository `repo` of the account, or the root when it is one; 400 (not a repository), 403 (outside the sandbox), 404. */
 export async function openRepo(ctx: FilesContext, uid: number, repo: string, passive = false): Promise<Repo> {
-  const agent = await ctx.bac.agent(uid);
   const rel = repo ? await relativePath(ctx, uid, repo) : "";
+  const agent = await ctx.bac.agent(uid, { git: rel });
   const [folder, marker] = pair(
     await relayed(() => agent.stat([rel, rel ? `${rel}/.git` : ".git"], { passive })),
   );

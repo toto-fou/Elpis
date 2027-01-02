@@ -19,6 +19,7 @@ import {
 
 import { onSession, activeTabReminder, callUrlRefusal, urlAfter } from "./call";
 import type { ServicesBrowser } from "./call";
+import { browserAsks, sitesOpen } from "./sandbox-service";
 import { uploadFiles } from "./fichiers";
 import type {
   pwActArgumentsSchema,
@@ -324,15 +325,22 @@ async function learnSteps(s: ServicesBrowser, ax: Base, actions: Dict[], r: unkn
   }
 }
 
-/** `pw_chain`: steps translated and played in one round trip (`/chain`), those that navigated learnt (AX memory), the page joined to the result. */
+/** `pw_chain`: steps translated, their addresses guarded, and played in one round trip (`/chain`), those that navigated learnt (AX memory), the page joined to the result. */
 export const pwChain = (s: ServicesBrowser) =>
-  onSession(s, async ({ client, ax }, a: ChainArgs, rawArgs) => {
+  onSession(s, async (call, a: ChainArgs, rawArgs) => {
+    const { client, ax } = call;
     const actions = (Array.isArray(rawArgs["actions"]) ? rawArgs["actions"] : a.actions) as Dict[];
     if (!actions.length) return errPw("actions[] required", "pass a non-empty list of action steps");
+    const steps = actions.map(step);
+    for (const { type, url } of steps) {
+      const blocked = type === "goto" ? await callUrlRefusal(call, url) : null;
+      if (blocked !== null) return blocked;
+    }
     const r = await client.req("POST", "/chain", {
       json: {
         session_id: a.session_id,
-        actions: actions.map(step),
+        actions: steps,
+        ...(browserAsks(call.username) ? { sites: sitesOpen(call.username) } : {}),
         stop_on_error: a.stop_on_error,
         screenshot_on_fail: a.screenshot_on_fail,
       },

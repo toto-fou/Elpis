@@ -131,7 +131,7 @@ export function createSlashMenu(refs: SlashRefs, ctx: SlashDeps) {
       .map(commandRow)
       .filter((row) => leads || !row.refusal || row.key === q);
     const found = closest([...named, ...lists.flatMap((list) => list ?? [])], (row) =>
-      row.command?.name.startsWith(q) ? -1 : rankOf(row),
+      row.command?.name === q ? -2 : row.command?.name.startsWith(q) ? -1 : rankOf(row),
     );
     if (found.length) return found;
     if (!leads) return [];

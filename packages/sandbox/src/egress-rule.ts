@@ -41,9 +41,12 @@ type EgressRefusal =
   | "inside"
   | "machine";
 /** Refusal: the rule that decides and its reason, read by the model. */
-type Refused = { readonly ok: false; readonly rule: EgressRefusal; readonly reason: string };
-/** Verdict on a destination: every judged address, or the refusal. */
-export type EgressVerdict = { readonly ok: true; readonly addresses: readonly string[] } | Refused;
+type Refused<Rule = EgressRefusal> = { readonly ok: false; readonly rule: Rule; readonly reason: string };
+/** Verdict on a destination: every judged address (`local`: one of them is not on the internet, as when absent), or the refusal. */
+export type EgressVerdict =
+  { readonly ok: true; readonly addresses: readonly string[]; readonly local?: boolean } | Refused;
+/** What becomes of a connection of the shell: its verdict, or the approval the user did not give. */
+export type EgressOutcome = EgressVerdict | Refused<"approval">;
 /** `port` is `null` when only the name is asked for; `joined`: addresses of what is already open, judged in place of those of the name. */
 export type EgressJudge = (
   host: string,
@@ -110,11 +113,13 @@ export function egressJudge(profile: ProfileOf, o: EgressOptions = {}): EgressJu
     if (machine.addresses.length === 0)
       return no("machine", "the addresses of the machine hosting Elpis are unreadable");
     const networks = parseNetworks(p.ips);
+    let local = false;
     for (const ip of addresses) {
       const text = texteIp(ip);
       const { own, containers, near } = onMachine(ip, machine);
       const metadata = within(ip, METADATA);
       const internet = estGlobaleIp(ip) && !metadata && !own && !near;
+      local ||= !internet;
       if (!within(ip, DESTINATIONS) || within(ip, NEVER))
         return no("never", `address reserved to the host or its local network (${text})`);
       if (containers && !own) return no("never", `internal network of the machine hosting Elpis (${text})`);
@@ -132,6 +137,6 @@ export function egressJudge(profile: ProfileOf, o: EgressOptions = {}): EgressJu
       if (!internet && p.block_lan)
         return no("lan", `${name} is on the local network, refused by the sandbox network`);
     }
-    return { ok: true, addresses: addresses.map(texteIp) };
+    return { ok: true, addresses: addresses.map(texteIp), local };
   };
 }

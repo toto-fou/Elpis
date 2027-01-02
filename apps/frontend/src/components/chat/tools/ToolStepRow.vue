@@ -1,9 +1,14 @@
 <!-- SPDX-License-Identifier: MIT -->
 <!-- apps/frontend/src/components/chat/tools/ToolStepRow.vue — one step of a segment: reasoning, status pill, progress, log, then console or detail card. -->
 <script setup lang="ts">
+import { computed } from "vue";
+
 import { fmtCompaction, fmtDuration } from "../../../features/chat/tools/format";
+import { stepSign } from "../../../features/chat/tools/step-sign";
+import type { StepSign } from "../../../features/chat/tools/step-sign";
 import type { ToolStep, SegmentGroup } from "../../../features/chat/tools/types";
 import { t } from "../../../platform/i18n";
+import type { TextKey } from "../../../platform/i18n";
 import { followThinkingOpen } from "../../../utils/dom";
 import ToolCard from "./ToolCard.vue";
 import ShellConsole from "./ShellConsole.vue";
@@ -25,6 +30,15 @@ const emit = defineEmits<{
   compact: [open: boolean];
   notify: [message: string, type?: string];
 }>();
+
+const ICONS: Readonly<Record<StepSign, readonly [icon: string, label?: TextKey]>> = {
+  pending: ["ph-shield-warning text-amber-500", "chat:approval.state.pending"],
+  running: ["ph-spinner-gap animate-spin text-blue-500"],
+  failed: ["ph-x-circle text-red-500", "chat:tools.step.error"],
+  stopped: ["ph-stop-circle text-slate-400", "chat:tools.card.stopped"],
+  done: ["ph-check-circle text-slate-400/80"],
+};
+const icon = computed(() => ICONS[stepSign(props.step)]);
 
 function toggleReasoning(ev: Event): void {
   const el = ev.target as HTMLDetailsElement;
@@ -88,24 +102,7 @@ function lockReasoning(ev: MouseEvent): void {
         style="font-size: 11px"
         :aria-label="t('chat:tools.step.compaction_done')"
       ></i>
-      <i
-        v-else-if="step.status === 'stopped'"
-        class="ph ph-stop-circle text-slate-400"
-        style="font-size: 11px"
-        :aria-label="t('chat:tools.card.stopped')"
-      ></i>
-      <i
-        v-else-if="step._is_error && step.status === 'done'"
-        class="ph ph-x-circle text-red-500"
-        style="font-size: 11px"
-        :aria-label="t('chat:tools.step.error')"
-      ></i>
-      <i
-        v-else-if="step.status === 'running'"
-        class="ph ph-spinner-gap animate-spin text-blue-500"
-        style="font-size: 11px"
-      ></i>
-      <i v-else class="ph ph-check-circle text-slate-400/80" style="font-size: 11px"></i>
+      <i v-else class="ph" :class="icon[0]" style="font-size: 11px" :aria-label="icon[1] && t(icon[1])"></i>
 
       <span
         class="font-mono text-[12.5px] font-semibold leading-snug"

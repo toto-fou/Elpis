@@ -32,19 +32,18 @@ export function createChatScroll(source: ScrollSource) {
     const onScroll = (): void => {
       // Position always tracked, even while locked: the "scroll down" button and sticking to the bottom depend on it.
       const distance = distanceToBottom(el);
-      stuck = distance <= 4;
+      const wentUp = el.scrollTop < lastTop;
+      lastTop = el.scrollTop;
+      // The thread may have grown since this scroll: only going up leaves its bottom.
+      stuck = distance <= 4 || (stuck && !wentUp);
       chatAwayFromBottom.value = distance > FAR_FROM_BOTTOM_PX;
       if (Date.now() < lockedUntil) {
         // Scrollbar held and dragged up: a gesture, even during a stream's lock.
-        if (thumbHeld && el.scrollTop < lastTop && distance > 4 && canScroll())
-          source.isUserScrolling.value = true;
-        lastTop = el.scrollTop;
+        if (thumbHeld && wentUp && distance > 4 && canScroll()) source.isUserScrolling.value = true;
         // User gesture during the lock: the virtual window follows the view.
         if (source.isUserScrolling.value) source.onChatScroll?.();
         return;
       }
-      const wentUp = el.scrollTop < lastTop;
-      lastTop = el.scrollTop;
       if (wentUp && distance > 120) source.isUserScrolling.value = true;
       else if (distance <= 30) source.isUserScrolling.value = false;
       source.onChatScroll?.();

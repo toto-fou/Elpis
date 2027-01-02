@@ -78,6 +78,7 @@ export async function gitClone(c: GitAccount, a: CloneRequest): Promise<Dict> {
       const code = String(r["error"]);
       const reason = failureReason(r);
       if (code === "git_rule") return gitError(`git_rule_refused: ${reason}`);
+      if (code === "not_approved") return gitError(`${code}: ${reason}`);
       if (["blocked_remote", "scheme_not_relayed", "malformed_url"].includes(code))
         return gitError(
           `clone_url_blocked: ${reason}`,

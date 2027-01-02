@@ -1,6 +1,12 @@
 {
   "beta": {
-    "badge": "Bêta"
+    "badge": "Bêta",
+    "on": "Activée",
+    "off": "Désactivée",
+    "unavailable": "Désactivée par l'administrateur : demandez-lui de la rendre disponible.",
+    "feature": {
+      "approvals": "Autorisations"
+    }
   },
   "actions": {
     "cancel": "Annuler",
@@ -73,5 +79,57 @@
     "user": "Utilisateur",
     "clipboard": "Presse-papiers",
     "iso": "Date ISO"
+  },
+  "approval_mode": {
+    "step": {
+      "label": "Manuel",
+      "hint": "Autorisation à chaque action, hors lecture"
+    },
+    "standard": {
+      "label": "Standard",
+      "hint": "Autorisation selon les règles"
+    },
+    "auto": {
+      "label": "Auto",
+      "hint": "Sans autorisation, hors fichiers sensibles"
+    }
+  },
+  "approval_kind": {
+    "titled": "{{kind}} : {{name}}",
+    "network": "Accès réseau",
+    "git_push": "Push Git",
+    "desktop": "Contrôle du poste",
+    "login": "Connexion web",
+    "mcp_tool": "Outil MCP",
+    "skill": "Skill",
+    "memory": "Mémoire",
+    "sensitive": "Fichier sensible",
+    "own": "Règle personnelle",
+    "mode": "Mode {{mode}}"
+  },
+  "approval_action": {
+    "shell": "Commande shell",
+    "job": "Tâche de fond",
+    "write_file": "Écriture de fichier",
+    "edit_file": "Modification de fichier",
+    "manage_files": "Gestion de fichiers",
+    "skill_script": "Script de skill",
+    "tool": "Outil : {{tool}}",
+    "skill_delete": "Suppression de skill : {{name}}",
+    "skill_update": "Modification de skill : {{name}}",
+    "skill_restore": "Restauration de skill : {{name}}",
+    "memory_remove": "Suppression de note",
+    "memory_replace": "Remplacement de note",
+    "memory_rewrite": "Réécriture de la mémoire",
+    "revoke": "Révoquer",
+    "revoke_of": "Révoquer : {{what}}",
+    "revoke_failed": "Autorisation non révoquée : réessayez."
+  },
+  "command_type": {
+    "delete": "Suppression de fichiers",
+    "git_history": "Réécriture de l'historique Git",
+    "network": "Accès réseau",
+    "packages": "Installation de paquets",
+    "tests": "Lancement de tests"
   }
 }

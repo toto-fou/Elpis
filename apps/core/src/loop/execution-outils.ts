@@ -24,6 +24,7 @@ import { flattenExceptionMessage } from "../tools/mcp/clients";
 import { toolTraits } from "../tools/traits";
 import { emit } from "./evenements";
 import type { SurEvenement } from "./evenements";
+import { resultIsError } from "./contrat-resultat";
 import type { PreparedCall } from "./prepared-call";
 import { executionEnCours, logMetric } from "./ports";
 import { watchToolCall } from "./watch";
@@ -196,6 +197,8 @@ interface OptionsLot {
   bornes?: ReadonlyMap<string, number>;
   /** Contrôle avant CHAQUE outil, une fois sa place prise : s'il lève, l'outil ne part pas et le reste du lot non plus. */
   avantOutil?: () => Promise<void>;
+  /** The user's approval, before the call takes its slot, then once it has it, which can be much later: a returned text is its result and the tool does not run; a cancellation stops the batch. */
+  refuseBefore?: (idx: number, signal: AbortSignal | undefined) => Promise<string | null>;
 }
 
 /** Exécute `prepared` (`{call_id, tool_name, final_args, meta, args_error}`) dans l'ordre du modèle ; rend `index → résultat JSON`. */
@@ -259,21 +262,29 @@ export async function executeToolBatch(
       const r = bestEffort("[loop] promised tool result", () => fournir());
       if (typeof r === "string" && r) resultats.set(idx, r);
     };
-    const rendre = await (semPropres.get(nom) ?? sem).take();
+    let refusal: string | null = null;
+    if (o.refuseBefore) {
+      try {
+        refusal = await o.refuseBefore(idx, signal);
+      } catch (e) {
+        if (!instantaneDuLot) await instantane();
+        throw e;
+      }
+    }
+    const rendre = refusal === null ? await (semPropres.get(nom) ?? sem).take() : () => undefined;
     if (annulationReelle(signalLot)) {
       rendre();
       if (!instantaneDuLot) await instantane();
       throw new CancelledError("User canceled");
     }
-    if (o.avantOutil) {
-      try {
-        await o.avantOutil();
-      } catch (e) {
-        arretAvantOutil ??= e;
-        rendre();
-        if (!instantaneDuLot) await instantane();
-        throw e;
-      }
+    try {
+      await o.avantOutil?.();
+      refusal ??= (await o.refuseBefore?.(idx, signal)) ?? null;
+    } catch (e) {
+      arretAvantOutil ??= e;
+      rendre();
+      if (!instantaneDuLot) await instantane();
+      throw e;
     }
     let duree: number;
     const debut = Date.now() / 1000;
@@ -281,16 +292,18 @@ export async function executeToolBatch(
       const t0 = performance.now();
       try {
         demarres.add(idx);
-        const r = p.args_error
-          ? typeof p.args_error === "string"
-            ? { ok: false, error: p.args_error }
-            : p.args_error
-          : await o.executeSingle(nom, p.final_args, {
-              meta: p.meta,
-              callId,
-              ...rappelsOutil,
-              signal,
-            });
+        const r =
+          refusal ??
+          (p.args_error
+            ? typeof p.args_error === "string"
+              ? { ok: false, error: p.args_error }
+              : p.args_error
+            : await o.executeSingle(nom, p.final_args, {
+                meta: p.meta,
+                callId,
+                ...rappelsOutil,
+                signal,
+              }));
         resultats.set(idx, resultText(r));
       } catch (e) {
         if (annulationReelle(signalLot)) {
@@ -317,6 +330,11 @@ export async function executeToolBatch(
       const r = resultats.get(idx) ?? "";
       const statut = o.isToolFailure(r) ? "error" : "ok";
       const etat = callStatus(p, r, statut);
+      const state = refusal !== null ? "denied" : resultIsError(r) ? "failed" : "done";
+      if (prepared.length > 1)
+        await bestEffort("[loop] end of a call", () =>
+          emit(o.onEvent, { type: "tool_done", call_id: callId, state, duration_ms: duree }),
+        );
       bestEffort("[loop] tool call count", () =>
         executionEnCours()?.ajouterAppelOutil(categorize(nom), etat),
       );

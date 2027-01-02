@@ -90,14 +90,15 @@ export function carry(client: Socket, upstream: Socket, to: string): void {
   });
 }
 
-/** TCP connection to the first judged address that answers, the whole held to `connectMs`; Node tries them in turn, families alternated. */
+/** TCP connection, each write sent at once, to the first judged address that answers, the whole held to `connectMs`; Node tries them in turn, families alternated. */
 export async function connectAddresses(
   addresses: readonly string[],
   port: number,
-  options: Pick<TcpNetConnectOpts, "allowHalfOpen" | "noDelay"> = {},
+  options: Pick<TcpNetConnectOpts, "allowHalfOpen"> = {},
 ): Promise<Socket> {
   const judged = addresses.map((address) => ({ address, family: isIP(address) }));
   const s = connect({
+    noDelay: true,
     ...options,
     host: "judged",
     port,

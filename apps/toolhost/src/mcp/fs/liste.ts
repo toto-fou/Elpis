@@ -228,6 +228,8 @@ export async function listFiles(a: ListFilesArguments, ctx: ContexteAppel): Prom
       if (Object.keys(extra).length)
         extra["hint"] =
           "Some files were NOT searched (see skipped_large / skipped_binary / walk_truncated): narrow path=, or run grep -rn in a shell for them.";
+      const unreadable = liste.errors + bilan.skipped_unreadable;
+      if (unreadable) extra["skipped_unreadable"] = unreadable;
       return ok({
         action: "grep",
         path: racine,
@@ -311,6 +313,7 @@ export async function listFiles(a: ListFilesArguments, ctx: ContexteAppel): Prom
       resultat["hint_excluded"] =
         "Dependency/build folders skipped by default (listed in excluded_default). exclude=[] does NOT disable this: pass any explicit exclude list that omits them, e.g. exclude=['.git'], to list them.";
     }
+    if (liste.errors) resultat["skipped_unreadable"] = liste.errors;
     if (seuil !== null) resultat["since_cutoff"] = seuil;
     if (!items.length && a.pattern && !recursif)
       resultat["hint"] = "0 match at depth 1; retry with recursive=True";

@@ -175,6 +175,7 @@ export async function codeOutil(a: CodeArguments, ctx: ContexteAppel): Promise<D
     fichiers.sort((x, y) => comparerCles(cles.get(x) ?? [], cles.get(y) ?? []));
     const fragment = plusLongFragment(a.symbol);
     const retenus = new Set<string>();
+    let unreadable = liste.errors;
     for (const robot of [false, true]) {
       const lot = fichiers.filter((f) => (f[2] === "robot") === robot).map((f) => f[1]);
       const aiguille = robot ? fragment : a.symbol;
@@ -183,13 +184,14 @@ export async function codeOutil(a: CodeArguments, ctx: ContexteAppel): Promise<D
         for (const c of lot) retenus.add(c);
         continue;
       }
-      const [trouves] = await grepLots(esp, lot, aiguille, {
+      const [trouves, bilan] = await grepLots(esp, lot, aiguille, {
         ignoreCase: robot,
         maxFileBytes: MAX_EDIT_BYTES,
         maxHits: lot.length,
         filesOnly: true,
       });
       for (const t of trouves) retenus.add(t.file);
+      unreadable += bilan.skipped_unreadable;
     }
     const parChemin = new Map(fichiers.filter((f) => retenus.has(f[1])).map((f) => [f[1], f] as const));
     const hits: Dict[] = [];
@@ -206,6 +208,7 @@ export async function codeOutil(a: CodeArguments, ctx: ContexteAppel): Promise<D
             }),
         matches: hits,
         truncated: tronque,
+        ...(unreadable ? { skipped_unreadable: unreadable } : {}),
         ...(liste.truncated ? { walk_truncated: true } : {}),
       });
     for await (const [chemin, data] of lireLots(esp, [...parChemin.keys()], MAX_EDIT_BYTES)) {

@@ -41,12 +41,9 @@ const rule = computed<ApprovalCustomRule>(() =>
     : { kind: kind.value, pattern: pattern.value.trim(), action: action.value },
 );
 const complete = computed(() => rule.value.kind === "type" || rule.value.pattern !== "");
-const outcome = computed(() =>
-  tryCommand(command.value, rg.customRules(), rg.sensitivePaths(), rg.ruleMode("sensitive")),
-);
 const outcomeText = computed(() => {
   if (command.value.trim() === "") return "";
-  const o = outcome.value;
+  const o = tryCommand(command.value, rg.customRules(), rg.sensitivePaths(), rg.ruleMode("sensitive"));
   if (o === null) return t("settings:approvals.own.try_none");
   return t("settings:approvals.own.try_result", { action: t(MODE_LABELS[o.action]), rule: o.rule });
 });
@@ -83,7 +80,9 @@ const { armed, press } = usePressTwice();
           >
             {{ ruleName(r) }}
           </div>
-          <p v-if="closes(r)" class="text-xs text-slate-500">{{ t("settings:approvals.own.closes") }}</p>
+          <p v-if="closes(r)" class="text-xs text-slate-500">
+            {{ t("settings:approvals.own.closes", { path: closes(r) }) }}
+          </p>
         </div>
         <SegmentedChoice
           :labelledby="`set-approval-own-${i}`"
@@ -151,7 +150,13 @@ const { armed, press } = usePressTwice();
               </button>
             </form>
             <div class="px-3.5 pb-3 text-xs text-slate-500">
-              <p>{{ t(closes(rule) ? "settings:approvals.own.closes" : "settings:approvals.own.hint") }}</p>
+              <p>
+                {{
+                  closes(rule)
+                    ? t("settings:approvals.own.closes", { path: closes(rule) })
+                    : t("settings:approvals.own.hint")
+                }}
+              </p>
               <label class="block mt-3">
                 {{ t("settings:approvals.own.try") }}
                 <input

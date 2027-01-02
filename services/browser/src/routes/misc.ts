@@ -184,6 +184,7 @@ export function registerMiscRoutes(app: Application, ctx: ServiceContext) {
     res.json({ url: req.session!.page.url() });
   });
   app.get("/health", (req: Request, res: Response) => {
+    if (req.query.asks !== undefined) ctx.asks = req.query.asks !== "0";
     const now = Date.now();
     const owner = ownerFromRequest(req);
     const sessionList = [...sessions]

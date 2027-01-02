@@ -93,7 +93,7 @@ const relay = await startRelay({
   upstream: {
     socket: process.env.BROWSER_RELAY_SOCKET || "/run/elpis-net/browser-relay.sock",
     token: RELAY_TOKEN,
-    onlySites: () => onlySites(ctx.browser),
+    onlySites: async () => ctx.asks && onlySites(ctx.browser),
   },
   log: (m) => console.warn(`[GUARD] ${m}`),
 });

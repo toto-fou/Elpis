@@ -106,7 +106,7 @@ export function metaDe(brut: unknown): Dict {
 }
 
 /** Settings of a chat, `null` when it is not this account's. */
-async function chatMeta(x: Executeur, uid: number, chatId: string) {
+export async function chatMeta(x: Executeur, uid: number, chatId: string) {
   const r = await x.get<{ meta_json: unknown }>("SELECT meta_json FROM chats WHERE id=? AND user_id=?", [
     chatId,
     uid,
@@ -254,16 +254,6 @@ export async function mergeMetaJson(
     ]);
     return u.changes > 0;
   });
-}
-
-/** What the approvals of a call read from its chat, in one query: the chosen mode and what the cards allowed. */
-export async function getChatApprovalState(
-  x: Executeur,
-  uid: number,
-  chatId: string,
-): Promise<{ mode: ApprovalChatMode | undefined; grants: string[] }> {
-  const meta = await chatMeta(x, uid, chatId);
-  return { mode: meta?.approval_mode, grants: meta?.approval_grants ?? [] };
 }
 
 /** What the cards allowed for the rest of a chat, changed by `edit`; false when the chat is not this account's. */

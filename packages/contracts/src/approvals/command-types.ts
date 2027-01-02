@@ -14,76 +14,99 @@ export interface CommandAnalysis {
   readonly unread?: boolean;
 }
 
-/** One simple command: its words (quotes removed), its text as written, its redirection targets, its here-documents. */
+/** One simple command: its words (quotes removed), its text as written, its redirection targets, its here-documents, the folder the `cd` before it went to, as written ("": where the call starts). */
 interface Segment {
   readonly words: string[];
   readonly text: string;
   readonly targets: string[];
   readonly docs: string[];
   readonly depth: number;
+  readonly folder: string;
 }
 
 const MAX_DEPTH = 8;
 /** Stands for commands that cannot be read: a name only the shell knows. */
-const unreadable = (depth: number): Segment => ({ words: ["$"], text: "", targets: [], docs: [], depth });
+const unreadable = (depth: number): Segment => ({
+  words: ["$"],
+  text: "",
+  targets: [],
+  docs: [],
+  depth,
+  folder: "",
+});
 
 const endOf = (src: string, ch: string, from: number): number => {
   const at = src.indexOf(ch, from);
   return at < 0 ? src.length : at;
 };
 
-/** Last index of the here-document whose `<<` is at `at`; of the `<<` itself when it opens none. */
-function pastDoc(src: string, at: number): number {
+/** Start of the line that ends the here-document `delim` read from `from` (`tabs`: its leading tabs left out), -1 without one. */
+function docEnd(src: string, from: number, delim: string, tabs: boolean): number {
+  for (let at = from; at < src.length; at = endOf(src, "\n", at) + 1) {
+    const line = src.slice(at, endOf(src, "\n", at));
+    if ((tabs ? line.replace(/^\t+/, "") : line) === delim) return at;
+  }
+  return -1;
+}
+
+/** Last index of the here-document whose `<<` is at `at`; of the `<<` itself when it opens none (`unended`: those sought in vain before). */
+function pastDoc(src: string, at: number, unended: Set<string>): number {
   const [opener = "<<", tabs, , delim = ""] =
     /^<<(-?)[ \t]*(['"]?)([^\s'"<>|;&()]+)\2/.exec(src.slice(at, at + 200)) ?? [];
-  const body = delim === "" ? -1 : src.indexOf("\n", at);
-  for (let pos = body + 1; body >= 0 && pos <= src.length;) {
-    const eol = endOf(src, "\n", pos);
-    const line = src.slice(pos, eol);
-    if ((tabs ? line.replace(/^\t+/, "") : line) === delim) return eol - 1;
-    pos = eol + 1;
-  }
+  const body = src.indexOf("\n", at);
+  const end =
+    delim === "" || body < 0 || unended.has(opener) ? -1 : docEnd(src, body + 1, delim, tabs === "-");
+  if (end >= 0) return endOf(src, "\n", end) - 1;
+  unended.add(opener);
   return at + opener.length - 1;
 }
 
-/** Index of the quote closing a `$'…'` opened just before `from`, where `\\'` is a character; the end of `src` when unclosed. */
-function pastEscaped(src: string, from: number): number {
+/** Index of the `quote` closing the one opened just before `from`, where a `\\` takes the character after it; the end of `src` when unclosed. */
+function pastQuote(src: string, from: number, quote: string): number {
   let i = from;
-  while (i < src.length && src[i] !== "'") i += src[i] === "\\" ? 2 : 1;
-  return Math.min(i, src.length);
-}
-
-/** Index of the backtick closing the one before `from`; the end of `src` when unclosed. */
-function tickEnd(src: string, from: number): number {
-  let i = from;
-  while (i < src.length && src[i] !== "`") i += src[i] === "\\" ? 2 : 1;
+  while (i < src.length && src[i] !== quote) i += src[i] === "\\" ? 2 : 1;
   return Math.min(i, src.length);
 }
 
 /** Commands between two backticks: those of another level come escaped. */
 const ticked = (inner: string): string => inner.replace(/\\([`\\$])/g, "$1");
 
-/** Index of the `)` closing the group opened just before `from` (quotes, here-documents and nesting skipped); the end of `src` when unclosed. */
+/** `case … in` where a command starts. */
+const CASE =
+  /(?<=(?:^|[;&|(){}!\n]|\b(?:do|then|else|elif|if|while|until))[ \t]{0,20})case\s[^;]{1,200}?\sin\b/y;
+const ESAC = /\besac\b/y;
+const startsAt = (word: RegExp, src: string, at: number): boolean => {
+  word.lastIndex = at;
+  return word.test(src);
+};
+
+/** Index of the `)` closing the group opened just before `from` (quotes, here-documents, nesting and the patterns of a `case` skipped); the end of `src` when unclosed. */
 function closing(src: string, from: number, comments = true): number {
   let depth = 1;
+  /** Depths of the `case` still open. */
+  const cases: number[] = [];
+  const unended = new Set<string>();
   for (let i = from; i < src.length; i++) {
     const ch = src[i];
     if (ch === "\\") i++;
-    else if (src.startsWith("$'", i)) i = pastEscaped(src, i + 2);
+    else if (ch === "c" && startsAt(CASE, src, i)) cases.push(depth);
+    else if (ch === "e" && cases.at(-1) === depth && startsAt(ESAC, src, i)) cases.pop();
+    else if (src.startsWith("$'", i)) i = pastQuote(src, i + 2, "'");
     else if (ch === "'") i = Math.max(src.indexOf("'", i + 1), i);
-    else if (ch === '"') {
-      for (i++; i < src.length && src[i] !== '"'; i++) if (src[i] === "\\") i++;
-    } else if (src.startsWith("<<<", i)) i += 2;
-    else if (src.startsWith("<<", i)) i = pastDoc(src, i);
+    else if (ch === '"') i = pastQuote(src, i + 1, '"');
+    else if (src.startsWith("<<<", i)) i += 2;
+    else if (src.startsWith("<<", i)) i = pastDoc(src, i, unended);
     else if (comments && ch === "#" && /\s/.test(src[i - 1] ?? "")) i = endOf(src, "\n", i) - 1;
     else if (ch === "(") depth++;
-    else if (ch === ")" && --depth === 0) return i;
+    else if (ch === ")" && cases.at(-1) !== depth && --depth === 0) return i;
   }
   return comments ? closing(src, from, false) : src.length;
 }
 
-/** Simple commands of `src`, those of its substitutions (`$(…)`, backticks, `<(…)`) included. */
-function split(src: string, depth: number, out: Segment[], list = false): void {
+/** Simple commands of `src`, run from `folder`, those of its substitutions (`$(…)`, backticks, `<(…)`) included. */
+function split(src: string, depth: number, out: Segment[], folder = "", list = false): void {
+  /** Folder of each shell open between parentheses: its `cd` ends with it. */
+  const folders = [folder];
   let words: string[] = [];
   let targets: string[] = [];
   let docs: string[] = [];
@@ -94,10 +117,11 @@ function split(src: string, depth: number, out: Segment[], list = false): void {
   let test = false;
   /** A `((` may still close: one that does not reads to the end of the text. */
   let arithmetic = 32;
-  let redirect: "target" | "skip" | "text" | "doc" | "doc-tabs" | null = null;
+  /** Redirection the next word is for, as its operator. */
+  let redirect: string | null = null;
   const pending: { delim: string; tabs: boolean; expands: boolean; into: string[] }[] = [];
   const nested = (inner: string, words = false): void => {
-    if (depth < MAX_DEPTH) split(inner, depth + 1, out, words);
+    if (depth < MAX_DEPTH) split(inner, depth + 1, out, folders.at(-1), words);
     else out.push(unreadable(depth));
   };
   /** Commands the shell runs to write the here-document `doc`. */
@@ -106,7 +130,7 @@ function split(src: string, depth: number, out: Segment[], list = false): void {
       const open = doc[i] === "`" ? 1 : doc.startsWith("$(", i) && doc[i + 2] !== "(" ? 2 : 0;
       if (doc[i] === "\\") i++;
       if (open === 0) continue;
-      const end = open === 1 ? tickEnd(doc, i + 1) : closing(doc, i + open);
+      const end = open === 1 ? pastQuote(doc, i + 1, "`") : closing(doc, i + open);
       nested(open === 1 ? ticked(doc.slice(i + 1, end)) : doc.slice(i + open, end));
       i = end;
     }
@@ -115,11 +139,11 @@ function split(src: string, depth: number, out: Segment[], list = false): void {
     if (word === null) return;
     if (!quoted && word === "[[" && words.every((w) => KEYWORDS.has(w))) test = true;
     if (!quoted && word === "]]") test = false;
-    if (redirect === "target") targets.push(word);
-    else if (redirect === "doc" || redirect === "doc-tabs")
-      pending.push({ delim: word, tabs: redirect === "doc-tabs", expands: !quoted, into: docs });
-    else if (redirect === "text") docs.push(word);
-    else if (redirect === null) words.push(word);
+    if (redirect === null) words.push(word);
+    else if (redirect === "<<" || redirect === "<<-")
+      pending.push({ delim: word, tabs: redirect === "<<-", expands: !quoted, into: docs });
+    else if (redirect === "<<<") docs.push(word);
+    else if (!redirect.endsWith("&") || !/^[\d-]+$/.test(word)) targets.push(word);
     word = null;
     quoted = false;
     redirect = null;
@@ -127,8 +151,10 @@ function split(src: string, depth: number, out: Segment[], list = false): void {
   const endSegment = (end: number, next: number): void => {
     endWord();
     redirect = null;
+    const here = folders.pop() ?? "";
     if (words.length > 0 || targets.length > 0)
-      out.push({ words, text: src.slice(start, end).trim(), targets, docs, depth });
+      out.push({ words, text: src.slice(start, end).trim(), targets, docs, depth, folder: here });
+    folders.push(folderAfter(words, here));
     words = [];
     targets = [];
     docs = [];
@@ -136,7 +162,7 @@ function split(src: string, depth: number, out: Segment[], list = false): void {
   };
   /** The substitution opening at `i` (opener `open` chars long) joins the word; its commands are read, those inside an arithmetic too; returns its last index. */
   const substitution = (i: number, open: number): number => {
-    const end = open === 1 ? tickEnd(src, i + 1) : closing(src, i + open);
+    const end = open === 1 ? pastQuote(src, i + 1, "`") : closing(src, i + open);
     const inner = open === 1 ? ticked(src.slice(i + 1, end)) : src.slice(i + open, end);
     if (open === 2 && inner.startsWith("(") && closing(inner, 1) === inner.length - 1) expanded(inner);
     else nested(inner);
@@ -147,7 +173,8 @@ function split(src: string, depth: number, out: Segment[], list = false): void {
   for (let i = 0; i < src.length; i++) {
     const ch = src[i] as string;
     const next = src[i + 1];
-    if (test && word === "]]" && /[\s;&|)]/.test(ch)) endWord();
+    // What follows may be a command: `if [[ -d a ]] then rm a`.
+    if (test && word === "]]" && /[\s;&|)]/.test(ch)) endSegment(i, i);
     if (ch === "\\") {
       if (next !== "\n" && next !== undefined) word = (word ?? "") + next;
       i++;
@@ -169,7 +196,7 @@ function split(src: string, depth: number, out: Segment[], list = false): void {
       }
       if (i >= src.length) out.push(unreadable(depth));
     } else if (ch === "$" && next === "'") {
-      const stop = pastEscaped(src, i + 2);
+      const stop = pastQuote(src, i + 2, "'");
       word = `${word ?? ""}$${src.slice(i + 2, stop)}`;
       quoted = true;
       if (stop >= src.length) out.push(unreadable(depth));
@@ -194,51 +221,34 @@ function split(src: string, depth: number, out: Segment[], list = false): void {
     } else if (ch === " " || ch === "\t" || ch === "\r" || (list && ch === "\n")) endWord();
     else if (ch === "\n") {
       endSegment(i, i + 1);
-      for (const doc of pending.splice(0)) {
-        const lines: string[] = [];
-        let pos = i + 1;
-        let closed = false;
-        while (pos < src.length) {
-          const eol = endOf(src, "\n", pos);
-          const line = src.slice(pos, eol);
-          pos = eol + 1;
-          if ((doc.tabs ? line.replace(/^\t+/, "") : line) === doc.delim) {
-            closed = true;
-            break;
-          }
-          lines.push(line);
-        }
+      for (const { delim, tabs, expands, into } of pending.splice(0)) {
+        const end = docEnd(src, start, delim, tabs);
         // Not a here-document (`let a=1<<2`), or one that swallowed what follows.
-        if (!closed) out.push(unreadable(depth));
-        doc.into.push(lines.join("\n"));
-        if (doc.expands) expanded(lines.join("\n"));
-        i = pos - 1;
-        start = pos;
+        if (end < 0) out.push(unreadable(depth));
+        const text =
+          end < 0 ? src.slice(start).replace(/\n$/, "") : src.slice(start, Math.max(end - 1, start));
+        into.push(text);
+        if (expands) expanded(text);
+        start = end < 0 ? src.length : endOf(src, "\n", end) + 1;
+        i = start - 1;
       }
-    } else if (ch === ";" || ch === "(" || ch === ")") endSegment(i, i + 1);
-    else if (ch === "&" && next === ">") {
+    } else if (ch === ";" || ch === "(" || ch === ")") {
+      endSegment(i, i + 1);
+      if (ch === "(") folders.push(folders.at(-1) ?? "");
+      else if (ch === ")" && folders.length > 1) folders.pop();
+    } else if (ch === "&" && next === ">") {
       endWord();
       i += src[i + 2] === ">" ? 2 : 1;
-      redirect = "target";
+      redirect = ">";
     } else if (ch === "&" || ch === "|") {
       const two = next === ch || (ch === "|" && next === "&");
       endSegment(i, i + (two ? 2 : 1));
       if (two) i++;
     } else if (ch === "<" || ch === ">") {
-      if (word !== null && /^\d+$/.test(word)) word = null;
+      if (word !== null && /^(?:\d+|\{\w+\})$/.test(word)) word = null;
       endWord();
-      const op = /^(<<<|<<-|<<|<&|<>|>>|>&|>\||<|>)/.exec(src.slice(i, i + 3))?.[0] ?? ch;
-      i += op.length - 1;
-      redirect =
-        op === "<<-"
-          ? "doc-tabs"
-          : op === "<<"
-            ? "doc"
-            : op === "<<<"
-              ? "text"
-              : op.endsWith("&")
-                ? "skip"
-                : "target";
+      redirect = /^(<<<|<<-|<<|<&|<>|>>|>&|>\||<|>)/.exec(src.slice(i, i + 3))?.[0] ?? ch;
+      i += redirect.length - 1;
     } else if (ch === "#" && word === null) i = endOf(src, "\n", i) - 1;
     else word = (word ?? "") + ch;
   }
@@ -273,9 +283,8 @@ const WRAPPERS: Readonly<Record<string, { readonly valued: readonly string[]; re
     timeout: { valued: ["-s", "-k", "--signal", "--kill-after"], operands: 1 },
   };
 const KEYWORDS = new Set(["if", "then", "else", "elif", "do", "while", "until", "!", "{", "}"]);
-const ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*\+?=/;
+const ASSIGNMENT = /^[A-Za-z_]\w*(?:\[[^\]]*\])?\+?=/;
 const SHELLS = new Set(["bash", "sh", "zsh", "dash", "ksh"]);
-const PYTHONS = new Set(["python", "python3"]);
 
 /** Entry of a table for a name that comes from the command (`constructor` is no entry). */
 const own = <T>(table: Readonly<Record<string, T>>, name: string): T | undefined =>
@@ -284,14 +293,22 @@ const baseName = (w: string): string => w.replace(/^\\/, "").replace(/^.*\//, ""
 /** Name only the shell knows: a variable, a substitution, or a whole command in one word (`env -S`). */
 const builtAtRun = (name: string): boolean => /[$`\s]/.test(name);
 
+/** Whether the option `w` of a wrapper takes the next word: by itself (`-n`), or as the last of several letters (`-0n`). */
+const takesNext = (w: string, valued: readonly string[]): boolean =>
+  valued.includes(w) ||
+  (/^-[^-]./.test(w) && [...w].findIndex((c, i) => i > 0 && valued.includes(`-${c}`)) === w.length - 1);
+
 /** The command a segment runs, `[name, ...args]`: leading assignments, keywords and wrappers dropped; empty when it runs none (`command -v rm`). */
 function commandWords(words: readonly string[]): string[] {
   let i = 0;
   for (;;) {
     const w = words[i];
     if (w === undefined) return [];
-    if (KEYWORDS.has(w) || ASSIGNMENT.test(w)) {
-      i++;
+    // `for f do rm "$f"`, `for ((…)) { rm a`: nothing between the loop and its first command.
+    const body =
+      w === "for" || w === "select" ? [1, 2].find((k) => /^(?:do|\{)$/.test(words[i + k] ?? "")) : 0;
+    if (KEYWORDS.has(w) || ASSIGNMENT.test(w) || body) {
+      i += 1 + (body ?? 0);
       continue;
     }
     // A folder built as it runs still leaves the program named: `$(npm bin)/eslint`.
@@ -301,9 +318,10 @@ function commandWords(words: readonly string[]): string[] {
     if (wrapper === undefined) return [name, ...words.slice(i + 1)];
     for (i++; words[i]?.startsWith("-") === true; i++) {
       if (name === "command" && /^-[vV]/.test(words[i] as string)) return [];
-      if (wrapper.valued.includes(words[i] as string)) i++;
+      if (name === "env" && /^-(?:[^-uC]*S|-split-string=)./.test(words[i] as string)) return ["$"];
+      if (takesNext(words[i] as string, wrapper.valued)) i++;
     }
-    i += wrapper.operands ?? 0;
+    i += name === "coproc" && words[i + 1] === "{" ? 1 : (wrapper.operands ?? 0);
   }
 }
 
@@ -329,8 +347,9 @@ function rewritesHistory(args: readonly string[]): boolean {
   const { name, rest } = gitCommand(args);
   const has = (...flags: string[]): boolean => rest.some((a) => flags.includes(a));
   if (["reset", "rebase", "filter-branch"].includes(name)) return true;
-  if (name === "branch") return has("-D") || (has("-d", "--delete") && has("-f", "--force"));
-  if (name === "tag") return has("-d", "--delete");
+  if (name === "commit") return has("--amend");
+  if (name === "branch") return has("-D", "-f", "--force");
+  if (name === "tag") return has("-d", "--delete", "-f", "--force");
   return name === "push" && rest.some((a) => /^(?:-[^-]*[fd]|--(?:force|delete|mirror|prune)|[+:].)/.test(a));
 }
 
@@ -357,14 +376,24 @@ const TYPES: Readonly<Record<string, Partial<Record<CommandType, (args: readonly
   nc: { network: always },
   ncat: { network: always },
   netcat: { network: always },
-  rsync: { network: (a) => a.some((w) => !w.startsWith("-") && /^(rsync:\/\/|[^/]*:)/.test(w)) },
+  rsync: {
+    delete: (a) => a.some((w) => w.startsWith("--del")),
+    network: (a) => a.some((w) => !w.startsWith("-") && /^(rsync:\/\/|[^/]*:)/.test(w)),
+  },
   apt: { packages: always },
   "apt-get": { packages: always },
   dpkg: {
     packages: (a) => a.some((w) => ["-i", "--install", "-r", "--remove", "-P", "--purge"].includes(w)),
   },
   pip: { packages: sub("install", "uninstall") },
-  pip3: { packages: sub("install", "uninstall") },
+  pipx: { packages: sub("install", "uninstall", "inject") },
+  uv: {
+    packages: (a) =>
+      sub("add", "remove", "sync")(a) ||
+      (sub("pip", "tool")(a) && a.some((w) => w === "install" || w === "uninstall")),
+  },
+  poetry: { packages: sub("add", "install", "remove", "update") },
+  gem: { packages: sub("install", "uninstall") },
   npm: {
     packages: sub("install", "i", "ci", "add", "remove", "rm", "uninstall", "un"),
     tests: sub("test", "t", "run", "run-script"),
@@ -377,10 +406,11 @@ const TYPES: Readonly<Record<string, Partial<Record<CommandType, (args: readonly
     packages: (a) => operand(a) === undefined || sub("install", "add", "remove")(a),
     tests: sub("test", "run"),
   },
-  cargo: { packages: sub("install", "uninstall"), tests: sub("build", "test") },
+  bun: { packages: sub("install", "i", "add", "remove", "rm"), tests: sub("test", "run") },
+  cargo: { packages: sub("add", "install", "remove", "uninstall"), tests: sub("build", "test") },
   pytest: { tests: always },
   make: { tests: always },
-  go: { tests: sub("test", "build") },
+  go: { packages: sub("get", "install"), tests: sub("test", "build") },
 };
 
 /** Commands `find` runs on what it finds, each read once: up to its `;` or `+`. */
@@ -397,9 +427,11 @@ function executed(args: readonly string[]): string[][] {
 
 /** Types of the command `[name, ...args]`, those of the command it hands over included (`python -m pip`, `find -exec rm`). */
 function addTypes(cmd: readonly string[], into: Set<CommandType>, depth: number): void {
-  const [name, ...args] = cmd;
-  if (name === undefined || depth > MAX_DEPTH) return;
-  if (PYTHONS.has(name) && args[0] === "-m") addTypes(args.slice(1), into, depth + 1);
+  const [written, ...args] = cmd;
+  if (written === undefined || depth > MAX_DEPTH) return;
+  // `python3.12`, `pip3`: the same program as without its version.
+  const name = written.replace(/^(python|pip)[\d.]+$/, "$1");
+  if (name === "python" && args[0] === "-m") addTypes(args.slice(1), into, depth + 1);
   if (name === "find") for (const words of executed(args)) addTypes(commandWords(words), into, depth + 1);
   for (const [type, test] of Object.entries(own(TYPES, name) ?? {}))
     if (test(args)) into.add(type as CommandType);
@@ -414,14 +446,16 @@ function namedBy(word: string): string[] {
   const t = value.replace(/^\$(?:HOME|\{HOME\})(?=\/|$)/, "~").replace(VARIABLE, "*");
   if (t !== value && !/[\w~]/.test(t)) return [];
   if (t.startsWith("-") || t.includes("://") || /[\n|(){}"'`$<>]/.test(t)) return [];
-  const bare = t.replace(/^@/, "").replace(/;.*$/, "");
+  const bare = t.slice(Number(t.startsWith("@"))).split(";", 1)[0] ?? "";
   return [bare, ...(bare.includes(":") ? bare.split(":") : [])].filter((p) => p.trim() !== "");
 }
 const isPath = (t: string): boolean => t.includes("/") || t.includes(".") || t.startsWith("~");
 
 /** Commands whose operands are words of their own, never paths: packages, targets, texts. */
 const WORDS_ONLY = new Set(
-  "apt apt-get cargo echo export go kill make npm npx pip pip3 pnpm printf yarn".split(" "),
+  "apt apt-get bun cargo echo export gem go kill make npm npx pip pip3 pipx pnpm poetry printf uv yarn".split(
+    " ",
+  ),
 );
 /** Commands whose first operand is one: a verb, a searched text, a script (the first two of `for`). */
 const WORD_FIRST = new Set("awk egrep fgrep git grep jq rg sed ssh".split(" "));
@@ -433,6 +467,40 @@ function places([name = "", ...args]: readonly string[]): string[] {
   return args.filter((a, i) => FOLDER_OPTIONS.has(args[i - 1] ?? "") || a.startsWith("-") || skip-- <= 0);
 }
 
+/** More than a path of the system can hold. */
+const MAX_PATH = 4096;
+/** What `p` can name for a command run from `folder`: itself from where the call starts, and from there. */
+const from = (p: string, folder: string): string[] =>
+  folder === "" || /^[/~]/.test(p) ? [p] : [p, `${folder}/${p}`];
+
+/** Folder a shell is in once `words` ran from `folder`. */
+function folderAfter(words: readonly string[], folder: string): string {
+  const cmd = words.includes("cd") || words.includes("pushd") ? commandWords(words) : [];
+  const [to] = cmd[0] === "cd" || cmd[0] === "pushd" ? places(cmd).flatMap(namedBy) : [];
+  if (to === undefined) return folder;
+  const there = from(to, folder).at(-1) ?? to;
+  return there.length > MAX_PATH ? to : there;
+}
+
+/** Indexes of the words of `cmd` that are texts, never files: what `grep` or `rg` looks for, the message of a commit, what `echo` writes to a file (`writes`). */
+function textsOf(cmd: readonly string[], writes: boolean): ReadonlySet<number> {
+  const [program = "", ...args] = cmd;
+  const { name, rest } = program === "git" ? gitCommand(args) : { name: program, rest: args };
+  const after = (i: number, option: RegExp): boolean => option.test(rest[i - 1] ?? "");
+  let texts: number[] = [];
+  if (name === "echo" || name === "printf") texts = writes ? [...rest.keys()] : [];
+  else if (name === "commit") texts = [...rest.keys()].filter((i) => after(i, /^(?:-[a-zA-Z]*m|--message)$/));
+  else if (
+    /^(?:[ef]?grep|rg)$/.test(name) &&
+    !rest.some((a) => /^(?:-\w*[ef]|--(?:regexp|files?)\b)/.test(a))
+  ) {
+    const i = rest.findIndex((a, k) => !a.startsWith("-") && !after(k, /^-\w*[ABCDMdgjmt]$/));
+    // After a long option it may be its value.
+    if (!after(i, /^--./)) texts = [i];
+  }
+  return new Set(texts.map((i) => i + cmd.length - rest.length));
+}
+
 /** Simple commands of `command`, then those of the shells it starts: `eval`, `trap`, `find -exec`, `bash -c`, and for a shell without a script its here-documents, those piped into it, its input; one that reads something else is not readable. */
 function everySegment(command: string, stdin: string): Segment[] {
   const segments: Segment[] = [];
@@ -441,26 +509,32 @@ function everySegment(command: string, stdin: string): Segment[] {
   let fedRead = false;
   // The list grows while it is read.
   for (const s of segments) {
+    if (s.depth >= MAX_DEPTH) continue;
+    const reads = (text: string): void => split(text, s.depth + 1, segments, s.folder);
+    if (s.words.includes("eval")) reads(s.words.slice(s.words.indexOf("eval") + 1).join(" "));
     const [name, ...args] = commandWords(s.words);
-    if (name === undefined || s.depth >= MAX_DEPTH) continue;
-    if (s.words.includes("eval"))
-      split(s.words.slice(s.words.indexOf("eval") + 1).join(" "), s.depth + 1, segments);
+    if (name === undefined) continue;
     const onSignal = name === "trap" ? args.find((a) => a !== "--") : undefined;
-    if (onSignal !== undefined) split(onSignal, s.depth + 1, segments);
+    if (onSignal !== undefined) reads(onSignal);
     if (name === "find")
-      for (const words of executed(args)) segments.push({ ...unreadable(s.depth + 1), words });
+      for (const words of executed(args))
+        segments.push({ ...unreadable(s.depth + 1), words, folder: s.folder });
+    // A text another program writes: `source <(curl …)`, `bash <(curl …)`.
+    if ((name === "source" || name === ".") && args[0]?.startsWith("<(") === true)
+      segments.push(unreadable(s.depth));
     if (!SHELLS.has(name)) continue;
-    const flag = args.findIndex((a) => /^-[a-z]*c[a-z]*$/.test(a));
+    const flag = args.findIndex((a) => /^-[a-z]+$/.test(a) && a.includes("c"));
     const inline = flag < 0 ? undefined : args.slice(flag + 1).find((a) => !a.startsWith("-"));
     const first = args.findIndex((a, i) => !a.startsWith("-") && !/^-[a-z]*[oO]$/.test(args[i - 1] ?? ""));
     const script = flag < 0 && first >= 0 && !args.slice(0, first).some((a) => /^-[a-z]*s$/.test(a));
     const whole = s.depth === 0 && inline === undefined && !script;
     const read = whole ? fed : s.docs;
-    if (inline !== undefined) split(inline, s.depth + 1, segments);
+    if (inline !== undefined) reads(inline);
     // Several shells may take it: its commands are read once.
-    if (!(whole && fedRead)) for (const text of read) split(text, s.depth + 1, segments);
+    if (!(whole && fedRead)) read.forEach(reads);
     fedRead ||= whole;
-    if (inline === undefined && !script && read.length === 0 && !args.some((a) => /^--./.test(a)))
+    const unknown = script ? args[first]?.startsWith("<(") === true : read.length === 0;
+    if (inline === undefined && unknown && !args.some((a) => /^--./.test(a)))
       segments.push(unreadable(s.depth));
   }
   return segments;
@@ -473,21 +547,23 @@ export function analyzeCommand(command: string, stdin = ""): CommandAnalysis {
   const named = new Set<string>();
   const names = new Set<string>();
   let unread = false;
-  /** Folder the commands before went to, as written; what follows is read from there and from where the call starts. */
-  let folder = "";
-  const from = (p: string): string[] => [p, ...(folder === "" || /^[/~]/.test(p) ? [] : [`${folder}/${p}`])];
   for (const s of everySegment(command, stdin)) {
     const cmd = commandWords(s.words);
     unread ||= builtAtRun(cmd[0] ?? "");
     addTypes(cmd, types, s.depth);
     commands.add(s.text);
     commands.add(cmd.join(" "));
-    // Any word, its program named by its path or an assignment before it included.
-    for (const p of s.words.flatMap(namedBy)) if (isPath(p)) from(p).forEach((x) => named.add(x));
-    for (const p of s.targets.flatMap(from)) named.add(p);
-    for (const p of places(cmd).flatMap(namedBy)) if (!isPath(p)) from(p).forEach((x) => names.add(x));
-    const [to] = cmd[0] === "cd" ? places(cmd).flatMap(namedBy) : [];
-    if (to !== undefined && s.depth === 0) folder = from(to).at(-1) ?? to;
+    // `xargs` adds words to its command; `git -C app push` is a `git push`.
+    if (s.words.some((w) => baseName(w) === "xargs")) commands.add(`${cmd.join(" ")} `);
+    const { name: verb, rest } = gitCommand(cmd.slice(1));
+    if (cmd[0] === "git") commands.add(["git", verb, ...rest].join(" ").trim());
+    const keep = (into: Set<string>, p: string): void => from(p, s.folder).forEach((x) => into.add(x));
+    // Any word but a text: its program named by its path and an assignment before it included.
+    const texts = textsOf(cmd, s.targets.length > 0);
+    const words = s.words.filter((_, i) => !texts.has(i - s.words.length + cmd.length));
+    for (const p of words.flatMap(namedBy)) if (isPath(p)) keep(named, p);
+    for (const p of s.targets) keep(named, p);
+    for (const p of places(cmd).flatMap(namedBy)) if (!isPath(p)) keep(names, p);
   }
   commands.delete("");
   return { types, commands: [...commands], paths: [...named], names: [...names], unread };
@@ -586,70 +662,59 @@ export function matchesPattern(pattern: string, text: string, one?: "?"): boolea
   return p === pattern.length;
 }
 
-/** `path` made absolute against `cwd` (`~` against the sandbox's HOME), `.` and `..` resolved, without a trailing `/`. */
-export function normalizePath(path: string, cwd = SANDBOX_WORKDIR): string {
+/** Segments of `path` made absolute against `cwd` (`~` against the sandbox's HOME), `.` and `..` resolved. */
+function segmentsOf(path: string, cwd = SANDBOX_WORKDIR): string[] {
   const home = path === "~" || path.startsWith("~/") ? SANDBOX_WORKDIR + path.slice(1) : path;
   const out: string[] = [];
   for (const seg of (home.startsWith("/") ? home : `${cwd}/${home}`).split("/"))
     if (seg === "..") out.pop();
     else if (seg !== "" && seg !== ".") out.push(seg);
-  return `/${out.join("/")}`;
+  return out;
 }
+
+/** `path` made absolute against `cwd`, without a trailing `/`. */
+export const normalizePath = (path: string, cwd?: string): string => `/${segmentsOf(path, cwd).join("/")}`;
 
 /** More than a path of the system can hold. */
 const MAX_SEGMENTS = 2048;
 
-/** Whether the pattern segments match path segments from the first one (`anchored`) or any, up to the last one or (`folder`) any; `**` spans any number of segments. */
-function matchSegments(
-  pat: readonly string[],
-  segs: readonly string[],
-  anchored: boolean,
-  folder: boolean,
-): boolean {
-  const memo = new Map<number, boolean>();
-  const go = (at: number, from: number): boolean => {
-    const key = at * (segs.length + 1) + from;
-    const known = memo.get(key);
-    if (known !== undefined) return known;
-    const seg = segs[from];
-    const p = pat[at];
-    const r =
-      p === undefined
-        ? folder || seg === undefined
-        : p === "**"
-          ? go(at + 1, from) || (seg !== undefined && go(at, from + 1))
-          : seg !== undefined && matchesPattern(p, seg) && go(at + 1, from + 1);
-    memo.set(key, r);
-    return r;
-  };
-  for (let from = 0; from <= (anchored ? 0 : segs.length); from++) if (go(0, from)) return true;
-  return false;
+/** Whether the segments of a glob match those of a path, all of them; `**` spans any number. */
+function matchSegments(glob: readonly string[], segs: readonly string[]): boolean {
+  if (segs.length > MAX_SEGMENTS) return false;
+  let at = 0;
+  let star = -1;
+  let mark = 0;
+  for (let i = 0; i < segs.length;) {
+    if (glob[at] === "**") {
+      star = at++;
+      mark = i;
+    } else if (at < glob.length && matchesPattern(glob[at]!, segs[i]!)) {
+      at++;
+      i++;
+    } else if (star >= 0) {
+      at = star + 1;
+      i = ++mark;
+    } else return false;
+  }
+  return glob.slice(at).every((g) => g === "**");
 }
 
 /** Path glob of the rules and sensitive files: `*` stays within a segment, `**` crosses `/`; a trailing `/` means the folder and everything under it; a pattern starting with `/` or `~/` is anchored at the root, any other matches anywhere (a name without `/`: the base name). */
-export function matchesPath(pattern: string, path: string): boolean {
-  const folder = pattern.endsWith("/");
+function pathGlob(pattern: string): (path: string) => boolean {
   const anchored = pattern === "" || pattern === "~" || /^~?\//.test(pattern);
-  const pat = (anchored ? normalizePath(pattern || "/") : pattern)
-    .split("/")
-    .filter((s) => s !== "" && s !== ".");
-  const segs = normalizePath(path)
-    .split("/")
-    .filter((s) => s !== "");
-  return segs.length <= MAX_SEGMENTS && matchSegments(pat, segs, anchored, folder);
+  const glob = anchored
+    ? segmentsOf(pattern || "/")
+    : ["**", ...pattern.split("/").filter((s) => s !== "" && s !== ".")];
+  if (pattern.endsWith("/")) glob.push("**");
+  return (path) => matchSegments(glob, segmentsOf(path));
 }
+export const matchesPath = (pattern: string, path: string): boolean => pathGlob(pattern)(path);
 
 /** `glob` with each of its sets (`[a-z]`) replaced by `by`. */
 function replaceSets(glob: string, by: string): string {
-  let out = "";
-  let from = 0;
-  for (let open = glob.indexOf("["); open >= 0; open = glob.indexOf("[", from)) {
-    const close = glob.indexOf("]", open);
-    if (close < 0) break;
-    out += glob.slice(from, open) + by;
-    from = close + 1;
-  }
-  return out + glob.slice(from);
+  const parts = glob.split("]");
+  const rest = parts.pop() ?? "";
+  return parts.map((p) => (p.includes("[") ? p.slice(0, p.indexOf("[")) + by : `${p}]`)).join("") + rest;
 }
 
 /** Whether the shell can expand `glob` to `path` or to something under it (a wildcard leaves out the hidden names). */
@@ -672,17 +737,19 @@ export const closedPaths = (rules: readonly ApprovalCustomRule[]): string[] => [
   ),
 ];
 
-/** Whether an own rule on a path is about `path`, a word of the command: what it names and everything under it, wildcards of the command included; of what is closed, only those that delete it by its own name: the system denies the rest, not the whole command. */
+/** Whether an own rule on a path is about a path the command names: what it names and everything under it, wildcards of the command included; of what is closed, only those that delete it by its own name: the system denies the rest, not the whole command. */
 function underRule(
   r: Extract<ApprovalCustomRule, { readonly pattern: string }>,
-  path: string,
   deletes: boolean,
-): boolean {
-  if (matchesPath(`${r.pattern}/`, path)) return true;
-  if (r.pattern.includes("*")) return false;
+): (path: string) => boolean {
+  const under = pathGlob(`${r.pattern}/`);
+  if (r.pattern.includes("*")) return under;
   const target = normalizePath(r.pattern);
-  const itself = path.split("/").length === target.split("/").length;
-  return (closedPaths([r]).length === 0 || (deletes && itself)) && expandsTo(path, target);
+  const closed = closedPaths([r]).length > 0;
+  const itself = (path: string): boolean => path.split("/").length === target.split("/").length;
+  const reaches = (path: string): boolean =>
+    expandsTo(path, target) || (path.includes("**") && matchesPath(path, target));
+  return (path) => under(path) || ((!closed || (deletes && itself(path))) && reaches(path));
 }
 
 /** Whether the command of a call cannot be checked against an own rule on commands. */
@@ -696,17 +763,18 @@ export function matchesRule(r: ApprovalCustomRule, tool: string, a: CommandAnaly
   if (uncheckable(r, a)) return true;
   if (r.kind === "type") return a.types.has(r.type);
   if (r.kind === "command") return a.commands.some((c) => matchesPattern(r.pattern, c));
-  return [...a.paths, ...a.names].some((p) => underRule(r, p, a.types.has("delete")));
+  return [...a.paths, ...a.names].some(underRule(r, a.types.has("delete")));
 }
 
 const MODEL_FILE = /\.(?:example|sample|template|dist)$/i;
 /** Whether the call names a file of a sensitive pattern, by a wildcard that keeps some of its name included (`.env*`, not `*`); neither a model without secrets (`.env.example`) nor, for a pattern starting with `*`, a name that is only its end (`jq .key`). */
 export function matchesSensitive(pattern: string, a: CommandAnalysis): boolean {
+  const named = pathGlob(pattern);
   return [...a.paths, ...a.names].some((path) => {
     const base = baseName(path);
     if (MODEL_FILE.test(base) || (pattern.startsWith("*") && base.startsWith("."))) return false;
     const kept = replaceSets(base, "").replace(/[*?]/g, "");
     const wild = kept !== base && kept.length > 2 && !/[*/]/.test(pattern);
-    return matchesPath(pattern, path) || (wild && expandsTo(base, pattern));
+    return named(path) || (wild && expandsTo(base, pattern));
   });
 }

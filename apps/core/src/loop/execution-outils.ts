@@ -197,8 +197,8 @@ interface OptionsLot {
   bornes?: ReadonlyMap<string, number>;
   /** Contrôle avant CHAQUE outil, une fois sa place prise : s'il lève, l'outil ne part pas et le reste du lot non plus. */
   avantOutil?: () => Promise<void>;
-  /** The user's approval, before the call takes its slot: a returned text is its result and the tool does not run; a cancellation stops the batch. */
-  refuseBefore?: (idx: number, signal: AbortSignal | undefined) => string | null | Promise<string | null>;
+  /** The user's approval, before the call takes its slot, then once it has it, which can be much later: a returned text is its result and the tool does not run; a cancellation stops the batch. */
+  refuseBefore?: (idx: number, signal: AbortSignal | undefined) => Promise<string | null>;
 }
 
 /** Exécute `prepared` (`{call_id, tool_name, final_args, meta, args_error}`) dans l'ordre du modèle ; rend `index → résultat JSON`. */
@@ -277,15 +277,14 @@ export async function executeToolBatch(
       if (!instantaneDuLot) await instantane();
       throw new CancelledError("User canceled");
     }
-    if (o.avantOutil) {
-      try {
-        await o.avantOutil();
-      } catch (e) {
-        arretAvantOutil ??= e;
-        rendre();
-        if (!instantaneDuLot) await instantane();
-        throw e;
-      }
+    try {
+      await o.avantOutil?.();
+      refusal ??= (await o.refuseBefore?.(idx, signal)) ?? null;
+    } catch (e) {
+      arretAvantOutil ??= e;
+      rendre();
+      if (!instantaneDuLot) await instantane();
+      throw e;
     }
     let duree: number;
     const debut = Date.now() / 1000;

@@ -42,7 +42,7 @@ import { debugClass, warnClass, warnUnlessAbsent } from "./absence";
 import { erreurAgent, estErreurAgent, fabriqueAgent } from "./agent";
 import type { AgentBac, BacPourAgent, EtatBac } from "./agent";
 import { CaptureBornee, execCaptureMaxBytes } from "./capture";
-import { CLOSED_ID, closeOnly, OWN_FOLDER, readClosed } from "./closed";
+import { CLOSED_ID, closeOnly, OWN_FOLDER, OWN_HOME, readClosed } from "./closed";
 import { ensureImageLoaded } from "./image-loader";
 import type { ImageLoadState } from "./image-loader";
 import { DockerCli } from "./cli";
@@ -1187,7 +1187,7 @@ export class UserSandbox implements BacPourAgent {
   async startAgent(replace = false, own = false): Promise<void> {
     if (own) await this.close(Object.keys(readClosed(this.sandboxPath).paths));
     const execUser = own ? this.ownUser() : this.accountUser();
-    const socket = own ? `/run/elpis/${OWN_FOLDER}/agent.sock` : AGENT_SOCKET;
+    const socket = own ? `${OWN_HOME}/agent.sock` : AGENT_SOCKET;
     await this.requireEntry(execUser);
     if (replace)
       await this.call(

@@ -87,7 +87,12 @@ const storedSettingsSchema = z.object({
   shared_mcp_visible: opaque([]),
   custom_agents: opaque([]),
   image_prefs: opaque(),
-  tool_approvals: z.preprocess(unsetWhenNull, approvalRulesSchema.default({})),
+  /** A choice that does not read is left out: the others, Deny among them, still hold. */
+  tool_approvals: z.preprocess((v) => {
+    if (!estDict(v)) return unsetWhenNull(v);
+    const choices = Object.entries(v).map(([rule, mode]) => ({ [rule]: mode }));
+    return Object.assign({}, ...readEach(approvalRulesSchema, choices, "[users] approval rules")) as unknown;
+  }, approvalRulesSchema.default({})),
   approval_mode_default: z.preprocess(unsetWhenNull, approvalChatModeSchema.default("standard")),
   /** A rule that does not read is left out: the others, Deny among them, still hold. */
   approval_custom_rules: z.preprocess(

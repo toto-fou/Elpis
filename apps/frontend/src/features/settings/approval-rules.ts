@@ -93,8 +93,8 @@ export const KIND_PLACEHOLDERS = {
   tool: "settings:approvals.example.tool",
 } as const satisfies Record<Exclude<RuleKind, "type">, TextKey>;
 
-/** Whether a rule closes its path to the assistant; the others only read what a call names. */
-export const closes = (rule: ApprovalCustomRule): boolean => closedPaths([rule]).length > 0;
+/** The path a rule closes to the assistant; undefined: it only reads what a call names. */
+export const closes = (rule: ApprovalCustomRule): string | undefined => closedPaths([rule])[0];
 
 /** What the own rules and the sensitive files make of a command, as the server decides: Deny, a sensitive file, then Ask; null: nothing applies. */
 export function tryCommand(

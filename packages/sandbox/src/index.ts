@@ -41,6 +41,7 @@ export {
   browserMountSources,
 } from "./browser";
 export { isEntryAllowed, ENTRY_FORMAT, ACCOUNT_PATH, NPM_PREFIX, SYSTEM_PATH } from "./hardening";
+export { OWN_HOME } from "./closed";
 export * from "./run-options";
 export * from "./suppression";
 export {

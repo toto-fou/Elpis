@@ -20,8 +20,11 @@ import type {
   ApprovalRule,
   ApprovalScope,
   CommandAnalysis,
+  EvenementFlux,
   NamedHost,
 } from "@elpis/contracts";
+import { unquote } from "@elpis/mcp-tools";
+import { stripWorkPrefix } from "@elpis/security";
 
 import type { Confirmation } from "../tools/categories";
 import { err } from "../tools/erreur-outil";
@@ -79,16 +82,7 @@ export const cardTurns = new Map<string, Places>();
 export const chatTurn = (uid: number, chatId: string): string => `${uid}\u0000${chatId}`;
 
 /** What a card shows: `reasons` are the keys an approval is kept as, `<rule>[.<variant>]:<target>`, `sensitive:<pattern>`, `type:<command type>`, `command:`, `path:` or `tool:<pattern>`, `step:<tool>`. */
-interface Card {
-  readonly call_id: string;
-  readonly tool: string;
-  readonly reasons: readonly string[];
-  readonly ports: readonly number[];
-  readonly args: Dict;
-  readonly scopes: readonly ApprovalScope[];
-  readonly step: number;
-  readonly steps: number;
-}
+type Card = Omit<Extract<EvenementFlux, { type: "approval_request" }>, "type" | "_s" | "_t">;
 
 /** Shows a card in the chat, waits for its answer and keeps an approval that lasts; an abort of `signal` rejects as a cancellation. */
 export async function askCard(
@@ -168,9 +162,8 @@ const refusedBy = (comment: string | undefined): string =>
     : refusal("user");
 
 /** Run, refuse (`message`: the account's rule that refused), or wait behind a card for these reasons. */
-type Verdict =
-  "run" | { readonly refuse: Refusal; readonly message?: string } | { readonly ask: readonly string[] };
-type Asking = Extract<Verdict, { readonly ask: readonly string[] }>;
+type Verdict = "run" | { readonly refuse: Refusal; readonly message?: string } | { readonly ask: string[] };
+type Asking = Extract<Verdict, { readonly ask: string[] }>;
 const isAsk = (v: Verdict): v is Asking => typeof v === "object" && "ask" in v;
 const outcome = (v: Exclude<Verdict, Asking>): string | null =>
   v === "run" ? null : refusal(v.refuse, v.message);
@@ -229,9 +222,6 @@ const FILE_PATHS: Readonly<Record<string, readonly string[]>> = {
 const pathArguments = (tool: string): readonly string[] =>
   OFFICE_TOOL.test(tool) ? OFFICE_PATHS : Object.hasOwn(FILE_PATHS, tool) ? FILE_PATHS[tool]! : [];
 const isGit = (tool: string): boolean => tool.startsWith("git_");
-/** Tools whose commands or files the own rules and the sensitive files read. */
-const hasSubject = (tool: string): boolean =>
-  NETWORK_TOOLS.has(tool) || isGit(tool) || pathArguments(tool).length > 0;
 
 /** Texts of an argument: a text, a number, or a list of them. */
 export const texts = (v: unknown): string[] =>
@@ -245,14 +235,23 @@ function stdinOf({ stdin, stdin_b64: encoded }: Dict): string {
   return typeof encoded === "string" ? Buffer.from(encoded, "base64").toString("utf8") : "";
 }
 
+/** A path given to a tool, as written and as the tools read it: without its quotes, the spaces around it or a leading `work/`, `\\` taken for `/`. */
+const spellings = (p: string): string[] => [
+  ...new Set([p, stripWorkPrefix(unquote(p)).replaceAll("\\", "/")]),
+];
+
 /** What the own rules and the sensitive files read of a call: its commands, their types and the absolute paths it names, the folder it works in included; null for any other tool. */
 function subjectOf(tool: string, args: Dict): CommandAnalysis | null {
   const text = (k: string): string => (typeof args[k] === "string" ? args[k] : "");
   /** `a` read from the folder argument `folder` names, with the paths of the arguments `more`. */
   const readFrom = (folder: string, a: CommandAnalysis, more: readonly string[] = []): CommandAnalysis => {
-    const { paths, ...rest } = resolvedAgainst(a, normalizePath(text(folder)));
-    const named = [folder, ...more].flatMap((k) => texts(args[k])).map((p) => normalizePath(p));
-    return { ...rest, paths: [...paths, ...named] };
+    const read = spellings(text(folder)).map((f) => resolvedAgainst(a, normalizePath(f)));
+    const named = [folder, ...more].flatMap((k) => texts(args[k])).flatMap(spellings);
+    return {
+      ...a,
+      paths: [...read.flatMap((r) => r.paths), ...named.map((p) => normalizePath(p))],
+      names: read.flatMap((r) => r.names),
+    };
   };
   if (SHELL_TOOLS.has(tool))
     return text("command").trim() === ""
@@ -261,21 +260,23 @@ function subjectOf(tool: string, args: Dict): CommandAnalysis | null {
   if (tool === "skill_run_script")
     return resolvedAgainst(analyzeArgv([text("script"), ...texts(args["args"])]));
   const paths = pathArguments(tool).flatMap((k) => texts(args[k]));
-  // A search by content opens the files of its pattern.
-  if (tool === "list_files" && text("search_text") !== "" && !text("pattern").includes("*"))
-    paths.push(...texts(args["pattern"]));
+  // A search by content opens the files of its pattern, a name being looked for at any depth.
+  const pattern = text("pattern");
+  if (tool === "list_files" && text("search_text") !== "" && /[^*?./]/u.test(pattern))
+    paths.push(
+      ...spellings(text("path")).map((p) => `${p || "."}/${pattern.includes("/") ? "" : "**/"}${pattern}`),
+    );
   if (paths.length === 0 && !isGit(tool)) return null;
   // A revision before the file (`HEAD:.env`).
   const files = tool === "git_query" ? paths.map((p) => p.slice(p.lastIndexOf(":") + 1)) : paths;
-  return readFrom("repo", { types: new Set(), commands: [], paths: files, names: [] });
+  return readFrom("repo", { types: new Set(), commands: [], paths: files.flatMap(spellings), names: [] });
 }
 
-const NOUNS = { command: "command", path: "path", tool: "tool" } as const;
 function forbids(r: ApprovalCustomRule, subject: CommandAnalysis | null): string {
   const rule = r.kind === "type" ? `rule on ${r.type} commands` : `rule \`${r.pattern}\``;
   return uncheckable(r, subject)
     ? `This command cannot be checked against the user's ${rule}: write it out, without eval, a variable or a substitution as the command name, or a pipe into a shell.`
-    : `The user's ${rule} forbids this ${r.kind === "type" ? "command" : NOUNS[r.kind]}.`;
+    : `The user's ${rule} forbids this ${r.kind === "type" ? "command" : r.kind}.`;
 }
 
 /** Address a call of the browser, a step of its chain or a clone opens. */
@@ -320,6 +321,7 @@ interface ApprovalOptions extends ApprovalRun {
 
 /** What `cleared` holds: the call and the key approved for it. */
 export const clearance = (callId: string, key: string): string => `${callId}\u0000${key}`;
+const stepKey = (p: PreparedCall): string => `step:${p.tool_name}`;
 
 /** A command that may go on after its call. */
 export const leftRunning = (p: PreparedCall): boolean =>
@@ -327,11 +329,14 @@ export const leftRunning = (p: PreparedCall): boolean =>
   (p.final_args["background"] ?? false) !== false ||
   p.final_args["on_timeout"] === "detach_and_wake";
 
-/** Approvals of a batch, null when no call can ask or be refused, or the beta feature is off for the account: `(idx, signal)` gives the refusal that replaces call `idx`, or null to run it; the calls that ask wait one at a time, in the model's order, each behind one card that gives all its reasons. Per call: any Deny, then sensitive files (they ask even in auto mode), then, outside auto mode, the tool's rule, the hosts the command names, the own rules, else step mode. The local tools are told (`meta.closed`) what the account forbids of its sandbox: its tool host closes it before they run. */
+/** How long what the account chose is taken to hold (ms): the calls that start together share one reading. */
+const CHOSEN_MS = 100;
+
+/** Approvals of a batch, null when nothing can ask or refuse, or the beta feature is off for the account: `(idx, signal)` gives the refusal that replaces call `idx`, or null to run it, by what the account chose at that moment: asked before the call waits for its place, then once it has it. The calls that ask wait one at a time, in the model's order, each behind one card that gives all its reasons. Per call, what the user did not let through yet: any Deny, then sensitive files (they ask even in auto mode), then, outside auto mode, the tool's rule, the hosts the command names, the own rules, else step mode. The local tools are told (`meta.closed`) what the account forbids of its sandbox: its tool host closes it before they run. */
 export async function planApprovals(
   prepared: readonly PreparedCall[],
   o: ApprovalOptions,
-): Promise<((idx: number, signal?: AbortSignal) => string | null | Promise<string | null>) | null> {
+): Promise<((idx: number, signal?: AbortSignal) => Promise<string | null>) | null> {
   const local = prepared.map((p) => p.meta).filter((meta) => meta !== null);
   const close = (paths: readonly string[]): void => local.forEach((meta) => (meta["closed"] = paths));
   if (!featureEnabled("approvals")) {
@@ -343,16 +348,14 @@ export async function planApprovals(
     const c = o.confirmations?.get(p.tool_name);
     return c !== undefined && runs(p) && applies(c, p.final_args) ? c : null;
   });
-  const acting = prepared.map((p) => runs(p) && o.readOnlyTools?.has(p.tool_name) !== true);
-  const open = prepared.map(
-    (p, i) => confs[i] !== null || acting[i] === true || (runs(p) && hasSubject(p.tool_name)),
-  );
-  if (local.length === 0 && !open.includes(true)) return null;
+  if (local.length === 0 && !prepared.some(runs)) return null;
   const port = approvalPort();
   if (port === null) return null;
+  let readAt = -Infinity;
   const read = async (): Promise<ApprovalState> => {
     const now = await port.state(o.userId, o.chatId);
     close(now.enabled ? closedPaths(now.custom) : []);
+    readAt = performance.now();
     return now;
   };
   let s = await read();
@@ -381,19 +384,24 @@ export async function planApprovals(
     const p = prepared[idx];
     const c = confs[idx] ?? null;
     const subject = subjects[idx] ?? null;
-    if (p === undefined || open[idx] !== true || !s.enabled) return "run";
-    if (c !== null && s.rules[c.rule] === "deny") return { refuse: "settings" };
-    const hits = s.custom.filter((r) => matchesRule(r, p.tool_name, subject));
+    if (p === undefined || !runs(p) || !s.enabled) return "run";
+    const waits = (k: string): boolean => !o.cleared.has(clearance(p.call_id, k));
+    const key = c === null ? "" : ruleKey(c, p.tool_name, p.final_args);
+    if (c !== null && s.rules[c.rule] === "deny" && waits(key)) return { refuse: "settings" };
+    const hits = s.custom.filter((r) => waits(ownKey(r)) && matchesRule(r, p.tool_name, subject));
     const denied = hits.find((r) => r.action === "deny");
     if (denied !== undefined) return { refuse: "settings", message: forbids(denied, subject) };
-    const secrets = subject === null ? [] : s.sensitive.filter((f) => matchesSensitive(f, subject));
+    const secrets =
+      subject === null
+        ? []
+        : s.sensitive.filter((f) => waits(`sensitive:${f}`) && matchesSensitive(f, subject));
     const [firstSecret] = secrets;
     if (firstSecret !== undefined && s.sensitiveMode === "deny")
       return {
         refuse: "settings",
         message: `The user's settings forbid opening sensitive files (\`${firstSecret}\`).`,
       };
-    const ruled = c !== null && s.rules[c.rule] === "ask" ? [ruleKey(c, p.tool_name, p.final_args)] : [];
+    const ruled = c !== null && s.rules[c.rule] === "ask" ? [key] : [];
     const reasons = [
       ...(s.sensitiveMode === "ask" ? secrets.map((pattern) => `sensitive:${pattern}`) : []),
       ...(s.mode === "auto"
@@ -404,22 +412,24 @@ export async function planApprovals(
             ...hits.map(ownKey),
           ]),
     ];
-    const ask = [...new Set(reasons)].filter((k) => !s.grants.includes(k));
+    const ask = [...new Set(reasons)].filter((k) => !s.grants.includes(k) && waits(k));
     if (ask.length > 0) return { ask };
     // A rule the user already approved covers its call in step mode too.
-    const step = `step:${p.tool_name}`;
-    const steps = s.mode === "step" && acting[idx] === true && ruled.length === 0;
-    return steps && !s.grants.includes(step) ? { ask: [step] } : "run";
+    const step = stepKey(p);
+    const steps = s.mode === "step" && o.readOnlyTools?.has(p.tool_name) !== true && ruled.length === 0;
+    return steps && !s.grants.includes(step) && waits(step) ? { ask: [step] } : "run";
   };
   const first = prepared.map((_, i) => verdict(i));
-  if (first.every((v) => v === "run")) return null;
+  // Alone, the call starts right now.
+  if (first.length === 1 && first[0] === "run") return null;
   const asked = first.flatMap((v, i) => (isAsk(v) ? [i] : []));
 
-  const ask = async (idx: number, q: Asked, signal: AbortSignal | undefined): Promise<string | null> => {
+  const card = async (idx: number, q: Asked, signal: AbortSignal | undefined): Promise<string | null> => {
     // An answer, a mode or a rule changed meanwhile may have settled this one.
     s = await read();
     const v = verdict(idx);
     if (!isAsk(v)) return outcome(v);
+    if (!asked.includes(idx)) asked.push(idx);
     const p = prepared[idx]!;
     const joined = (hosts[idx] ?? []).filter((h) => v.ask.includes(h.key));
     const r = await askCard(q, port, o.onEvent, signal, {
@@ -432,15 +442,17 @@ export async function planApprovals(
       step: asked.indexOf(idx) + 1,
       steps: asked.length,
     });
+    readAt = -Infinity;
     if (r.answer === "deny") return refusedBy(r.comment);
-    for (const k of v.ask) o.cleared.add(clearance(p.call_id, k));
+    for (const k of [...v.ask, stepKey(p)]) o.cleared.add(clearance(p.call_id, k));
     return null;
   };
 
-  return (idx, signal = o.signal) => {
-    const v = first[idx]!;
+  return async (idx, signal = o.signal) => {
+    if (performance.now() - readAt > CHOSEN_MS) s = await read();
+    const v = verdict(idx);
     if (!isAsk(v)) return outcome(v);
     if (who === null) return refusal("unattended");
-    return inTurn(cardTurns, chatTurn(who.uid, who.chatId), () => ask(idx, who, signal));
+    return inTurn(cardTurns, chatTurn(who.uid, who.chatId), () => card(idx, who, signal));
   };
 }

@@ -590,13 +590,8 @@ export class BrowserRelay {
   private async plainRequest(req: IncomingMessage, res: ServerResponse): Promise<void> {
     req.on("error", () => undefined);
     if (!this.allows(req)) return refuse(res, 407, "missing or invalid relay token");
-    let u: URL;
-    try {
-      u = new URL(req.url ?? "");
-    } catch (e) {
-      if (!(e instanceof TypeError)) throw e;
-      return refuse(res, 400, "malformed proxy request");
-    }
+    const u = URL.parse(req.url ?? "");
+    if (u === null) return refuse(res, 400, "malformed proxy request");
     if (u.protocol !== "http:") return refuse(res, 400, "only http requests are relayed in clear");
     const host = normalHost(u.hostname);
     if (!host) return refuse(res, 400, "malformed proxy request");
@@ -941,13 +936,10 @@ export class BrowserRelay {
     interceptedOrigin: string | null,
     content = false,
   ): Promise<void> {
-    let u: URL;
-    try {
-      u = new URL(interceptedOrigin === null ? (req.url ?? "") : `${interceptedOrigin}${req.url ?? "/"}`);
-    } catch (e) {
-      if (!(e instanceof TypeError)) throw e;
-      return void client.destroy();
-    }
+    const u = URL.parse(
+      interceptedOrigin === null ? (req.url ?? "") : `${interceptedOrigin}${req.url ?? "/"}`,
+    );
+    if (u === null) return void client.destroy();
     if (interceptedOrigin === null && !this.allows(req)) return void client.destroy();
     const tls = u.protocol === "https:" || u.protocol === "wss:";
     const port = Number(u.port || (tls ? 443 : 80));

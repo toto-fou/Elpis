@@ -64,6 +64,8 @@ export async function openSource(agent: AgentClient, root: string, userPath: str
   let entries: StatEntry[];
   try {
     entries = await agent.stat([rel]);
+    // A preview already made is not read from the file: this agent must be able to open it.
+    if (entries[0]?.kind === "file") await agent.read(rel, { length: 1, maxBytes: 1 });
   } catch (ex) {
     if (estErreurAgent(ex)) throw agentRefusal(ex);
     throw ex;

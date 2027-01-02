@@ -528,8 +528,8 @@ export function buildCallMeta(o: {
 export function sansAlerteDisque(resultat: string): string {
   if (!resultat.includes('"disk_warning"')) return resultat;
   return editResult(resultat, (d) => {
-    delete d["disk_warning"];
-    return d;
+    const { disk_warning: warning, ...rest } = d;
+    return warning === undefined ? d : rest;
   });
 }
 
@@ -549,20 +549,33 @@ function withClosed(resultat: string, closed: unknown): string {
   return editResult(resultat, (d) => ({ closed_by_user: note, ...d }));
 }
 
-/** What the page gets of a result: its start, or all of it when it holds an instruction of the user, which the step shows. */
-const shownResult = (resultat: string): string =>
-  resultat.includes('"instruction":') ? resultat : safeSlice(resultat, 0, 2000);
+const SHOWN_MAX = 2000;
+/** What the page gets of a result: its start; or the start of each of its texts when it holds an instruction of the user, which the step shows whole. */
+function shownResult(resultat: string): string {
+  const d = resultat.length > SHOWN_MAX && resultat.includes('"instruction":') ? readResult(resultat) : null;
+  if (d?.["error"] !== "denied_by_user" && !Array.isArray(d?.["network"]))
+    return safeSlice(resultat, 0, SHOWN_MAX);
+  const cut = ([k, v]: [string, unknown]): [string, unknown] =>
+    typeof v === "string" && k !== "instruction" ? [k, safeSlice(v, 0, SHOWN_MAX)] : [k, v];
+  return stringifyExactInts(Object.fromEntries(Object.entries(d ?? {}).map(cut)));
+}
+
+/** `resultat` read when it is a JSON object, else null. */
+function readResult(resultat: string): Dict | null {
+  try {
+    const d: unknown = parseStoredJson(resultat, parseJsonLongInts);
+    return estDict(d) ? d : null;
+  } catch (e) {
+    if (!(isJsonReadError(e) || e instanceof RangeError)) throw e;
+    return null;
+  }
+}
 
 /** `resultat` changed by `edit` when it is a JSON object, else as it is. */
 function editResult(resultat: string, edit: (d: Dict) => Dict): string {
-  let d: unknown;
-  try {
-    d = parseStoredJson(resultat, parseJsonLongInts);
-  } catch (e) {
-    if (!(isJsonReadError(e) || e instanceof RangeError)) throw e;
-    return resultat;
-  }
-  return estDict(d) ? stringifyExactInts(edit(d)) : resultat;
+  const d = readResult(resultat);
+  const edited = d === null ? null : edit(d);
+  return edited === d ? resultat : stringifyExactInts(edited);
 }
 
 /** Outil du serveur LOCAL, reconnu par sa configuration (jamais par son nom). */

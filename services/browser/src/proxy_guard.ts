@@ -99,15 +99,21 @@ function _refusalPage(reason: string | undefined): string {
     .replace(/</g, "&lt;")}</p>`;
 }
 
+let last: Promise<string> = Promise.resolve("");
+let next: Promise<string> | null = null;
+/** Connections of this sandbox with their users, read one time after another: a connection is in any reading that starts after it. */
+const connections = (): Promise<string> =>
+  (next ??= Promise.allSettled([last]).then(() => {
+    next = null;
+    return (last = fs.promises.readFile("/proc/net/tcp", "latin1"));
+  }));
+
 /** Whether a connection to the relay comes from this very user, the browser: anything else in the sandbox would go out as it. */
-function isOurs(c: Socket): boolean {
+async function isOurs(c: Socket): Promise<boolean> {
   const end = (port = 0): string => `0100007F:${port.toString(16).toUpperCase().padStart(4, "0")}`;
   const ends = ` ${end(c.remotePort)} ${end(c.localPort)} `;
   try {
-    const line = fs
-      .readFileSync("/proc/net/tcp", "latin1")
-      .split("\n")
-      .find((l) => l.includes(ends));
+    const line = (await connections()).split("\n").find((l) => l.includes(ends));
     return Number(line?.trim().split(/\s+/)[7]) === process.getuid!();
   } catch (e) {
     noteFailure("proxy_guard.owner", e);
@@ -159,11 +165,15 @@ function upstreamTunnel(
 /** Starts the relay on a free port of 127.0.0.1; resolves to its port and `close()`. */
 export function startRelay({ verify, log = () => {}, upstream }: RelayOptions): Promise<Relay> {
   const server = http.createServer();
+  /** Open connections (tunnels included), cut when the relay closes: whether each comes from the browser. */
+  const openSockets = new Map<Duplex, Promise<boolean>>();
 
   async function judge(
     hp: { host: string; port: number } | null,
     client: Duplex | http.ServerResponse,
   ): Promise<Verdict> {
+    const socket = client instanceof http.ServerResponse ? client.req.socket : client;
+    if (!(await openSockets.get(socket))) return { ok: false, motif: "not asked by the browser" };
     if (!hp) return { ok: false, motif: "malformed address" };
     try {
       const v = await verify(hp.host, hp.port);
@@ -338,12 +348,11 @@ export function startRelay({ verify, log = () => {}, upstream }: RelayOptions): 
       /* socket already closed */
     }
   });
-  // Open connections (tunnels included), cut when the relay closes.
-  const openSockets = new Set<Socket>();
   server.on("connection", (c) => {
-    if (!isOurs(c)) return void c.destroy();
-    openSockets.add(c);
+    const ours = isOurs(c);
+    openSockets.set(c, ours);
     c.once("close", () => openSockets.delete(c));
+    void ours.then((yes) => yes || c.destroy());
   });
 
   return new Promise((resolve, reject) => {
@@ -354,7 +363,7 @@ export function startRelay({ verify, log = () => {}, upstream }: RelayOptions): 
         close: () =>
           new Promise((r) => {
             server.close(() => r());
-            for (const c of openSockets) c.destroy();
+            for (const c of openSockets.keys()) c.destroy();
           }),
       });
     });

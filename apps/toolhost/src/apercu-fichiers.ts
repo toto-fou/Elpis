@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/apercu-fichiers.ts — aperçu « Web » des fichiers du bac (routes_files.py `api_preview_sandbox`) : `/api/sandbox/pv/{token}/…`, identité de l'enveloppe, HTML et CSS réécrits, CORS `*`. */
-import { agentFor, estErreurAgent, racineTravail } from "@elpis/sandbox";
+import { bacDuCompte, estErreurAgent, racineTravail } from "@elpis/sandbox";
 import type { AgentBac } from "@elpis/sandbox";
 import { contentTypeOf, HttpError, UTF8 } from "@elpis/common";
 import { agentHttp, parAgent } from "./files";
@@ -45,10 +45,10 @@ function agentLecture(agent: AgentBac): AgentLecture {
   return agent as unknown as AgentLecture;
 }
 
-/** Bac du compte selon @elpis/sandbox : `P/work` du nom résolu (enveloppe, base, `user_<id>`) et `agent_for`. */
+/** Sandbox of the account as @elpis/sandbox knows it: its work folder, and the assistant's agent: a page it wrote reads only what it can read itself. */
 export const BAC_DU_COMPTE: BacDuCompte = {
   racine: async (uid) => racineTravail(await usernameFor(uid)),
-  agent: async (uid) => agentLecture(await agentFor(uid)),
+  agent: async (uid) => agentLecture((await bacDuCompte(uid)).agent),
 };
 
 /** Jeton du chemin réinjecté dans la page (résolveur, Location) seulement sous la forme émise par main ; sinon 403 comme un jeton refusé. */

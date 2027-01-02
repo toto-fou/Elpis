@@ -6,6 +6,60 @@ follow [SemVer](https://semver.org/).
 
 ## Unreleased
 
+## 0.5.5 — 2027-01-02
+
+### Upgrading
+
+- **Nothing to run after `./elpis upgrade`.** Reload the tabs left open during the upgrade. What changes on an instance already in use is listed in [Upgrading from 0.5.4](docs/operations/upgrading.md#upgrading-from-054).
+- **Sandboxes** are recreated at their next use: `/work` is kept, what was installed outside it is lost.
+- **Sandbox network**: commands open TCP connections over IPv4 only; `ping` and UDP no longer work. Firewall rules written on `br-elpis-sb` no longer match anything. If `config.json` was written by hand, check its `executors` section first.
+- **Rights** already set on groups and accounts are kept. After a return to 0.5.4, those changed since are lost.
+- **Restart window** described below: it shows from the next restart on. This upgrade still stops the former version, which cuts the pages from their replies and finishes them alone.
+- **Scripts that use the API**: `GET /api/saved/chats/search` no longer takes `archived` and `deep`. It always reads everything, and returns an `excerpt`. A turn asked while the server is about to restart gets a 503 `server_restarting`. The routes of the console listed under Removed are gone.
+
+### Added
+
+- **Approvals** (beta): the assistant asks before it reaches the local network, pushes with Git, drives a computer or opens a sensitive file. Each account adds its own rules for commands, files and tools, to ask or to forbid. Off until the account turns it on in Settings › Approvals.
+- **`/sandbox`**: shows and changes the network of the sandbox from the chat, restarts the sandbox or opens its settings. A network imposed by the administrator is shown, not changed.
+- **Console, groups and rights**: one table for the ten rights (engines, models, images, routines, network, disk, machines…), for all accounts, a group or one account.
+- **Console, MCP servers**: the servers shared with everyone are added, tested and changed there.
+- **Console, beta features**: one switch for each feature still being tried.
+- **Console, history**: who changed what and when, before and after, with **Restore**.
+- **Console, folders**: location and size of everything the application uses on the server.
+- **Search in the messages**: the search of the sidebar reads the titles, the messages and the names of the attached files, archives included. It shows the words around, and the chat opens on them. The database keeps the text of the chats a second time for it.
+- **PDF and Office documents in a chat**: a document, an archive or a long text attached to a message is copied to the `attachments` folder of the sandbox, and the assistant opens it with its tools. When these tools are off, the page turns them on in this chat only, and says so.
+- **`pdf_read` tool**: the text of a PDF, by whole pages. A PDF made of pictures has no text to read.
+- **End of a reply**: a reply that ends while you are in another chat is announced, and a failed one says so. In another window, the title of the tab counts it, and a system notification shows it if they are turned on.
+- **Archived chats**: found by the search, they are marked with a box and restored from their menu.
+
+### Changed
+
+- **Console**: one service, one page, with its state, its day, its settings and its last events. The settings that most installations never touch are folded, and a changed one goes back to its default in one click. The home page lists what needs attention and, on a new installation, the first steps.
+- **Console, metrics**: charts over a day, a week, a month or dates of your choice, filtered by user, origin, model and tool. Each one opens with its table and its CSV file.
+- **Console, sandbox network**: a profile is drawn with what it reaches, in groups of destinations shared by all the profiles.
+- **Sandbox network**: a sandbox no longer has a network card. The host judges each connection of its commands, of its browser and of Git under the profile of the account, and refuses what no rule allows. A change of profile applies within 15 seconds, without a restart, and cuts what it no longer allows.
+- **`sudo`** in the sandbox depends only on its own switch, whatever the network profile.
+- **Restart**: the replies in progress have two minutes to finish in their pages, which show the time left. Those left are then stopped, and what they wrote is kept. A message sent meanwhile leaves after the restart.
+- **Chats open in several tabs**, or on several computers, stay up to date in each of them.
+- **Attached texts** go in the message up to 100 KB, instead of 5 MB. A longer one is opened in the sandbox.
+- **Old Office formats** (`.doc`, `.xls`, `.ppt`) are refused with a message.
+- **Deleted chats**: their attached files are erased with them. Archiving a chat keeps them.
+- **Tools that are off** are no longer named to the assistant.
+- **Documentation**: the README, the diagrams and the reference pages follow the current application.
+
+### Fixed
+
+- **Browser of the assistant**: a page opens in a new tab again, and a chain of actions goes on after a page that failed.
+- **Messages** sent just before opening another chat, reloading the tab or losing the connection could be lost, sent twice or written in the chat opened meanwhile. Until the server takes a message, the page keeps it, and it comes back to the composer of its chat.
+- **Stop** also ends a reply that is still being prepared.
+- **Tools switched on or off during a reply** stay as they were set.
+- **A reply that keeps its reasoning** ends on the page at once, instead of a few seconds later.
+
+### Removed
+
+- **Routes of the console**, replaced by others: `/api/admin/rights` takes the place of `llm-access`, `allowed-providers`, `network-profile`, `sandbox-quota` and `desktop-targets`; `/api/admin/metrics/*` and `/api/admin/tool-failures` that of `stats-dynamic` and `observability/*`; `POST /api/admin/llm/probe` that of `llm/engine`, `llm/engine-options` and the two `test` routes of the engines.
+- **Routes the new console no longer needs**: `GET /api/admin/runs/accounts`, `GET /api/admin/system-prompts/_template`, `DELETE /api/ax/sites/:site`, `DELETE /api/ax/sites/:site/credentials` and `POST /api/ax/sites/:site/mark-stale`.
+
 ## 0.5.4 — 2026-12-29
 
 ### Upgrading

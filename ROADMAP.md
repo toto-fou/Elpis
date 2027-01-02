@@ -6,17 +6,13 @@ requests; what is released is in [CHANGELOG.md](CHANGELOG.md).
 
 ## Priority 4 — now
 
-- **French and English everywhere**: the guides and their clips, the messages of
-  the server, the command line and the installer.
-- **Permissions**: what can be undone runs freely, what cannot asks for approval;
-  modes and rules per conversation and per account.
-- **Agent secrets and outgoing requests**: the agent never handles a secret
-  managed by Elpis; a secret is lent to a conversation with the user's approval,
-  and what leaves the sandbox follows rules per destination.
+- **Agent secrets**: the agent never handles a secret managed by Elpis; a secret
+  is lent to a conversation with the user's approval.
 - **Debian package**: installation and upgrades through apt.
 
 ## Priority 3 — next
 
+- **Approvals** (beta): improved with what their first users report.
 - **Every agent action reversible**: an automatic checkpoint at each turn, and a
   restore before any turn.
 - **Prompt cache**: sub-agents launched together share their common prefix, and

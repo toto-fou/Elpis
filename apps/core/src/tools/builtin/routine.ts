@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/tools/builtin/routine.ts — outil `routine_save` du tour : crée une routine planifiée toujours en pause, par la validation partagée du formulaire. */
-import { HttpError, warnThrottled } from "@elpis/common";
+/** apps/core/src/tools/builtin/routine.ts — the turn's `routine_save` tool: creates a scheduled routine, always paused, through the form's shared validation. */
+import { HttpError } from "@elpis/common";
 import type { Base } from "@elpis/db";
 import { BUILTIN_SENTINEL } from "@elpis/mcp";
 import { err, ok, parseToolArguments } from "@elpis/mcp-tools";
 import type { Dict } from "@elpis/common";
 import type { RoutineBody } from "@elpis/contracts";
 
-import { BUILTIN_KEY, canUseEngine } from "../../llm/acces-moteurs";
+import { canUseEngine } from "../../llm/engine-access";
+import { BUILTIN_KEY } from "../../llm/moteurs";
 import { getToolCategoriesDict } from "../categories";
 import { NOT_ALLOWED, routinesAllowed } from "../../routines/policy";
 import { createRoutine } from "../../routines/store";
@@ -83,7 +84,7 @@ export function definitionOutilRoutine(): Dict {
 
 checkBuiltinArguments(definitionOutilRoutine(), routineSaveArgumentsSchema);
 
-/** Catégories locales ouvertes à une routine : visibles et pourvues d'au moins un outil dans le registre courant. */
+/** Local categories open to a routine: visible and holding at least one tool in the current registry. */
 export function categoriesRoutine(): string[] {
   return Object.entries(getToolCategoriesDict(false))
     .filter(([, outils]) => outils.length > 0)
@@ -91,13 +92,13 @@ export function categoriesRoutine(): string[] {
     .sort();
 }
 
-/** Serveur local filtré par catégories, même forme que `construireServeursMcp` du formulaire. */
+/** Local server filtered by categories, same shape as the form's `buildMcpServers`. */
 function serveursLocaux(cats: string[]): Dict[] {
   if (!cats.length) return [];
   return [{ type: "stdio", name: "Local tools", command: BUILTIN_SENTINEL, filter_categories: cats }];
 }
 
-/** Catégories demandées, dédupliquées ; une inconnue lève une 400 qui liste les valeurs valides. */
+/** Requested categories, deduplicated; an unknown one throws a 400 that lists the valid values. */
 function categoriesDemandees(demandees: readonly string[]): string[] {
   const connues = categoriesRoutine();
   const out: string[] = [];
@@ -113,7 +114,7 @@ function categoriesDemandees(demandees: readonly string[]): string[] {
   return out;
 }
 
-/** Corps du formulaire avec forçages : en pause, modèle par défaut, ni connecteur, ni amont, ni agents, ni serveur externe. */
+/** Form body with forced values: paused, default model, no connector, no upstream, no agents, no external server. */
 export function corpsForce(a: RoutineSaveArguments, cats: string[]): RoutineBody {
   return {
     name: a.name,
@@ -130,16 +131,6 @@ export function corpsForce(a: RoutineSaveArguments, cats: string[]): RoutineBody
 
 const NOTE_PAUSE = "Routine created PAUSED: tell the user to review and switch it on from the Routines page.";
 
-/** Le compte peut-il lancer le moteur intégré (routine sans connecteur) ? Un contrôle impossible compte pour un refus. */
-async function moteurIntegreAccessible(base: Base, uid: number): Promise<boolean> {
-  try {
-    return await canUseEngine(base, uid, BUILTIN_KEY);
-  } catch (e) {
-    warnThrottled("[tools] routine engine access check failed, denying", e);
-    return false;
-  }
-}
-
 /** `routine_save`: the turn's account, arguments read by their schema, then the validation shared with the routes, created paused; an `HttpError` comes back as a readable error. */
 async function routineSave(base: Base, uid: number, decoded: Dict): Promise<Dict> {
   const parsed = parseToolArguments(TOOL_NAME, routineSaveArgumentsSchema, decoded);
@@ -151,8 +142,9 @@ async function routineSave(base: Base, uid: number, decoded: Dict): Promise<Dict
     if (!a.task_prompt.trim()) throw new HttpError(400, "task_prompt required");
     const cats = categoriesDemandees(a.tool_categories);
     const champs = await buildRoutineFields(base, corpsForce(a, cats), uid);
+    const builtin = await canUseEngine(base, uid, BUILTIN_KEY);
     const id = await createRoutine(base, uid, champs);
-    const note = (await moteurIntegreAccessible(base, uid))
+    const note = builtin
       ? NOTE_PAUSE
       : `${NOTE_PAUSE} The built-in engine is NOT available to this account: tell the user to choose a server in the Routines page before switching it on.`;
     return ok({
@@ -175,7 +167,7 @@ interface OptionsOutilRoutine {
   readonly userId: number;
 }
 
-/** `{routine_save}` construit pour un tour, au nom du compte de la session. */
+/** `{routine_save}` built for a turn, in the name of the session's account. */
 export function buildRoutineBuiltinTool(o: OptionsOutilRoutine): Record<string, OutilIntegre> {
   const handler = async (brut: Dict): Promise<string> =>
     JSON.stringify(await routineSave(o.base, o.userId, brut));

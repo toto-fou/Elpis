@@ -3,6 +3,7 @@
 # Pour bien démarrer
 
 ## Bienvenue
+
 <!-- help: welcome -->
 
 Elpis est un assistant qui ne se contente pas de répondre : il agit, dans un espace de travail qui vous est propre. Cette aide explique chaque fonctionnalité, avec une courte démonstration animée quand un geste se montre mieux qu'il ne se décrit.
@@ -88,6 +89,7 @@ Pour changer de photo ou de mot de passe, ouvrez Paramètres (la roue dentée, �
 - Si quelque chose ne se passe pas comme prévu, voyez [En cas de problème](#en-cas-de-problème) et [Questions fréquentes](#questions-fréquentes).
 
 ## Tour de l'interface
+
 <!-- help: interface -->
 
 L'application tient dans un seul écran : une barre latérale à gauche pour naviguer, la conversation au centre, la barre de saisie en bas. Les autres vues s'ouvrent à côté ou à la place de la conversation, et `Échap` vous ramène d'un cran en arrière.
@@ -160,6 +162,7 @@ Ouvrir une page ne ferme pas votre conversation : vous la retrouvez telle quelle
 # Au quotidien
 
 ## Le chat
+
 <!-- help: chat -->
 
 Le chat est l'écran principal : vous écrivez une demande, l'assistant répond, et la conversation garde le fil. Cette section couvre la barre de saisie et tout ce que vous pouvez faire d'un message ou d'une réponse.
@@ -253,10 +256,10 @@ La conversation repart de ce message : tout ce qui le suivait est remplacé par 
 
 Vous pouvez aussi **glisser des fichiers** depuis votre poste et les déposer sur la conversation.
 
-| Type | Limite | Ce que l'assistant reçoit |
+| Type                                                    | Limite                    | Ce que l'assistant reçoit                             |
 | ------------------------------------------------------- | ------------------------- | ----------------------------------------------------- |
-| Texte, code | 100 Ko | Le contenu, inséré dans le message |
-| Image | 15 Mo | L'image, si le modèle sait lire les images |
+| Texte, code                                             | 100 Ko                    | Le contenu, inséré dans le message                    |
+| Image                                                   | 15 Mo                     | L'image, si le modèle sait lire les images            |
 | PDF, Word, Excel, PowerPoint, texte plus long, archive… | La place de votre sandbox | L'emplacement du fichier, qu'il ouvre avec ses outils |
 
 Dix fichiers au plus par message. Un fichier refusé l'est avec un message, sans bloquer les autres. Les anciens formats Office (`.doc`, `.xls`, `.ppt`) ne sont pas pris en charge : déposez-les directement dans votre sandbox.
@@ -292,27 +295,27 @@ Dans une liste à cases (skills, secrets, outils), `Espace` ou un clic coche et 
 
 Un message qui commence par une commande complète la lance à l'envoi, même si vous avez fermé le menu. Tout autre texte part tel quel.
 
-| Commande | Effet |
+| Commande    | Effet                                                                        |
 | ----------- | ---------------------------------------------------------------------------- |
-| `/skills` | Épingle un ou plusieurs skills au prochain message |
-| `/prompt` | Insère un prompt sauvegardé ou reçu |
-| `/template` | Insère un template de prompt, après avoir rempli ses champs |
-| `/plan` | Active ou coupe le mode plan ; suivi de votre demande, l'envoie en mode plan |
-| `/model` | Change de modèle |
-| `/effort` | Règle l'effort de réflexion du modèle |
-| `/secret` | Attache des secrets à la conversation, ou les détache |
-| `/mcp` | Choisit les outils de la conversation |
-| `/agents` | Active ou coupe les sous-agents (`on`, `off`), ou ouvre leur page (`open`) |
-| `/sandbox` | Change le réseau de votre sandbox, la redémarre, ou ouvre ses paramètres |
-| `/jobs` | Liste les tâches de fond et les arrête |
-| `/compact` | Résume le début de la conversation pour libérer de la place |
-| `/new` | Démarre une nouvelle conversation |
-| `/export` | Télécharge la conversation en Markdown, JSON, texte ou PDF |
-| `/settings` | Ouvre les paramètres, sur une page précise si vous la nommez |
-| `/memory` | Ouvre la mémoire à long terme |
-| `/usage` | Ouvre le suivi de votre consommation |
-| `/routine` | Ouvre vos routines ; suivi de votre objectif, en crée une avec l'assistant |
-| `/help` | Ouvre cette aide |
+| `/skills`   | Épingle un ou plusieurs skills au prochain message                           |
+| `/prompt`   | Insère un prompt sauvegardé ou reçu                                          |
+| `/template` | Insère un template de prompt, après avoir rempli ses champs                  |
+| `/plan`     | Active ou coupe le mode plan ; suivi de votre demande, l'envoie en mode plan |
+| `/model`    | Change de modèle                                                             |
+| `/effort`   | Règle l'effort de réflexion du modèle                                        |
+| `/secret`   | Attache des secrets à la conversation, ou les détache                        |
+| `/mcp`      | Choisit les outils de la conversation                                        |
+| `/agents`   | Active ou coupe les sous-agents (`on`, `off`), ou ouvre leur page (`open`)   |
+| `/sandbox`  | Change le réseau de votre sandbox, la redémarre, ou ouvre ses paramètres     |
+| `/jobs`     | Liste les tâches de fond et les arrête                                       |
+| `/compact`  | Résume le début de la conversation pour libérer de la place                  |
+| `/new`      | Démarre une nouvelle conversation                                            |
+| `/export`   | Télécharge la conversation en Markdown, JSON, texte ou PDF                   |
+| `/settings` | Ouvre les paramètres, sur une page précise si vous la nommez                 |
+| `/memory`   | Ouvre la mémoire à long terme                                                |
+| `/usage`    | Ouvre le suivi de votre consommation                                         |
+| `/routine`  | Ouvre vos routines ; suivi de votre objectif, en crée une avec l'assistant   |
+| `/help`     | Ouvre cette aide                                                             |
 
 Le menu ne montre que les commandes disponibles chez vous : `/agents` dépend de ce que l'administrateur a ouvert, `/mcp` du module **MCP** de vos paramètres. Une commande grisée n'est pas utilisable à cet instant et dit pourquoi : `/compact` et `/export` demandent une conversation déjà commencée, et plusieurs commandes attendent la fin de la réponse en cours.
 
@@ -335,10 +338,10 @@ Laissez le pointeur sur la ligne : une infobulle détaille l'entrée (déjà en 
 
 Si votre administrateur a installé le moteur vocal, Paramètres › **Chat** › **Voix** propose :
 
-| Réglage | Effet |
+| Réglage                   | Effet                                                           |
 | ------------------------- | --------------------------------------------------------------- |
-| **Dictée** | Un bouton micro s'ajoute dans la barre de saisie |
-| **Réponse vocale** | Les réponses sont lues à voix haute pendant qu'elles s'écrivent |
+| **Dictée**                | Un bouton micro s'ajoute dans la barre de saisie                |
+| **Réponse vocale**        | Les réponses sont lues à voix haute pendant qu'elles s'écrivent |
 | **Lire entre les outils** | Lit aussi ce que l'assistant annonce avant chaque appel d'outil |
 
 **Dicter.** Cliquez sur le micro et parlez normalement. Le texte s'écrit phrase après phrase, à chaque pause. Il reste modifiable, et rien n'est envoyé à votre place : vous relisez, puis vous envoyez. `Échap` ou un nouveau clic sur le micro arrête la dictée, sans toucher à ce qui est déjà écrit.
@@ -369,6 +372,7 @@ Sur une tâche longue, l'assistant annonce ses étapes entre deux outils (« Je 
 À chaque message, l'assistant relit toute la conversation : c'est ce qui lui permet de suivre le fil, et c'est pourquoi une conversation très longue finit par ralentir, puis par saturer. Voir [Le contexte de la conversation](#le-contexte-de-la-conversation) ; pour ce que montre le fil quand il utilise des outils, [Quand l'assistant agit](#quand-lassistant-agit).
 
 ## Quand l'assistant agit
+
 <!-- help: tools -->
 
 Un outil est une action que l'assistant peut demander à l'application : lire un fichier, lancer une commande, chercher dans une documentation. Avec des outils, il ne se contente plus de répondre : il agit, puis vous rend compte. Le fil montre ce qu'il fait pendant qu'il le fait, et en garde la trace.
@@ -540,14 +544,14 @@ Pour retrouver une image ou une vidéo :
 
 Dans l'espace d'édition, les outils sont à gauche et leurs réglages à droite :
 
-| Outil | Effet |
+| Outil        | Effet                                                    |
 | ------------ | -------------------------------------------------------- |
 | **Recadrer** | Garde une partie de l'image, librement ou dans un format |
-| **Pivoter** | Quarts de tour, miroir, redressement |
-| **Ajuster** | Luminosité, contraste, saturation |
-| **Taille** | Réduit l'image |
-| **Consigne** | Le moteur modifie l'image d'après votre description |
-| **Zone** | Le moteur ne redessine que la partie sélectionnée |
+| **Pivoter**  | Quarts de tour, miroir, redressement                     |
+| **Ajuster**  | Luminosité, contraste, saturation                        |
+| **Taille**   | Réduit l'image                                           |
+| **Consigne** | Le moteur modifie l'image d'après votre description      |
+| **Zone**     | Le moteur ne redessine que la partie sélectionnée        |
 
 Pour changer un élément avec **Zone** :
 
@@ -601,6 +605,7 @@ Chaque aller-retour est une étape. C'est ce qui permet « lis ce fichier, modif
 Quelques outils ne se cochent pas : la liste de tâches accompagne tout outil actif, le questionnaire est proposé sans rien activer, et la délégation s'ajoute quand les sous-agents sont activés.
 
 ## Le contexte de la conversation
+
 <!-- help: context -->
 
 À chaque message, l'assistant relit toute la conversation. Il ne peut en lire qu'une quantité limitée : sa fenêtre de contexte. Une jauge vous dit où vous en êtes, et la compaction libère de la place quand la fenêtre se remplit.
@@ -669,6 +674,7 @@ Une fois le plafond atteint, les tours les plus anciens sont retirés du context
 À chaque tour, le modèle relit les consignes de l'assistant, votre mémoire et vos skills, la description des outils actifs, tout l'historique (résultats d'outils compris) et votre nouveau message. L'ensemble doit tenir dans la fenêtre de contexte, dont la taille dépend du modèle choisi. Quand elle se remplit, les anciens tours sont résumés (la compaction) ; en dernier recours, les messages les plus anciens sont retirés.
 
 ## Les conversations
+
 <!-- help: chats -->
 
 Chaque échange avec l'assistant est une conversation, gardée dans la barre latérale. Vous pouvez la retrouver, la renommer, l'archiver, l'exporter ou la supprimer.
@@ -772,6 +778,7 @@ L'administrateur fixe le nombre de conversations qui restent actives, 100 par d�
 - La même conversation ouverte dans deux onglets, ou sur deux postes, reste à jour des deux côtés. Si vous écrivez au moment où l'autre avance, votre message n'est pas envoyé : il revient dans la zone de saisie, sous la conversation à jour.
 
 ## Les projets
+
 <!-- help: projects -->
 
 Un projet regroupe des conversations et leur donne les mêmes instructions, une mémoire et un dossier. Cette fonctionnalité est en bêta.
@@ -792,6 +799,7 @@ Un projet regroupe des conversations et leur donne les mêmes instructions, une 
 - À la suppression d'un projet, ses instructions et sa mémoire sont effacées, ses fichiers sont gardés, et vous choisissez de garder ses conversations ou de les supprimer. Celles qui sont archivées sont gardées.
 
 ## Les sous-agents
+
 <!-- help: agents -->
 
 Sur un travail large, l'assistant peut confier une partie de la mission à un sous-agent. Le sous-agent travaille de son côté, avec ses propres outils et son propre contexte, puis rend un rapport. Votre conversation reçoit quelques paragraphes de conclusion, pas les dizaines de fichiers qu'il a fallu lire.
@@ -895,9 +903,10 @@ Pour une mission longue dont il n'a pas besoin tout de suite, l'assistant peut l
 - Si vous arrêtez la réponse pendant qu'un agent travaille, **Continuer** permet à l'assistant de le reprendre là où il en était.
 
 ## Les outils et le panneau MCP
+
 <!-- help: mcp -->
 
-Les outils permettent à l'assistant d'agir au lieu de seulement écrire : lire un fichier, lancer une commande, ouvrir une page web. Le panneau **MCP** règle ceux dont il dispose dans la conversation en cours. Le panneau tient son nom du protocole qui relie l'assistant à ses outils (*Model Context Protocol*).
+Les outils permettent à l'assistant d'agir au lieu de seulement écrire : lire un fichier, lancer une commande, ouvrir une page web. Le panneau **MCP** règle ceux dont il dispose dans la conversation en cours. Le panneau tient son nom du protocole qui relie l'assistant à ses outils (_Model Context Protocol_).
 
 [Ouvrir le panneau MCP, activer deux catégories, puis retirer un outil précis](../media/help/fr/mcp-categories.webm)
 
@@ -914,14 +923,14 @@ Les interrupteurs sont propres à chaque conversation et enregistrés avec elle.
 
 Activer une catégorie donne à l'assistant tous ses outils.
 
-| Catégorie | Ce que l'assistant peut faire |
+| Catégorie            | Ce que l'assistant peut faire                                                                                                               |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Fichiers** | Lire, écrire et modifier les fichiers de votre sandbox, les lister, les déplacer, parcourir la structure d'un code |
-| **Terminal** | Exécuter des commandes dans votre sandbox, y compris des tâches longues en arrière-plan |
-| **Git** | Cloner un dépôt, consulter son état, créer une branche, commiter, pousser et ouvrir une demande de fusion |
-| **Navigateur** | Piloter un navigateur : ouvrir une page, cliquer, remplir un formulaire, vérifier un résultat |
-| **Contrôle d'écran** | Observer et piloter une machine reliée à l'application |
-| **Graphiques** | Produire des graphiques et des tableaux à partir de données |
+| **Fichiers**         | Lire, écrire et modifier les fichiers de votre sandbox, les lister, les déplacer, parcourir la structure d'un code                          |
+| **Terminal**         | Exécuter des commandes dans votre sandbox, y compris des tâches longues en arrière-plan                                                     |
+| **Git**              | Cloner un dépôt, consulter son état, créer une branche, commiter, pousser et ouvrir une demande de fusion                                   |
+| **Navigateur**       | Piloter un navigateur : ouvrir une page, cliquer, remplir un formulaire, vérifier un résultat                                               |
+| **Contrôle d'écran** | Observer et piloter une machine reliée à l'application                                                                                      |
+| **Graphiques**       | Produire des graphiques et des tableaux à partir de données                                                                                 |
 | **Documents Office** | Créer, lire et modifier des documents Word, des présentations PowerPoint et des classeurs Excel, les exporter en PDF, lire des fichiers PDF |
 
 La liste dépend de l'installation. Si une catégorie manque, ou si le panneau indique « Aucune catégorie d'outils active pour le moment », demandez à votre administrateur.
@@ -1011,6 +1020,7 @@ Sur chaque jeton, **Régénérer** remplace sa valeur et **Révoquer** le coupe 
 Les outils de fichiers, de terminal et Git travaillent dans votre sandbox, pas sur le serveur ni dans l'espace d'un autre utilisateur : voir [La sandbox et l'éditeur de code](#la-sandbox-et-léditeur-de-code). Le déroulé d'un tour d'outils est décrit dans [Quand l'assistant agit](#quand-lassistant-agit).
 
 ## La sandbox et l'éditeur de code
+
 <!-- help: editor -->
 
 La sandbox est votre espace de travail privé sur le serveur : l'assistant y écrit, exécute et teste du code sans toucher à votre poste. L'éditeur de code vous y donne accès, à côté du chat : fichiers, onglets, Git, aperçu et snapshots.
@@ -1096,7 +1106,7 @@ Pour voir une application qui tourne dans votre sandbox, passez la source de **F
 - Les boutons de droite changent la largeur (entière, tablette, téléphone) et ouvrent la page dans un onglet du navigateur.
 - L'aperçu fonctionne avec tous les profils réseau. Avec un profil restreint, la page ne charge que ce que votre sandbox peut atteindre.
 - La page est à vous seul : son adresse ne montre rien à un autre compte et s'arrête avec votre session.
-- Vos pages atteignent leur serveur telles qu'elles sont écrites (`/api/…` ou `http://localhost:5173/api/…`). Un autre port de la sandbox reste hors de leur portée : faites suivre ces requêtes par votre serveur de développement (son réglage *proxy*).
+- Vos pages atteignent leur serveur telles qu'elles sont écrites (`/api/…` ou `http://localhost:5173/api/…`). Un autre port de la sandbox reste hors de leur portée : faites suivre ces requêtes par votre serveur de développement (son réglage _proxy_).
 - Une page d'un autre site ne s'ouvre pas dans l'aperçu, qui en donne le lien. Les service workers, les shared workers, IndexedDB et les éditeurs de texte qui écrivent dans un cadre vide n'y marchent pas.
 - Dans Safari, une application qui choisit sa page d'après l'adresse (Vue Router, React Router) peut rester sur une page vide : utilisez Chrome, Edge ou Firefox.
 
@@ -1120,15 +1130,15 @@ Pour enregistrer vos changements dans l'historique du dépôt :
 2. Écrivez le message dans **Message de commit...**, ou cliquez sur l'étincelle du champ : l'assistant le propose d'après les changements indexés.
 3. Cliquez sur **Commit**. `Ctrl+Entrée` dans le message fait de même.
 
-| Besoin | Dans la vue Git |
+| Besoin               | Dans la vue Git                                                                                                                                                                                                                                               |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Dépôt et branche** | Deux menus en tête : changer de dépôt ; changer de branche (**Locales**, **Distantes**) ou en créer une (**Nouvelle branche**) |
-| **Synchroniser** | **Actualiser**, **Pull**, **Push** ; sous « ⋯ » : **Fetch**, **Pull (rebase)**, **Push (force)**, **Remote...** |
-| **Fusionner** | **Merge** d'une branche locale ou distante, avec un aperçu avant fusion, et **Rebase** ; en cas de conflit, voir sous le tableau |
-| **Mettre de côté** | **Stash** puis **Stash Pop** |
-| **Historique** | « ⋯ » › **Historique** : cliquez sur un commit pour voir ses fichiers, puis sur un fichier pour le comparer |
-| **Réparer** | **Annuler dernier commit** ajoute un commit qui l'annule ; **Restaurer**, sur un commit de l'historique, y ramène le dépôt par un nouveau commit ; si vous avez des modifications non commitées, il propose d'abord de les sauvegarder sous une étiquette Git |
-| **Annuler** | La flèche d'un fichier modifié abandonne ses modifications, après confirmation |
+| **Dépôt et branche** | Deux menus en tête : changer de dépôt ; changer de branche (**Locales**, **Distantes**) ou en créer une (**Nouvelle branche**)                                                                                                                                |
+| **Synchroniser**     | **Actualiser**, **Pull**, **Push** ; sous « ⋯ » : **Fetch**, **Pull (rebase)**, **Push (force)**, **Remote...**                                                                                                                                               |
+| **Fusionner**        | **Merge** d'une branche locale ou distante, avec un aperçu avant fusion, et **Rebase** ; en cas de conflit, voir sous le tableau                                                                                                                              |
+| **Mettre de côté**   | **Stash** puis **Stash Pop**                                                                                                                                                                                                                                  |
+| **Historique**       | « ⋯ » › **Historique** : cliquez sur un commit pour voir ses fichiers, puis sur un fichier pour le comparer                                                                                                                                                   |
+| **Réparer**          | **Annuler dernier commit** ajoute un commit qui l'annule ; **Restaurer**, sur un commit de l'historique, y ramène le dépôt par un nouveau commit ; si vous avez des modifications non commitées, il propose d'abord de les sauvegarder sous une étiquette Git |
+| **Annuler**          | La flèche d'un fichier modifié abandonne ses modifications, après confirmation                                                                                                                                                                                |
 
 Quand un merge, un rebase, un pull ou un stash s'arrête sur des conflits, la vue l'indique (**Merge en cours**) et liste les fichiers à résoudre :
 
@@ -1200,6 +1210,7 @@ Chaque compte dispose d'une sandbox isolée et persistante. Votre dossier de tra
 Paramètres › **Outils et données** › **Sandbox** montre l'état de la sandbox, ce que son profil **Réseau** lui permet d'atteindre (sites, dépôts Git, ports), l'espace utilisé et vos snapshots ; la corbeille d'un snapshot le supprime, et vous créez ou restaurez les snapshots dans l'éditeur de code. **Redémarrer** repart d'une sandbox neuve : les programmes en cours s'arrêtent, vos fichiers restent. **Vider** supprime définitivement tous vos fichiers ; vos skills et votre mémoire ne sont pas concernés.
 
 ## Le terminal
+
 <!-- help: terminal -->
 
 Le terminal est une vraie ligne de commande dans votre sandbox, sous l'éditeur. Servez-vous-en pour lancer des tests, installer un paquet ou vérifier ce que l'assistant a fait.
@@ -1243,6 +1254,7 @@ Le terminal tourne dans votre sandbox et démarre dans votre dossier de travail.
 - Si la connexion est coupée, l'onglet le signale et se reconnecte seul. Après un redémarrage du serveur, le terminal repart sur un nouveau shell et l'indique : le texte déjà affiché reste, les programmes en cours sont arrêtés.
 
 ## Les routines
+
 <!-- help: routines -->
 
 Une routine est une tâche que l'assistant exécute sans vous : mêmes outils, mêmes skills, mais lancée par une horloge, par un autre service ou par la fin d'une autre routine. Par exemple : « chaque matin à 7 h, vérifier les mises à jour du projet et m'en faire le résumé ».
@@ -1285,13 +1297,13 @@ Si l'assistant rédige la routine sans pouvoir l'enregistrer, vérifiez que **Cr
 
 Le nom et la tâche sont obligatoires. Les onglets contiennent :
 
-| Onglet | Contenu |
+| Onglet               | Contenu                                                                                                                                                            |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Tâche** | **Nom**, **Tâche à exécuter**, **Prompt système** (optionnel) |
-| **Planification** | Fréquence, **Webhook**, **Enchaînement** |
+| **Tâche**            | **Nom**, **Tâche à exécuter**, **Prompt système** (optionnel)                                                                                                      |
+| **Planification**    | Fréquence, **Webhook**, **Enchaînement**                                                                                                                           |
 | **Modèle et outils** | **Serveur** et **Modèle**, **Mode réflexion (thinking)**, **Outils locaux** (les catégories du panneau MCP), **Serveurs externes**, **Skills attachés à la tâche** |
-| **Résultat** | Ce que la routine garde et ce qu'elle notifie : **Exécutions gardées**, **Notifications**, **Notifications gardées** |
-| **Journal** | Les exécutions, une fois la routine créée |
+| **Résultat**         | Ce que la routine garde et ce qu'elle notifie : **Exécutions gardées**, **Notifications**, **Notifications gardées**                                               |
+| **Journal**          | Les exécutions, une fois la routine créée                                                                                                                          |
 
 L'interrupteur **Active**, en haut à droite de la fenêtre, met la routine en service ou en pause.
 
@@ -1356,10 +1368,12 @@ Cliquez sur **Désactiver**, le symbole marche/arrêt de sa carte. Une routine e
 - Le nombre d'exécutions simultanées par compte est limité, et la longueur d'une chaîne de routines aussi.
 - Le contenu reçu par un webhook et le résumé de la routine précédente sont remis à l'assistant comme des données, jamais comme des consignes : c'est la tâche de la routine qui dit quoi en faire.
 - Le journal garde les 4 000 premiers caractères de chaque réponse.
+
 ## Les skills
+
 <!-- help: skills -->
 
-Un **skill** est une procédure écrite en Markdown : *comment* faire quelque chose de concret avec vos outils à vous, par exemple déployer en préproduction ou rédiger un compte rendu d'incident. L'assistant suit la procédure au lieu d'improviser les étapes.
+Un **skill** est une procédure écrite en Markdown : _comment_ faire quelque chose de concret avec vos outils à vous, par exemple déployer en préproduction ou rédiger un compte rendu d'incident. L'assistant suit la procédure au lieu d'improviser les étapes.
 
 [Épingler un skill au prochain message avec /skills](../media/help/fr/skills-pin.webm)
 
@@ -1426,15 +1440,16 @@ Dans **Global**, un groupe **Learned** peut apparaître. Ce sont des brouillons 
 
 Les skills sont la mémoire des procédures. Ils complètent deux autres mémoires :
 
-| Mémoire | Contenu |
+| Mémoire                               | Contenu                                                          |
 | ------------------------------------- | ---------------------------------------------------------------- |
-| [La mémoire](#la-mémoire) | Des **faits** : votre profil, votre environnement, vos décisions |
-| La liste de tâches d'une conversation | Les **étapes** du travail en cours |
-| **Les skills** | **Comment faire** une tâche précise |
+| [La mémoire](#la-mémoire)             | Des **faits** : votre profil, votre environnement, vos décisions |
+| La liste de tâches d'une conversation | Les **étapes** du travail en cours                               |
+| **Les skills**                        | **Comment faire** une tâche précise                              |
 
 À chaque message, l'assistant reçoit la liste de vos skills, avec leur nom et leur description. Quand une demande correspond à l'un d'eux, il peut en ouvrir le contenu avant d'agir. Il peut aussi lire les fichiers joints à un skill et lancer ses scripts. Un skill épinglé, lui, est joint d'office au message.
 
 ## La mémoire
+
 <!-- help: memory -->
 
 La mémoire long terme garde ce que l'assistant apprend de vous d'une conversation à l'autre : votre rôle, vos préférences, les faits durables de votre environnement. Vous n'avez plus à les répéter à chaque nouveau chat.
@@ -1501,6 +1516,7 @@ L'assistant relit les deux parties de la mémoire dans toutes les conversations 
 La mémoire est propre à votre compte. L'administrateur peut la couper pour toute l'application : si l'assistant ne retient rien alors que l'interrupteur est activé, demandez à votre administrateur.
 
 ## Les prompts
+
 <!-- help: prompts -->
 
 Un prompt sauvegardé est une demande que vous réutilisez : une consigne de relecture, la trame d'un compte rendu, un modèle de courriel. Vous le gardez sous un titre et vous le réinsérez en quelques touches. Un template va plus loin : il a des champs, que l'application vous demande de remplir. Voir [Les templates](#les-templates).
@@ -1559,6 +1575,7 @@ Dans ce panneau, la corbeille d'un partage le supprime, **Sélectionner** permet
 - `/settings prompts` ouvre la page des prompts depuis le chat.
 
 ## Les templates
+
 <!-- help: templates -->
 
 Un template est un prompt réutilisable, avec des champs à remplir. Vous l'appelez par son raccourci, l'application vous demande les valeurs, et le texte complet arrive dans la saisie.
@@ -1593,13 +1610,13 @@ Deux façons de ne pas partir de zéro :
 
 ### Choisir une variable
 
-| Variable | Ce que la fenêtre demande |
+| Variable                                                          | Ce que la fenêtre demande                                                                                 |
 | ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| **Texte court** | Un champ d'une ligne |
-| **Texte long** | Un champ de plusieurs lignes |
-| **Liste de choix** | Une valeur, parmi celles que vous avez écrites |
-| **Date**, **Heure**, **Date et heure**, **Jour**, **Utilisateur** | Rien : elles se remplissent seules |
-| **Presse-papiers** | Rien : le texte que vous avez copié. Si le navigateur ne le donne pas, un champ vous demande de le coller |
+| **Texte court**                                                   | Un champ d'une ligne                                                                                      |
+| **Texte long**                                                    | Un champ de plusieurs lignes                                                                              |
+| **Liste de choix**                                                | Une valeur, parmi celles que vous avez écrites                                                            |
+| **Date**, **Heure**, **Date et heure**, **Jour**, **Utilisateur** | Rien : elles se remplissent seules                                                                        |
+| **Presse-papiers**                                                | Rien : le texte que vous avez copié. Si le navigateur ne le donne pas, un champ vous demande de le coller |
 
 Dans la liste, tapez les premières lettres pour filtrer, `↑` et `↓` pour choisir, `Entrée` ou `Tab` pour insérer, `Échap` pour fermer. Elle propose aussi les variables déjà présentes dans le template, pour reprendre la **même valeur** : elle n'est demandée qu'une fois.
 
@@ -1626,15 +1643,15 @@ Une variable mal écrite est surlignée dans le texte et expliquée sous le cont
 
 La liste et la fiche écrivent le texte pour vous. Vous pouvez aussi l'écrire : `{{nom}}`, sans espace dans le nom. Les options se placent **après une barre verticale**, séparées par des deux-points.
 
-| Dans le contenu | Effet |
+| Dans le contenu                                                                          | Effet                              |
 | ---------------------------------------------------------------------------------------- | ---------------------------------- |
-| `{{client}}` | Texte court |
-| `{{notes \| textarea}}` | Texte long |
-| `{{ton \| select:options=["neutre","formel"]}}` | Liste de choix |
-| `{{client \| placeholder="ex. la direction"}}` | Exemple affiché dans le champ vide |
-| `{{langue \| default="français"}}` | Valeur par défaut |
-| `{{client \| required}}` | Champ obligatoire |
-| `{{date}}` `{{heure}}` `{{date_heure}}` `{{jour}}` `{{utilisateur}}` `{{presse_papier}}` | Remplies automatiquement |
+| `{{client}}`                                                                             | Texte court                        |
+| `{{notes \| textarea}}`                                                                  | Texte long                         |
+| `{{ton \| select:options=["neutre","formel"]}}`                                          | Liste de choix                     |
+| `{{client \| placeholder="ex. la direction"}}`                                           | Exemple affiché dans le champ vide |
+| `{{langue \| default="français"}}`                                                       | Valeur par défaut                  |
+| `{{client \| required}}`                                                                 | Champ obligatoire                  |
+| `{{date}}` `{{heure}}` `{{date_heure}}` `{{jour}}` `{{utilisateur}}` `{{presse_papier}}` | Remplies automatiquement           |
 
 Les options se combinent : `{{notes | textarea:placeholder="Collez vos notes":required}}`. Les noms anglais `{{CURRENT_DATE}}`, `{{USER_NAME}}` et `{{CLIPBOARD}}` sont aussi reconnus.
 
@@ -1646,6 +1663,7 @@ Les options se combinent : `{{notes | textarea:placeholder="Collez vos notes":re
 - **Insérer**, sur la ligne d'un template dans les Paramètres, l'envoie dans la conversation ouverte.
 
 ## Notifications
+
 <!-- help: notifications -->
 
 La cloche, en bas de la barre latérale, vous signale ce qui s'est terminé sans vous : une routine.
@@ -1686,6 +1704,7 @@ La fin d'une réponse que vous ne regardez pas s'annonce autrement, sans être g
 # Réglages
 
 ## Paramètres
+
 <!-- help: settings -->
 
 Les Paramètres rassemblent les réglages de votre compte : profil, apparence, comportement du chat, fonctions actives, accès. Ils ne valent que pour vous. La plupart sont enregistrés dès que vous les changez.
@@ -1756,6 +1775,7 @@ Votre administrateur peut imposer une longueur minimale et certains caractères.
 - Le **Prompt système** et les réglages de génération valent pour toutes vos conversations. Ce que règle la partie **Conversation** est décrit avec chaque fonction : [Quand l'assistant agit](#quand-lassistant-agit) pour **Terminal en direct** et le réveil des tâches de fond, [Notifications](#notifications) pour **Notifications système**.
 
 ## Apparence
+
 <!-- help: appearance -->
 
 L'apparence se règle par compte : mode clair ou sombre, habillage, animations, présentation du fil de discussion. Tout change à l'instant, sans recharger la page.
@@ -1839,6 +1859,7 @@ L'onglet **Apparence** a deux autres parties.
 - Tapez `/apparence` dans la barre de saisie pour arriver ici depuis le chat.
 
 ## Secrets et comptes Git
+
 <!-- help: secrets -->
 
 Un secret est un identifiant, un mot de passe ou un jeton que vous confiez à l'application pour que l'assistant s'en serve à votre place : se connecter à un site, cloner un dépôt privé. L'assistant ne voit jamais sa valeur. Tout se gère dans [Paramètres](#paramètres) › **Secrets**.
@@ -1936,6 +1957,7 @@ Les valeurs sont chiffrées dans un coffre, sur le serveur de l'application. Ell
 L'assistant ne connaît d'un secret attaché que son nom, son type, ses sites et son identifiant. Au moment de la connexion, c'est l'application qui pose la valeur, et seulement vers les sites du secret. Une page piégée ou un document malveillant ne peut donc pas faire dire à l'assistant un mot de passe qu'il n'a pas.
 
 ## Modèles et fournisseurs
+
 <!-- help: models -->
 
 Le modèle est le moteur qui écrit les réponses. Selon votre installation, vous avez le choix entre plusieurs modèles : un rapide pour les questions courantes, un plus puissant pour les tâches difficiles. Le nom du modèle en service est affiché dans la barre de saisie.
@@ -2051,6 +2073,7 @@ La taille de la mémoire de travail se compte en jetons, des morceaux de mots. �
 # Aide
 
 ## Raccourcis clavier
+
 <!-- help: shortcuts -->
 
 Toute l'application se pilote au clavier. Cette page réunit les touches utiles, écran par écran. Sur macOS, remplacez `Ctrl` par `Cmd`.
@@ -2059,57 +2082,57 @@ Toute l'application se pilote au clavier. Cette page réunit les touches utiles,
 
 Ces touches valent partout dans l'application.
 
-| Touche | Effet |
+| Touche           | Effet                                                                                                                    |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `Ctrl+Maj+O` | Nouveau chat, tant qu'aucune fenêtre n'est ouverte. Dans l'éditeur de code, cette combinaison ouvre **Aller au symbole** |
-| `Échap` | Ferme, dans l'ordre : une demande de confirmation, un menu, une fenêtre, un panneau, puis la page ouverte |
-| `Échap` | Arrête aussi la dictée et la lecture à voix haute |
-| `Tab`, `Maj+Tab` | Passe à l'élément suivant ou précédent. Dans une fenêtre, le parcours reste dans la fenêtre |
+| `Ctrl+Maj+O`     | Nouveau chat, tant qu'aucune fenêtre n'est ouverte. Dans l'éditeur de code, cette combinaison ouvre **Aller au symbole** |
+| `Échap`          | Ferme, dans l'ordre : une demande de confirmation, un menu, une fenêtre, un panneau, puis la page ouverte                |
+| `Échap`          | Arrête aussi la dictée et la lecture à voix haute                                                                        |
+| `Tab`, `Maj+Tab` | Passe à l'élément suivant ou précédent. Dans une fenêtre, le parcours reste dans la fenêtre                              |
 
 ### Dans la barre de saisie
 
-| Touche | Effet |
+| Touche                                       | Effet                                                                                          |
 | -------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `Entrée` | Envoyer. Pendant une réponse, `Entrée` passe à la ligne : envoyez une fois la réponse finie |
-| `Maj+Entrée` | Passer à la ligne |
-| `/` au début de la saisie ou après un espace | Ouvrir le menu des commandes |
-| `@` | Choisir un fichier de la sandbox |
-| `↑` `↓` | Parcourir le menu des commandes `/` ou la liste des fichiers `@` |
-| `Entrée` | Valider la ligne choisie |
-| `Espace` | Cocher ou décocher une case du menu `/` ; la liste reste ouverte |
-| `Tab` | Compléter la ligne choisie sans la lancer (menu `/`) |
-| `Échap` | Fermer le menu. Dans la liste d'une commande, la commande s'efface ; le reste du message reste |
+| `Entrée`                                     | Envoyer. Pendant une réponse, `Entrée` passe à la ligne : envoyez une fois la réponse finie    |
+| `Maj+Entrée`                                 | Passer à la ligne                                                                              |
+| `/` au début de la saisie ou après un espace | Ouvrir le menu des commandes                                                                   |
+| `@`                                          | Choisir un fichier de la sandbox                                                               |
+| `↑` `↓`                                      | Parcourir le menu des commandes `/` ou la liste des fichiers `@`                               |
+| `Entrée`                                     | Valider la ligne choisie                                                                       |
+| `Espace`                                     | Cocher ou décocher une case du menu `/` ; la liste reste ouverte                               |
+| `Tab`                                        | Compléter la ligne choisie sans la lancer (menu `/`)                                           |
+| `Échap`                                      | Fermer le menu. Dans la liste d'une commande, la commande s'efface ; le reste du message reste |
 
 ### Dans la conversation
 
-| Touche | Effet |
+| Touche                   | Effet                                                       |
 | ------------------------ | ----------------------------------------------------------- |
-| `Ctrl+Entrée` | Envoyer le message que vous êtes en train de corriger |
-| `Échap` | Annuler la correction |
-| Double-clic sur le titre | Renommer la conversation ; `Entrée` valide, `Échap` annule |
-| `F2` | Renommer, quand le menu **Conversation** est ouvert |
-| `Entrée` | Dans la recherche de la conversation : résultat suivant |
-| `Maj+Entrée` | Dans la recherche de la conversation : résultat précédent |
-| `←` `→` | Dans la visionneuse d'images : image précédente ou suivante |
+| `Ctrl+Entrée`            | Envoyer le message que vous êtes en train de corriger       |
+| `Échap`                  | Annuler la correction                                       |
+| Double-clic sur le titre | Renommer la conversation ; `Entrée` valide, `Échap` annule  |
+| `F2`                     | Renommer, quand le menu **Conversation** est ouvert         |
+| `Entrée`                 | Dans la recherche de la conversation : résultat suivant     |
+| `Maj+Entrée`             | Dans la recherche de la conversation : résultat précédent   |
+| `←` `→`                  | Dans la visionneuse d'images : image précédente ou suivante |
 
 ### Dans les menus
 
 Ces touches valent pour tous les menus : **+**, **Plus**, le menu du compte, le menu **Conversation**, la liste des modèles.
 
-| Touche | Effet |
+| Touche               | Effet                                                                                                |
 | -------------------- | ---------------------------------------------------------------------------------------------------- |
-| `↑` `↓` | Ligne précédente ou suivante |
-| `Début`, `Fin` | Première ou dernière ligne |
-| `Entrée` ou `Espace` | Choisir |
-| `→` | Ouvrir un sous-menu : **Skills**, **Prompts**, **Templates**, **Réflexion**, les actions d'un modèle |
-| `←` ou `Échap` | Refermer le sous-menu |
+| `↑` `↓`              | Ligne précédente ou suivante                                                                         |
+| `Début`, `Fin`       | Première ou dernière ligne                                                                           |
+| `Entrée` ou `Espace` | Choisir                                                                                              |
+| `→`                  | Ouvrir un sous-menu : **Skills**, **Prompts**, **Templates**, **Réflexion**, les actions d'un modèle |
+| `←` ou `Échap`       | Refermer le sous-menu                                                                                |
 
 ### Dans l'aide
 
-| Touche | Effet |
+| Touche   | Effet                                                               |
 | -------- | ------------------------------------------------------------------- |
 | `Entrée` | Dans **Rechercher dans l'aide** : ouvre la première section trouvée |
-| `Échap` | Ferme l'aide |
+| `Échap`  | Ferme l'aide                                                        |
 
 ### Dans l'éditeur de code
 
@@ -2117,45 +2140,45 @@ Ces touches valent pour tous les menus : **+**, **Plus**, le menu du compte, le 
 
 #### Se déplacer
 
-| Touche | Effet |
+| Touche           | Effet                                                   |
 | ---------------- | ------------------------------------------------------- |
-| `Ctrl+P` | Ouvrir un fichier par son nom, les plus récents d'abord |
-| `Ctrl+Maj+F` | Rechercher dans le contenu des fichiers |
-| `Alt+L` | Montrer le fichier ouvert dans l'arbre |
+| `Ctrl+P`         | Ouvrir un fichier par son nom, les plus récents d'abord |
+| `Ctrl+Maj+F`     | Rechercher dans le contenu des fichiers                 |
+| `Alt+L`          | Montrer le fichier ouvert dans l'arbre                  |
 | `Alt+←`, `Alt+→` | Position précédente, position suivante (sauf sur macOS) |
-| `Ctrl+G` | Aller à une ligne |
-| `Ctrl+Maj+O` | Aller à un symbole du fichier |
-| `F12` | Aller à la définition |
+| `Ctrl+G`         | Aller à une ligne                                       |
+| `Ctrl+Maj+O`     | Aller à un symbole du fichier                           |
+| `F12`            | Aller à la définition                                   |
 
 #### Écrire
 
-| Touche | Effet |
+| Touche       | Effet                                                                |
 | ------------ | -------------------------------------------------------------------- |
-| `Ctrl+S` | Enregistrer le fichier |
-| `Ctrl+Alt+S` | Tout enregistrer |
-| `Maj+Alt+F` | Mettre en forme le document |
-| `Alt+\` | Demander une complétion à l'assistant |
-| `Ctrl+F` | Rechercher dans le fichier |
-| `Ctrl+H` | Rechercher et remplacer |
-| `Ctrl+D` | Sélectionner l'occurrence suivante (plusieurs curseurs) |
-| `Alt+Clic` | Ajouter un curseur |
-| `Ctrl+/` | Commenter ou décommenter la ligne, quand le curseur est dans le code |
+| `Ctrl+S`     | Enregistrer le fichier                                               |
+| `Ctrl+Alt+S` | Tout enregistrer                                                     |
+| `Maj+Alt+F`  | Mettre en forme le document                                          |
+| `Alt+\`      | Demander une complétion à l'assistant                                |
+| `Ctrl+F`     | Rechercher dans le fichier                                           |
+| `Ctrl+H`     | Rechercher et remplacer                                              |
+| `Ctrl+D`     | Sélectionner l'occurrence suivante (plusieurs curseurs)              |
+| `Alt+Clic`   | Ajouter un curseur                                                   |
+| `Ctrl+/`     | Commenter ou décommenter la ligne, quand le curseur est dans le code |
 
 #### Onglets, panneaux et arbre des fichiers
 
-| Touche | Effet |
+| Touche                     | Effet                                                         |
 | -------------------------- | ------------------------------------------------------------- |
-| `Alt+W` | Fermer l'onglet |
-| `Alt+PgSuiv`, `Alt+PgPréc` | Onglet suivant, onglet précédent |
-| `Ctrl+Maj+T` | Rouvrir le dernier onglet fermé |
-| Clic du milieu | Fermer l'onglet |
-| `Ctrl+B` | Afficher ou masquer l'arbre des fichiers |
-| ``Ctrl+` `` | Afficher ou masquer le terminal |
-| `Ctrl+Maj+P` | Palette de commandes de l'éditeur |
-| `↑` `↓` | Dans l'arbre : ligne précédente ou suivante |
-| `→` `←` | Dans l'arbre : ouvrir ou fermer le dossier |
-| `Ctrl+Clic`, `Maj+Clic` | Dans l'arbre : ajouter à la sélection, sélectionner une plage |
-| `F2`, `Suppr` | Dans l'arbre : renommer, supprimer |
+| `Alt+W`                    | Fermer l'onglet                                               |
+| `Alt+PgSuiv`, `Alt+PgPréc` | Onglet suivant, onglet précédent                              |
+| `Ctrl+Maj+T`               | Rouvrir le dernier onglet fermé                               |
+| Clic du milieu             | Fermer l'onglet                                               |
+| `Ctrl+B`                   | Afficher ou masquer l'arbre des fichiers                      |
+| ``Ctrl+` ``                | Afficher ou masquer le terminal                               |
+| `Ctrl+Maj+P`               | Palette de commandes de l'éditeur                             |
+| `↑` `↓`                    | Dans l'arbre : ligne précédente ou suivante                   |
+| `→` `←`                    | Dans l'arbre : ouvrir ou fermer le dossier                    |
+| `Ctrl+Clic`, `Maj+Clic`    | Dans l'arbre : ajouter à la sélection, sélectionner une plage |
+| `F2`, `Suppr`              | Dans l'arbre : renommer, supprimer                            |
 
 Voir [La sandbox et l'éditeur de code](#la-sandbox-et-léditeur-de-code) et [Le terminal](#le-terminal).
 
@@ -2173,6 +2196,7 @@ Voir [La sandbox et l'éditeur de code](#la-sandbox-et-léditeur-de-code) et [Le
 Les navigateurs gardent pour eux beaucoup de combinaisons : `Ctrl+N`, `Ctrl+T`, `Ctrl+W`, `Ctrl+Tab`. Une page web ne peut pas les reprendre. L'application n'utilise donc que des combinaisons qui fonctionnent dans tous les navigateurs, ce qui explique `Ctrl+Maj+O` pour un nouveau chat et la touche `Alt` pour les onglets de l'éditeur.
 
 ## Questions fréquentes
+
 <!-- help: faq -->
 
 Les questions qui reviennent le plus, avec une réponse courte et un renvoi vers la section qui détaille. Si quelque chose ne fonctionne pas, voyez plutôt [En cas de problème](#en-cas-de-problème).
@@ -2250,6 +2274,7 @@ La reconnaissance vocale invente parfois du texte sur du silence ou du bruit de 
 - **Avant de signaler un problème**, ouvrez **Informations** dans le menu du compte : la version affichée aidera votre administrateur.
 
 ## En cas de problème
+
 <!-- help: troubleshooting -->
 
 Ce que l'application affiche quand quelque chose ne va pas, ce que cela signifie et ce que vous pouvez faire. La plupart des incidents se règlent en attendant quelques secondes, en réessayant ou en ouvrant une nouvelle conversation.
@@ -2293,14 +2318,14 @@ La connexion avec le serveur s'est coupée. L'application réessaie deux fois. S
 
 #### Interrompue, suivi d'une cause
 
-| Cause affichée | Que faire |
+| Cause affichée                                                   | Que faire                                                                               |
 | ---------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| **connexion perdue**, **serveur injoignable**, **délai dépassé** | Cliquez sur **Reprendre** (ou **Réessayer**) une fois la connexion revenue |
-| **modèle en chargement** | Attendez quelques secondes, puis **Reprendre** |
-| **moteur occupé**, **trop de requêtes** | D'autres demandes sont en cours : patientez, puis **Reprendre** |
-| **contexte saturé** | La conversation est trop longue pour le modèle : **Nouveau chat**, ou `/compact` |
-| **accès refusé**, **requête refusée** | Votre compte ou ce modèle ne permet pas cette demande : prévenez votre administrateur |
-| **erreur interne** | **Reprendre** ; si l'erreur revient, cliquez sur **Copier le détail** et transmettez-le |
+| **connexion perdue**, **serveur injoignable**, **délai dépassé** | Cliquez sur **Reprendre** (ou **Réessayer**) une fois la connexion revenue              |
+| **modèle en chargement**                                         | Attendez quelques secondes, puis **Reprendre**                                          |
+| **moteur occupé**, **trop de requêtes**                          | D'autres demandes sont en cours : patientez, puis **Reprendre**                         |
+| **contexte saturé**                                              | La conversation est trop longue pour le modèle : **Nouveau chat**, ou `/compact`        |
+| **accès refusé**, **requête refusée**                            | Votre compte ou ce modèle ne permet pas cette demande : prévenez votre administrateur   |
+| **erreur interne**                                               | **Reprendre** ; si l'erreur revient, cliquez sur **Copier le détail** et transmettez-le |
 
 #### La réponse tarde, ou elle est très lente
 

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/observability/usage-registre.ts — LLM usage registry, one row per turn: best-effort write, time-bounded aggregates, purge. */
+/** apps/core/src/observability/usage-registre.ts — LLM usage registry, one row per turn: best-effort write, purge. */
 import { fixedText, safeSlice } from "@elpis/common";
-import type { Executeur, Ligne } from "@elpis/db";
+import type { Executeur } from "@elpis/db";
 
 import { journal } from "../journal";
 import { storedCount, storedFigure } from "./figures-schema";
@@ -13,9 +13,7 @@ export function entierPositif(v: unknown): number {
   return Math.max(0, storedCount(v, "usage count"));
 }
 
-export type Decoupe = ReturnType<typeof tokenBreakdown>;
-
-/** `token_breakdown` : entrée = cache + utile (outils compris), sortie = réflexion + réponse, part du cache en % de l'entrée. */
+/** Shares of a use: input = cache + rest (tools included), output = thinking + answer, cache in % of the input. */
 export function tokenBreakdown(
   inputTokens: unknown = 0,
   outputTokens: unknown = 0,
@@ -26,25 +24,20 @@ export function tokenBreakdown(
     toolTokens?: unknown;
   } = {},
 ) {
-  const inp = entierPositif(inputTokens);
-  const out = entierPositif(outputTokens);
-  const cache = Math.min(entierPositif(o.cacheReadTokens ?? 0), inp);
-  const ecrit = Math.min(entierPositif(o.cacheCreationTokens ?? 0), inp - cache);
-  const tools = Math.min(entierPositif(o.toolTokens ?? 0), inp);
-  const think = Math.min(entierPositif(o.thinkingTokens ?? 0), out);
+  const input = entierPositif(inputTokens);
+  const output = entierPositif(outputTokens);
+  const cache = Math.min(entierPositif(o.cacheReadTokens ?? 0), input);
+  const thinking = Math.min(entierPositif(o.thinkingTokens ?? 0), output);
   return {
-    input: inp,
+    input,
     cache,
-    input_new: inp - cache,
+    input_new: input - cache,
     cache_creation: entierPositif(o.cacheCreationTokens ?? 0),
-    /** Cache écrit borné à l'entrée hors cache lu, et le reste : lu + écrit + hors cache = entrée. */
-    cache_write: ecrit,
-    uncached: inp - cache - ecrit,
-    tools,
-    output: out,
-    thinking: think,
-    response: out - think,
-    cache_pct: inp ? Number(fixedText((100.0 * cache) / inp, 1)) : 0,
+    tools: Math.min(entierPositif(o.toolTokens ?? 0), input),
+    output,
+    thinking,
+    response: output - thinking,
+    cache_pct: input ? Number(fixedText((100.0 * cache) / input, 1)) : 0,
   };
 }
 
@@ -69,12 +62,12 @@ export interface LigneUsage {
   errorKind?: string | null;
   ts?: number | null;
   runId?: string | null;
-  /** Requêtes au moteur dont il a rapporté le cache, et celles dont une part de l'entrée en venait. */
+  /** Requests to the engine whose cache it reported, and those with a part of their input from it. */
   cacheReportedCalls?: number | null;
   cacheHitCalls?: number | null;
 }
 
-/** `record_usage` : un tour sans jeton ni erreur n'est pas enregistré ; best-effort, faux au lieu de lever. */
+/** Writes a turn, unless it has neither token nor error; `false` instead of throwing. */
 export async function recordUsage(x: Executeur, l: LigneUsage): Promise<boolean> {
   const inT = entierPositif(l.inputTokens ?? 0);
   const outT = entierPositif(l.outputTokens ?? 0);
@@ -123,71 +116,7 @@ export async function recordUsage(x: Executeur, l: LigneUsage): Promise<boolean>
   }
 }
 
-/** `usage_totals` : tokens, tours, échecs, cache et durée sur la fenêtre, plus total, réponse et entrée utile dérivés. */
-export async function usageTotals(x: Executeur, since: number): Promise<Ligne> {
-  const row = await x.get(
-    `SELECT COUNT(*) AS turns,
-                   COALESCE(SUM(input_tokens), 0)  AS input_tokens,
-                   COALESCE(SUM(output_tokens), 0) AS output_tokens,
-                   COALESCE(SUM(thinking_tokens), 0) AS thinking_tokens,
-                   COALESCE(SUM(cache_read_tokens), 0)     AS cache_read_tokens,
-                   COALESCE(SUM(cache_creation_tokens), 0) AS cache_creation_tokens,
-                   COALESCE(SUM(tool_tokens), 0)   AS tool_tokens,
-                   COALESCE(SUM(duration_ms), 0)   AS duration_ms,
-                   COALESCE(SUM(iterations), 0)    AS iterations,
-                   COALESCE(SUM(CASE WHEN status != 'ok' THEN 1 ELSE 0 END), 0) AS failures,
-                   COUNT(DISTINCT user_id)         AS users
-            FROM usage_events WHERE ts > ?`,
-    [since],
-  );
-  const out: Ligne = { ...(row ?? {}) };
-  const lu = (cle: string): number =>
-    storedCount(Object.hasOwn(out, cle) ? out[cle] : null, `usage total ${cle}`);
-  out["total_tokens"] = lu("input_tokens") + lu("output_tokens");
-  out["response_tokens"] = Math.max(0, lu("output_tokens") - lu("thinking_tokens"));
-  out["input_new_tokens"] = Math.max(0, lu("input_tokens") - lu("cache_read_tokens"));
-  return out;
-}
-
-/** `usage_cache_totals` : cache lu, cache créé et entrée totale (le cache lu est compris dans l'entrée). */
-export async function usageCacheTotals(
-  x: Executeur,
-  since: number,
-): Promise<{ cache_read_tokens: number; cache_creation_tokens: number; input_total: number }> {
-  const t = await usageTotals(x, since);
-  return {
-    cache_read_tokens: storedCount(t["cache_read_tokens"]),
-    cache_creation_tokens: storedCount(t["cache_creation_tokens"]),
-    input_total: storedCount(t["input_tokens"]),
-  };
-}
-
-/** The `limit` heaviest values of one column in tokens, with the turns and the tokens of each (cache written on request). */
-export async function usageGroup(
-  x: Executeur,
-  dimension: "source" | "model" | "user_id",
-  since: number,
-  o: { limit: number; cacheEcrit?: boolean },
-): Promise<Ligne[]> {
-  const ecrit = o.cacheEcrit ? "COALESCE(SUM(cache_creation_tokens), 0) AS cache_creation_tokens," : "";
-  return x.all(
-    `SELECT ${dimension} AS "key",
-                   COALESCE(SUM(input_tokens + output_tokens), 0) AS value,
-                   COUNT(*) AS turns,
-                   COALESCE(SUM(input_tokens + output_tokens), 0) AS tokens,
-                   COALESCE(SUM(input_tokens), 0) AS input_tokens,
-                   COALESCE(SUM(output_tokens), 0) AS output_tokens,
-                   COALESCE(SUM(cache_read_tokens), 0) AS cache_read_tokens, ${ecrit}
-                   COALESCE(SUM(thinking_tokens), 0) AS thinking_tokens,
-                   COALESCE(SUM(duration_ms), 0) AS duration_ms,
-                   COALESCE(SUM(CASE WHEN status != 'ok' THEN 1 ELSE 0 END), 0) AS failures
-            FROM usage_events WHERE ts > ?
-            GROUP BY ${dimension} ORDER BY value DESC LIMIT ?`,
-    [since, o.limit],
-  );
-}
-
-/** `purge_usage_events` : rétention de la maintenance, `<= 0` désactive ; ne lève jamais. */
+/** Retention of the upkeep, `<= 0` disables it; never throws. */
 export async function purgeUsageEvents(x: Executeur, retentionDays = 90): Promise<number> {
   if (retentionDays <= 0) return 0;
   try {

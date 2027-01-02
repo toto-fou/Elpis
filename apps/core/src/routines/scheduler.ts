@@ -53,9 +53,9 @@ import type { SortieRun } from "../loop/sortie";
 import { cronMatches } from "../events/cron";
 import { journal } from "../journal";
 import { accountLanguage, inLanguage } from "../language";
-import { canUseEngine } from "../llm/acces-moteurs";
 import { EngineUnavailable, resolveLlmTarget, useLlmTarget } from "../llm/cible";
 import type { LlmTarget } from "../llm/cible";
+import { canUseEngine } from "../llm/engine-access";
 import { BUILTIN_KEY, connectorKey, currentEngine } from "../llm/moteurs";
 import { getLlmHealth } from "../llm/sante";
 import { pousserNotification } from "../notifications/envoi";
@@ -544,7 +544,7 @@ export class Scheduler {
       return null;
     }
     const policy = routinesPolicy();
-    if (!(await routinesAllowed(this.base, uid, policy))) {
+    if (!(await routinesAllowed(this.base, uid))) {
       if (o.trigger !== "schedule")
         await bestEffort("[routines] record skipped run (routines not allowed)", () =>
           insertSkippedRun(this.base, rid, uid, { trigger: o.trigger, reason: "not_allowed" }),
@@ -665,6 +665,9 @@ export class Scheduler {
             await endWaitingRun(this.base, runId, { status: "skipped", reason: "slot_timeout" });
             this.waiting.delete(runId);
             log.info(`[ROUTINES] SKIP routine=${w.routine.id} run=${runId} (no free slot in time)`);
+          } else if (!(await routinesAllowed(this.base, w.routine.owner_user_id))) {
+            await endWaitingRun(this.base, runId, { status: "skipped", reason: "not_allowed" });
+            this.waiting.delete(runId);
           } else if (
             await promoteWaitingRun(this.base, runId, {
               ownerUserId: w.routine.owner_user_id,
@@ -674,8 +677,6 @@ export class Scheduler {
             })
           ) {
             if (!this.waiting.delete(runId)) await markRunCancelled(this.base, runId);
-            else if (!(await routinesAllowed(this.base, w.routine.owner_user_id, policy)))
-              await markRunSkipped(this.base, runId, { reason: "not_allowed" });
             else this.startRun(w.routine, runId, w.options);
           } else if (!(await heartbeatRun(this.base, runId))) this.waiting.delete(runId);
         } catch (e) {

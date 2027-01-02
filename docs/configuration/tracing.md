@@ -24,7 +24,7 @@ exchange (request + response, thinking excluded) is logged in the
 administration API (`GET /api/admin/llm-traffic`); the console has no dedicated
 view.
 
-**Live logs.** Admin console → Monitoring → Logs: last 300 entries (server
+**Live logs.** Admin console → Activity › Technical log: last 300 entries (server
 ring buffer) then an SSE stream. `GET /api/admin/logs/recent` + `GET /api/system-events`.
 
 [↑ Contents](../configuration.md)

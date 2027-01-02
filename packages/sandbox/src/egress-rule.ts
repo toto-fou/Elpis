@@ -11,6 +11,7 @@ import {
 } from "@elpis/common";
 import type { AdresseIp, Reseau } from "@elpis/common";
 import { METADATA_RANGES } from "@elpis/common/network-ranges";
+import type { NetworkTestReply } from "@elpis/contracts";
 import { hostAddressesRecent, onMachine, relaySettings } from "@elpis/security";
 import type { MachineAddresses } from "@elpis/security";
 
@@ -35,20 +36,8 @@ const NAME = /^[a-z0-9_](?:[a-z0-9_.-]{0,251}[a-z0-9_])?$/u;
 
 type ProfileOf = () => ProfilReseau | Promise<ProfilReseau>;
 
-/** What refuses a destination (`dns`: the resolver did not answer). */
-type EgressRefusal =
-  | "none"
-  | "port"
-  | "list"
-  | "unknown"
-  | "dns"
-  | "ipv6"
-  | "never"
-  | "metadata"
-  | "lan"
-  | "host"
-  | "inside"
-  | "machine";
+/** What refuses a destination, said by the console in its language (`dns`: the resolver did not answer). */
+type EgressRefusal = NonNullable<NetworkTestReply["refusal"]>;
 /** Refusal: the rule that decides and its reason, read by the model. */
 type Refused<Rule = EgressRefusal> = { readonly ok: false; readonly rule: Rule; readonly reason: string };
 /** Verdict on a destination: every judged address (`local`: one of them is not on the internet, as when absent), or the refusal. */

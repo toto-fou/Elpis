@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/loop/orchestrateur.ts — la boucle agentique (seule fonction de chat, E23) : prélude, itérations LLM ↔ outils, budgets, sorties. */
+/** apps/core/src/loop/orchestrateur.ts — the agent loop (the only chat function): prelude, LLM ↔ tool iterations, budgets, exits. */
 import type { McpConfig } from "@elpis/mcp";
 import { config } from "@elpis/config";
 import { bestEffort, CancelledError, estDict, estErreurAnnulation, safeSlice } from "@elpis/common";
@@ -18,7 +18,7 @@ import { neutraliserMarqueursTour } from "@elpis/security";
 import type { SousAgent } from "@elpis/security";
 import type { Dict } from "@elpis/common";
 
-import { collectMcpTools } from "../tools/catalogue";
+import { collectMcpTools, toolServer } from "../tools/catalogue";
 import type { OutilIntegre } from "../tools/catalogue";
 import { debutBoucle } from "../tools/builtin/task/concurrence";
 import { renderChecklist } from "../tools/builtin/format-todo";
@@ -65,13 +65,13 @@ export function fenetreFinBudget(n: number): number {
   return Math.max(1, Math.min(5, Math.floor(n / 4)));
 }
 
-/** Vrai si la ligne de `k`/`n` dit « Wrap up » ou « LAST » (et non le plafond d'échecs, prioritaire). */
+/** True if the line for `k`/`n` says "Wrap up" or "LAST" (and not the failure cap, which takes priority). */
 export function estFinDeBudget(k: number, n: number, hardLeft: number | null = null): boolean {
   if (hardLeft !== null && hardLeft > 0 && hardLeft <= 5) return false;
   return n > 0 && k > 0 && k < n && n - k <= fenetreFinBudget(n);
 }
 
-/** Ligne `<harness_status>` aux jalons du budget (50 %, 75 %, fenêtre de fin) ou du plafond d'échecs ; `null` sinon. */
+/** `<harness_status>` line at the milestones of the budget (50 %, 75 %, final window) or of the failure cap; `null` otherwise. */
 export function harnessStatusLine(
   k: number,
   n: number,
@@ -109,7 +109,7 @@ export function harnessStatusLine(
   return `<harness_status>${corps}</harness_status>`;
 }
 
-/** Bloc `<todo_status>` de début de tour (contenus aux marqueurs de tour inertes) quand la liste persistée du chat garde des tâches ouvertes ; `null` sinon. */
+/** `<todo_status>` block of a turn's start (turn markers of the contents made inert) when the chat's persisted list keeps open tasks; `null` otherwise. */
 export async function todoStatusReminder(username: string, chatId: string | null): Promise<string | null> {
   if (!chatId || chatId === "default") return null;
   const port = portTodos();
@@ -128,7 +128,7 @@ export async function todoStatusReminder(username: string, chatId: string | null
   );
 }
 
-/** Canal du parent vers un enfant en fond (`task_send`) : messages prêts à poser avant la prochaine requête, conclusion demandée. */
+/** The parent's channel to a background child (`task_send`): messages ready to add before the next request, wrap-up asked. */
 interface CanalParent {
   recevoir(): string[];
   readonly conclure: AbortSignal;
@@ -152,7 +152,7 @@ export interface OptionsRun extends SlotAffinity {
   compressionPrevState?: Dict | null;
   denyToolNames?: Iterable<string> | null;
   liveShell?: boolean;
-  /** Captures d'étape du navigateur demandées à l'hôte d'outils (réglage du compte). */
+  /** Browser step captures asked of the tool host (account setting). */
   webCaptures?: boolean;
   compressionEnabled?: boolean | null;
   compactionThreshold?: CompactionThreshold | null;
@@ -162,29 +162,29 @@ export interface OptionsRun extends SlotAffinity {
   askApprovals?: boolean;
   readOnly?: boolean;
   userId?: number | null;
-  /** Périmètre d'un sous-agent (`task`) : manifeste filtré, porté au `_meta` des appels locaux, sans alerte disque. */
+  /** Scope of a sub-agent (`task`): filtered manifest, carried in the `_meta` of local calls, no disk warning. */
   subagent?: SousAgent | null;
-  /** Échéance souple absolue en temps monotone du process (`performance.now()`, ms) fixée par l'appelant, prélude et attente de slot compris (un sous-agent : début de `task`) : jalons, coupure de la génération en cours et arrêt propre avec synthèse s'y mesurent ; absente, seul `LLAMA_TOOL_LOOP_MAX_S` joue. */
+  /** Absolute soft deadline in the process's monotonic time (`performance.now()`, ms) set by the caller, prelude and slot wait included (a sub-agent: start of `task`): milestones, the cut of the current generation and the clean stop with a synthesis are measured against it; absent, only `LLAMA_TOOL_LOOP_MAX_S` applies. */
   echeanceMs?: number | null;
-  /** Ajouté à la consigne de synthèse quand un budget s'épuise (rapport d'un sous-agent). */
+  /** Added to the synthesis instruction when a budget runs out (report of a sub-agent). */
   wrapupSuffix?: string | null;
-  /** Reçoit le texte de la synthèse finale au fil de sa génération : un délai dur qui l'interrompt en garde ce qui a été produit. */
+  /** Receives the text of the final synthesis as it is generated: a hard timeout that interrupts it keeps what was produced. */
   surTexteSynthese?: ((delta: string) => void) | null;
-  /** Reçoit l'usage cumulé du run après chaque requête au moteur, requêtes coupées comprises (ce que le moteur a rapporté, zéro sinon) : consommation d'un sous-agent en direct. */
+  /** Receives the run's cumulative usage after each request to the engine, cut requests included (what the engine reported, else zero): live consumption of a sub-agent. */
   surUsage?: ((u: UsageRun) => void) | null;
-  /** Place (caractères) du suffixe de la question dans celui enregistré, pour un rejeu à l'octet ; absent = sans borne. */
+  /** Room (characters) of the question's suffix in the stored one, for a byte-exact replay; absent = no bound. */
   userSuffixRoom?: number | null;
-  /** Chaque `<harness_status>` envoyé au modèle ; `finDeBudget` : ligne « Wrap up » ou « LAST » (bilan d'un sous-agent). */
+  /** Each `<harness_status>` sent to the model; `finDeBudget`: a "Wrap up" or "LAST" line (summary of a sub-agent). */
   surPointEtape?: ((p: { texte: string; finDeBudget: boolean }) => void) | null;
-  /** Canal du parent (enfant en fond) : ses messages sont posés en `user` avant chaque requête ; sa conclusion vaut l'échéance souple (génération coupée, synthèse). */
+  /** The parent's channel (background child): its messages are added as `user` before each request; its wrap-up counts as the soft deadline (generation cut, synthesis). */
   canal?: CanalParent | null;
-  /** Reçoit, une fois le contexte assemblé, le lecteur des messages de travail courants en forme canonique (tête brute, ce que le moteur a vu, paires appel/résultat complètes) : reprise d'un sous-agent. */
+  /** Receives, once the context is assembled, the reader of the current working messages in canonical form (raw head, what the engine saw, complete call/result pairs): resuming a sub-agent. */
   exposerTravail?: ((lire: () => Dict[]) => void) | null;
-  /** Points de substitution des tests (fonction de flux, métrique d'outil, résumé de compaction). */
+  /** Substitution points for tests (stream function, tool metric, compaction summary). */
   deps?: Partial<LoopDeps>;
 }
 
-/** Dernière demande de l'utilisateur (héritage `inherit` d'un enfant) : jamais le message d'un réveil par un job (`<job_event>`), que l'utilisateur n'a pas écrit. */
+/** Last request of the user (what a child gets with `inherit`): never the message of a wake-up by a job (`<job_event>`), which the user did not write. */
 export function derniereDemandeUtilisateur(messages: readonly unknown[]): string {
   for (let i = messages.length - 1; i >= 0; i--) {
     const m = messages[i];
@@ -195,7 +195,7 @@ export function derniereDemandeUtilisateur(messages: readonly unknown[]): string
   return "";
 }
 
-/** Usage d'un run mort annulé ou sur une exception, s'il a consommé quelque chose et n'est pas déjà enregistré. */
+/** Usage of a run that died, cancelled or on an exception, if it consumed something and is not recorded yet. */
 function usageRunInterrompu(rec: RunRecord, t0: number, status: string, errorKind = ""): void {
   const input = rec.cumulIn + rec.inflightIn;
   if (rec.usageRecorded || (input <= 0 && rec.cumulOut <= 0)) return;
@@ -216,7 +216,7 @@ function usageRunInterrompu(rec: RunRecord, t0: number, status: string, errorKin
   });
 }
 
-/** La boucle agentique : `[texte final, mutations de fichiers, métriques]` ; tracée parmi les runs du compte (attribution des fichiers des sous-agents), usage d'un run interrompu enregistré, capture libérée. */
+/** The agent loop: `[final text, file mutations, metrics]`; tracked among the account's runs (attribution of sub-agents' files), usage of an interrupted run recorded, capture released. */
 export async function runChatMultiMcp(o: OptionsRun): Promise<SortieRun> {
   const rec = new RunRecord();
   const t0 = Date.now() / 1000;
@@ -320,7 +320,7 @@ async function runImpl(o: OptionsRun, rec: RunRecord): Promise<SortieRun> {
   const murS = Number(config.LLAMA_TOOL_LOOP_MAX_S || 0);
   const debutBoucle = performance.now() / 1000;
   const echeanceMs = o.echeanceMs && o.echeanceMs > 0 ? o.echeanceMs : null;
-  /** Temps restant (s) avant le mur de la boucle, le plus proche de l'échéance absolue et du mur relatif ; `null` sans mur. */
+  /** Time left (s) before the loop's wall, the nearer of the absolute deadline and the relative wall; `null` without a wall. */
   const murRestantS = (): number | null => {
     const relatif = murS > 0 ? murS - (performance.now() / 1000 - debutBoucle) : null;
     const absolu = echeanceMs !== null ? (echeanceMs - performance.now()) / 1000 : null;
@@ -334,12 +334,12 @@ async function runImpl(o: OptionsRun, rec: RunRecord): Promise<SortieRun> {
   const trunc = new TruncationGuard();
   const resume = new ResumeState();
   const conclure = o.canal?.conclure ?? null;
-  /** Messages du parent posés en `user` (gardés dans l'historique de reprise) avant la prochaine requête au moteur. */
+  /** The parent's messages added as `user` (kept in the resume history) before the next request to the engine. */
   const poserMessagesParent = (): void => {
     for (const texte of o.canal?.recevoir() ?? []) workingMessages.push({ role: "user", content: texte });
   };
 
-  /** Jalon du budget : dans le dernier résultat d'outil du lot en appels natifs (un message `user` mi-tour ferait retirer la réflexion du tour par le gabarit), sinon message éphémère. */
+  /** Budget milestone: in the batch's last tool result with native calls (a `user` message mid-turn would make the chat template drop the turn's reasoning), else an ephemeral message. */
   const injecterPointEtape = (natif: boolean): void => {
     const hardLeft = Math.max(0, capDur - hardIter);
     const occ = rec.lastUsage.prompt + rec.lastUsage.completion;
@@ -395,14 +395,18 @@ async function runImpl(o: OptionsRun, rec: RunRecord): Promise<SortieRun> {
     stream: o.deps?.stream ?? llamaChatWithToolsStream,
     recordMetric:
       o.deps?.recordMetric ??
-      ((...a: unknown[]) => recordToolCallMetricSafe(...(a as Parameters<typeof recordToolCallMetricSafe>))),
+      ((...a: unknown[]) => {
+        const [who, chat, tool, status, ms, more] = a as Parameters<typeof recordToolCallMetricSafe>;
+        const server = toolServer(toolCfgMap.get(tool));
+        recordToolCallMetricSafe(who, chat, tool, status, ms, { ...more, server });
+      }),
     llamaChat:
       o.deps?.llamaChat ?? (ctx.c.subagent ? compactionAvecSlot(ctx.optionsSlot()) : llamaChatCompaction),
   };
 
   o.exposerTravail?.(() => travailCanonique(ctx, rec, o.messages));
 
-  /** Mur d'horloge atteint ou conclusion demandée par le parent : plus d'outil ni de génération, sortie par le tour de synthèse sans outils. */
+  /** Wall clock reached or wrap-up asked by the parent: no more tools nor generation, exit through the synthesis turn without tools. */
   const arretMur = async (): Promise<StopCause> => {
     const wrapUp = conclure?.aborted === true;
     await emit(onEvent, {
@@ -418,7 +422,7 @@ async function runImpl(o: OptionsRun, rec: RunRecord): Promise<SortieRun> {
     return wrapUp ? "wrap_up" : "wallclock";
   };
 
-  /** Compte suspendu (état relu en base) : arrêt propre comme une annulation ; une lecture en échec compte comme suspendu (fail closed) et est journalisée en erreur. */
+  /** Suspended account (state read again in the database): clean stop like a cancellation; a failed read also stops the run (fail closed), with an error, and is logged. */
   const arretSiSuspendu = async (): Promise<void> => {
     if (!(await compteSuspenduLu(o.userId, (m) => log.error(m)))) return;
     log.info(`[run_chat_multi_mcp] account suspended (user=${o.userId}) → stop`);

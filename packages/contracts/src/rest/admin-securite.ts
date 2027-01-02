@@ -13,7 +13,6 @@ export const schemaConsoleSessionsResponse = z.object({
     https_only: z.boolean(),
     global_min_ts: horodatage,
   }),
-  revoked_user_count: entier,
   revoked_users: z.array(z.object({ user_id: entier, username: z.string(), session_min_ts: horodatage })),
 });
 export const schemaGlobalRevocationResponse = z.object({ ok: z.literal(true), global_min_ts: horodatage });
@@ -36,6 +35,8 @@ export const schemaHttpsStatusResponse = z.object({
   listen: z.string(),
   client_local: z.boolean(),
   service_accounts: z.enum(SERVICE_ACCOUNT_MODES).optional(),
+  /** The one the installed front end shows; absent when it cannot be read. */
+  certificate: z.object({ issuer: z.string(), valid_to: z.number() }).optional(),
 });
 export type HttpsStatusResponse = z.infer<typeof schemaHttpsStatusResponse>;
 export const schemaHttpsBody = z.object({ enabled: z.boolean() });

@@ -25,6 +25,8 @@ interface AppelOutil {
   startedAt?: number | null;
   category?: string | null;
   exitCode?: number | null;
+  cause?: string;
+  errorCode?: string;
   argsBytes?: number | null;
   resultBytes?: number | null;
 }
@@ -33,14 +35,14 @@ function present<T>(v: T | null | undefined): v is T {
   return v !== null && v !== undefined;
 }
 
-/** `record_tool_call_metric` : erreur courte bornée à 500, identifiant d'appel à 128, famille à 64 ; jamais d'exception. */
+/** One call written: short error capped at 500, call id at 128, category, cause and code at 64; never throws. */
 export async function recordToolCallMetric(x: Executeur, a: AppelOutil): Promise<void> {
   try {
     await x.run(
       "INSERT INTO tool_call_metrics(run_id, user_id, pipeline_id, node_id, member_id, " +
         "tool_name, server_name, status, duration_ms, error_short, ts, " +
-        "call_id, started_at, category, exit_code, args_bytes, result_bytes) " +
-        "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        "call_id, started_at, category, exit_code, cause, error_code, args_bytes, result_bytes) " +
+        "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
       [
         a.runId,
         a.userId,
@@ -57,6 +59,8 @@ export async function recordToolCallMetric(x: Executeur, a: AppelOutil): Promise
         present(a.startedAt) ? a.startedAt : null,
         a.category ? safeSlice(a.category, 0, 64) : null,
         present(a.exitCode) ? Math.trunc(a.exitCode) : null,
+        safeSlice(a.cause ?? "", 0, 64),
+        safeSlice(a.errorCode ?? "", 0, 64),
         present(a.argsBytes) ? Math.trunc(a.argsBytes) : null,
         present(a.resultBytes) ? Math.trunc(a.resultBytes) : null,
       ],
@@ -66,7 +70,7 @@ export async function recordToolCallMetric(x: Executeur, a: AppelOutil): Promise
   }
 }
 
-/** `purge_tool_call_metrics` : rétention de la maintenance, `<= 0` désactive ; ne lève jamais. */
+/** Maintenance retention, `<= 0` disables; never throws. */
 export async function purgeToolCallMetrics(x: Executeur, retentionDays = 90): Promise<number> {
   if (retentionDays <= 0) return 0;
   try {
@@ -84,12 +88,12 @@ export async function purgeToolCallMetrics(x: Executeur, retentionDays = 90): Pr
 
 const uidParCompte = new Map<string, number>();
 
-/** Tests : oublie les comptes résolus (une autre base). */
+/** Tests: forgets the resolved accounts (another database). */
 export function viderCacheComptesOutils(): void {
   uidParCompte.clear();
 }
 
-/** `_record_tool_call_metric_safe` : compte résolu par son nom (cache du process), ligne écrite ; compte inconnu = rien. */
+/** Account resolved by name (process cache), row written; unknown account: nothing. */
 export async function enregistrerAppelOutil(x: Executeur, l: LigneMetriqueOutil): Promise<void> {
   try {
     let uid = uidParCompte.get(l.username);
@@ -109,9 +113,12 @@ export async function enregistrerAppelOutil(x: Executeur, l: LigneMetriqueOutil)
       durationMs: Math.trunc(l.duration_ms),
       errorShort: l.error_short,
       category: l.category,
+      serverName: l.server_name ?? null,
       callId: storedLabel(l.call_id, "") || null,
       startedAt: l.started_at,
       exitCode: l.exit_code,
+      cause: l.cause ?? "",
+      errorCode: l.error_code ?? "",
       argsBytes: l.args_bytes,
       resultBytes: l.result_bytes,
     });

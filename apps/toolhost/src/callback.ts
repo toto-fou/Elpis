@@ -270,7 +270,7 @@ export class CallbackClient {
     return [...this.remember(key, validScopes, validScopes.length > 0)];
   }
 
-  /** `sandbox_quota_mb` of the account: `null` without override (or without core); silent core: last known value, else `undefined`. */
+  /** Quota of the account in megabytes, 0 without limit; `null` without a core; silent core: last known value, else `undefined`. */
   async accountQuota(uid: number): Promise<number | null | undefined> {
     if (!uid || !this.enabled) return null;
     const id = Math.trunc(uid);

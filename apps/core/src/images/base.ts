@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/images/base.ts — types communs aux moteurs d'images : erreur à code stable, demande, résultat, base64 et signatures. */
+/** apps/core/src/images/base.ts — types common to the image engines: error with a stable code, request, result, base64 and signatures. */
 import { HttpError } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { dimensionsImage, IMAGE_FORMATS, ImageError, sniffMime } from "@elpis/images";
@@ -7,8 +7,8 @@ import type { Dimensions } from "@elpis/images";
 
 export { ImageError, sniffMime };
 
-export const HINT_ADMIN = "Check Administration › Models & services › Images.";
-/** Attente maximale en file (sd-server) ou d'un créneau (service OpenAI), en plus du délai de calcul. */
+export const HINT_ADMIN = "Check Administration › Models › Images.";
+/** Longest wait in queue (sd-server) or for a slot (OpenAI service), on top of the computation timeout. */
 export const QUEUE_MAX_S = 3600.0;
 
 /** Length of a video to make: its number of images and how many play per second. */
@@ -61,9 +61,9 @@ export interface ImageResult {
   extra: Dict;
 }
 
-/** Ce que le moteur sait vraiment : début du calcul (epoch), pourcentage réel, aperçu en data URL. */
+/** What the engine really knows: start of the computation (epoch), real percentage, preview as a data URL. */
 export type InfoProgres = { started_at?: number; pct?: number; preview?: string };
-/** `on_progress(state, queue_position, info)`. */
+/** `onProgress(state, queuePosition, info)`. */
 export type SuiviProgres = (state: string, queuePosition?: unknown, info?: InfoProgres | null) => unknown;
 
 /** What an engine announces: model, mode, limits, defaults and image mode features as the service sent them (`models`: the list of an OpenAI service). */
@@ -87,7 +87,7 @@ export interface ImageProvider {
   generate(req: ImageRequest, onProgress: SuiviProgres, signal?: AbortSignal): Promise<ImageResult[]>;
 }
 
-/** Horloges en secondes : monotone (durées, délais) et murale (epoch, comparée à celle du moteur). */
+/** Clocks in seconds: monotonic (durations, deadlines) and wall (epoch, compared with the engine's). */
 export interface Horloges {
   monotone(): number;
   murale(): number;
@@ -106,7 +106,7 @@ const BASE64_CANONIQUE = /^[A-Za-z0-9+/]*={0,2}$/;
 const HORS_ALPHABET = /[^A-Za-z0-9+/=]/g;
 const NON_ASCII = /[\u0080-\uffff]/;
 
-/** `binascii.a2b_base64(s, strict_mode=False)` : caractères hors alphabet ignorés, arrêt au remplissage complet. */
+/** Lenient base64 decoding: characters outside the alphabet ignored, stop at a complete padding. */
 function a2bBase64(s: string): Uint8Array {
   if (s.length % 4 === 0 && BASE64_CANONIQUE.test(s)) return Buffer.from(s, "base64");
   const t = s.replace(HORS_ALPHABET, "");
@@ -159,7 +159,7 @@ export function httpErrorOf(e: ImageError): HttpError {
   return new HttpError(status, { code: e.code, message: e.message });
 }
 
-/** Base64 brut ou data URL → octets ; `ImageError` (engine) si illisible ou non ASCII. */
+/** Raw base64 or data URL → bytes; `ImageError` (engine) when unreadable or not ASCII. */
 export function decodeB64(value: string): Uint8Array {
   let s = value;
   if (s.startsWith("data:") && s.includes(",")) s = s.slice(s.indexOf(",") + 1);
@@ -171,12 +171,12 @@ export function decodeB64(value: string): Uint8Array {
   }
 }
 
-/** Taille réelle (en-tête seulement) ; `fallback` si illisible : le moteur peut arrondir la taille demandée. */
+/** Real size (header only); `fallback` when unreadable: the engine may round the requested size. */
 export function imageDims(data: Uint8Array, fallback: Dimensions): Dimensions {
   return dimensionsImage(data, IMAGE_FORMATS) ?? fallback;
 }
 
-/** Base64 (ou octets) d'un moteur → résultat vérifié (signature d'image exigée). */
+/** Base64 (or bytes) from an engine → checked result (image signature required). */
 export function toResult(
   raw: Uint8Array | string,
   fallback: Dimensions,

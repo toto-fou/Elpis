@@ -1,0 +1,118 @@
+/* SPDX-License-Identifier: MIT */
+/* apps/frontend/css/console-accounts.css — Users pages of the console: the accounts and their detail, the table of rights, the menu a cell opens beside itself, the windows that ask for a few things. */
+
+/* ── Line above the accounts: which ones, or what is done to the ticked ones ── */
+.ac-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; min-height: 3rem; padding: 0.375rem 0; font-size: 0.875rem; color: var(--text-900); }
+.ac-tools > b { min-width: 6rem; font-weight: 600; }
+:is(.ac-tools, .mt-tools) > .set-select { max-width: 20rem; padding: 0.375rem 0.625rem; font-size: 0.8125rem; }
+.ac-tools__end { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-left: auto; }
+.ac-tools__end > .set-input { width: 12rem; padding: 0.375rem 0.625rem; font-size: 0.8125rem; }
+
+/* ── Accounts: one row each, unfolded in place ── */
+.ac-table thead button { display: inline-flex; align-items: center; gap: 0.25rem; font: inherit; color: inherit; }
+.ac-table thead button:hover { color: var(--text-900); }
+.ac-table thead button:focus-visible { outline: 2px solid var(--accent-ring); outline-offset: 2px; border-radius: var(--radius-sm); }
+.ac-table thead button > .ph { font-size: 0.75rem; opacity: 0; transition: rotate var(--duree-courte) var(--courbe-entree); }
+.ac-table thead button:hover > .ph { opacity: 0.5; }
+.ac-table thead [aria-sort] { color: var(--text-900); }
+.ac-table thead [aria-sort] .ph { opacity: 1; }
+.ac-table thead [aria-sort="ascending"] .ph { rotate: 180deg; }
+.ac-table tbody { border-top: 1px solid var(--border-soft); }
+.ac-table tbody tr { border-top: 0; }
+.ac-table tbody > tr:first-child { cursor: pointer; }
+.ac-table tbody > tr:first-child:hover .sv-name { color: var(--accent-text-strong); }
+.ac-table tbody > tr:first-child > td { white-space: nowrap; }
+.ac-table td:has(> :is(.sv-value, .adm-pill)) { white-space: normal; }
+.ac-table [data-role="user"] { color: var(--text-500); }
+.ac-table td > .adm-pill { margin: 0.0625rem 0.25rem 0.0625rem 0; color: var(--text-700); }
+.ac-table .sv-table__acts > .ph { display: inline-block; transition: rotate var(--duree) var(--courbe-volet); color: var(--text-500); }
+.ac-table [data-open] { background: var(--adm-ground); }
+.ac-table [data-open] .sv-table__acts > .ph { rotate: 180deg; }
+.ac-table tr > :first-child { padding-left: 0.625rem; }
+.ac-table tr > :last-child { padding-right: 0.625rem; }
+.ac-who { display: flex; align-items: center; gap: 0.5rem; }
+/* The picture of an account is its box to tick. */
+.ac-face {
+    position: relative; flex: none; display: grid; place-items: center; width: 1.75rem; height: 1.75rem; overflow: hidden;
+    border-radius: 9999px; background: var(--surface-4); font-size: 0.625rem; font-weight: 700; color: var(--text-700); cursor: pointer;
+}
+.ac-face > img { width: 100%; height: 100%; object-fit: cover; }
+.ac-face > .ac-tick { position: absolute; inset: 0; display: none; place-items: center; background: var(--surface-4); font-size: 0.875rem; }
+.ac-face:is(:hover, :focus-within, :has(:checked)) > .ac-tick { display: grid; }
+.ac-face:has(:focus-visible) { outline: 2px solid var(--accent-ring); outline-offset: 1px; }
+.ac-face:has(:checked) > .ac-tick { background: var(--accent); color: var(--accent-fg); }
+.ac-disk { display: inline-block; width: 3.5rem; height: 0.3125rem; margin-right: 0.5rem; overflow: hidden; border-radius: 9999px; background: var(--surface-4); vertical-align: middle; }
+.ac-disk > i { display: block; height: 100%; background: var(--text-500); transform-origin: left; }
+.ac-disk[data-full] > i { background: var(--warn-text-strong); }
+/* Its content never widens the columns. */
+.ac-table .sv-table__more > td { max-width: 0; padding: 0 1.25rem 0.875rem 2.875rem; white-space: normal; }
+.ac-detail { animation: ac-in var(--duree) var(--courbe-entree); }
+.ac-detail > .adm-row { min-height: 2.625rem; }
+.ac-detail > .adm-row + .adm-row { border-top: 1px solid var(--border-soft); }
+.ac-detail .sv-value { font-size: 0.8125rem; }
+.ac-own { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sv-tag > .ac-own { display: block; width: auto; height: auto; border-radius: var(--radius-sm); color: inherit; }
+.sv-tag > .ac-own:hover { background: none; color: var(--accent-text-strong); }
+.ac-pages { justify-content: center; font-size: 0.8125rem; font-variant-numeric: tabular-nums; color: var(--text-600); }
+@media (max-width: 1000px) { .ac-wide { display: none; } }
+@media (max-width: 700px) {
+    .ac-tools__end { flex: 1 1 100%; margin-left: 0; }
+    .ac-tools__end > .set-input { flex: 1 1 8rem; }
+    .ac-table .sv-table__more > td { padding-inline: 0.625rem; }
+}
+@media (max-width: 560px) { .ac-mid { display: none; } }
+
+/* ── Rights: one per row, everyone then each group ── */
+.rt-table { table-layout: fixed; min-width: calc(11rem + var(--rt-columns) * 8.5rem); }
+.rt-table thead th { padding-block: 0.625rem; white-space: normal; overflow-wrap: anywhere; vertical-align: bottom; }
+.rt-table thead .sv-name { font-weight: 500; color: inherit; }
+.rt-table tr > :first-child { position: sticky; left: 0; z-index: 1; width: 15rem; background: var(--adm-card); }
+.rt-table th[scope="row"] { font-size: 0.8125rem; font-weight: 400; color: var(--text-800); }
+.rt-table th[scope="row"] > .ph { margin-right: 0.625rem; font-size: 1rem; color: var(--text-500); vertical-align: -0.125rem; }
+.rt-table td { padding-block: 0.25rem; }
+.rt-table tr > :not(:first-child) { padding-left: 0.625rem; }
+.rt-cell {
+    display: inline-flex; align-items: center; gap: 0.375rem; min-width: min(100%, 9.5rem); max-width: 100%; min-height: 1.875rem; margin-left: -0.625rem; padding: 0 0.625rem;
+    border-radius: var(--radius-md); font-size: 0.8125rem; font-weight: 500; color: var(--text-900);
+}
+.rt-cell > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rt-cell > .ph { flex: none; font-size: 1rem; color: var(--text-500); }
+.rt-cell[data-sign="ok"] > .ph { color: var(--ok-text); }
+.rt-cell:is(:hover, [aria-expanded="true"]) { background: var(--surface-3); }
+.rt-cell:focus-visible { outline: 2px solid var(--accent-ring); outline-offset: -2px; }
+.rt-cell.is-inherited { font-weight: 400; color: var(--text-500); }
+.rt-cell.is-inherited > .ph { opacity: 0.55; }
+.rt-legend { margin: 0; font-size: 0.8125rem; line-height: 1.25rem; color: var(--text-600); }
+
+@media (max-width: 700px) {
+    .rt-table { min-width: calc(9rem + var(--rt-columns) * 8.5rem); }
+    .rt-table tr > :first-child { width: 9rem; }
+    .rt-table th[scope="row"] > .ph { display: none; }
+}
+
+/* ── Menu opened beside a button ── */
+.sm-menu {
+    position: fixed; z-index: 90; min-width: 13rem; max-width: min(22rem, calc(100vw - 1rem)); max-height: calc(100vh - 1rem); overflow-y: auto; padding: 0.3125rem;
+    border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); box-shadow: 0 4px 8px rgb(0 0 0 / 0.18); outline: none;
+}
+.sm-menu--below { max-height: min(24rem, calc(100vh - 2rem)); }
+.sm-menu > .adm-menu__item > span:not([aria-hidden]) { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.sm-menu > .adm-menu__item > small { max-width: 8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.75rem; color: var(--text-500); }
+
+/* ── Window that asks for a few things ── */
+.fw-form { display: grid; gap: 1rem; padding: 1.5rem; }
+.fw-form > h2 { margin: 0; font-size: 1.0625rem; font-weight: 600; line-height: 1.5rem; color: var(--text-900); overflow-wrap: anywhere; }
+.fw-form > p { margin: 0; }
+.fw-form > .adm-card__hint { margin-top: -0.625rem; }
+.fw-form > :is(label, div:not(.fw-form__acts)) { display: grid; gap: 0.375rem; justify-items: start; font-size: 0.875rem; color: var(--text-900); }
+.fw-form > :is(label, div:not(.fw-form__acts)) > span { font-size: 0.8125rem; font-weight: 500; color: var(--text-700); }
+.fw-form > label > .set-input { width: 100%; }
+.fw-form > div > p { display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem 0.625rem; margin: 0; }
+.fw-form > .adm-field__warn { font-size: 0.8125rem; }
+.fw-form__acts { display: flex; justify-content: flex-end; gap: 0.5rem; }
+
+@keyframes ac-in { from { opacity: 0; transform: translateY(-0.375rem); } }
+@media (prefers-reduced-motion: reduce) {
+    .ac-detail { animation: none; }
+    .ac-table .ph { transition: none; }
+}

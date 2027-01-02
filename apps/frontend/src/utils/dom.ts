@@ -1,8 +1,14 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/utils/dom.ts — small DOM helpers shared by components: motion preference, clipboard, opening a thinking block. */
+/** apps/frontend/src/utils/dom.ts — small DOM helpers shared by components: motion preference, narrow window, clipboard, opening a thinking block. */
 import { reducedMotion } from "../platform/motion.ts";
 
 export { reducedMotion };
+
+/** Window where the side rail is a drawer over the page; no window at all (Node): not narrow. */
+export function isNarrow(): boolean {
+  const { innerWidth = 1024 }: Partial<Pick<Window, "innerWidth">> = globalThis;
+  return innerWidth < 1024;
+}
 
 /** Copies to the clipboard, falling back to `execCommand` outside a secure context; throws on failure. */
 export async function copyText(text: string): Promise<void> {

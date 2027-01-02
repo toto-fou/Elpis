@@ -78,6 +78,7 @@ export type AppSettings = Omit<UserSettings, keyof NarrowedFields> &
     assistant_name?: string;
     sandbox_path_display?: string;
     enable_model_selector?: boolean;
+    office_preview?: boolean;
     tool_approvals_defaults?: Partial<Record<ApprovalRule, ApprovalMode>>;
     /** What the account keeps allowed (`approvalLabel`), written by the approval routes. */
     approval_always?: string[];

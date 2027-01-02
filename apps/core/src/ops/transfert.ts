@@ -42,10 +42,10 @@ const BATCH_ROWS = 2000;
 const MAX_PARAMS = 30000;
 const SAMPLE = 200;
 const SKIP = new Set(["schema_migrations", "elpis_locks"]);
-/** Table témoin d'une copie en cours : une cible qui la porte a été laissée par une copie interrompue. */
+/** Marker table of a copy in progress: a target that has it was left by an interrupted copy. */
 const PARTIAL_MARK = "elpis_transfer_partiel";
 
-/** `TransferError` : contrôle préalable refusé, rien n'a été écrit sur la cible. */
+/** `TransferError`: a preliminary check refused, nothing was written to the target. */
 export class ErreurTransfert extends Error {
   override name = "TransferError";
 }
@@ -75,7 +75,7 @@ const SCHEMAS: Readonly<Record<string, string>> = {
   pg: "postgres",
 };
 
-/** `parse_qs(query).get(cle)` (valeurs vides ignorées, `+` = espace). */
+/** Values of `cle` in a query string (empty values ignored, `+` = space). */
 function valeursRequete(query: string, cle: string): string[] {
   const out: string[] = [];
   for (const paire of query.split("&")) {
@@ -89,7 +89,7 @@ function valeursRequete(query: string, cle: string): string[] {
   return out;
 }
 
-/** `parse_target` : `sqlite:/chemin` ou `postgres://user@hôte:port/base?tls=…` ; le mot de passe se passe à part. */
+/** `sqlite:/path` or `postgres://user@host:port/base?tls=…`; the password is passed apart. */
 export function parseTarget(texte: string | null, password?: string): Cible {
   const t = (texte ?? "").trim();
   if (t.startsWith("sqlite:")) {
@@ -117,12 +117,12 @@ export function parseTarget(texte: string | null, password?: string): Cible {
   };
 }
 
-/** Forme lisible sans mot de passe (journaux, rapport). */
+/** Readable form without the password (logs, report). */
 export function describe(cible: Cible): string {
   return describeLocation(cible as Parameters<typeof describeLocation>[0]);
 }
 
-/** Connexion neuve hors du pool de l'application ; sans mot de passe, celui de la configuration (`connect_server`). */
+/** New connection outside the application's pool; without a password, the one of the configuration. */
 export function connecter(cible: Cible): Base {
   if (cible.backend === "sqlite") {
     return ouvrirBase({ backend: "sqlite", path: (cible as CibleSqlite).path, lockTimeoutMs: 30_000 });
@@ -135,7 +135,7 @@ export function connecter(cible: Cible): Base {
     port: c.port,
     name: c.name,
     user: c.user,
-    password: c.password || dbPassword(),
+    password: c.password ?? dbPassword(),
     tls: c.tls ?? "off",
     timeout: c.timeout ?? 60,
     schema: c.schema ?? null,
@@ -196,7 +196,7 @@ function cellText(v: unknown): string {
   return String(v);
 }
 
-/** `_coerce` : valeur source vers le type de la colonne cible ; une valeur inconvertible lève (ligne rejetée). */
+/** Source value to the type of the target column; a value that cannot be converted throws (row rejected). */
 export function coerce(v: unknown, kind: "int" | "real" | "text"): Valeur {
   if (v === null || v === undefined) return null;
   try {
@@ -229,7 +229,7 @@ export function coerce(v: unknown, kind: "int" | "real" | "text"): Valeur {
   }
 }
 
-/** `_norm` : forme comparable d'une valeur quel que soit le moteur qui la rend. */
+/** Comparable form of a value, whatever engine returns it. */
 export function norm(v: unknown): string {
   if (v === null || v === undefined) return "∅";
   if (typeof v === "number") {
@@ -263,7 +263,7 @@ function cleTuple(valeurs: readonly unknown[]): string {
   );
 }
 
-/** Parents avant enfants pour une clé étrangère sur la table elle-même ; un cycle reste en fin, dans l'ordre. */
+/** Parents before children for a foreign key on the table itself; a cycle stays at the end, in order. */
 export function orderSelfRef(
   lignes: unknown[][],
   cols: readonly string[],
@@ -300,7 +300,7 @@ async function missingMigrations(x: Executeur): Promise<string[]> {
   return connues.filter((n) => !faites.has(n));
 }
 
-/** « Tester » : joignable ? version, tables présentes, latence ; une cible laissée par une copie interrompue compte comme vide. */
+/** "Test": reachable? version, tables present, latency; a target left by an interrupted copy counts as empty. */
 export async function checkTarget(cible: Cible): Promise<Dict> {
   const t0 = performance.now();
   const b = connecter(cible);
@@ -331,7 +331,7 @@ export async function checkTarget(cible: Cible): Promise<Dict> {
   }
 }
 
-/** `_clear_target` : la cible, vérifiée vierge au départ, est vidée de ce que la copie y a mis (plusieurs passes). */
+/** The target, checked empty at the start, is cleared of what the copy put in it (several passes). */
 async function viderCible(dst: Base, rapport: Dict, journal?: Journal): Promise<void> {
   let reste: string[];
   try {
@@ -401,7 +401,7 @@ async function* pages(x: Executeur, t: Table, cols: readonly string[]): AsyncGen
   }
 }
 
-/** Instantané cohérent de la source ; `gel` bloque en plus les écritures des autres process jusqu'à la fin de la lecture. */
+/** Consistent snapshot of the source; `gel` also blocks the writes of other processes until the read ends. */
 async function debuterInstantane(tx: Executeur, gel: boolean): Promise<void> {
   if (tx.dialecte === "sqlite") return;
   if (!gel) {
@@ -431,7 +431,7 @@ interface OptionsTransfert {
   journal?: Journal;
 }
 
-/** Copie `source` → `cible` (vierge) et rend le rapport ; lève `ErreurTransfert` si un contrôle préalable échoue (cible intacte). */
+/** Copies `source` → `cible` (empty) and returns the report; throws `ErreurTransfert` when a preliminary check fails (target untouched). */
 export async function transferer(source: Cible, cible: Cible, options: OptionsTransfert = {}): Promise<Dict> {
   const debut = Date.now();
   const dryRun = options.dryRun ?? false;
@@ -664,7 +664,7 @@ async function copier(
   else await dst.run(`DROP TABLE ${q(PARTIAL_MARK)}`);
 }
 
-/** Fichier SQLite et ses annexes supprimés (copie neuve abandonnée). */
+/** SQLite file and its side files deleted (new copy abandoned). */
 export function supprimerSqlite(chemin: string): void {
   for (const s of ["", "-wal", "-shm", "-journal"]) {
     if (existsSync(chemin + s)) rmSync(chemin + s, { force: true });

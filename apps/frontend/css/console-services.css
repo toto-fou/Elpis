@@ -1,0 +1,291 @@
+/* SPDX-License-Identifier: MIT */
+/* apps/frontend/css/console-services.css — Pages of a service: how it is doing in the title line, its settings in one card (name, control, way back to the default), the lists it is made of. */
+.sv-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; min-width: 0; animation: fadeIn 0.2s; }
+.adm-title > .adm-status { min-width: 0; white-space: normal; }
+.adm-title > .adm-status[data-state="todo"] { color: var(--warn-text-strong); }
+
+/* ── Card of settings ── */
+.sv-card { padding-bottom: 0.625rem; }
+.sv-card > .adm-rows:first-child { padding-top: 0.5rem; }
+.sv-card > h2 { margin: 0; padding: 0.875rem 1.25rem 0.25rem; font-size: 0.875rem; font-weight: 600; line-height: 1.25rem; color: var(--text-900); }
+.sv-beside { display: grid; grid-template-columns: minmax(0, 1fr) 19rem; align-items: start; gap: 1.5rem; }
+.sv-aside { position: sticky; top: 4rem; }
+@media (max-width: 1100px) {
+    .sv-beside { grid-template-columns: minmax(0, 1fr); }
+    .sv-aside { position: static; }
+}
+
+/* ── Row: name of the setting, its control, its default ── */
+.sv-control { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.625rem; min-width: 0; font-size: 0.875rem; color: var(--text-900); }
+.sv-control :is(.set-input, .set-select, .set-textarea) { padding: 0.4375rem 0.625rem; color: var(--text-900); }
+.sv-control .set-select { min-width: 9.5rem; max-width: 100%; }
+.sv-control .set-textarea { max-width: 36rem; min-height: 4.5rem; }
+.sv-control .adm-num { width: 6rem; font-variant-numeric: tabular-nums; }
+.sv-control .sv-medium { width: min(22rem, 100%); }
+.sv-control .sv-code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.8125rem; }
+/* Its control is taller than a line: the name stays beside the first one. */
+.adm-row:has(> .sv-control > :is(.sv-address, .sv-icons, .sv-declared, .sv-trial, .set-textarea)) { align-items: start; }
+.adm-row:has(> .sv-control > :is(.sv-address, .sv-icons, .sv-declared, .sv-trial, .set-textarea)) > .adm-row__label { margin-top: 0.4375rem; }
+/* List of boxes to tick, closed on the names of those that are. */
+.ck-button { display: inline-flex; align-items: center; justify-content: space-between; gap: 0.625rem; max-width: min(22rem, 100%); text-align: left; }
+.ck-button > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ck-button > .ph { flex: none; font-size: 0.75rem; color: var(--text-500); }
+.ck-words { position: sticky; z-index: 1; top: 0; margin-bottom: 0.3125rem; padding: 0.3125rem 0.625rem; font-size: 0.8125rem; }
+/* Name in a row, with the way to take it out. */
+.sv-tag {
+    display: inline-flex; align-items: center; gap: 0.25rem; max-width: 100%; padding: 0.1875rem 0.625rem;
+    border: 1px solid var(--border); border-radius: 9999px; font-size: 0.8125rem; line-height: 1.125rem; color: var(--text-700);
+}
+.sv-tag:has(button) { padding-right: 0.25rem; }
+.sv-tag > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sv-tag > button { display: grid; place-items: center; flex: none; width: 1.25rem; height: 1.25rem; border-radius: 9999px; color: var(--text-500); }
+.sv-tag > button:hover { background: var(--danger-surface); color: var(--danger-text); }
+.sv-tag > button:focus-visible { outline: 2px solid var(--accent-ring); outline-offset: 1px; }
+.sv-check { display: inline-flex; align-items: center; gap: 0.375rem; font-size: 0.8125rem; color: var(--text-700); }
+.sv-usual {
+    display: inline-flex; align-items: center; gap: 0.25rem;
+    padding: 0.1875rem 0.4375rem; border-radius: var(--radius-sm);
+    font-size: 0.75rem; color: var(--text-500); white-space: nowrap;
+}
+.sv-usual:hover { background: var(--surface-3); color: var(--text-900); }
+.sv-usual:focus-visible, .sv-more > summary:focus-visible { border-radius: var(--radius-sm); outline: 2px solid var(--accent-ring); outline-offset: 1px; }
+.sv-problem, .sv-found { display: flex; align-items: baseline; gap: 0.375rem; margin: 0; font-size: 0.8125rem; line-height: 1.25rem; }
+.sv-problem { flex-basis: 100%; color: var(--danger-text); }
+:is(.sv-problem, .sv-found) > i { flex: none; translate: 0 0.125rem; font-size: 1rem; }
+
+/* ── Address: its test, and what was found there ── */
+.sv-address { flex: 1 1 auto; max-width: 36rem; min-width: 0; }
+.sv-address__line { display: flex; gap: 0.5rem; }
+.sv-found { padding: 0.375rem 0 0.125rem; color: var(--text-600); overflow-wrap: anywhere; }
+.sv-found b { font-weight: 500; }
+.sv-found[data-state="ok"] > i { color: var(--ok-text); }
+.sv-found[data-state="warn"] { color: var(--warn-text-strong); }
+.sv-found[data-state="down"] { color: var(--danger-text); }
+
+/* What another service calls each value, then the value. */
+.sv-declared { display: grid; grid-template-columns: fit-content(15rem) minmax(0, 1fr); gap: 0.125rem 1rem; align-items: center; margin: 0; padding: 0.25rem 0; font-size: 0.8125rem; line-height: 1.375rem; }
+.sv-declared > div { display: contents; }
+.sv-declared dt { color: var(--text-600); }
+.sv-declared dd { margin: 0; color: var(--text-900); overflow-wrap: anywhere; }
+.sv-trial { flex-basis: 100%; display: grid; gap: 0.25rem; font-size: 0.8125rem; line-height: 1.25rem; color: var(--text-700); }
+.sv-trial > b { font-weight: 500; color: var(--text-900); }
+.sv-trial:empty { display: none; }
+.sv-note { display: flex; align-items: center; gap: 0.375rem; padding: 0.25rem 0 0.5rem; font-size: 0.8125rem; color: var(--text-600); }
+
+/* ── Picture, colour, icon ── */
+.sv-picture { width: 2.25rem; height: 2.25rem; padding: 0.25rem; border: 1px solid var(--border); border-radius: var(--radius-md); object-fit: contain; background: var(--surface-2); }
+.sv-file { position: relative; overflow: hidden; }
+.sv-file > input { position: absolute; inset: 0; opacity: 0; cursor: pointer; font-size: 0; }
+.sv-file:has(:focus-visible) { outline: 2px solid var(--accent-ring); outline-offset: 1px; }
+.sv-color { width: 2.75rem; height: 2rem; padding: 0.125rem; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-2); cursor: pointer; }
+.sv-icons { display: grid; grid-template-columns: repeat(auto-fill, 2rem); gap: 0.125rem; width: min(26rem, 100%); max-height: 6.5rem; overflow-y: auto; }
+.sv-icons > button { display: grid; place-items: center; height: 2rem; border-radius: var(--radius-md); font-size: 1.125rem; color: var(--text-600); }
+.sv-icons > button:hover { background: var(--surface-3); color: var(--text-900); }
+.sv-icons > button[aria-pressed="true"] { background: var(--accent-surface); color: var(--accent-text-strong); }
+.sv-icons > button:focus-visible { outline: 2px solid var(--accent-ring); outline-offset: -2px; }
+.sv-loaded { font-size: 0.8125rem; color: var(--text-600); }
+
+/* ── What unfolds in place: the settings left at their default, the detail of an element ── */
+:is(.sv-more, .sv-fold) > summary { cursor: pointer; list-style: none; }
+:is(.sv-more, .sv-fold) > summary::-webkit-details-marker { display: none; }
+:is(.sv-more, .sv-fold) > summary > .ph { transition: rotate var(--duree-courte) var(--courbe-volet); }
+:is(.sv-more, .sv-fold)::details-content {
+    display: grid; grid-template-rows: 0fr; overflow: visible clip;
+    transition: grid-template-rows var(--duree-longue) var(--courbe-volet), content-visibility var(--duree-longue) allow-discrete;
+}
+:is(.sv-more, .sv-fold)[open]::details-content { grid-template-rows: 1fr; }
+:is(.sv-more, .sv-fold) > :not(summary) { min-height: 0; }
+.sv-more { margin: 0.375rem 1.25rem 0; border-top: 1px solid var(--border-soft); }
+.adm-rows > .sv-more { margin: 0; }
+.sv-more > summary {
+    display: flex; align-items: center; gap: 0.5rem; width: fit-content; min-height: 2.5rem;
+    font-size: 0.8125rem; font-weight: 500; color: var(--text-700);
+}
+.sv-more > summary:hover { color: var(--text-900); }
+.sv-more[open] > summary > .ph { rotate: 90deg; }
+.sv-more > summary > span { font-weight: 400; color: var(--text-500); }
+.sv-more__rows { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(25rem, 100%), 1fr)); column-gap: 2.5rem; }
+.sv-more__rows > .adm-row { grid-template-columns: minmax(0, 11rem) minmax(0, 1fr); column-gap: 1rem; min-height: 2.625rem; }
+.sv-more__rows :is(.adm-row__label, .set-input, .set-select, .set-textarea) { font-size: 0.8125rem; }
+.sv-more__rows :is(.set-input, .set-select, .set-textarea) { padding: 0.3125rem 0.5rem; }
+
+/* ── List of a page: one line per element, its detail under it ── */
+.sv-list > * + * { border-top: 1px solid var(--border-soft); }
+/* Named classes: with `+ *`, any page of the application is restyled at each block added. */
+.sv-list:empty, .sv-list:empty + :is(.adm-row, .sv-foot, .sv-more) { border-top: 0; }
+.sv-item > summary {
+    display: grid; grid-template-columns: 13rem minmax(0, 1fr) minmax(0, 1.4fr) auto; align-items: center; column-gap: 1rem;
+    min-height: 2.875rem; font-size: 0.875rem; color: var(--text-700);
+}
+.sv-item > summary > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sv-item > summary > b { display: flex; align-items: center; gap: 0.5rem; font-weight: 500; color: var(--text-900); }
+.sv-item > summary > code { font-size: 0.8125rem; color: var(--text-600); }
+/* What the element is for takes the place of an address and a state. */
+.sv-item > summary:has(> .sv-about) { grid-template-columns: 15rem minmax(0, 1fr) auto; }
+/* Each element has its switch, the last thing before the fold. */
+.sv-list--switched .sv-item > summary { grid-template-columns: 15rem minmax(0, 1fr) minmax(0, 1fr) 2.25rem auto; }
+.sv-item > summary > label { overflow: visible; }
+.sv-item > summary > b > span:first-child:not(:only-child) { overflow: hidden; text-overflow: ellipsis; }
+.sv-item > summary > b > .adm-pill { flex: none; }
+.sv-item > summary:hover > b { color: var(--accent-text-strong); }
+.sv-item > summary:focus-visible { outline: 2px solid var(--accent-ring); outline-offset: 2px; border-radius: var(--radius-sm); }
+.sv-fold > summary > .ph { color: var(--text-500); }
+.sv-fold[open] > summary > .ph { rotate: 180deg; }
+.sv-item__body { padding: 0 0 0.75rem 1rem; }
+.sv-item__body > .adm-row { min-height: 2.5rem; }
+.sv-item__body > .adm-row + .adm-row { border-top: 1px solid var(--border-soft); }
+@media (max-width: 900px) {
+    .sv-item > summary { grid-template-columns: minmax(0, 1fr) fit-content(50%) auto; column-gap: 0.625rem; }
+    .sv-list--switched .sv-item > summary { grid-template-columns: minmax(0, 1fr) fit-content(40%) 2.25rem auto; }
+    .sv-item > summary > code { display: none; }
+    .sv-item > summary:has(> .sv-about) { grid-template-columns: fit-content(60%) minmax(0, 1fr) auto; }
+}
+@media (max-width: 480px) { .sv-item > summary > b > .adm-pill { display: none; } }
+.sv-item > summary > .adm-status > span { overflow: hidden; text-overflow: ellipsis; }
+.sv-facts { display: inline-block; }
+.sv-facts::first-letter { text-transform: uppercase; }
+/* Names of tools, however many. */
+.sv-names { max-height: 9rem; overflow-y: auto; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.75rem; line-height: 1.6; color: var(--text-700); overflow-wrap: anywhere; }
+/* A name and its value, on their own line. */
+.sv-pair { flex-basis: 100%; display: flex; gap: 0.5rem; }
+.sv-pair > .set-input { flex: 1 1 0; min-width: 0; max-width: 17.5rem; }
+/* Text long enough to be written at full width. */
+.sv-text { width: 100%; min-height: 18rem; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.8125rem; line-height: 1.55; resize: vertical; }
+/* What a row adds under its control: an outcome, a figure, a reason to give. */
+.sv-line { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; margin: 0; font-size: 0.8125rem; color: var(--text-600); }
+.sv-line:empty { display: none; }
+.sv-line .adm-status { white-space: normal; }
+.sv-line > .set-input { flex: 1 1 14rem; max-width: 26rem; }
+.sv-more > p { max-width: 75ch; margin: 0; padding-bottom: 0.5rem; font-size: 0.8125rem; line-height: 1.55; color: var(--text-600); }
+/* What can be done with the whole list. */
+.sv-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; padding: 0.625rem 0; }
+.sv-foot .set-select { padding: 0.375rem 0.625rem; font-size: 0.8125rem; }
+.sv-foot__end { margin-left: auto; }
+span.sv-foot__end { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+
+/* ── Table of a page ── */
+.sv-table { width: 100%; border-collapse: collapse; font-size: 0.8125rem; color: var(--text-700); }
+.sv-table :is(th, td) { padding: 0.4375rem 0.75rem 0.4375rem 0; text-align: left; vertical-align: middle; }
+.sv-table :is(th, td):last-child { padding-right: 0; }
+.sv-table thead th { font-weight: 500; color: var(--text-500); white-space: nowrap; }
+.sv-table thead th[title] { text-decoration: underline dotted var(--text-300); text-underline-offset: 4px; cursor: help; }
+.sv-table tbody tr { border-top: 1px solid var(--border-soft); }
+.sv-table th[scope="row"] { font-size: 0.875rem; font-weight: 500; color: var(--text-900); }
+.sv-table th[scope="row"] > .adm-unit { display: block; font-weight: 400; }
+.sv-table .adm-status { vertical-align: middle; }
+.sv-table .set-select { padding: 0.3125rem 0.5rem; font-size: 0.8125rem; color: var(--text-900); }
+.sv-value { display: -webkit-box; max-width: 24rem; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; color: var(--text-900); }
+.sv-table__acts { width: 1%; text-align: right; white-space: nowrap; }
+.sv-scroll { overflow-x: auto; }
+.sv-table__tick { width: 2rem; }
+.sv-table tbody tr.sv-table__more { border-top: 0; }
+.sv-table__group > th { padding-top: 0.875rem; font-weight: 600; color: var(--text-900); }
+.sv-table--places tbody > :is(.sv-table__group, .sv-table__group + tr) { border-top-color: var(--border); }
+.sv-table--places :is(th, td:not(:nth-child(2))) { white-space: nowrap; }
+.sv-table--history tbody { border-top: 1px solid var(--border-soft); }
+.sv-table--history tbody tr:first-child { border-top: 0; }
+.sv-table--history td[rowspan] { white-space: nowrap; }
+/* When and by whom, level with the first of the settings saved at once. */
+.sv-table--history td[rowspan]:not([rowspan="1"]) { padding-top: 1.0625rem; vertical-align: top; }
+.sv-value--past { color: var(--text-600); }
+/* The name of what a row is about, leading to its page. */
+.sv-name { font: inherit; font-weight: 500; text-align: left; color: var(--text-900); }
+.sv-name:hover { color: var(--accent-text-strong); text-decoration: underline; text-underline-offset: 3px; }
+.sv-name:focus-visible { outline: 2px solid var(--accent-ring); outline-offset: 2px; border-radius: var(--radius-sm); }
+.sv-tree { max-height: 24rem; margin: 0; padding: 0.625rem 0.75rem; overflow: auto; border-radius: var(--radius-md); background: var(--surface-2); font-size: 0.75rem; line-height: 1.5; color: var(--text-700); }
+
+/* ── Skins: their colours, their name, whether they are offered ── */
+.sv-skins { display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: 0 2rem; margin: 0; padding: 0.375rem 0; list-style: none; }
+.adm-rows > .sv-skins { border-top: 1px solid var(--border-soft); border-bottom: 1px solid var(--border-soft); }
+.sv-skins > li { display: flex; align-items: center; gap: 0.625rem; min-height: 2.5rem; font-size: 0.875rem; }
+.sv-skins b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; color: var(--text-900); }
+.sv-skins .adm-swatch { width: 2rem; height: 1.25rem; }
+.sv-skins > .is-off b { color: var(--text-600); }
+.sv-skins > .is-off .adm-swatch { opacity: 0.5; }
+.sv-skins__acts { display: flex; opacity: 0; transition: opacity var(--duree-courte); }
+.sv-skins > li:is(:hover, :focus-within) > .sv-skins__acts { opacity: 1; }
+@media (hover: none) { .sv-skins__acts { opacity: 1; } }
+
+/* ── What needs attention, above the card ── */
+.sv-alerts { margin: 0; padding: 0; list-style: none; }
+.sv-alerts > li {
+    display: grid; grid-template-columns: 1.25rem minmax(0, 1fr) auto; align-items: center; gap: 0.75rem;
+    min-height: 3.5rem; padding: 0.5rem 1.25rem; font-size: 0.875rem;
+}
+.sv-alerts > li + li { border-top: 1px solid var(--border-soft); }
+.sv-alerts > li > .ph { font-size: 1.25rem; color: var(--text-500); }
+.sv-alerts > [data-level="warn"] > .ph { color: var(--warn-text-strong); }
+.sv-alerts > [data-level="danger"] > .ph { color: var(--danger-text); }
+.sv-alerts > li > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.125rem 0.625rem; min-width: 0; }
+.sv-alerts b { font-weight: 600; color: var(--text-900); }
+.sv-alerts span { min-width: 0; font-size: 0.8125rem; color: var(--text-600); overflow-wrap: anywhere; }
+
+/* ── What happened lately, under the card ── */
+:is(.sv-events, .hm-day, .sv-places) > header { display: flex; align-items: center; justify-content: space-between; min-height: 2.25rem; margin-bottom: 0.25rem; }
+:is(.sv-events, .hm-day, .sv-places) h2 { margin: 0; font-size: 0.875rem; font-weight: 600; color: var(--text-900); }
+.sv-events > ul { display: grid; grid-template-columns: max-content 1.25rem minmax(0, 1fr); column-gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
+.sv-events li, .sv-events li > * { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; }
+.sv-events li + li { border-top: 1px solid var(--border-soft); }
+.sv-events li > * { align-items: center; min-height: 2.125rem; font-size: 0.8125rem; text-align: left; color: var(--text-700); }
+.sv-events button:hover { background: color-mix(in srgb, var(--accent-text) 9%, transparent); }
+.sv-events button:focus-visible { outline: 2px solid var(--accent-ring); outline-offset: -2px; border-radius: var(--radius-sm); }
+.sv-events__at { font-variant-numeric: tabular-nums; color: var(--text-600); }
+.sv-events .ph { font-size: 1rem; }
+.sv-events .ph[data-state="ok"] { color: var(--ok-text); }
+.sv-events .ph[data-state="warn"] { color: var(--warn-text-strong); }
+.sv-events .ph[data-state="down"] { color: var(--danger-text); }
+.sv-events b { margin-right: 0.375rem; font-weight: 500; color: var(--text-900); }
+.sv-events small { font-size: 0.75rem; color: var(--text-600); }
+
+/* ── Text to copy ── */
+.sv-copy { display: inline-flex; align-items: center; gap: 0.25rem; min-width: 0; }
+.sv-copy > code { font-size: 0.8125rem; color: var(--text-800); overflow-wrap: anywhere; }
+
+/* ── Where the application keeps what it holds ── */
+.sv-disk { padding: 0.875rem 1.25rem; }
+.sv-disk > p { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.5rem; margin: 0 0 0.625rem; font-size: 0.8125rem; color: var(--text-700); }
+.sv-disk b { font-size: 1.125rem; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text-900); }
+.sv-disk > p > :last-child { margin-left: auto; color: var(--text-600); }
+.sv-disk > .st-gauge { height: 0.375rem; border-radius: 9999px; overflow: hidden; }
+.sv-places { margin-top: 0.5rem; padding-inline: 1.25rem; font-size: 0.8125rem; color: var(--text-700); }
+.sv-places > ul { margin: 0; padding: 0; list-style: none; }
+.sv-places li { display: grid; grid-template-columns: 11rem minmax(0, 1fr) auto; align-items: center; gap: 0 0.75rem; min-height: 2.375rem; }
+.sv-places li > :last-child { font-variant-numeric: tabular-nums; color: var(--text-600); }
+@media (max-width: 40rem) {
+    .sv-places li { grid-template-columns: minmax(0, 1fr) auto; padding-block: 0.375rem; }
+    .sv-places li > .sv-copy { grid-area: 2 / 1 / auto / -1; }
+}
+
+/* ── What the application will show, beside its settings ── */
+.sv-preview { margin: 0; }
+.sv-preview__screen { display: flex; height: 13rem; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--app-bg); }
+.sv-preview__rail {
+    display: flex; flex-wrap: wrap; align-content: start; align-items: center; gap: 0.375rem; flex: none;
+    width: 5.25rem; padding: 0.625rem 0.5rem; background: var(--rail-bg); font-size: 0.6875rem; color: var(--rail-text-strong);
+}
+.sv-preview__rail > img { width: 1rem; height: 1rem; object-fit: contain; }
+.sv-preview__rail > b { max-width: 2.75rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.sv-preview__rail > i { width: 100%; height: 0.375rem; border-radius: 9999px; background: var(--rail-hover); }
+.sv-preview :is(.sv-preview__chat, .sv-preview__card) {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.5rem;
+    min-width: 0; padding: 0.75rem; font-size: 0.8125rem; text-align: center; color: var(--text-900);
+}
+.sv-preview__chat { flex: 1; }
+.sv-preview__chat > .ph { font-size: 2.25rem; }
+.sv-preview :is(.sv-preview__chat, .sv-preview__card) > img { max-width: 100%; height: 2.25rem; object-fit: contain; }
+.sv-preview__chat > em {
+    width: 100%; padding: 0.375rem 0.625rem; overflow: hidden; border: 1px solid var(--border); border-radius: 9999px; background: var(--surface);
+    font-size: 0.6875rem; font-style: normal; text-align: left; text-overflow: ellipsis; white-space: nowrap; color: var(--text-500);
+}
+.sv-preview__scene { position: relative; flex: 1; width: 100%; min-height: 0; }
+.sv-preview__card { margin: auto; padding: 0.875rem; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
+.sv-preview__card > span { font-size: 0.6875rem; opacity: 0.8; }
+.sv-preview__card > i { width: 9rem; height: 0.875rem; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); }
+.sv-preview__card > em { width: 9rem; padding: 0.1875rem; border-radius: var(--radius-sm); background: var(--accent); font-size: 0.6875rem; font-style: normal; color: var(--accent-fg); }
+.sv-preview > figcaption { display: flex; justify-content: center; margin-top: 0.5rem; font-size: 0.8125rem; color: var(--text-500); }
+
+/* ── Reduced motion ── */
+@media (prefers-reduced-motion: reduce) {
+    .sv-page { animation: none; }
+    :is(.sv-more, .sv-fold)::details-content, :is(.sv-more, .sv-fold) > summary > .ph { transition: none; }
+}

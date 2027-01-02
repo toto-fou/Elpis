@@ -5,7 +5,7 @@ import { z } from "zod";
 
 import { failureMessage } from "../../platform/http/result";
 import type { ApiResult } from "../../platform/http/result";
-import type { BaseAdmin } from "./state";
+import type { BaseAdmin, BlockId, Saved } from "./state";
 import type { CtxAdmin } from "./types";
 import { t } from "../../platform/i18n";
 import type { TextKey } from "../../platform/i18n";
@@ -68,6 +68,36 @@ export async function send<T = undefined>(
   return null;
 }
 
+/** Why an action did not go through, `null` when the session guard has said it all; `unsure`: said when it may have. */
+export function actionRefusal(r: ApiResult<unknown>, refusal: TextKey, unsure: TextKey): string | null {
+  const unconfirmed = t(unsure);
+  return failureMessage(r, t(refusal), { detail: true, network: unconfirmed, unconfirmed });
+}
+export const saveRefusal = (r: ApiResult<unknown>): string | null =>
+  actionRefusal(r, "admin:shell.savebar.not_saved", "admin:shell.savebar.unconfirmed");
+
+interface BlockRequest<T> {
+  readonly method?: string;
+  readonly url: string;
+  readonly json: unknown;
+  readonly schema: z.ZodType<T>;
+}
+
+/** Sends a whole block. `adopt` takes the reply in; when something was edited while it was awaited (`untouched` false), the edit stays, still to be saved. */
+export async function saveBlock<T>(
+  { http, links }: Pick<BaseAdmin, "http" | "links">,
+  id: BlockId,
+  { method = "POST", url, json, schema }: BlockRequest<T>,
+  adopt: (reply: T, untouched: boolean) => void,
+): Promise<Saved> {
+  const sent = links.storeSnapshot(id);
+  const r = await http.request(url, { method }, { json, schema });
+  if (r.type !== "ok") return { refusal: saveRefusal(r) };
+  const untouched = links.storeSnapshot(id) === sent;
+  adopt(r.value, untouched);
+  return { held: untouched ? links.storeSnapshot(id) : sent };
+}
+
 /** Runs `action` with `flag` up; the flag comes down whatever the outcome. */
 export async function whileBusy<T>(flag: Ref<boolean>, action: () => Promise<T>): Promise<T> {
   flag.value = true;
@@ -81,7 +111,7 @@ export async function whileBusy<T>(flag: Ref<boolean>, action: () => Promise<T>)
 /** Text of a screen zone (a test's error area, a form) for a failed call: the server's detail or the referral to the administrator; `null` when the session guard has said it all (session end, stale answer, abort). */
 export function failureText(
   r: ApiResult<unknown>,
-  fallback = t("admin:common.failure_ask_admin"),
+  fallback = t("admin:common.failure_see_log"),
 ): string | null {
   return failureMessage(r, fallback, { detail: true });
 }

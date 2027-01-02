@@ -31,7 +31,7 @@ import { avecVerrouSync } from "@elpis/locks";
 import { writeAll, withFallback, isSystemError, resolveConfigJsonPath, resolveRel } from "./raw";
 import type { Env } from "./raw";
 import { parseConfigFile, recordReads, SANDBOX_IMPORT_MAX_PCT_DEFAULT } from "./config-file-schema";
-import type { ConfigFile, DesktopTargetEntry, LocalToolsOverride } from "./config-file-schema";
+import type { ConfigFile, LocalToolsOverride } from "./config-file-schema";
 import { envFlag, envFloat, envInt, envText } from "./env";
 import { reportConfigFallbacks, retiredPath } from "./report";
 import { promptFolders, promptSource } from "./system-prompts";
@@ -94,10 +94,10 @@ export function llamaEngineType(raw: string): string {
   return ALIAS_MOTEUR_LLAMA.get(trimWhiteSpace(raw).toLowerCase()) ?? "generic";
 }
 
-/** `…/v1/chat/completions` URL of a `llama.url` given as a base (`http://h:p`), as `…/v1` or already complete; empty if empty. */
+/** `…/v1/chat/completions` URL of an engine given as a base (`http://h:p`), as `…/v1` or already complete; empty if empty. */
 export function llamaChatUrl(raw: string): string {
   const u = trimEndChars(trimWhiteSpace(raw), "/");
-  if (!u || u.endsWith("/chat/completions")) return u;
+  if (!u || /\/chat\/completions/i.test(u)) return u;
   return u.endsWith("/v1") ? `${u}/chat/completions` : `${u}/v1/chat/completions`;
 }
 
@@ -137,9 +137,9 @@ function clamp(low: number, high: number, x: number): number {
   return Math.max(low, Math.min(high, x));
 }
 
-/** `_coerce_desktop_targets` on parsed entries: an entry without a name or a URL is ignored, users trimmed, deduplicated and sorted. */
-export function normalizeDesktopTargets(entries: readonly DesktopTargetEntry[]): DesktopTarget[] {
-  return entries.flatMap((t) => {
+/** The machines config.json declares: an entry without a name or an address is ignored; users trimmed, deduplicated and sorted. */
+export function desktopTargetsOf(file: ConfigFile): DesktopTarget[] {
+  return file.desktop.targets.flatMap((t) => {
     const name = trimWhiteSpace(t.name);
     const url = trimWhiteSpace(t.agent_url);
     if (!name || !url) return [];
@@ -245,14 +245,6 @@ export function builtinLocalMcpFrom(
 /** `_builtin_local_mcp_url`: loopback network URL whatever the transport (the tool host is a service). */
 export function builtinLocalMcpUrlFrom(d: BuiltinLocalMcp): string {
   return `http://${d.host || "127.0.0.1"}:${d.port || 8765}${d.mount}`;
-}
-
-/** Completes a bare URL (`http://host:port`) into `/v1/chat/completions`. */
-function normalizeCompressionUrl(url: string): string {
-  if (!url) return url;
-  const lower = url.toLowerCase();
-  if (lower.includes("/v1/chat/completions") || lower.includes("/chat/completions")) return url;
-  return `${trimEndChars(url, "/")}/v1/chat/completions`;
 }
 
 /** First line of the local token file (CR, LF or CRLF ends it, as the tool host reads it), trimmed; `""` when it is missing or does not read. */
@@ -502,7 +494,7 @@ export function desktopHotSettings(env: Env, file: ConfigFile) {
       400,
       envInt(env, "APP_DESKTOP_MAX_ELEMENTS_CHAT") ?? desktop.max_elements_chat,
     ),
-    DESKTOP_TARGETS: normalizeDesktopTargets(desktop.targets),
+    DESKTOP_TARGETS: desktopTargetsOf(file),
   };
 }
 
@@ -518,8 +510,8 @@ export function compressionHotSettings(env: Env, file: ConfigFile) {
     COMPRESSION_EXTERNAL_MODEL: trimWhiteSpace(
       envText(env, "APP_COMPRESSION_MODEL") ?? compression.external_model,
     ),
-    COMPRESSION_ENDPOINT_URL: normalizeCompressionUrl(
-      trimWhiteSpace(envText(env, "APP_COMPRESSION_ENDPOINT_URL") ?? compression.endpoint_url),
+    COMPRESSION_ENDPOINT_URL: llamaChatUrl(
+      envText(env, "APP_COMPRESSION_ENDPOINT_URL") ?? compression.endpoint_url,
     ),
     COMPRESSION_ENDPOINT_MODEL: trimWhiteSpace(
       envText(env, "APP_COMPRESSION_ENDPOINT_MODEL") ?? compression.endpoint_model,

@@ -2,9 +2,10 @@
 /** apps/core/src/llm/connecteurs.ts — LLM connectors in the database: keys kept in the vault and never sent back, public views, creation fields, engine port. */
 import { HttpError, integerFromText, warnThrottled, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { configFile } from "@elpis/config";
+import { covers } from "@elpis/contracts";
 import type { Base, Executeur } from "@elpis/db";
 
+import { rightOf } from "../accounts/rights";
 import type { Acteur } from "../secrets/stockage";
 import { ACTEUR_SYSTEME, ecrireCle, lireCle, lireLien, SELECT_CONNECTEUR, supprimerCle } from "./cle-coffre";
 import { readConnectorRow } from "./connector-row-schema";
@@ -43,39 +44,17 @@ export const PROVIDER_PRESETS: Readonly<Record<string, Preset>> = Object.freeze(
   generic: local("OpenAI-compatible (custom)"),
 });
 
-/** Types ajoutables par un compte : fournisseurs cloud, base_url verrouillée par le preset. */
+/** Types an account may add: cloud providers, base_url locked by the preset. */
 export function cloudProviderTypes(): string[] {
   return Object.entries(PROVIDER_PRESETS)
     .filter(([, v]) => !v.admin_only)
     .map(([p]) => p);
 }
 
-/** The provider types an account that is not an administrator may add: the `llm.allowed_provider_types` key of config.json; an item that is not a known provider type is left out, an absent or unreadable key gives none. */
-export function allowedProviderTypes(): string[] {
-  let types: readonly string[];
-  try {
-    types = configFile().llm.allowed_provider_types;
-  } catch (e) {
-    warnThrottled("[llm] config read failed, no provider type allowed", e);
-    return [];
-  }
-  return types.filter((p) => Object.hasOwn(PROVIDER_PRESETS, p));
-}
-
-/** Types de connecteur personnel permis à un compte : tous les cloud pour un administrateur, la liste blanche sinon. */
-export function typesOuverts(admin: boolean): string[] {
-  return admin ? cloudProviderTypes() : allowedProviderTypes();
-}
-
-/** Compte administrateur (`users.is_admin` = 1, modérateurs exclus) ; base illisible = non. */
-export async function compteAdmin(base: Executeur, userId: number): Promise<boolean> {
-  try {
-    const role = await base.valeurs("SELECT is_admin FROM users WHERE id=?", [userId]);
-    return role[0] !== undefined && Number(role[0][0]) === 1;
-  } catch (e) {
-    warnThrottled("[llm] admin lookup failed, treated as non-admin", e);
-    return false;
-  }
+/** Provider types an account may add with its own key. */
+export async function ownProviderTypes(base: Executeur, userId: number): Promise<string[]> {
+  const open = await rightOf(base, userId, "own_keys");
+  return cloudProviderTypes().filter((type) => covers(open, type));
 }
 
 const LIMIT_COLS = ["context_window"] as const;
@@ -129,7 +108,7 @@ export async function listSharedConnectors(base: Executeur): Promise<Dict[]> {
   return publicViews(lignes);
 }
 
-/** Vue publique d'un connecteur quelle que soit sa portée (réglages lus côté serveur, sans contrôle d'accès). */
+/** Public view of a connector whatever its scope (settings read server side, without access check). */
 export async function getMeta(base: Executeur, connectorId: number): Promise<Dict | null> {
   const r = await base.get(`${SELECT_CONNECTEUR} WHERE c.id=?`, [connectorId]);
   return r ? vuePublique(r) : null;
@@ -149,7 +128,7 @@ export interface ChampsConnecteur {
   context_window?: unknown;
 }
 
-/** Création, clé rangée dans le coffre dans la même transaction (coffre indisponible : rien n'est créé, jamais de stockage en clair). */
+/** Creation, key put in the vault in the same transaction (vault unavailable: nothing is created, never stored in clear). */
 export async function createConnector(
   base: Base,
   c: ChampsConnecteur,
@@ -205,7 +184,7 @@ export async function createConnector(
   });
 }
 
-/** Champs d'une mise à jour : une clé absente n'est pas touchée ; limites présentes = écrites (vide ⇒ NULL). */
+/** Fields of an update: an absent key is left alone; limits present are written (empty ⇒ NULL). */
 export type ChampsMiseAJour = Partial<
   Record<
     "provider_type" | "wire" | "label" | "base_url" | "default_model" | "models_json" | "api_key",
@@ -215,7 +194,7 @@ export type ChampsMiseAJour = Partial<
   Partial<Record<"enabled", boolean | null>> &
   Partial<Record<(typeof LIMIT_COLS)[number], unknown>>;
 
-/** Mise à jour sous la condition d'accès ; une nouvelle clé va au coffre dans la même transaction. */
+/** Update under the access condition; a new key goes to the vault in the same transaction. */
 async function mettreAJour(
   base: Base,
   connectorId: number,
@@ -281,7 +260,7 @@ export function updateSharedConnector(
   return mettreAJour(base, connectorId, "AND scope='shared'", [], champs, acteur);
 }
 
-/** Suppression sous la condition d'accès, avec le secret lié du coffre, dans une transaction. */
+/** Deletion under the access condition, with the linked vault secret, in one transaction. */
 async function supprimer(
   base: Base,
   connectorId: number,
@@ -318,7 +297,7 @@ export function deleteSharedConnector(
   return supprimer(base, connectorId, "AND scope='shared'", [], acteur);
 }
 
-/** Connecteur utilisable par ce compte (perso ou partagé) AVEC clé : résolution de cible, jamais sérialisé. */
+/** Connector this account may use (own or shared) WITH its key: target resolution, never serialized. */
 export async function getSecretForUser(
   base: Executeur,
   userId: number,
@@ -331,7 +310,7 @@ export async function getSecretForUser(
   return r ? vueAvecCle(r) : null;
 }
 
-/** Connecteur perso AVEC clé (test de connexion du compte). */
+/** Own connector WITH its key (the account's connection test). */
 export async function getUserSecret(
   base: Executeur,
   ownerUserId: number,
@@ -344,13 +323,13 @@ export async function getUserSecret(
   return r ? vueAvecCle(r) : null;
 }
 
-/** Connecteur partagé AVEC clé (test de connexion de l'administration). */
+/** Shared connector WITH its key (connection test of the administration). */
 export async function getSharedSecret(base: Executeur, connectorId: number): Promise<Dict | null> {
   const r = await base.get(`${SELECT_CONNECTEUR} WHERE c.id=? AND c.scope='shared'`, [connectorId]);
   return r ? vueAvecCle(r) : null;
 }
 
-/** Dernier usage du connecteur et de son secret du coffre, au mieux : jamais d'erreur. */
+/** Last use of the connector and of its vault secret, best effort: never an error. */
 export async function bumpLastUsed(base: Executeur, connectorId: number): Promise<void> {
   const t = Date.now() / 1000;
   try {
@@ -365,14 +344,14 @@ export async function bumpLastUsed(base: Executeur, connectorId: number): Promis
   }
 }
 
-/** Le port du moteur (B1-14) branché sur la base : résolution de cible, dernier usage, fenêtre déclarée, liste blanche relue à chaud. */
+/** The engine's port wired to the database: target resolution, last use, declared window, allowlist read live. */
 export function portConnecteurs(base: Executeur): PortConnecteurs {
   return {
     getSecretForUser: async (userId, connectorId) =>
       (await getSecretForUser(base, userId, connectorId)) as ConnecteurSecret | null,
     bumpLastUsed: (connectorId) => bumpLastUsed(base, connectorId),
     getMeta: async (connectorId) => (await getMeta(base, connectorId)) as ConnecteurPublic | null,
-    allowedProviderTypes: async (userId) => typesOuverts(await compteAdmin(base, userId)),
+    allowedProviderTypes: (userId) => ownProviderTypes(base, userId),
   };
 }
 
@@ -385,7 +364,7 @@ export function nettoyer(s: string | null | undefined, n = MAX_CHAMP): string {
   return safeSlice((s ?? "").trim(), 0, n);
 }
 
-/** Presets montrés au navigateur (aucun secret). */
+/** Presets shown to the browser (no secret). */
 export function presetsPublics(): Record<string, Preset> {
   return Object.fromEntries(Object.entries(PROVIDER_PRESETS).map(([p, v]) => [p, { ...v }]));
 }
@@ -402,32 +381,34 @@ interface CreationFields extends LimitFields {
   readonly models_json?: string | null;
 }
 
-/** Fields of a new connector: type, allow list and administrator-only types, base_url locked for an account. */
+/** A provider type and the dialect it speaks. */
+export function providerFields(raw: string): { provider_type: string; wire: string } {
+  const type = nettoyer(raw);
+  if (!Object.hasOwn(PROVIDER_PRESETS, type))
+    throw new HttpError(400, `invalid provider_type (${Object.keys(PROVIDER_PRESETS).join(", ")})`);
+  return { provider_type: type, wire: (PROVIDER_PRESETS[type] as Preset).wire };
+}
+
+/** Fields of a new connector; `own`: the types an account may add, at their own address (absent: an administrator, who adds any). */
 export function champsDeCreation(
   data: CreationFields,
-  admin: boolean,
-  autorises: () => readonly string[],
+  own?: readonly string[],
 ): Omit<ChampsConnecteur, "scope"> {
-  const ptype = nettoyer(data.provider_type);
-  if (!Object.hasOwn(PROVIDER_PRESETS, ptype))
-    throw new HttpError(400, `invalid provider_type (${Object.keys(PROVIDER_PRESETS).join(", ")})`);
-  const preset = PROVIDER_PRESETS[ptype] as Preset;
-  if (!admin) {
-    if (!autorises().includes(ptype)) throw new HttpError(403, "This provider is not allowed for users");
-    if (preset.admin_only) throw new HttpError(403, "Connector reserved for the administrator");
-  }
+  const provider = providerFields(data.provider_type);
+  const preset = PROVIDER_PRESETS[provider.provider_type] as Preset;
+  if (own?.includes(provider.provider_type) === false)
+    throw new HttpError(403, "This provider is not allowed for users");
   const baseUrl =
-    !admin && preset.user_base_locked ? preset.base_url : nettoyer(data.base_url, 500) || preset.base_url;
+    own && preset.user_base_locked ? preset.base_url : nettoyer(data.base_url, 500) || preset.base_url;
   if (!baseUrl) throw new HttpError(400, "base_url required (e.g. http://llm.example.lan:8000/v1)");
   const out = {
-    provider_type: ptype,
-    wire: preset.wire,
+    ...provider,
     base_url: baseUrl,
     label: nettoyer(data.label) || preset.label,
     default_model: nettoyer(data.default_model),
     models_json: nettoyer(data.models_json, 4000),
   };
-  return admin ? { ...out, ...champsDeLimites(data) } : out;
+  return own ? out : { ...out, ...champsDeLimites(data) };
 }
 
 const BORNES_LIMITES: readonly (readonly [(typeof LIMIT_COLS)[number], number])[] = [

@@ -55,7 +55,8 @@ npm run build       # core, tool host, browser service and frontend
 Then run the tests of the areas you touched: how to run each suite
 (TypeScript, browser service, Python, PostgreSQL) is in
 [docs/testing.md](docs/testing.md). The public CI (GitHub Actions) runs
-the commands above on Node 24.
+the commands above on Node 24, then `npm run bump -- --check` (one version
+everywhere), `npm run i18n:check` and a check of the systemd units.
 
 - Remaining Python (`deploy/`, agents): `venv/bin/ruff check .`.
 - Formatting: `npm run format` (Prettier).
@@ -90,8 +91,8 @@ the commands above on Node 24.
 
 Elpis has one version for the whole product. The root `package.json` carries
 it, and `npm run bump` copies it everywhere else: lockfile roots,
-`pyproject.toml`, the browser service, the desktop agent and
-the interface defaults. Internal workspace packages stay at `0.0.0` and depend
+`pyproject.toml`, the browser service and the demo tool (`tools/demo`).
+Internal workspace packages stay at `0.0.0` and depend
 on each other as `"@elpis/x": "*"`.
 The SBOM (`npm sbom` in `make_release.sh`) therefore lists the internal packages as `0.0.0`.
 

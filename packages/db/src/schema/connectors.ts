@@ -57,18 +57,6 @@ export const llmConnectors: Table = {
   ],
 };
 
-export const llmEnginePolicies: Table = {
-  name: "llm_engine_policies",
-  cols: [
-    { name: "principal_type", type: "text", null: false, check: "principal_type IN ('user', 'group')" },
-    { name: "principal_id", type: "int", null: false },
-    { name: "engine_keys", type: "text" },
-    { name: "can_manage_models", type: "int" },
-    { name: "updated_at", type: "real", null: false },
-  ],
-  pk: ["principal_type", "principal_id"],
-};
-
 export const mcpSharedServers: Table = {
   name: "mcp_shared_servers",
   cols: [

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/browser/src/ax.ts — mémoire AX des sites vue par les routes : URL normalisées, arbre DOM, rendu ASCII, statistiques (identifiants fournis par l'appelant, depuis le coffre) et purges, anciens identifiants `ax_credentials` compris (port de shared_infra/memory/ax/). */
+/** packages/browser/src/ax.ts — AX memory of sites as the routes see it: normalised URLs, DOM tree, ASCII rendering, statistics (credentials given by the caller, from the vault) and purges, legacy `ax_credentials` rows included. */
 import { errorMessage, journalDe, Places, readEach, safeSlice, urlsplit, warnThrottled } from "@elpis/common";
 import { configFile, envInt } from "@elpis/config";
 import { castFloat, greatest } from "@elpis/db";
@@ -13,7 +13,7 @@ import { warnNameOnly } from "./trace";
 
 export const log = (): ReturnType<typeof journalDe> => journalDe("ax");
 
-/** `_DB_LOCK` : les écritures AX de ce processus passent une à une. */
+/** This process's AX writes go through one at a time. */
 export const axLock = new Places();
 
 const ID_DANS_CHEMIN: readonly (readonly [RegExp, string])[] = [
@@ -63,7 +63,7 @@ function dedupToutesIp(): boolean {
   }
 }
 
-/** `_normalize_site` : alias du port, IP privée (ou toute IPv4 si configuré) réduite à `:port`, sinon le netloc en minuscules. */
+/** The port's alias, a private IP (or any IPv4 if configured) reduced to `:port`, else the netloc in lower case. */
 function normaliserSite(netloc: string): string {
   if (!netloc) return "";
   let hote = netloc;
@@ -80,14 +80,14 @@ function normaliserSite(netloc: string): string {
   return netloc.toLowerCase();
 }
 
-/** Chemin de `urlparse` : les `;params` du dernier segment retirés pour les schémas qui en ont. */
+/** Path without the `;params` of its last segment, for the schemes that have them. */
 function cheminUrlparse(scheme: string, chemin: string): string {
   if (!USES_PARAMS.has(scheme) || !chemin.includes(";")) return chemin;
   const i = chemin.includes("/") ? chemin.indexOf(";", chemin.lastIndexOf("/")) : chemin.indexOf(";");
   return i < 0 ? chemin : chemin.slice(0, i);
 }
 
-/** `(site, chemin)` stables : identifiants opaques du chemin en `/*`, `/` en double ou final retirés. */
+/** Stable `(site, chemin)`: opaque IDs of the path turned into `/*`, doubled or trailing `/` removed. */
 export function normalizeUrl(url: string): [string, string] {
   if (!url) return ["", "/"];
   try {
@@ -104,7 +104,7 @@ export function normalizeUrl(url: string): [string, string] {
   }
 }
 
-/** Origine exacte (schéma, hôte, port) d'une URL http(s), vide sinon : clé des identifiants de sites, sans alias ni réduction d'IP. */
+/** Exact origin (scheme, host, port) of an http(s) URL, empty otherwise: key of site credentials, with no alias nor IP reduction. */
 export function exactOrigin(url: string): string {
   try {
     const u = new URL(url);
@@ -115,35 +115,17 @@ export function exactOrigin(url: string): string {
   }
 }
 
-/** Une clé d'`ax_credentials` sans schéma est une ancienne clé de site : son origine est inconnue, elle n'est jamais remplie. */
-const cleAvecOrigine = (cle: unknown): boolean => String(cle).includes("://");
-
-/** Site AX d'une clé d'`ax_credentials`, pour l'affichage et les purges seulement. */
-const siteDeCle = (cle: unknown): string =>
-  cleAvecOrigine(cle) ? normalizeUrl(String(cle))[0] : String(cle);
-
-/** Identifiant d'un site montré par la console : nom de connexion, origine exacte, usages ; jamais de valeur. */
+/** A site credential as the console shows it: login name, exact origin, uses; never a value. */
 export interface SiteCredential {
   readonly username: string | null;
   readonly origin: string;
   readonly use_count: number;
 }
 
-/** Identifiant connu d'un site AX (secret du coffre du compte qui consulte), `undefined` sinon. */
+/** Known credential of an AX site (secret of the viewing account's vault), else `undefined`. */
 export type SiteCredentials = (site: string) => SiteCredential | undefined;
 
-/** Credentials attached to an AX site removed, for every account; number of rows removed. */
-async function retirerIdentifiantsDuSite(x: Executeur, site: string): Promise<number> {
-  const lignes = await x.all<{ owner: string; site: string }>("SELECT owner, site FROM ax_credentials");
-  let retirees = 0;
-  for (const r of lignes)
-    if (siteDeCle(r.site) === site)
-      retirees += (await x.run("DELETE FROM ax_credentials WHERE owner = ? AND site = ?", [r.owner, r.site]))
-        .changes;
-  return retirees;
-}
-
-// ── Lecture ──────────────────────────────────────────────────────────────
+// ── Reading ──────────────────────────────────────────────────────────────
 
 export type Selector = z.infer<typeof axSelectorRowSchema>;
 
@@ -167,7 +149,7 @@ export interface PageDom {
   byId: Map<number, DomNode>;
 }
 
-/** `_top_selectors` : les meilleurs sélecteurs d'un nœud (taux de succès, succès, stratégie). */
+/** A node's best selectors (success rate, successes, strategy). */
 export async function topSelecteurs(x: Executeur, idNoeud: number, limite: number): Promise<Selector[]> {
   const d = x.dialecte;
   const rows = await x.all(
@@ -177,7 +159,7 @@ export async function topSelecteurs(x: Executeur, idNoeud: number, limite: numbe
   return readEach(axSelectorRowSchema, rows, "[browser] ax_selectors row");
 }
 
-/** `load_dom_tree` : par chemin, racines et index des nœuds, enfants rattachés dans l'ordre des lignes. */
+/** By path, the roots and the index of nodes, children attached in row order. */
 export async function loadDomTree(
   x: Executeur,
   site: string,
@@ -236,7 +218,7 @@ function cheminsTries(chemins: Iterable<string>): string[] {
   return [...chemins].sort((a, b) => Number(a !== "/") - Number(b !== "/") || (a < b ? -1 : a > b ? 1 : 0));
 }
 
-// ── Rendu pour le modèle : la mémoire est partagée entre comptes et nourrie par les pages ──
+// ── Rendering for the model: the memory is shared between accounts and fed by the pages ──
 
 const ROLES_ARIA: ReadonlySet<string> = new Set(
   (
@@ -251,7 +233,7 @@ const ROLES_ARIA: ReadonlySet<string> = new Set(
 );
 const NOM_MAX = 80;
 const CHEMIN_MAX = 120;
-/** Plafond d'écriture de `recordAction` : aucun sélecteur enregistré n'est écarté au rendu. */
+/** Write cap of `recordAction`: no recorded selector is dropped at rendering. */
 const SELECTEUR_MAX = 300;
 const INVISIBLES = /\p{Cf}+/gu;
 const NON_IMPRIMABLES = /[\p{Cc}\u2028\u2029]+/gu;
@@ -261,7 +243,7 @@ function borner(texte: string, max: number): string {
   return texte.length <= max ? texte : `${safeSlice(texte, 0, max - 1)}…`;
 }
 
-/** Rôle ARIA connu, `generic` sinon : la colonne vient d'un attribut de page ou d'un argument d'outil. */
+/** A known ARIA role, else `generic`: the column comes from a page attribute or a tool argument. */
 export function inertRole(role: unknown): string {
   const r = String(role ?? "")
     .trim()
@@ -269,30 +251,30 @@ export function inertRole(role: unknown): string {
   return ROLES_ARIA.has(r) ? r : "generic";
 }
 
-/** Valeur recopiable telle quelle par le modèle : `>`, `"` et comparaisons XPath gardés, rien qui ouvre une balise ni une ligne. */
+/** A value the model can copy as it is: `>`, `"` and XPath comparisons kept, nothing that opens a tag or a line. */
 function valeurInerte(valeur: string): string {
   return valeur.replace(INVISIBLES, "").replace(NON_IMPRIMABLES, " ").replace(CHEVRON_DE_BALISE, "&lt;");
 }
 
-/** Nom ou libellé inerte et borné, `&` et `"` gardés : une seule ligne, aucune balise ni marqueur. */
+/** Inert and bounded name or label, `&` and `"` kept: a single line, no tag nor marker. */
 export function inertName(nom: unknown): string {
   const inerte = neutraliserMarqueursTour(neutraliserJetonsRole(valeurInerte(String(nom ?? ""))));
   return borner(inerte.trim(), NOM_MAX);
 }
 
-/** Chemin ou site inerte et borné. */
+/** Inert and bounded path or site. */
 export function inertPath(chemin: unknown): string {
   return borner(valeurInerte(String(chemin ?? "")), CHEMIN_MAX);
 }
 
-/** Sélecteur rendu tel quel par `pw_memory` : valeur inerte, écarté (`null`) au-delà du plafond d'écriture. */
+/** Selector returned as it is by `pw_memory`: inert value, dropped (`null`) beyond the write cap. */
 export function inertSelector<T extends { value?: unknown }>(sel: T | null | undefined): T | null {
   if (!sel) return null;
   const v = valeurInerte(String(sel.value ?? ""));
   return v.length > SELECTEUR_MAX ? null : { ...sel, value: v };
 }
 
-/** Cible DSL rendue par `pw_memory` : inerte, écartée (`null`) au-delà du plafond. */
+/** DSL target returned by `pw_memory`: inert, dropped (`null`) beyond the cap. */
 export function inertTarget(cible: unknown): string | null {
   if (cible === null || cible === undefined) return null;
   const v = valeurInerte(String(cible));
@@ -307,7 +289,7 @@ function libelleNoeud(n: DomNode): string {
   return n.name ? libelleElement(n) : inertRole(n.role);
 }
 
-/** `_render_selector` : sélecteur compact pour le modèle, avec son taux de succès dès deux essais ; texte coupé (le service cherche une sous-chaîne), `""` pour ce qu'une coupe casserait ou un rôle inconnu. */
+/** Compact selector for the model, with its success rate from two tries on; text cut (the service looks for a substring), `""` for what a cut would break or an unknown role. */
 export function renderSelector(sel: Selector): string {
   const sc = sel.success_count;
   const total = sc + sel.failure_count;
@@ -328,12 +310,12 @@ export function renderSelector(sel: Selector): string {
   return `${base} ${tag}`.trim();
 }
 
-/** Meilleur sélecteur rendable d'un nœud, `""` sans aucun. */
+/** Best renderable selector of a node, `""` if none. */
 function premierSelecteur(n: DomNode): string {
   return n.selectors.map((s) => renderSelector(s)).find((r) => r) ?? "";
 }
 
-/** `_render_dom_subtree` : branches `|-` / `` `- ``, sélecteurs sous les éléments, usage au-delà d'une vérification. */
+/** `|-` / `` `- `` branches, selectors under the elements, use count beyond one verification. */
 function rendreSousArbre(noeud: DomNode, lignes: string[], dernier: boolean, prefixes: string[]): void {
   const retrait = prefixes.join("");
   const branche = dernier ? "`- " : "|- ";
@@ -355,7 +337,7 @@ function rendreSousArbre(noeud: DomNode, lignes: string[], dernier: boolean, pre
   });
 }
 
-/** `render_full_dom_for_prompt` : arbre DOM de toutes les pages connues (non périmées), tronqué à `maxChars` ; plus d'indice d'identifiants (le coffre les annonce par le bloc `<secrets>`). */
+/** DOM tree of all known (not stale) pages, truncated at `maxChars`; no credential hint any more (the vault announces them in the `<secrets>` block). */
 export async function renderFullDomForPrompt(
   x: Executeur,
   site: string,
@@ -386,12 +368,12 @@ export async function renderFullDomForPrompt(
   return sortie.length > maxChars ? `${safeSlice(sortie, 0, maxChars)}\n... (truncated)` : sortie;
 }
 
-// ── Injection dans le prompt (assemblage du contexte) ───────────────────
+// ── Injection into the prompt (context assembly) ────────────────────────
 
 const URL_DANS_TEXTE = /https?:\/\/[^\s"'<>`]+/gu;
 const SESSION_DANS_RESULTAT = /"session_id"\s*:\s*"([a-zA-Z0-9_-]{6,})"/u;
 
-/** `detect_sites_from_text` : sites normalisés des URL `http(s)://` du texte, sans doublon, dans l'ordre. */
+/** Normalised sites of the `http(s)://` URLs of the text, without duplicates, in order. */
 export function detectSitesFromText(text: string | null | undefined): string[] {
   if (!text) return [];
   const out = new Set<string>();
@@ -402,10 +384,10 @@ export function detectSitesFromText(text: string | null | undefined): string[] {
   return [...out];
 }
 
-/** Lecture de l'URL courante d'une session auprès du service navigateur du compte (hôte d'outils) ; `null` au moindre échec. */
+/** Reads the current URL of a session from the account's browser service (tool host); `null` on any failure. */
 export type LireUrlSession = (sessionId: string, signal?: AbortSignal) => Promise<string | null>;
 
-/** `detect_session_url` : dernière session Playwright citée par un résultat d'outil, puis son URL courante par `lire` ; `null` au moindre échec. */
+/** Last Playwright session cited by a tool result, then its current URL through `lire`; `null` on any failure. */
 export async function detectSessionUrl(
   messages: readonly unknown[] | null | undefined,
   owner: string,
@@ -436,7 +418,7 @@ export async function detectSessionUrl(
 /** Minimum signal before a site is injected: `AX_INJECT_MIN_SIGNAL` read at load; unset, unreadable or 0 gives 3. */
 export const AX_INJECT_MIN_SIGNAL = envInt(process.env, "AX_INJECT_MIN_SIGNAL") || 3;
 
-/** `_site_signal` : vérifications des transitions + éléments non périmés ; le seuil lui-même si la lecture échoue. */
+/** Verifications of the transitions + elements that are not stale; the threshold itself if the read fails. */
 export async function siteSignal(x: Executeur, site: string): Promise<number> {
   try {
     const t = await x.get("SELECT COALESCE(SUM(verified_count), 0) AS v FROM ax_transitions WHERE site = ?", [
@@ -453,7 +435,7 @@ export async function siteSignal(x: Executeur, site: string): Promise<number> {
   }
 }
 
-/** `render_focused_dom_for_prompt` : ancêtres, frères et descendants (deux niveaux) du dernier élément utilisé de la page. */
+/** Ancestors, siblings and descendants (two levels) of the last used element of the page. */
 export async function renderFocusedDomForPrompt(
   x: Executeur,
   site: string,
@@ -530,7 +512,7 @@ export async function renderFocusedDomForPrompt(
   return sortie.length > maxChars ? `${safeSlice(sortie, 0, maxChars)}\n... (truncated)` : sortie;
 }
 
-/** `render_site_contextual` : rien sous le seuil de signal ; carte complète au premier appel, vue ciblée sur la page courante ensuite. */
+/** Nothing below the signal threshold; full map on the first call, then a view focused on the current page. */
 export async function renderSiteContextual(
   x: Executeur,
   site: string,
@@ -551,7 +533,7 @@ function reel(v: unknown): number | null {
   return v === null || v === undefined ? null : Number(v);
 }
 
-/** `list_sites_with_stats` : sites connus et leurs compteurs ; identifiants donnés par l'appelant (coffre du compte qui consulte), aucun sans lui. */
+/** Known sites and their counters; credentials given by the caller (vault of the viewing account), none without it. */
 export async function listSitesWithStats(
   x: Executeur,
   identifiants: SiteCredentials | null = null,
@@ -603,7 +585,7 @@ export async function siteKnown(x: Executeur, site: string): Promise<boolean> {
   }
 }
 
-// ── Écriture ─────────────────────────────────────────────────────────────
+// ── Writing ──────────────────────────────────────────────────────────────
 
 export interface Removals {
   nodes: number;
@@ -612,11 +594,10 @@ export interface Removals {
   credentials: number;
 }
 
-/** `delete_site` : nœuds, sélecteurs et transitions du site (identifiants de tous les comptes si demandé) ; `{error}` en échec. */
+/** Removes the site's nodes, selectors and transitions (credentials are left alone); `{error}` on failure. */
 export async function deleteSite(
   x: Executeur,
   site: string,
-  includeCredentials = false,
 ): Promise<{ deleted: Removals } | { error: string }> {
   if (!site) return { deleted: { nodes: 0, selectors: 0, transitions: 0, credentials: 0 } };
   try {
@@ -630,8 +611,7 @@ export async function deleteSite(
       ]);
       const tr = (await x.run("DELETE FROM ax_transitions WHERE site = ?", [site])).changes;
       const nd = (await x.run("DELETE FROM ax_nodes WHERE site = ?", [site])).changes;
-      const cr = includeCredentials ? await retirerIdentifiantsDuSite(x, site) : 0;
-      return { nodes: nd, selectors: Number(sel?.["n"] ?? 0), transitions: tr, credentials: cr };
+      return { nodes: nd, selectors: Number(sel?.["n"] ?? 0), transitions: tr, credentials: 0 };
     });
     log().info(
       `[ax] delete_site ${site}: nodes=${d.nodes} selectors=${d.selectors} trans=${d.transitions} creds=${d.credentials}`,
@@ -643,15 +623,14 @@ export async function deleteSite(
   }
 }
 
-/** `delete_sites_bulk` : site par site ; un site en échec n'est pas compté. */
+/** Site by site; a site that fails is not counted. */
 export async function deleteSitesBulk(
   x: Executeur,
   sites: readonly string[],
-  includeCredentials = false,
 ): Promise<{ deleted: Removals & { sites_processed: number } }> {
   const bilan = { nodes: 0, selectors: 0, transitions: 0, credentials: 0, sites_processed: 0 };
   for (const s of sites) {
-    const r = await deleteSite(x, s, includeCredentials);
+    const r = await deleteSite(x, s);
     if ("deleted" in r) {
       bilan.nodes += r.deleted.nodes;
       bilan.selectors += r.deleted.selectors;
@@ -663,7 +642,7 @@ export async function deleteSitesBulk(
   return { deleted: bilan };
 }
 
-/** `mark_site_stale` : éléments non périmés du site marqués périmés (rafraîchis au prochain usage). */
+/** Marks as stale the site's elements that are not yet (refreshed at their next use). */
 export async function markSiteStale(
   x: Executeur,
   site: string,
@@ -687,27 +666,14 @@ export async function markSiteStale(
   }
 }
 
-/** Credentials of a site (URL normalized, or the site as is) with every origin of it, for every account (administration). */
-export async function deleteCredentials(x: Executeur, urlOuSite: string): Promise<boolean> {
-  if (!urlOuSite) return false;
-  const site = urlOuSite.startsWith("http") ? normalizeUrl(urlOuSite)[0] : urlOuSite;
-  if (!site) return false;
-  try {
-    return (await axLock.run(() => retirerIdentifiantsDuSite(x, site))) > 0;
-  } catch (e) {
-    warnNameOnly("[browser] site credentials not removed", e);
-    return false;
-  }
-}
-
-/** Identifiants de sites d'un compte supprimé, tous sites confondus ; nombre de lignes retirées. */
+/** Site credentials of a deleted account, all sites together; number of rows removed. */
 export async function deleteOwnerCredentials(x: Executeur, proprietaire: string): Promise<number> {
   if (!proprietaire) return 0;
   return (await axLock.run(() => x.run("DELETE FROM ax_credentials WHERE owner = ?", [proprietaire])))
     .changes;
 }
 
-/** `wipe_all` : toutes les tables AX vidées (administration). */
+/** Empties all the AX tables (administration). */
 export async function wipeAll(x: Executeur): Promise<{ deleted: Removals } | { error: string }> {
   try {
     const d = await axLock.run(async () => {

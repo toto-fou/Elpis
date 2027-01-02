@@ -12,7 +12,6 @@ import languages from "../../packages/i18n/languages.json" with { type: "json" }
 export const VENDOR_NPM: Readonly<Record<string, readonly [name: string, file: string]>> = {
   "vendor/mermaid.min.js": ["mermaid", "dist/mermaid.min.js"],
   "vendor/highlight.min.js": ["@highlightjs/cdn-assets", "highlight.min.js"],
-  "vendor/chart.js": ["chart.js", "dist/chart.umd.js"],
   "vendor/echarts.min.js": ["echarts", "dist/echarts.min.js"],
   ...Object.fromEntries(
     languages

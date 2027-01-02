@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/admin/account-deletion.ts — suppression complète d'un compte et de ce qui lui appartient en base (users.delete_user_full). */
+/** apps/core/src/admin/account-deletion.ts — full deletion of an account, of what belongs to it in the database and of its files. */
 import path from "node:path";
 
 import { nomCanonique, supprimerJetonsCompte, supprimerOauthCompte } from "@elpis/auth";
@@ -9,18 +9,18 @@ import { estTableAbsente } from "@elpis/db";
 import type { Base, Executeur } from "@elpis/db";
 import { deleteEntryUnder } from "@elpis/security";
 
+import { writeRules } from "../accounts/rights";
 import { purgerPersoCompte } from "../appearance/comptes-perso";
 import { purgerCacheGraphique } from "../charts/incrustation";
 import { deleteUserDir } from "../images/magasin";
 import { journal } from "../journal";
-import { deletePrincipalRows } from "../llm/acces-moteurs";
 import { exigerAdminLocal } from "../identity/etat";
 import { LEGACY_MEMORY_SUBDIR, MEMORY_SUBDIR } from "../memory/portee";
 import { racinePrecedentes } from "../skills/bibliotheque";
 
 const log = journal("users");
 
-/** Point de sauvegarde dont l'échec « table absente » (base antérieure à la migration) est avalé. */
+/** Savepoint whose "missing table" failure (database older than the migration) is swallowed. */
 async function toleree(base: Base, f: (x: Executeur) => Promise<unknown>): Promise<void> {
   try {
     await base.transaction(f);
@@ -29,7 +29,7 @@ async function toleree(base: Base, f: (x: Executeur) => Promise<unknown>): Promi
   }
 }
 
-/** Nom sûr du compte propre à lui seul : ni replié sur « guest » (nom ancien sans caractère admis), ni réservé (`_` ou `.` initial), ni partagé avec un autre compte (hors `sauf`), relu à l'instant. */
+/** The account's safe name is its own: not folded to "guest" (old name without an allowed character), not reserved (leading `_` or `.`), not shared with another account (except `sauf`), read again now. */
 async function nomSurExclusif(base: Base, nom: string, sauf?: number): Promise<boolean> {
   if (!nomCanonique(nom)) return false;
   const sur = safeSandboxName(nom);
@@ -41,12 +41,12 @@ async function nomSurExclusif(base: Base, nom: string, sauf?: number): Promise<b
   return !autres.some((u) => safeSandboxName(u.username) === sur);
 }
 
-/** Vrai si le dossier du bac de ce nom n'appartient à aucun autre compte : il peut être mis de côté puis supprimé. */
+/** True when the sandbox folder of this name belongs to no other account: it can be set aside then deleted. */
 export function bacDuNomMisDeCote(base: Base, uid: number, nom: string): Promise<boolean> {
   return nomSurExclusif(base, nom, uid);
 }
 
-/** Magasins rangés par nom de compte (skills perso, leurs versions gardées et, en compte unique, leur miroir hors /work ; mémoire, cache des graphiques) : purgés, sinon un compte recréé sous ce nom en hériterait. */
+/** Stores filed by account name (own skills, their kept versions and, in single-account mode, their mirror outside /work; memory, chart cache): purged, else an account recreated under this name would inherit them. */
 async function purgerDossiersDuNom(nom: string): Promise<void> {
   const sur = safeSandboxName(nom);
   const bac = path.posix.join(config.SANDBOX_DIR, sur);
@@ -84,7 +84,7 @@ async function removeRagFolder(uid: number): Promise<void> {
   }
 }
 
-/** `delete_user_full` : conversations, prompts, groupes, accès aux moteurs, jetons, OAuth, images, identifiants de sites et secrets du coffre dans une transaction, puis les fichiers. */
+/** Conversations, prompts, groups, engine access, tokens, OAuth, images, site credentials and vault secrets in one transaction, then the files. */
 export async function deleteUserFull(base: Base, uid: number): Promise<boolean> {
   let nom = "";
   const supprime = await base.ecriture(async (x) => {
@@ -97,7 +97,7 @@ export async function deleteUserFull(base: Base, uid: number): Promise<boolean> 
     await x.run("DELETE FROM user_groups WHERE user_id=?", [uid]);
     await toleree(base, (tx) => tx.run("DELETE FROM user_identities WHERE user_id=?", [uid]));
     await toleree(base, (tx) => tx.run("DELETE FROM auth_prelinks WHERE user_id=?", [uid]));
-    await deletePrincipalRows(x, "user", uid, base);
+    await writeRules(x, `user:${uid}`, {});
     await toleree(base, (tx) => supprimerJetonsCompte(tx, uid));
     await toleree(base, (tx) => supprimerOauthCompte(tx, uid));
     await toleree(base, (tx) => tx.run("DELETE FROM generated_images WHERE user_id=?", [uid]));

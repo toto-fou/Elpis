@@ -76,7 +76,7 @@ hard-refused, whatever the registry: `deniedForRoutine` adds them to the `deny_f
 
 **Agent assistant.** The `agent` entry of `ASSISTANTS` (name, mission, tools, constraints) pins the shipped skill
 `create-an-agent`; the Agents page opens it through the header's Assistant button and through a card
-as long as no personal agent exists. The `fonction:agents` prerequisite of `manquantes` reads `features`: with subagents
+as long as no personal agent exists. The `fonction:agents` prerequisite of `missing` reads `features`: with subagents
 turned off by the administrator, a toast says the agent will be drafted without being saved. In the core,
 `tools/builtin/agent-save.ts` (`agent_save`) checks the sheet in English (name outside shipped and reserved names,
 non-empty persona and description, known local categories, `mcp_server_ids` among the account's servers open
@@ -84,8 +84,8 @@ to agents, bounded budgets, thinking), then passes it to `validateCustomAgents`,
 `/api/settings`, and writes it to the account's `custom_agents` with `enabled: false`, under `mergeUserSettings`. A name
 already taken is refused (`agent_exists`) unless `replace: true`, which replaces the whole sheet (agent disabled, web
 session back to private: the result's note says so); beyond `CUSTOM_AGENTS_MAX`, `agents_limit`. It is offered
-when tools are active, outside plan mode and wake-up turns (`job_wake`: an injection read in
-a job event does not rewrite an account's agent), if `AGENTS_ENABLED` is true (the account's
+when tools are active, outside plan mode, if `AGENTS_ENABLED` is true (in a wake-up turn,
+`job_wake`, the call is refused: what a job event says does not rewrite an account's agent; the account's
 checkbox does not enter into it: a disabled agent is created even with subagents off), and hard-refused to subagents
 (`OUTILS_JAMAIS_SOUS_AGENT`, deny list) and to routines (`deniedForRoutine`). Under its result,
 the "Open in Agents" action (`elpis:ouvrir-agent`) reopens the Agents page, which re-reads the settings, on the agent's

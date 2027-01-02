@@ -14,11 +14,12 @@ window. A `headless` field sent to
 signatures:
 
 ```
-target="role=button|name=Login|nth=0|max=20"
+target="role=button|name=Login|nth=0"
 ```
 
 Keys: `role`, `name`, `text`, `label`, `placeholder`, `test_id`, `css`,
-`xpath`, `nth`, `ref`, `max`.
+`xpath`, `ref`, `alt`, `title`, `nth`. The number of results (`max`) is a
+separate argument of `pw_find`.
 
 **Unified argument names** — the gesture is called `action=` on
 ALL `pw_*` tools, the value `value=`, the target `target=`. The old names
@@ -35,9 +36,9 @@ pw_page(session_id="abc", action="screenshot")
 pw_page(session_id="abc", action="eval", value="document.title")
 ```
 
-The `FRAGMENT_WEB` prompt imposes a call order: `pw_session(action="list")`
-**first**, reuse an existing session if possible, then inspect,
-find, act, and stop at the end of the work.
+The `FRAGMENT_WEB` prompt asks the model to act on the labels and roles
+observed on the page, to wait with `pw_wait` instead of observing in a loop,
+and gives it what to try, in order, when an element is not found.
 
 Gotchas:
 
@@ -203,9 +204,9 @@ handler catches its promise (an aborted body cannot stop the tool host). A reque
 memory only when it must be inspected (a possible substitution, or the retry of a 401 with a small
 known body), up to 1 MiB (413 beyond, connection closed) within an 8 MiB budget per relay (503);
 any other body is streamed. Responses of a sandbox service are read up to 64 MiB. Each request
-is judged under the profile of that moment; the addresses of a name are kept 10 s (a failed
-lookup 5 s, one resolution shared by concurrent connections), and upstream connections try the
-judged addresses with Happy Eyeballs (next address after 250 ms or on failure, 10 s in all).
+is judged under the profile of that moment; the addresses of a name are kept 5 s (one
+resolution shared by concurrent connections), and upstream connections try the
+judged addresses with Happy Eyeballs (next address after 1 s or on failure, 10 s in all).
 `./elpis logs browser <account>` strips control characters from the sandbox-written log.
 
 Limits and residual risks: a page that hashes or encrypts the password before sending it cannot

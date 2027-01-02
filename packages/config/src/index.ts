@@ -36,13 +36,19 @@ export type {
   TextPath,
   ValeursBudget,
 } from "./context-config-schema";
-export type { ConfigFile, ExecutorsSection, NetworkProfileEntry } from "./config-file-schema";
+export type {
+  ConfigFile,
+  ExecutorsSection,
+  NetworkGroupEntry,
+  NetworkProfileEntry,
+} from "./config-file-schema";
 export { envFlag, envFloat, envInt, envText } from "./env";
 export * from "./contexte";
 export {
   buildIdFrom,
   isValidBuildId,
   computeSettings,
+  desktopTargetsOf,
   DB_BACKENDS_RETIRED,
   HOT_RELOAD_PATHS,
   HOT_RELOAD_PREFIXES,

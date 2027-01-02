@@ -6,7 +6,7 @@ import type { RoutineUpdateBody, RoutineBody } from "@elpis/contracts";
 import type { Base } from "@elpis/db";
 import { clientBuiltinRef } from "@elpis/mcp";
 
-import { exigerMoteurOuvert } from "../llm/acces-moteurs";
+import { canUseEngine } from "../llm/engine-access";
 import { EngineUnavailable, resolveLlmTarget } from "../llm/cible";
 import { connectorKey } from "../llm/moteurs";
 import { journal } from "../journal";
@@ -187,7 +187,7 @@ export async function validateConnector(
     if (e instanceof EngineUnavailable) throw new HttpError(400, e.message);
     throw e;
   }
-  if (!(await exigerMoteurOuvert(base, uid, connectorKey(cid))))
+  if (!(await canUseEngine(base, uid, connectorKey(cid))))
     throw new HttpError(403, "This server is not open to you.");
   return cid;
 }

@@ -3,21 +3,15 @@
 import { readUserSettings } from "@elpis/auth";
 import { serverKey } from "@elpis/common/repo-url";
 import type { Base } from "@elpis/db";
-import {
-  chargerConfigBac,
-  profileGitRule,
-  profilParId,
-  resolveNetworkProfileIdFromSettings,
-} from "@elpis/sandbox/shared";
+import { chargerConfigBac, profileGitRule, profilParId } from "@elpis/sandbox/shared";
 import type { GitRule, GitScope, ProfilReseau } from "@elpis/sandbox/shared";
 
+import { accountRules, networkProfileId } from "../accounts/rights";
 import { listConnectorScopes } from "./connectors";
 
 async function accountProfile(base: Base, uid: number): Promise<ProfilReseau> {
-  return profilParId(
-    chargerConfigBac(),
-    resolveNetworkProfileIdFromSettings(await readUserSettings(base, uid)),
-  );
+  const { network_profile_id: chosen } = await readUserSettings(base, uid);
+  return profilParId(chargerConfigBac(), networkProfileId(await accountRules(base, uid), chosen));
 }
 
 /** Git rule of the account, as the relay applies it. */

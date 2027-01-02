@@ -15,7 +15,7 @@ releases ship without it.
 
 `npm run typecheck` and `npm run lint` cover the test files too.
 `tests/frontend/app-fluidity-verify.mjs` measures every gesture of both pages against the real core (latency to the painted answer, long tasks, slow frames, layout shifts, profile of the slowest); its header lists the options.
-[`tests/README.md`](../tests/README.md) has the conventions of the kit (French text: [`tests/README_FR.md`](../tests/README_FR.md)).
+[`tests/README.md`](https://github.com/toto-fou/Elpis/blob/devs/main/tests/README.md) has the conventions of the kit (French text: [`tests/README_FR.md`](https://github.com/toto-fou/Elpis/blob/devs/main/tests/README_FR.md)).
 
 ## Recordings and goldens
 

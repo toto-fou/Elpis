@@ -30,97 +30,88 @@ Reference of every setting: [configuration.md](configuration/sso.md#openid-conne
 1. **A public address.** The `https` address people type to reach Elpis (`https://elpis.example.lan`, no
    path). It is the only source of the return address given to the provider, and cannot change while a
    provider is on.
-2. **HTTPS in service.** Set up HTTPS access (Administration › **HTTPS access**, see
+2. **HTTPS in service.** Set up HTTPS (Admin console › System › **HTTPS**, see
    [configuration.md](configuration/https.md#https-caddy-front-end)). A provider cannot be switched on while
    the session cookie is not secure.
 3. **An administrator with a local password, kept as the way back in.** Elpis refuses to switch a provider
    on, to suspend, delete or demote the last such administrator, and accounts created by a provider have no
    local password. Do not link your own administrator account to a provider.
-4. **The certificate authority.** The provider (https) is verified against the certificate authorities of the
-   Elpis server. If yours is internal, paste it in the **CA certificate** field of the source
-   (**Advanced options**, step **Access**): PEM, 64 KiB at most; when present it is the only trust anchor of
-   that provider. The name in the address must be one of the **subject alternative names** of the certificate:
-   the common name is not read, a wildcard only counts as a whole first label (`*.example.lan`), and an
-   address given as an IP needs an IP entry. The server must offer TLS 1.2 or 1.3 with a forward-secret key
-   exchange and an authenticated cipher (see [Compatibility](#compatibility)).
-5. **The clocks.** Elpis and the provider must agree on the time. The issuer check measures the difference and
-   fails beyond the tolerance (**Clock skew (s)**, 60 s by default, 0 to 300).
+4. **The certificate authority.** The provider (https) is verified against the certificate authorities of
+   the Elpis server. If yours is internal, paste it in the **CA certificate** field of the source (**Advanced
+   settings**): PEM, 64 KiB at most; when present it is the only trust anchor of that provider. The name in
+   the address must be one of the **subject alternative names** of the certificate: the common name is not
+   read, a wildcard only counts as a whole first label (`*.example.lan`), and an address given as an IP needs
+   an IP entry. The server must offer TLS 1.2 or 1.3 with a forward-secret key exchange and an authenticated
+   cipher (see [Compatibility](#compatibility)).
+5. **The clocks.** Elpis and the provider must agree on the time. The test of the provider measures the
+   difference and fails beyond the tolerance (**Clock skew**, 60 s by default, 0 to 300).
 6. **The network.** The Elpis host must reach the provider over https.
    Private addresses of your network are fine; loopback, link-local, unspecified and multicast addresses are
    refused. No proxy is used and redirects are not followed.
 7. **A dedicated host name.** Serve nothing else on the host name of Elpis: browsers share cookies between
    all the services of a host name, whatever their port.
 
-The console page is Administration › **Users & access** › **OpenID Connect SSO**; the search of the console
-also finds it by `oidc`, `openid`, `sso` or `enterprise`. It has four cards:
+The console page is Admin console › Users › **SSO**; the search of the console also finds it by `oidc`,
+`openid`, `sso` or `enterprise`. What you change is saved with the bar at the foot of the page. From top to
+bottom:
 
-1. **SSO on** or **SSO off**, with the active sources, or a ⚠ when sources are switched on but none is
-   operative, or when **Local sign-in** is on **Admins only** and no source is active. Below, the three
-   prerequisites as chips marked ✓ or ✗: **Base URL** (the public address; its field opens by itself while it
-   is missing, otherwise on a click on the chip, with its own **Save**), **HTTPS** (opens HTTPS access) and
-   **Local admin** (the number of administrators with a local password; opens Accounts).
-2. **Authentication sources**: the list, with **Add**. A source is **Active**, **Off** or **Inoperative**
-   (switched on but not active), and an inoperative one names the missing condition in its line:
-   **Base URL missing**, **HTTPS inactive**, **No local admin**, **Required value missing**,
-   **Secret missing** or **Test to redo**.
-3. **Accounts to link**: the prepared links, see [Accounts](#accounts).
-4. **Local sign-in**: **Local password** on **All** or **Admins only**, applied on click.
+- **What is missing**, only when something is: **HTTPS off**, **No local administrator**, or a source whose
+  settings cannot be read, each with the button that settles it.
+- **The sources**, one line each: name, address of the provider and state (**On**, **Off**, or **Not working**
+  followed by the missing condition). A click unfolds the settings of a source; with no source yet, those of
+  the first one are open.
+- **Application address**: the public address. It cannot change while a source is on.
+- **Local password**: **All accounts** or **Administrators**.
 
-Labels are short. The detail of a field is in its tooltip, and its OpenID Connect name is shown next to it
-(`issuer`, `client_id`, `client_secret`, `required_acr`…), to find the same field at the provider.
+Labels are short: the detail of a field, and its OpenID Connect name when it helps to find it at the
+provider, are in its tooltip.
 
 ## Setting up a provider
 
-**Add**, or **Edit** on a source, opens a drawer in four steps: **Provider**, **Client**, **Access** and
-**Activation**. A step is ticked once its part is saved on the server. Moving to another step (**Next**,
-**Previous** or a click on the step) first saves what changed; a new source is created when you leave the
-**Client** step, always switched off. A saved source opens on its first step not done.
+1. Enter the **Application address**. Leave **Local password** on **All accounts** for now.
+2. **Add a source**, unless the first one is already open. A new source is always saved switched off.
+3. **Provider**: its address (`issuer`), exactly as the provider announces it. It is tested as soon as you
+   leave the field, and again with **Test**: the line under it reads **Provider found**, or **Unusable
+   provider** with the steps that fail. See [What the test covers](#what-the-test-covers).
+4. **Name**: shown on the sign-in button. The **Identifier** (`id`, under **Advanced settings**) is derived from
+   it until you type it yourself: lowercase letters, digits and dashes, 31 characters at most. It is part of
+   the addresses to declare, so it is fixed once the source is saved.
+5. **To declare**: what to set at the provider, under the provider's own names (Keycloak and Entra ID are
+   recognized by their address; the standard OpenID Connect names otherwise), with the two addresses to copy:
+   the return address (redirect URI) and the back-channel logout address. Until the application address and the
+   identifier are filled, each address line says what is missing.
+6. **Client ID** (`client_id`) and **Client secret** (`client_secret`). The secret goes to the secrets vault
+   when the source is saved, is never shown again (the field then says **Saved, to be replaced**, with a button
+   to delete it) and is bound to the provider address and its certificate authority: changing either asks for
+   it again.
+7. **Admitted groups** (`required_groups`): at least one is needed to switch on, and only the members of one of
+   them can sign in. Type a value and press `Enter`. The claim they are read from is the **Groups claim**, under
+   **Advanced settings**.
+8. Two folded parts: **Roles and groups** (off by default, see
+   [Roles and groups from the provider](#roles-and-groups-from-the-provider)) and **Advanced settings**, whose
+   title line says who must prove a second factor (see [Requiring a second factor](#requiring-a-second-factor)).
+9. **Trial**: **Try with an account** saves what you typed, then signs in with a real account (see
+   [The sign-in trial](#the-sign-in-trial)). It is available while the source is switched off.
+10. **Activation**: **Turn on**, grayed out while a condition is missing, with that condition written beside it:
+    application address, HTTPS, local administrator, admitted groups, client secret, trial, changes to save.
+    **Turn off** asks for a confirmation, since it closes the sessions of the accounts attached to the source.
+11. Test it as a person would, in a private window.
+12. When everything works, you may set **Local password** to **Administrators**: other accounts then cannot use
+    a local password. The console grays this choice out while no source is on; the server refuses it unless an
+    active administrator with a local password remains.
 
-1. In the first card, enter the **Base URL** and save it. Leave **Local sign-in** on **All** for now.
-2. **Provider**: the kind of provider (**Keycloak**, **Entra ID** or **Other**: it only changes the hints of
-   the next step and the examples), the **Name** (shown on the sign-in button), the **Identifier** (`id`, used
-   in the addresses; derived from the name until you type it yourself: lowercase letters, digits and dashes,
-   31 characters at most, fixed once the source is added) and the **Issuer** (`issuer`). The issuer is checked
-   as soon as you leave its field, and again with **Check**: the line under it reads **✓ Found**, or lists the
-   steps that fail. See [What the check covers](#what-the-check-covers).
-3. **Client**: a box lists what to set at the provider, under the provider's own names (**At Keycloak**,
-   **At Entra ID**, or the standard OpenID Connect names), with the two addresses to declare and **Copy**: the
-   return address (redirect URI) and the back-channel logout address. Until the base URL and the identifier
-   are filled, each address line says what is missing. Then the **Client ID** (`client_id`) and the
-   **Client secret** (`client_secret`). The secret goes to the secrets vault when the step is saved, is never
-   shown again (the field then says **Saved**, with **Delete** to remove it) and is bound to the provider
-   address and its certificate authority: changing either asks for it again.
-4. **Access**: the **Groups claim** (`groups`) and the **Required groups**: at least one is needed to switch
-   on, and only the members of one of them can sign in. Type a value and press `Enter` or **Add**. Then three
-   folded parts: **2FA**, whose title line says who must prove a second factor (all accounts, the
-   administrators only, nobody, or that administrators will always be refused), with **Required acr**,
-   **2FA acr** and **Required amr** (see [Requiring a second factor](#requiring-a-second-factor));
-   **Roles and groups** (off by default); **Advanced options**, see below.
-5. **Activation**: **Test** signs in with a real account (see [The sign-in trial](#the-sign-in-trial)); it is
-   available once the source is saved and while it is switched off. Then the **Enabled** box, grayed out while
-   a condition is missing, with that condition written next to it: base URL, HTTPS, local administrator,
-   required value, secret saved, successful test, changes saved. Unticking it asks for a confirmation, since
-   it closes the sessions of the accounts attached to the source. After switching on or off, the drawer shows
-   the settings as saved on the server.
-6. Test it as a person would, in a private window.
-7. When everything works, you may set **Local sign-in** to **Admins only**: other accounts then cannot use a
-   local password. The console grays this choice out while no source is active; the server refuses it unless
-   an active administrator with a local password remains.
+While a source is on, only its **Name** and its **Recheck** (under **Advanced settings**) can change, as the
+line at the top of its settings says; the rest is grayed out. To change anything else, turn it off (which
+closes the sessions of the accounts attached to the source), change, try again, turn it on. Once accounts are
+attached, the settings that identify a person cannot change any more: the **Client ID**, the address of the
+provider and the **Subject claim**, each with the reason in its tooltip. A source with attached accounts
+cannot be deleted: detach them first.
 
-While a source is switched on, only its **Name** and its **Recheck (days)** (under **Advanced options**) can
-change, as the band at the top of the drawer says; the rest is grayed out. To change anything else, untick
-**Enabled** (which closes the sessions of the accounts attached to the source), change, test again, switch on.
-If someone else switches the source on while its drawer is open, the drawer reloads the saved settings and
-keeps the name and the re-verification you typed; if anything else could not be sent, the drawer says so and
-stays open. Once accounts are attached, the settings that identify a person cannot change any more: the
-**Client ID**, the **Issuer** and the **Subject claim**, each with the reason in its tooltip. A source with
-attached accounts cannot be deleted: detach them first.
+### What the test covers
 
-### What the check covers
-
-The issuer check checks the settings shown, saved or not, and only reads; its result goes away as soon as one
-of the checked settings changes. The secret typed is never sent to the check: it only learns that a secret is
-typed and not saved yet. Steps are listed with their level. **Settings** (valid settings), **Prerequisites**
+The test reads the settings shown, saved or not, and writes nothing; its result goes away as soon as one of
+the tested settings changes. The secret typed is never sent to it: it only learns that a secret is typed and
+not saved yet. Only the steps with something to say are listed. **Settings** (valid settings), **Prerequisites**
 (public address, secure session cookie, local administrator), **Name resolution**, **Address** (allowed
 address, with a warning when it is the address of the Elpis host itself), **Certificate** (TLS 1.2 or later,
 trusted, valid; a warning below 30 days left).
@@ -132,22 +123,22 @@ trusted, valid; a warning below 30 days left).
   2048 bits at least; when no key states its algorithm, it says so and warns unless the algorithm is `RS256`,
   the protocol default, since only a real sign-in shows which algorithm the provider uses for this client),
   **Authentication** (client authentication method announced), **Secret** (saved; a secret typed but not saved
-  yet is a warning, not a failure: **Test** checks it once the source is saved), and warnings: **PKCE** (the
+  yet is a warning, not a failure: the trial checks it), and warnings: **PKCE** (the
   provider does not announce PKCE S256: check that it requires it), **Subject** (not read from `sub`),
   **Required levels** (`required_acr` holds several values: see [how the levels are
   requested](#requiring-a-second-factor)) and **Pushed request** (the provider announces pushed authorization
   requests, which Elpis then uses).
 
-A source can be switched on after a successful sign-in trial on its saved settings: the condition
-**Test required** of the **Enabled** box. After any later change, check and test again. The condition rests on
+A source can be switched on after a successful sign-in trial on its saved settings: the condition **trial to
+run** beside **Turn on**. After any later change, run the trial again. The condition rests on
 the last **successful** trial of the current settings, even when a later trial refused an account: this is
 intended, the trial proves the settings, not an account (a refusal of a person says something about that
 person, not about the provider).
 
 ### The sign-in trial
 
-**Test** (available once the source is saved and while it is switched off, on the saved settings; otherwise
-grayed out with the reason) opens the provider in a new tab and walks through a real sign-in; the provider is
+**Try with an account** (available while the source is switched off; otherwise grayed out with the reason)
+saves what you typed, opens the provider in a new tab and walks through a real sign-in; the provider is
 asked to sign the person in again (`prompt=login`), so a session already open there is not reused. No account
 and no session is created, and nothing is written but the result. The console then shows the decision, the
 same as a real sign-in would take on the same accounts (the same checks, in the same order, on the database
@@ -158,17 +149,16 @@ option), or **Refusal**, with the account concerned when there is one, and the r
 factor for an administrator group, account suspended by an administrator, a local account already has the name
 (prepare its link), an account linked to a provider already has the name (see **One identity per account**
 below), prepared link no longer valid, groups. When the sign-in does not get that far, **Failure** names the
-cause and what to do where: client secret or client authentication method refused (**Client**,
-**Advanced options**), token signed with another algorithm (**Advanced options**), extra audiences of the
-client at the provider, issuer or client that do not match (**Provider**, **Client**), clock, subject, no
-identity token, settings changed during the trial; anything else points to Monitoring › Logs (line
+cause and what to do where: client secret or client authentication method refused, token signed with another
+algorithm, extra audiences of the client at the provider, issuer or client that do not match, clock, subject, no
+identity token, settings changed during the trial; anything else points to Activity › Technical log (line
 `SSO trial <id>`). The provider's own words are never shown. The claims received are listed (issuer, stable
 identifier, identifier, name, email, `acr`, `amr`, groups). The **2FA** line says whether the token proves a
 second factor and how (**proven (acr)**, a level declared in `mfa_acr`, or **proven (amr)**), otherwise
 **not proven** and what is missing given the settings: no declared `acr` level, `amr` methods that are not
 enough (`mfa`, `mca`, or two families such as `pwd` and `otp`), or both. A token without a readable list of
 groups shows **missing or unreadable** on its **Groups** line. Use it to check the claim names, the group
-values and the `acr` levels your provider really sends. Try it with a member of a required group, then with a
+values and the `acr` levels your provider really sends. Try it with a member of an admitted group, then with a
 non-member. The trial validates the provider only when the person would get in (a sign-in, an account
 creation, or a prepared link), with the groups readable, and for the settings that started it: a refusal, an
 error or a later change of the settings leaves the provider untested. Read the decision line. When roles or
@@ -192,14 +182,14 @@ Put the directory behind an identity provider that federates it, then declare th
 
 Whatever the product, the requirements that matter to the directory are settled at the provider, not in Elpis:
 
-- **Required groups** are the groups the provider puts in the groups claim of the identity token. Make the
+- **Admitted groups** are the groups the provider puts in the groups claim of the identity token. Make the
   provider send them (see the provider sections below and the sign-in trial).
 - **Second factor and lockout** after repeated failures are set at the provider. Elpis can require the token
   to prove a second factor (see [Requiring a second factor](#requiring-a-second-factor)).
 - **A departure** is seen at the person's next sign-in (the groups are read again), through back-channel
   logout when the provider sends it (see [Sign-out](#sign-out)), and through the freshness of the access
-  (**Recheck (days)**, 14 days by default): tokens, OAuth grants and routines of a person not seen for that
-  long stop. Removing a person's **last** group is not the same as removing a required group: see [Life
+  (**Recheck**, 14 days by default): tokens, OAuth grants and routines of a person not seen for that
+  long stop. Removing a person's **last** group is not the same as removing an admitted group: see [Life
   cycle](#life-cycle). To cut access at once, suspend the account in **Accounts**.
 
 ## Single sign-on (OpenID Connect)
@@ -207,42 +197,42 @@ Whatever the product, the requirements that matter to the directory are settled 
 Create a client for Elpis at the provider:
 
 - **Confidential client** (it has a secret) using the **authorization code** flow, with **PKCE S256**.
-- **Return address** (redirect URI) and **back-channel logout address**: copy them from the drawer, step
-  **Client**, with **Copy**. They are `<public address>/api/auth/oidc/<id>/callback` and
-  `<public address>/api/auth/oidc/<id>/backchannel-logout`; they are written once the base URL and the
-  **Identifier** (`id`) are filled, and the line says what is missing until then. For sign-out, also allow
+- **Return address** (redirect URI) and **back-channel logout address**: copy them from the
+  line **To declare** of the source. They are `<public address>/api/auth/oidc/<id>/callback` and
+  `<public address>/api/auth/oidc/<id>/backchannel-logout`; they are written once the application address and
+  the **Identifier** (`id`) are filled, and the line says what is missing until then. For sign-out, also allow
   `<public address>/` as post-logout address.
 - **Groups in the identity token**: a claim holding a list of strings (default name `groups`). Some providers
-  send a person's single group as one string: a string that is exactly a **required group** lets the person
+  send a person's single group as one string: a string that is exactly an **admitted group** lets the person
   in, as long as roles and groups do not follow this provider. When they do
   ([Roles and groups from the provider](#roles-and-groups-from-the-provider)), a list is required, because a
   single string does not say whether it is the whole list. Any other string, such as several groups glued
   together (`a;b`), is unreadable. If the identity token lacks the groups or the login name and the provider
   announces a user-information endpoint on the same origin as the issuer, Elpis reads it there as well; an
-  endpoint on another origin is never called, and the issuer check says so.
+  endpoint on another origin is never called, and the test of the provider says so.
 - **The identity token is for Elpis alone**: a token that lists another audience next to the client
   identifier is refused.
 - A **signature algorithm** for the identity token that matches **Token signature**
   (`id_token_signed_response_alg`, default `RS256`; an asymmetric one). Symmetric and unsigned algorithms are
   never accepted.
 
-Then in the drawer: **Issuer** (`issuer`, exactly as the provider announces it, such as
+Then in the settings of the source: **Provider** (`issuer`, exactly as the provider announces it, such as
 `https://sso.example.lan/realms/entreprise`), **Client ID** (`client_id`), **Client secret**
-(`client_secret`), **Required groups** (the group names as they appear in the claim), the **Groups claim**,
-and under **Advanced options**, each with its OpenID Connect name next to it or in its tooltip:
+(`client_secret`), **Admitted groups** (the group names as they appear in the claim), and under
+**Advanced settings**:
 
 | Field (setting)                                                                          | Default                | Meaning                                                                                            |
 | ---------------------------------------------------------------------------------------- | ---------------------- | -------------------------------------------------------------------------------------------------- |
-| **Client authentication** (`token_endpoint_auth_method`, setting `client_auth`)          | `basic`                | `client_secret_basic` or `client_secret_post`; the check verifies the provider supports it         |
+| **Client authentication** (`token_endpoint_auth_method`, setting `client_auth`)          | `basic`                | `client_secret_basic` or `client_secret_post`; the test verifies the provider supports it          |
 | **Token signature** (`id_token_signed_response_alg`, setting `id_token_alg`)             | `RS256`                | Must be announced by the provider and have a published key                                         |
 | **Scopes** (`scope`, setting `scopes`)                                                   | `openid profile email` | Space separated, `openid` mandatory; add the one that releases groups if the provider needs it     |
 | **Subject claim** (`sub`, setting `subject_claim`)                                       | `sub`                  | The stable key of the person. Never a name that can be reassigned                                  |
 | **Identifier claim** (`preferred_username`, setting `username_claim`)                    | `preferred_username`   | The login name; the Elpis name is derived from it                                                  |
 | **Email claim** / **Name claim** (`email`, `name`; settings `email_claim`, `name_claim`) | `email`, `name`        | Shown by the sign-in trial (the email only when `email_verified` is true); not kept on the account |
-| **Groups claim** (`groups`, setting `groups_claim`; step **Access**)                     | `groups`               | A dotted path (`realm_access.roles`) works                                                         |
-| **max_age (s)** (setting `max_age_sec`)                                                  | `0`                    | Asks the provider for a recent authentication, 0 to 604800; 0 asks nothing                         |
-| **Clock skew (s)** (setting `clock_skew_sec`)                                            | `60`                   | Clock difference tolerated, 0 to 300                                                               |
-| **Session duration (s)** (setting `session_max_age_sec`)                                 | `0`                    | Session length for this provider, 0 to 2592000; 0 follows the global session length                |
+| **Groups claim** (`groups`, setting `groups_claim`)                                      | `groups`               | A dotted path (`realm_access.roles`) works                                                         |
+| **Recent sign-in** (`max_age`, in seconds, setting `max_age_sec`)                        | `0`                    | Asks the provider for a recent authentication, 0 to 604800; 0 asks nothing                         |
+| **Clock skew** (in seconds, setting `clock_skew_sec`)                                    | `60`                   | Clock difference tolerated, 0 to 300                                                               |
+| **Session duration** (in seconds, setting `session_max_age_sec`)                         | `0`                    | Session length for this provider, 0 to 2592000; 0 follows the global session length                |
 
 Starting a sign-in is limited per client address (in IPv6, per /64 prefix), and the number of sign-ins in
 progress is capped per address and per provider; at the per-address cap the oldest sign-in in progress of the
@@ -260,8 +250,8 @@ never changes. The trial warns when the subject equals the login name.
 
 ### Requiring a second factor
 
-Set the second factor at the provider, then make Elpis require it, in the **2FA** part of the step **Access**,
-with three space-separated lists (empty means no requirement):
+Set the second factor at the provider, then make Elpis require it, under **Advanced settings**, with three
+space-separated lists (empty means no requirement):
 
 - **Required acr** (`required_acr`): a sign-in is accepted only when the identity token carries one of these
   `acr` values, compared exactly.
@@ -279,23 +269,23 @@ parameter, and providers do not read it the same way: Keycloak aims at the lowes
 LemonLDAP::NG takes the first value it knows as the minimum for everybody (with `loa-5 loa-2`, every person
 has to raise their session; with `loa-2 loa-5`, nothing changes). A single list therefore cannot say "a
 password for users, a second factor for administrators"; leave the choice to the provider (by group or by
-role) and let Elpis check the proof. The issuer check warns when `required_acr` holds several values: check
-them with **Test**.
+role) and let Elpis check the proof. The test of the provider warns when `required_acr` holds several values:
+check them with a trial.
 
-The title line of **2FA** says what Elpis guarantees, by the rule the server applies at sign-in:
+The title line of **Advanced settings** says what Elpis guarantees, by the rule the server applies at sign-in:
 
 - **2FA for everyone: …**, when every token that can sign in proves a second factor: every value of
   `required_acr` is declared in `mfa_acr`, or every listed `amr` is `mfa` or `mca`.
-- **⚠ 2FA for admins only; other accounts: …** (what lets the other accounts in; **without 2FA** when nothing
-  is required to sign in), when the settings invite the provider to a second factor (see below) and
+- **2FA for administrators only; other accounts: …** (what lets the other accounts in; **without 2FA** when
+  nothing is required to sign in), when the settings invite the provider to a second factor (see below) and
   **Roles and groups** gives the administrator role through groups, but a value that proves nothing is enough
   for the others: with `required_amr` set to `pwd otp`, a token carrying only `pwd` signs in an ordinary
   account; with `required_acr` `loa-2 loa-5` and `mfa_acr` `loa-5`, a token at `loa-2` does.
-- **⚠ Admins always refused: …**, when administrator groups are set and `required_acr` is filled, but none of
-  its values is declared in `mfa_acr` and `required_amr` holds no strong method: the token of a sign-in always
-  carries an undeclared level, so an administrator is refused unless the provider happens to send strong `amr`
-  methods. `./elpis doctor` says so as well.
-- **⚠ No 2FA guaranteed** otherwise: Elpis then checks no proof for anybody, administrators linked to the
+- **Administrators always refused: …**, when administrator groups are set and `required_acr` is filled, but
+  none of its values is declared in `mfa_acr` and `required_amr` holds no strong method: the token of a
+  sign-in always carries an undeclared level, so an administrator is refused unless the provider happens to
+  send strong `amr` methods. `./elpis doctor` says so as well.
+- **No 2FA guaranteed** otherwise: Elpis then checks no proof for anybody, administrators linked to the
   provider included.
 
 Becoming an administrator through a group is judged on what the received token proves. The settings only have
@@ -339,7 +329,7 @@ Examples, as played against real servers:
 - Sign-out: set the **Backchannel logout URL**, and **Backchannel logout session required** on.
 - **Disabling a user in Keycloak sends no logout.** Keycloak calls the back-channel address when a session is
   ended (sign-out, **Sessions › Logout**), not when a user is disabled: the Elpis session of that person stays
-  open until it ends (24 hours by default, or the **Session duration (s)** of the provider). To cut it at
+  open until it ends (24 hours by default, or the **Session duration** of the source). To cut it at
   once, suspend the account in **Accounts**, or end the user's sessions in Keycloak before disabling it; the
   non-interactive access stops when the freshness runs out (see [Life cycle](#life-cycle)).
 
@@ -361,14 +351,14 @@ Examples, as played against real servers:
   secret holding a character other than letters and digits is refused by the provider.
 - Expose the groups as a claim through the relying party's attributes, as a list (array type `auto` or
   `always`), and check in the trial that **Groups** lists them one by one. A person with a single group is let
-  in when that group is a required group; a string holding several groups is not a list. If roles or groups
+  in when that group is an admitted group; a string holding several groups is not a list. If roles or groups
   follow the provider, send a list every time (array type `always`). With a directory behind it, a person
   without any group gets no groups claim at all (`groups_unknown`, **groups missing or unreadable**).
 - **Second factor**: LemonLDAP::NG sends no `amr`; its `acr` level proves the second factor only once you
   declare it in **2FA acr** (`loa-5` with the default level names). See the examples of [Requiring a second
   factor](#requiring-a-second-factor). Do not put the strongest level first in **Required acr**: LemonLDAP::NG
   would then require it from everybody.
-- **Trying several people in a row**: LemonLDAP::NG honors the fresh sign-in that **Test** asks for
+- **Trying several people in a row**: LemonLDAP::NG honors the fresh sign-in that the trial asks for
   (`prompt=login`) only for a portal session older than its forced re-authentication interval
   (`portalForceAuthnInterval`, 300 seconds by default). Within that time the trial reuses the person already
   signed in at the portal; the result always names the account received. Use a private window for each person,
@@ -383,7 +373,7 @@ Examples, as played against real servers:
   and the login name through issuance transform rules (for example the Active Directory `sAMAccountName` as an
   outgoing claim named `username`, the groups as `group`). Then set **Identifier claim** and **Groups claim**
   to those names. Check them in the trial.
-- AD FS sends a person's single group as one string: the person is let in when it is a required group. If
+- AD FS sends a person's single group as one string: the person is let in when it is an admitted group. If
   roles or groups follow the provider, Elpis needs a list every time: issue the groups so that at least two
   values are always present, or leave roles managed in Elpis.
 
@@ -393,7 +383,7 @@ Examples, as played against real servers:
   Issuer: `https://login.microsoftonline.com/<tenant id>/v2.0`, with the identifier of **your tenant**; the
   shared issuers (`common`, `organizations`) are refused.
 - **Put the groups in the identity token** (token configuration, groups claim): they come as a list of group
-  identifiers, which is what **Required groups** then takes. The user-information endpoint of Entra ID is on
+  identifiers, which is what **Admitted groups** then takes. The user-information endpoint of Entra ID is on
   another host and is not called, so the login name and the groups must be in the identity token.
 - A person in too many groups for the token gets no groups claim and is refused (`groups_unknown`): limit the
   claim to the groups assigned to the application.
@@ -407,7 +397,7 @@ Examples, as played against real servers:
 
 ## Accounts
 
-**Creation at first sign-in.** A person who belongs to a required group and has no Elpis account gets one
+**Creation at first sign-in.** A person who belongs to an admitted group and has no Elpis account gets one
 automatically: role user, no local password. The Elpis name derives from the login: lowercase, anything other
 than letters, digits, `_` and `-` becomes `-` (so `jean.dupont` becomes `jean-dupont`), at least 2 and at most
 64 characters; `admin`, `root`, `system`, `elpis`, `guest` and `user_<number>` are reserved. If an account
@@ -417,20 +407,20 @@ as follows.
 
 **Linking an existing account.** Linking removes the local password of the account (its conversations and
 files are kept), closes its sessions and ties it to one identity of the provider. It also revokes the personal
-API tokens and the access granted to applications by the account, which the person must create again. An administrator or moderator account needs an explicit confirmation, the
-last local administrator cannot be linked, and a suspended account must be reactivated first.
+API tokens and the access granted to applications by the account, which the person must create again. An
+administrator or moderator account needs an explicit confirmation, the last local administrator cannot be
+linked, and a suspended account must be reactivated first.
 
-On the page, card **Accounts to link**, available as soon as a source is saved: choose the source (a selector
-appears when there are several), the account (**Account…**), enter the **SSO identifier** (the value of the
-login claim: letters, digits, `.`, `_`, `@` and `-`, 255 characters at most, compared exactly except for the
-case), click **Link**. It is valid for 30 days. A login that is an email address matches only when the
-provider says the email is verified. On their first sign-in the person enters their old Elpis password
-**once** ("Link my account"); the link is made and the password removed. After five wrong passwords the
-prepared link is deleted and you must prepare it again. A ticked **No old password** (identity verified
-offline) skips that step; it exists for ordinary users only, and such a link is valid 72 hours. Administrators
-and moderators always prove their old password, and **Link** asks for a confirmation first. Changing the
-**Identifier claim** of the source deletes its prepared links. A prepared link always revokes the personal API
-tokens and the application access of the account.
+In the settings of a saved source, line **Accounts to link**: **Link an account**, choose the account, enter the
+**SSO identifier** (the value of the login claim: letters, digits, `.`, `_`, `@` and `-`, 255 characters at
+most, compared exactly except for the case), then **Link**. It is valid for 30 days. A login that is an email
+address matches only when the provider says the email is verified. On their first sign-in the person enters
+their old Elpis password **once** ("Link my account"); the link is made and the password removed. After five
+wrong passwords the prepared link is deleted and you must prepare it again. A ticked **Without former
+password** (identity verified another way) skips that step; it exists for ordinary users only, and such a link
+is valid 72 hours. Administrators and moderators always prove their old password, and **Link** asks for a
+confirmation first. Changing the **Identifier claim** of the source deletes its prepared links. A prepared link
+always revokes the personal API tokens and the application access of the account.
 
 **Detaching.** **Accounts**, the **Detach** icon of the row: the account becomes local again with a temporary
 password you type (to change at the next sign-in); its sessions, tokens and grants are revoked. You cannot
@@ -439,8 +429,8 @@ detach your own account.
 **One identity per account.** An account is tied to one identity of one provider. The same person declared at
 two providers is two identities: when both give the same login name, the second is refused (`conflict`);
 otherwise it gets an account of its own. An account already linked cannot be linked to a second provider. To
-move an account from one provider to another, detach it, then prepare its link to the other provider (card
-**Accounts to link**). When the sign-in trial says that an account linked to a provider already has the name,
+move an account from one provider to another, detach it, then prepare its link to the other provider
+(**Accounts to link**). When the sign-in trial says that an account linked to a provider already has the name,
 rename the login at one of the providers (that identity then gets an account of its own), or delete the extra
 Elpis account in **Accounts**.
 
@@ -458,9 +448,9 @@ set per provider, let the provider decide instead:
 | `group_map.enabled`      | `false` | The membership of some Elpis groups follows the groups of the provider                                    |
 | `group_map.map`          | `[]`    | Up to 50 pairs `{external, group_id}`: the external group, and the identifier of the Elpis group it feeds |
 
-The groups are written exactly as for **Required groups**: the exact value found in the groups claim of the
+The groups are written exactly as for **Admitted groups**: the exact value found in the groups claim of the
 identity token. The match is exact, never partial. A group of the roles or of the mapping does not have to be
-a required group; who may sign in is still decided by the required groups alone. Several external groups may
+an admitted group; who may sign in is still decided by the admitted groups alone. Several external groups may
 feed the same Elpis group.
 
 How the decision is made, for each person:
@@ -490,7 +480,7 @@ When the decision is applied:
 
 **Administrator groups.** Giving the administrator role through groups is a deliberate step. When you save a
 provider with administrator groups, when you create it or change them, the save is refused until you confirm
-explicitly that their members become administrators: the drawer asks you to type **administrator**. The
+explicitly that their members become administrators: the console asks you to type **administrator**. The
 confirmation is asked again when the way the groups are read changes: the groups claim, `required_acr`,
 `required_amr` or `mfa_acr`. The provider must also be invited to a second factor (a level declared in
 `mfa_acr`, or a `required_amr` with a method of possession or inherence, `mfa` or `mca`; see [Requiring a
@@ -499,17 +489,14 @@ provider that does not require one are ignored, and `./elpis doctor` warns about
 token must prove the second factor, or the sign-in is refused. A mapping to an Elpis group that does not exist
 is refused when you save.
 
-**In the drawer.** The part **Roles and groups** of the step **Access** is folded by default. Its first box,
-**Synchronized roles**, turns on the role decision; **Admin groups** and **Moderator groups** take the groups,
-one at a time, with **Add**. The second box, **Synchronized groups**, turns on the mapping: pick the external
-group (**Provider group**) and the **Elpis group…** it feeds, then **Add**. With administrator groups, a fixed
-notice reminds you that an administrator of Elpis can run commands on the server. For single sign-on without a
-second factor, the part asks you to require a second factor first (**2FA**): with the role decision on,
-**Next** stays unavailable and the foot of the drawer says why; with it off, the save goes through and the
-groups do nothing yet.
+**In the console.** The part **Roles and groups** of a source is folded by default. **Synchronized roles** turns
+on the role decision; **Administrator groups** and **Moderator groups** take the groups, one at a time, with
+`Enter`. **Synchronized groups** turns on the mapping: type the group of the provider, then choose the Elpis
+group it feeds. With administrator groups, a line reminds you that an administrator of Elpis can run commands on
+the server, or, when no second factor is required, that one must be required first: the save is then refused.
 
-**Changing these settings** follows the general rule: switch the provider off, change them, try again, switch
-on. They are part of what the sign-in trial covers.
+**Changing these settings** follows the general rule: turn the source off, change them, try again, turn it on.
+They are part of what the sign-in trial covers.
 
 ### Testing the settings
 
@@ -526,8 +513,8 @@ roles or groups are managed.
 
 ## Life cycle
 
-**Groups are read at every sign-in.** A person already linked who signs in with their groups, none of them a
-required group, is refused and their account is suspended; it is reactivated at their next sign-in once they
+**Groups are read at every sign-in.** A person already linked who signs in with their groups, none of them an
+admitted group, is refused and their account is suspended; it is reactivated at their next sign-in once they
 are back in a group, unless an administrator suspended it. A provider that supports back-channel logout ends
 sessions as it decides (see [Sign-out](#sign-out)).
 
@@ -540,17 +527,17 @@ grants, routines) stops when the freshness runs out (below). To cut everything a
 provider (a default group), so that the claim is always sent.
 
 **Freshness.** Access that does not go through an interactive session (personal tokens, OAuth grants,
-scheduled runs of routines) is refused for an account whose identity was not confirmed for **Recheck (days)**
-(`freshness_days`, 14 by default, 1 to 90). A person confirms their identity by signing in interactively, so a
-person who relies on tokens signs in at least that often. A provider that is off or deleted confirms nothing:
-the access of its accounts is refused. Background wake-ups of conversations (the turns a finished job starts
-on its own) follow the same rule as scheduled routines: no wake-up and no watch for an account whose access is
-stale.
+scheduled runs of routines) is refused for an account whose identity was not confirmed for the number of days
+of **Recheck** (`freshness_days`, 14 by default, 1 to 90). A person confirms their identity by signing in
+interactively, so a person who relies on tokens signs in at least that often. A provider that is off or
+deleted confirms nothing: the access of its accounts is refused. Background wake-ups of conversations (the
+turns a finished job starts on its own) follow the same rule as scheduled routines: no wake-up and no watch
+for an account whose access is stale.
 
-**Local accounts when the local mode is "Admins only".** The same non-interactive accesses (personal tokens,
-OAuth grants, routines, webhooks, wake-ups) of a local account that is not an administrator are refused as
-stale. Nothing is deleted: they work again as soon as the mode is back to "All". The console says so when the
-mode is switched.
+**Local accounts when the local password is kept to administrators.** The same non-interactive accesses
+(personal tokens, OAuth grants, routines, webhooks, wake-ups) of a local account that is not an administrator
+are refused as stale. Nothing is deleted: they work again as soon as **Local password** is back to **All
+accounts**.
 
 **Disabling is not deleting.** Suspension and detaching keep the conversations, files and settings of the
 account. Elpis never deletes an account by itself.
@@ -574,7 +561,7 @@ account. Elpis never deletes an account by itself.
 ## When it does not work
 
 What people see after a single sign-on failure is a message and a short **Reference**. Search it in
-`./elpis logs main` (a line `SSO sign-in <id> refused (ref. …): <cause>`) or in Monitoring › Logs › Security
+`./elpis logs main` (a line `SSO sign-in <id> refused (ref. …): <cause>`) or in Activity › Security log
 (`auth.login.denied`, `details.ref`). Repeated refusals from the same address, for the same cause and
 provider, are summarized: only the first one of a minute keeps its reference in the journal, so a reference
 may be missing there; refusals of different causes are never merged. All the reasons are listed in
@@ -582,10 +569,10 @@ may be missing there; refusals of different causes are never merged. All the rea
 
 | Message shown                                                       | Code (`auth_error`) | Probable cause                                                                                                                                                                                    |
 | ------------------------------------------------------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| "Your account is not allowed to use Elpis. Ask your administrator." | `not_in_group`      | Not in a required group (check the group value in the trial)                                                                                                                                      |
+| "Your account is not allowed to use Elpis. Ask your administrator." | `not_in_group`      | Not in an admitted group (check the group value in the trial)                                                                                                                                     |
 | (same message)                                                      | `groups_unknown`    | No groups claim (Keycloak and LemonLDAP::NG leave it out for a person without group), not a list of strings, or too many groups for the token                                                     |
 | (same message)                                                      | `conflict`          | An account already has the derived name, the name is invalid or reserved, or the prepared link does not match                                                                                     |
-| (same message)                                                      | `suspended`         | Account suspended: at a sign-in without a required group, or by an administrator                                                                                                                  |
+| (same message)                                                      | `suspended`         | Account suspended: at a sign-in without an admitted group, or by an administrator                                                                                                                 |
 | "Two-step verification is required. Sign in again and complete it." | `mfa_required`      | `acr` / `amr` of the token do not match **required_acr** / **required_amr**, or an administrator group without proof (`admin_without_mfa`; Keycloak: the sign-in that enrols a one-time password) |
 | "Sign-in refused by your organization's service."                   | `denied`            | The provider answered with an error (person refused or canceled there)                                                                                                                            |
 | "Sign-in took too long. Try again."                                 | `expired`           | The sign-in was too long, was opened from another address than the public one, or the browser blocked cookies                                                                                     |
@@ -604,7 +591,7 @@ passwords) and "Too many attempts. Try again in a moment." (rate limit).
 Commands on the host, described in [operations.md](operations/sso-emergency.md#sso-openid-connect-emergency-exit):
 
 - `./elpis auth status`: public address, local mode, and per provider switched on (`on`), active (`active`)
-  and tested (`tested`). A provider that is on but not active (`active no (not working)`, **Inoperative** in
+  and tested (`tested`). A provider that is on but not active (`active no (not working)`, **Not working** in
   the console) has an unmet condition (sign-in trial, secret, groups, public address).
 - `./elpis doctor` (or `./elpis auth doctor`): provider state, certificate authorities nearing their end,
   providers whose roles or groups are managed, last local
@@ -627,8 +614,8 @@ Commands on the host, described in [operations.md](operations/sso-emergency.md#s
   and tests (see [audit-events.md](audit-events.md#openid-connect-single-sign-on-admin)). Passwords, secrets, tokens and
   anything the provider says in its own words are never logged; a typed login is only kept as a hash.
 - **TLS is always verified.** There is no switch to disable certificate verification. Without a trusted
-  authority the issuer check fails and tells you to paste yours (**CA certificate**, under
-  **Advanced options**). The server name is checked against the subject alternative names only, and only
+  authority the test of the provider fails and tells you to paste yours (**CA certificate**, under
+  **Advanced settings**). The server name is checked against the subject alternative names only, and only
   forward-secret, authenticated cipher suites are accepted.
 - **Trust.** The provider is trusted to say who a person is and which groups they belong to.
   The host name of Elpis is its trust boundary: dedicated to it, in HTTPS. See [SECURITY.md](../SECURITY.md).
@@ -645,8 +632,8 @@ Commands on the host, described in [operations.md](operations/sso-emergency.md#s
 What follows comes from two kinds of proof. **Played on a real server**: the whole journey (test, sign-in,
 refusals, sign-out) ran against that product in a container. **Played on its profile**: the automated tests
 replay what the product documents (discovery, token shapes, group formats) against a local provider. A product
-that is not listed has not been looked at; one that follows the standards below should work, and the issuer
-check then **Test** will say so.
+that is not listed has not been looked at; one that follows the standards below should work, and the test
+of the provider, then the trial, will say so.
 
 ### What Elpis expects from any server
 
@@ -679,8 +666,8 @@ check then **Test** will say so.
 | OneLogin                                | Played on its profile   | Add the `groups` scope                                                                                                                                                                |
 | Google, Amazon Cognito                  | Not supported           | Their token and key endpoints are on other hosts than the issuer. Put an identity broker you run (Keycloak, Dex) in front                                                             |
 
-- **Groups are a list of strings.** A claim holding one string lets the person in when it is exactly a
-  required group and neither roles nor groups follow the provider; otherwise a list is required. Several
+- **Groups are a list of strings.** A claim holding one string lets the person in when it is exactly an
+  admitted group and neither roles nor groups follow the provider; otherwise a list is required. Several
   groups glued in one string (`a;b`) are never split, and are read as no groups
   (**groups missing or unreadable**).
 - **Back-channel sign-out** needs a provider that sends logout tokens (Keycloak and `node-oidc-provider` were
@@ -688,5 +675,5 @@ check then **Test** will say so.
   audience than Elpis is refused.
 - **Not read**: a claim whose name is an address (`https://…`), a signed or encrypted user-information
   answer, an encrypted identity token, an issuer shared by several tenants.
-- **A required group is mandatory**: a provider that cannot say which groups a person belongs to cannot be
+- **An admitted group is mandatory**: a provider that cannot say which groups a person belongs to cannot be
   switched on.

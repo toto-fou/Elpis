@@ -6,7 +6,7 @@ import { computed, nextTick, shallowRef, useTemplateRef, watch } from "vue";
 import type { SlashCommand, SlashRow } from "../../../features/chat/composer/slash-commands";
 import { COMPOSER_DOMAIN_KEY, PAGE_DOMAIN_KEY, useDomain } from "../../../features/chat/page/domains";
 import { publishElement } from "../../../features/chat/page/element";
-import { containsFocus, focusFirst, navigateMenu } from "../../../features/chat/page/menu-keyboard";
+import { containsFocus, focusFirst, navigateMenu } from "../../../utils/menu-keyboard";
 import { t } from "../../../platform/i18n";
 import { activeElement } from "../../../utils/focus";
 import MenuBox from "../../common/MenuBox.vue";

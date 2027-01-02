@@ -53,7 +53,6 @@ const RESTRICTIVE = {
   image_enabled: false,
   image_tool_enabled: false,
   jobs_wake: false,
-  forced_network_profile_id: "isolated",
 } as const;
 
 const storedSettingsSchema = z.object({
@@ -76,13 +75,6 @@ const storedSettingsSchema = z.object({
   /** Interface language the account chose; `""` follows the instance. */
   ui_lang: text(""),
   network_profile_id: text(""),
-  /** Profile the administrator imposes; `""` imposes none. */
-  forced_network_profile_id: z.string({ error: "expected text" }).default(""),
-  /** Sandbox quota of the account in MiB; `null` takes the instance default, which the reader knows. */
-  sandbox_quota_mb: z.preprocess(
-    unsetWhenNull,
-    z.number({ error: "expected a number" }).nullable().default(null),
-  ),
   mcp_servers: opaque([]),
   shared_mcp_visible: opaque([]),
   custom_agents: opaque([]),

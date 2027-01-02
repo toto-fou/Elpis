@@ -3,12 +3,11 @@
 import { ligneUtilisateur } from "@elpis/auth";
 import { errorMessage, HttpError, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
+import type { Overview } from "@elpis/contracts";
 import type { Base } from "@elpis/db";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
 import { lireEvenementsRecents } from "./journaux";
-import { alertesPourModerateur, CACHE_TTL, collecter } from "./vue";
-import type { Faits, Sondes } from "./vue";
 import { sharedLogPath } from "../events/shared-log";
 import type { EntreeHistorique } from "../events/systeme";
 import type { Journal } from "../journal";
@@ -21,13 +20,14 @@ import type { CoreModule } from "../core-module";
 import type { CoreContext } from "../core-module";
 import { lireStatutMain, restartPaths, SOURCE_REDEMARRAGE } from "../events";
 import { securityLogState } from "../audit-log/state";
-import { faitsParDefaut, sondesParDefaut } from "./vue";
+import { CACHE_TTL, collectOverview, defaultFacts, defaultProbes, moderatorView } from "./overview";
+import type { Facts, Probes } from "./overview";
 
 interface AdminOverviewDependencies {
   readonly base: Base;
   readonly journal: Journal;
-  readonly sondes: Sondes;
-  readonly faits: Faits;
+  readonly probes: Probes;
+  readonly facts: Facts;
   /** Paths of config.json read once at startup. */
   readonly cheminsRedemarrage: () => string[];
   /** Buffer of the last log lines of this process. */
@@ -46,52 +46,57 @@ function csvValues(v: string | undefined): string[] | null {
     .filter((x) => x);
 }
 
+/** Age (s) from which an overview is too old to be shown while the next one is collected. */
+const STALE_LIMIT = 300;
+
 export function createAdminOverviewFamily(deps: AdminOverviewDependencies): Famille {
   const now = deps.maintenant ?? (() => Date.now() / 1000);
-  /** Last overview of each language, its lines being texts; `at`: when it ended, null while it runs. */
-  const rounds = new Map<string, { at: number | null; data: Promise<Dict> }>();
+  /** Overview of each language, its lines being texts: the last one known, and the round in progress. */
+  const rounds = new Map<string, { known?: { at: number; data: Overview }; running?: Promise<Overview> }>();
 
   async function role(request: FastifyRequest): Promise<number> {
     const me = await ligneUtilisateur(deps.base, requestAccountId(request));
     return Number(me?.is_admin ?? 0);
   }
 
-  /** The round of this language, shared from its start: collected again when forced, stale or failed, never beside the one in progress. */
-  function freshOverview(force: boolean): Promise<Dict> {
+  /** The last overview known, collected again behind it once stale; a forced, first or long overdue one waits for a round of its own, never beside the one in progress. */
+  function freshOverview(force: boolean): Promise<Overview> {
     const lang = currentLanguage();
-    const last = rounds.get(lang);
-    if (last && !force && (last.at === null || now() - last.at < CACHE_TTL)) return last.data;
-    const collect = (): Promise<Dict> => collecter(deps.sondes, deps.faits, deps.journal, now);
-    const round = {
-      at: null as number | null,
-      data: last?.at === null ? last.data.then(collect, collect) : collect(),
+    const kept = rounds.get(lang) ?? {};
+    rounds.set(lang, kept);
+    const age = kept.known ? now() - kept.known.at : Infinity;
+    if (kept.known && !force && age < CACHE_TTL) return Promise.resolve(kept.known.data);
+    const collect = async (): Promise<Overview> => {
+      const data = await collectOverview(deps.probes, deps.facts, deps.journal, now);
+      kept.known = { at: now(), data };
+      return data;
     };
-    rounds.set(lang, round);
-    round.data.then(
-      () => {
-        round.at = now();
-      },
-      () => {
-        if (rounds.get(lang) === round) rounds.delete(lang);
-      },
-    );
-    return round.data;
+    if (!kept.running || force) {
+      const running = kept.running ? kept.running.then(collect, collect) : collect();
+      kept.running = running;
+      const ended = (): void => {
+        if (kept.running === running) delete kept.running;
+      };
+      running.then(ended, (e: unknown) => {
+        ended();
+        warnThrottled("[overview] not collected", e);
+      });
+    }
+    return kept.known && !force && age < STALE_LIMIT ? Promise.resolve(kept.known.data) : kept.running;
   }
 
-  async function overview(req: FastifyRequest): Promise<Dict> {
-    const r = await role(req);
+  async function overview(req: FastifyRequest): Promise<Overview> {
+    const isAdmin = (await role(req)) === 1;
     const { refresh } = parseParams(req, { query: { refresh: intParam().default(0) } }).query;
-    const data: Dict = { ...(await freshOverview(Boolean(refresh) && r === 1)) };
-    data["role"] = r === 1 ? "admin" : "moderator";
-    if (r !== 1) data["alerts"] = alertesPourModerateur(data["alerts"] as Dict[]);
-    return data;
+    const view = await freshOverview(Boolean(refresh) && isAdmin);
+    return isAdmin ? view : moderatorView(view);
   }
 
   async function restartStatus(req: FastifyRequest): Promise<Dict> {
     if ((await role(req)) !== 1) throw new HttpError(403, "Admin required");
     const [paths, pending] = await Promise.all([
       Promise.resolve(deps.cheminsRedemarrage()),
-      deps.faits.enAttente(),
+      deps.facts.pending(),
     ]);
     return { paths, pending };
   }
@@ -111,7 +116,7 @@ export function createAdminOverviewFamily(deps: AdminOverviewDependencies): Fami
     const levels = csvValues(query.levels);
     const categories = csvValues(query.categories);
     const since = query.since_ts ?? null;
-    let events: unknown[] = [];
+    let events: unknown[];
     try {
       events = await lireEvenementsRecents(sharedLogPath(), {
         limit,
@@ -122,6 +127,7 @@ export function createAdminOverviewFamily(deps: AdminOverviewDependencies): Fami
       });
     } catch (e) {
       deps.journal.warn(`[admin/logs] read_recent_events failed: ${errorMessage(e)}`);
+      throw new HttpError(503, "The technical log cannot be read.");
     }
     let buffered: Dict[];
     try {
@@ -134,13 +140,6 @@ export function createAdminOverviewFamily(deps: AdminOverviewDependencies): Fami
     return {
       logs: buffered,
       events,
-      filters_applied: {
-        limit,
-        services,
-        levels,
-        categories,
-        since_ts: since,
-      },
       available_services: ["main", "admin"],
       available_levels: ["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"],
       available_categories: ["http", "auth", "admin", "security", "system", "app"],
@@ -148,7 +147,7 @@ export function createAdminOverviewFamily(deps: AdminOverviewDependencies): Fami
   }
 
   return {
-    nom: "admin-vue",
+    nom: "admin-overview",
     routes: [
       adminStaff("GET", "/api/admin/overview", overview),
       adminStaff("GET", "/api/admin/restart-status", restartStatus),
@@ -162,7 +161,7 @@ function adminOverview(ctx: CoreContext): AdminOverviewDependencies {
   const journal = ctx.journal.child({ domaine: "admin" });
   const { base, auth, events } = ctx;
   const now = (): number => (auth.maintenant ? auth.maintenant() : Date.now() / 1000);
-  const enAttente = async (): Promise<string[]> =>
+  const pending = async (): Promise<string[]> =>
     events.empreinte
       ? events.empreinte.pending()
       : events.versMain
@@ -171,10 +170,10 @@ function adminOverview(ctx: CoreContext): AdminOverviewDependencies {
   return {
     base,
     journal,
-    sondes: sondesParDefaut({ base, journal }),
-    faits: {
-      ...faitsParDefaut({ base, journal, maintenant: now, enAttente }),
-      journalSecurite: async () => (await securityLogState()).alerts,
+    probes: defaultProbes(base, journal),
+    facts: {
+      ...defaultFacts(base, now, pending),
+      securityLog: async () => (await securityLogState()).alerts,
     },
     cheminsRedemarrage: () =>
       restartPaths(

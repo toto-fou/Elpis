@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/terminal/ws.ts — WebSocket ↔ PTY (`_terminal_ws_loop`) : trame d'accueil, sortie en binaire avec contre-pression, frappe limitée, redimensionnement, ping, quota, inactivité, 4001 du relais. */
+/** apps/toolhost/src/terminal/ws.ts — WebSocket ↔ PTY: welcome frame, binary output with backpressure, rate-limited input, resize, ping, quota, inactivity, the relay's 4001. */
 import { estDict, warnThrottled } from "@elpis/common";
-import type { Base } from "@elpis/db";
 import WebSocket from "ws";
 import type { RawData } from "ws";
 
+import type { QuotaSource } from "../files";
 import type { Journal } from "../journal";
 import { lireTaille, parseControlFrame } from "./control-frame-schema";
 import type { Consommateur, Terminal, Terminaux } from "./pty";
@@ -17,13 +17,13 @@ export const WS_MAX_CTRL_BYTES = 1024;
 export const WS_QUOTA_INTERVAL_S = 20.0;
 export const WS_QUOTA_WARN_PCT = 0.9;
 const WS_INACTIVITE_S = 300;
-/** Réglages de la boucle, modifiables en test : tic d'inactivité (5 s), période de la sonde de quota. */
+/** Settings of the loop, changeable in tests: inactivity tick (5 s), period of the quota probe. */
 export const reglagesWs = {
   ticMs: 5_000,
   intervalleQuotaS: WS_QUOTA_INTERVAL_S,
   inactiviteS: WS_INACTIVITE_S,
 };
-/** Messages gardés pendant l'ouverture (`ws_max_queue` d'uvicorn) : au-delà, la socket cesse d'être lue jusqu'à la boucle. */
+/** Messages kept while opening: beyond that, the socket is no longer read until the loop. */
 const FILE_OUVERTURE = 32;
 /** Beyond what waits to be sent, the PTY stops being read (queue of 128 chunks), resumed under the low threshold. */
 const SEUIL_HAUT = 2 * 1024 * 1024;
@@ -31,12 +31,12 @@ const SEUIL_BAS = 512 * 1024;
 
 interface ContexteWs {
   readonly terminaux: Terminaux;
-  readonly base: () => Promise<Base>;
+  readonly rappel: QuotaSource;
   readonly journal: Journal;
   readonly arret?: AbortSignal | undefined;
 }
 
-/** Messages arrivés avant la boucle (contrôles d'ouverture), rejoués dans l'ordre ; fermeture notée. */
+/** Messages that arrived before the loop (opening checks), replayed in order; a close is noted. */
 interface Tampon {
   readonly messages: { donnees: RawData; binaire: boolean }[];
   ferme: { code: number } | null;
@@ -65,7 +65,7 @@ export function tamponner(socket: WebSocket): Tampon {
   return t;
 }
 
-/** Fin d'une ouverture sans boucle : tampon rendu ; un 4001 du relais (reçu ou en cours de fermeture) tue les PTY du compte. */
+/** End of an opening with no loop: buffer released; a 4001 from the relay (received or while closing) kills the account's PTYs. */
 export function abandonner(socket: WebSocket, tampon: Tampon, uid: number, ctx: ContexteWs): void {
   tampon.liberer();
   const expire = (): void => {
@@ -87,7 +87,7 @@ function octets(donnees: RawData): Buffer {
   return Buffer.from(donnees);
 }
 
-/** `len(texte) > n` en points de code, sans tout parcourir. */
+/** Whether `texte` has more than `n` code points, without walking all of it. */
 function plusDePointsDeCode(texte: string, n: number): boolean {
   if (texte.length <= n) return false;
   let i = 0;
@@ -95,19 +95,19 @@ function plusDePointsDeCode(texte: string, n: number): boolean {
   return false;
 }
 
-/** Fermeture si la socket est encore ouverte (une fermeture déjà engagée reste telle quelle). */
+/** Closes the socket if it is still open (a close already under way stays as it is). */
 export function fermer(socket: WebSocket, code: number, raison = ""): void {
   if (socket.readyState === WebSocket.OPEN) socket.close(code, raison);
 }
 
-/** Boucle d'un client sur un PTY ; rendue à la fermeture de la socket. */
+/** Loop of one client on a PTY; returns when the socket closes. */
 export async function boucleWs(
   socket: WebSocket,
   term: Terminal,
   ctx: ContexteWs,
   tampon: Tampon,
 ): Promise<void> {
-  const quota = await quotaOctets(ctx.base, term.uid);
+  const quota = await quotaOctets(ctx.rappel, term.uid);
   if (tampon.ferme !== null || socket.readyState !== WebSocket.OPEN)
     return abandonner(socket, tampon, term.uid, ctx);
   let fini = false;
@@ -149,7 +149,7 @@ export async function boucleWs(
   const notifyQuota = (used: number, closed: boolean): void =>
     envoyer(JSON.stringify({ type: "quota", percent: Math.floor((used * 100) / quota), closed }), false);
 
-  /** `_quota_check` : au plus toutes les 20 s, mesure en dehors du flux ; échec de mesure = shell laissé ouvert. */
+  /** Quota check: at most every 20 s, measured outside the stream; a failed measurement leaves the shell open. */
   const sonderQuota = async (): Promise<void> => {
     if (quota <= 0 || sondeEnCours || fini) return;
     if (Date.now() / 1000 - derniereSonde < reglagesWs.intervalleQuotaS) return;
@@ -182,7 +182,7 @@ export async function boucleWs(
     }
   };
 
-  /** Seau à jetons des trames de frappe : 200 en rafale, 100 par seconde ; au-delà, la trame est jetée. */
+  /** Token bucket of input frames: 200 in a burst, 100 per second; beyond that, the frame is dropped. */
   const autoriser = (): boolean => {
     const t = performance.now() / 1000;
     jetons = Math.min(WS_INPUT_RATE_CAPACITY, jetons + (t - dernierRemplissage) * WS_INPUT_RATE_REFILL);
@@ -267,7 +267,7 @@ export async function boucleWs(
   });
 }
 
-/** Session expirée signalée par le relais (4001) : main a revalidé et refusé, tous les PTY du compte sont tués. */
+/** Expired session reported by the relay (4001): main revalidated and refused, all the account's PTYs are killed. */
 function relaisExpire(term: Terminal, ctx: ContexteWs): void {
   ctx.journal.info(`[PTY-WS] expired session reported by the relay uid=${term.uid}`);
   ctx.terminaux.tuerDuCompte(term.uid);

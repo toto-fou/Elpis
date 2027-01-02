@@ -61,7 +61,13 @@ const RENAME_KEY = "F2";
       {{ t(f.label) }}
     </button>
   </div>
-  <MoveMenu v-if="p" :chat-id="chatId" :projects="p" :menu-open="open" @action="emit('action', $event)" />
+  <MoveMenu
+    v-if="p?.projectsAvailable"
+    :chat-id="chatId"
+    :projects="p"
+    :menu-open="open"
+    @action="emit('action', $event)"
+  />
   <div class="h-px bg-slate-100 my-1 mx-2" role="separator"></div>
   <button
     v-if="archived"

@@ -1,0 +1,114 @@
+/* SPDX-License-Identifier: MIT */
+/* apps/frontend/css/console-charts.css — Metrics page of the console: its views, the line of filters, and charts without a frame, told apart by space and a hairline. */
+/* Five colours in a fixed order, told apart by every kind of sight; grey gathers the others, red is for failures. */
+body {
+    --ch-1: #257de0; --ch-2: #f47230; --ch-3: #00b894; --ch-4: #f2a600; --ch-5: #ee7fac; --ch-other: #9aa3ad; --ch-bad: #dc3c3d;
+    --ch-quiet: color-mix(in srgb, var(--text-600) 72%, var(--text-900));
+    --ch-rule: color-mix(in srgb, var(--text-500) 18%, transparent);
+}
+body.elpis-dark-surface { --ch-1: #338ced; --ch-2: #e76624; --ch-3: #00a888; --ch-4: #d28e05; --ch-5: #e24d8b; --ch-other: #7d8590; --ch-bad: #ec6a6b; }
+
+.ch-page { --ch-ground: var(--adm-ground); display: flex; flex-direction: column; min-width: 0; }
+:is(.ch-page, .ch-window) button:focus-visible { outline: 2px solid var(--accent-ring); outline-offset: 1px; border-radius: var(--radius-sm); }
+.ch-views { display: flex; gap: 1.5rem; border-bottom: 1px solid var(--border-soft); overflow-x: auto; scrollbar-width: none; }
+.ch-views > button { position: relative; flex: none; height: 2.5rem; font-size: 0.875rem; white-space: nowrap; color: var(--ch-quiet); }
+.ch-views > button:is(:hover, [aria-current]) { color: var(--text-900); }
+.ch-views > button[aria-current] { font-weight: 600; }
+.ch-views > button[aria-current]::after { content: ""; position: absolute; inset: auto 0 0; height: 2px; background: var(--accent-text); }
+
+/* ── Period and filters, in view while the page scrolls ── */
+.ch-bar { position: sticky; z-index: 6; top: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; padding: 0.75rem 0; background: var(--ch-ground); font-size: 0.8125rem; }
+.ch-bar .mt-when { gap: 0.25rem; --mt-quiet: var(--ch-quiet); }
+.ch-bar .mt-when > b { min-width: 6.5rem; text-align: center; }
+.ch-bar .mt-step:first-child { margin: 0; }
+.mt-dates { display: inline-flex; align-items: center; gap: 0.375rem; }
+.mt-dates > .set-input { width: 8.75rem; padding: 0.25rem 0.5rem; font-size: 0.8125rem; }
+.elpis-dark-surface .mt-dates > .set-input { color-scheme: dark; }
+.ch-filters { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-left: auto; }
+.ch-filters > .set-select, .ch-choice .set-select { padding: 0.3125rem 0.625rem; font-size: 0.8125rem; color: var(--text-800); }
+.ch-filters > .set-select { max-width: 12rem; }
+.ch-filters > .is-kept { border-color: transparent; background: color-mix(in srgb, var(--accent-text) 16%, transparent); font-weight: 600; color: var(--text-900); }
+
+/* ── Main figures: each one chooses the large chart ── */
+.ch-body { transition: opacity var(--duree-courte) var(--courbe-fondu); }
+.ch-figures { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.ch-figures > button { display: grid; grid-template-columns: auto 1fr; align-items: baseline; column-gap: 0.5rem; padding: 0.625rem 0.875rem 0.75rem; border-radius: var(--radius-md); text-align: left; transition: background-color var(--duree-courte) var(--courbe-fondu); }
+.ch-figures > button:hover { background: color-mix(in srgb, var(--text-500) 9%, transparent); }
+.ch-figures > button[aria-pressed="true"] { background: color-mix(in srgb, var(--accent-text) 15%, transparent); }
+.ch-figures span { grid-column: 1 / -1; font-size: 0.8125rem; color: var(--ch-quiet); }
+.ch-figures b { font-size: 1.5rem; font-weight: 600; line-height: 2rem; white-space: nowrap; color: var(--text-900); }
+.ch-figures small { display: inline-flex; align-items: center; gap: 0.125rem; font-size: 0.75rem; white-space: nowrap; color: var(--ch-quiet); }
+.ch-figures [data-mood="bad"] { color: var(--danger-text); }
+.ch-figures [data-mood="good"] { color: var(--ok-text); }
+.ch-choice { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; margin-top: 0.75rem; font-size: 0.8125rem; color: var(--ch-quiet); }
+.ch-choice > label { display: inline-flex; align-items: center; gap: 0.5rem; }
+.ch-choice .set-select { max-width: 19rem; }
+.ch-compared { margin-left: auto; color: var(--text-800); }
+
+/* ── Charts ── */
+.ch-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: dense; column-gap: 3rem; }
+.ch-block { min-width: 0; padding: 1.25rem 0 1.5rem; border-top: 1px solid var(--border-soft); }
+.ch-block[data-size] { grid-column: 1 / -1; }
+.ch-grid > .ch-block:first-child { border-top: 0; padding-top: 0.875rem; }
+.ch-block > header { display: flex; align-items: baseline; gap: 0.625rem; min-height: 2rem; font-size: 0.9375rem; color: var(--text-900); }
+.ch-block > header > :is(h2, b) { margin: 0; font-size: inherit; font-weight: 600; white-space: nowrap; }
+.ch-block > header > b { margin-left: 0.5rem; }
+.ch-block > header > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.8125rem; color: var(--ch-quiet); }
+.ch-block > header > .adm-btn { flex: none; align-self: center; opacity: 0.6; }
+.ch-block:hover > header > .adm-btn, .ch-block > header > .adm-btn:focus-visible { opacity: 1; }
+.ch-legend { display: flex; flex-wrap: wrap; gap: 0.125rem 0.875rem; margin: 0.125rem 0 0.5rem -0.25rem; }
+.ch-legend > button { display: inline-flex; align-items: center; gap: 0.4375rem; height: 1.625rem; padding: 0 0.25rem; font-size: 0.8125rem; color: var(--text-800); }
+.ch-legend i { width: 0.625rem; height: 0.625rem; border-radius: 2px; background: var(--c); }
+.ch-legend i.is-line { width: 0.875rem; height: 2px; }
+:is(.ch-legend, .ch-tip) i.is-dashed { background: repeating-linear-gradient(90deg, var(--c) 0 4px, transparent 4px 6px); }
+.ch-legend > [aria-pressed="false"] { text-decoration: line-through; color: var(--ch-quiet); }
+.ch-legend > [aria-pressed="false"] > i { opacity: 0.3; }
+.ch-empty { display: grid; place-items: center; height: 10rem; margin: 0; font-size: 0.8125rem; color: var(--ch-quiet); }
+.ch-canvas { position: relative; height: 15rem; overflow: hidden; touch-action: pan-y; user-select: none; }
+.ch-canvas.is-pickable { cursor: pointer; }
+.ch-canvas > div { height: 100%; pointer-events: none; }
+[data-size="wide"] > .ch-canvas { height: 17rem; }
+[data-size="tall"] > .ch-canvas { height: 21rem; }
+.ch-canvas > i { position: absolute; top: 0; left: 0; pointer-events: none; }
+.ch-line { bottom: 1.5rem; width: 1px; background: var(--ch-quiet); }
+.ch-band { bottom: 1.5rem; background: color-mix(in srgb, var(--ch-1) 18%, transparent); }
+.ch-ring { width: 13px; height: 13px; margin: -6.5px; border: 2px solid var(--text-900); border-radius: 50%; }
+
+/* ── Tokens by day of the week and hour ── */
+.ch-hours { display: grid; grid-template-columns: 2.75rem repeat(24, minmax(0, 1fr)); gap: 3px; margin-top: 0.75rem; font-size: 0.75rem; line-height: 1.5rem; color: var(--ch-quiet); }
+.ch-hours > i { height: 1.5rem; border-radius: 3px; background: color-mix(in srgb, var(--ch-1) var(--p), color-mix(in srgb, var(--text-500) 12%, transparent)); }
+.ch-hours > i:hover { outline: 2px solid var(--text-900); outline-offset: -1px; }
+.ch-hours > small { grid-column: span 6; font-size: inherit; }
+.ch-scale { display: flex; align-items: center; justify-content: flex-end; gap: 0.5rem; margin-top: 0.25rem; font-size: 0.75rem; color: var(--ch-quiet); }
+.ch-scale > i { width: 7rem; height: 0.5rem; border-radius: 2px; background: linear-gradient(90deg, color-mix(in srgb, var(--ch-1) 12%, transparent), var(--ch-1)); }
+
+/* ── What a point says ── */
+.ch-tip { position: fixed; z-index: 6100; top: 0; left: 0; min-width: 10rem; max-width: 20rem; padding: 0.5rem 0.75rem; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-3); font-size: 0.8125rem; color: var(--text-900); pointer-events: none; }
+.ch-tip > b { display: block; margin-bottom: 0.25rem; font-weight: 600; }
+.ch-tip > div { display: grid; grid-template-columns: 0.75rem minmax(0, 1fr) auto; align-items: center; gap: 0.5rem; line-height: 1.375rem; }
+.ch-tip i { height: 3px; border-radius: 2px; background: var(--c); }
+.ch-tip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-700); }
+.ch-tip strong { font-weight: 600; font-variant-numeric: tabular-nums; }
+.ch-tip > small { display: block; margin-top: 0.25rem; font-size: 0.75rem; color: var(--text-600); }
+
+/* ── A chart on its own, over its table ── */
+.ch-window { --ch-ground: var(--surface); max-width: 76rem; max-height: 92vh; overflow-y: auto; padding: 0.5rem 1.5rem 1.25rem; }
+.ch-window > .ch-block { border: 0; }
+.ch-window .ch-canvas { height: 44vh; }
+.ch-table { max-height: 26vh; margin-top: 1rem; overflow: auto; border-top: 1px solid var(--border-soft); }
+.ch-table > table { width: 100%; border-collapse: collapse; font-size: 0.8125rem; font-variant-numeric: tabular-nums; color: var(--text-800); }
+.ch-table :is(th, td) { height: 2rem; padding: 0 0.75rem; border-bottom: 1px solid var(--border-soft); font-weight: 400; text-align: right; white-space: nowrap; }
+.ch-table th:first-child { padding-left: 0; text-align: left; }
+.ch-table thead th { position: sticky; top: 0; background: var(--ch-ground); font-weight: 500; color: var(--ch-quiet); }
+
+@media (max-width: 72rem) {
+    .ch-grid { column-gap: 2rem; }
+    .ch-figures { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .ch-filters { margin-left: 0; }
+}
+@media (max-width: 60rem) {
+    .ch-grid { grid-template-columns: minmax(0, 1fr); }
+    .ch-figures { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .ch-bar { position: static; }
+}
+@media (prefers-reduced-motion: reduce) { .ch-body, .ch-figures > button { transition: none; } }

@@ -5,7 +5,7 @@ import path from "node:path";
 
 import { urlsplit, urlunsplit, estDict, parseJsonNonFinite, trimEndChars, underRoot } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { config } from "@elpis/config";
+import { config, configFile } from "@elpis/config";
 
 import { APP_FAMILIES, FAMILY_CATEGORY, FAMILY_NAMES, parseFamilies } from "./familles";
 import {
@@ -244,6 +244,11 @@ export class ServerEntry {
     return this.role === ROLE_TOOLHOST || this.role === ROLE_APP;
   }
 
+  /** External entry the file leaves on and the console did not turn off. */
+  get inUse(): boolean {
+    return this.enabled && !configFile().mcp.servers_off.includes(this.name);
+  }
+
   get isNetwork(): boolean {
     return NETWORK_TYPES.includes(this.type) && Boolean(this.url);
   }
@@ -412,7 +417,7 @@ export class Manifest {
   }
 
   externals(enabledOnly = true): ServerEntry[] {
-    return this.entries().filter((e) => !e.isBuiltin && (e.enabled || !enabledOnly));
+    return this.entries().filter((e) => !e.isBuiltin && (e.inUse || !enabledOnly));
   }
 
   get(name: string | null | undefined): ServerEntry | null {
@@ -1135,7 +1140,7 @@ export function builtinClientCfgs(filterCategories: readonly unknown[] | null = 
 /** Pool config of an enabled external entry (by name): the server is authoritative, the browser only sends the name. */
 export function resolveExternalCfg(name: string | null | undefined): McpConfig | null {
   const e = load().get(name);
-  if (e === null || !e.enabled || e.isBuiltin) return null;
+  if (e === null || !e.inUse || e.isBuiltin) return null;
   return e.clientCfg(null);
 }
 

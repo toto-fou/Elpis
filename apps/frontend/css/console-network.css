@@ -1,0 +1,187 @@
+/* SPDX-License-Identifier: MIT */
+/* apps/frontend/css/console-network.css — Sandbox › Network: the drawing of a profile (a wire is an access allowed) and, beside it, the settings of the element chosen on it. */
+.nw {
+    container: nw / inline-size; overflow: clip;
+    --nw-allowed: color-mix(in srgb, var(--ok-text) 82%, var(--text-900));
+    --nw-refused: color-mix(in srgb, var(--danger-text) 82%, var(--text-900));
+    --nw-sensitive: color-mix(in srgb, var(--warn-text) 80%, var(--text-900));
+}
+/* High enough for every panel: opening one, or adding to it, moves nothing. */
+.nw-in { display: grid; grid-template: minmax(28rem, auto) / minmax(0, 1fr) 19rem; gap: 1.5rem; padding: 1.25rem; }
+.nw button { text-align: left; }
+.nw :is(.nw-profile, .nw-new, .nw-gate, .nw-row > button, .nw-remove):focus-visible { outline: 2px solid var(--accent-ring); outline-offset: -2px; border-radius: var(--radius-md); }
+
+/* ── Drawing: its measures are given by the component, in pixels ── */
+.nw-drawing { position: relative; }
+.nw-drawing > svg { position: absolute; inset: 0 auto auto 0; pointer-events: none; }
+/* The headings and the title of the settings stand on one line, the rows of both sides on one grid. */
+.nw-drawing header { display: flex; align-items: center; justify-content: space-between; height: 2.25rem; margin-block: 1rem 0.5rem; border-bottom: 1px solid var(--border); }
+.nw-drawing h2 { font-size: 0.8125rem; font-weight: 500; color: var(--text-600); }
+.nw-wire {
+    fill: none; stroke: var(--accent-text); stroke-width: 2.25; stroke-dasharray: 100; stroke-dashoffset: 100;
+    transition: stroke-dashoffset var(--duree-longue) var(--courbe-volet), stroke-width var(--duree-courte), stroke var(--duree-courte);
+}
+.nw-wire.is-on { stroke-dashoffset: 0; }
+.nw-wire.is-sensitive { stroke: var(--warn-text); }
+.nw-wire.is-allowed { stroke: var(--ok-text); }
+.nw-wire:is(.is-thick, .is-allowed) { stroke-width: 3.5; }
+/* The address tested follows the wires, up to where it is let through or refused. */
+.nw-dot {
+    position: absolute; top: 0; left: 0; width: 0.75rem; height: 0.75rem; border-radius: 9999px; background: var(--ok-text);
+    offset-rotate: 0deg; pointer-events: none;
+    animation: nw-way 900ms var(--courbe-volet) 300ms both, nw-gone var(--duree) 1700ms forwards;
+}
+.nw-dot.is-refused { background: var(--danger-text); }
+@keyframes nw-way { from { offset-distance: 0%; } to { offset-distance: 100%; } }
+@keyframes nw-gone { to { opacity: 0; } }
+
+.nw-profiles { position: absolute; top: 0; left: 0; width: var(--nw-from); }
+.nw-profiles h2 { padding-left: 0.75rem; }
+.nw-profile {
+    display: grid; align-content: center; width: 100%; height: calc(var(--nw-row) - 4px); margin-block: 2px 4px; padding-inline: 0.75rem;
+    border-radius: var(--radius-md); color: var(--text-600); transition: background-color var(--duree-courte);
+}
+.nw-profile > b { font-size: 0.9375rem; line-height: 1.25rem; font-weight: 500; color: var(--text-700); }
+.nw-profile > span { font-size: 0.8125rem; line-height: 1.125rem; }
+.nw-profile:last-child { margin-bottom: 2px; }
+.nw :is(.nw-profile > b, .nw-row b, .nw-used, .nw-values span, .nw-accounts li) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nw-profile:hover { background: var(--surface-2); }
+.nw-profile.is-chosen { background: var(--surface-3); }
+.nw-profile.is-chosen > b { font-weight: 600; color: var(--text-900); }
+.nw-new {
+    display: flex; align-items: center; gap: 0.25rem; height: 1.75rem; padding-inline: 0.375rem; border-radius: var(--radius-md);
+    font-size: 0.8125rem; color: var(--text-700); white-space: nowrap;
+}
+.nw-new:hover { background: var(--surface-2); color: var(--accent-text); }
+
+.nw-gate { position: absolute; left: calc(var(--nw-gate) - 2.25rem); width: calc(var(--nw-size) + 4.5rem); display: grid; justify-items: center; }
+.nw-gate > span {
+    display: grid; place-items: center; width: var(--nw-size); height: var(--nw-size); border: 1.5px solid var(--accent-border); border-radius: var(--radius-lg);
+    background: var(--surface-2); font-size: 2rem; color: var(--accent-text); transition: background-color var(--duree-courte), border-color var(--duree-courte);
+}
+.nw-gate:hover > span { background: var(--surface-3); }
+.nw-gate.is-open > span { background: var(--surface-3); border-color: var(--accent); }
+.nw-gate.is-refused > span { border-color: var(--danger-text); color: var(--danger-text); }
+.nw-gate > :is(b, small) { padding-inline: 0.25rem; background: var(--surface); }
+.nw-gate > b { margin-top: 0.5rem; font-size: 0.9375rem; font-weight: 600; color: var(--text-900); }
+.nw-gate > small { font-size: 0.8125rem; color: var(--text-600); white-space: nowrap; }
+
+.nw-destinations { position: absolute; top: 0; left: var(--nw-to); right: 0; }
+.nw-destinations h2 { padding-left: 3.125rem; }
+.nw-row { display: flex; align-items: center; height: var(--nw-row); }
+/* The usual destinations, after the groups. */
+.nw-row[data-part^="g:"] + .nw-row:not([data-part^="g:"]) { box-shadow: inset 0 1px var(--border); }
+.nw-row > :is(label, .nw-included) { flex: none; width: 2.25rem; }
+.nw-row > label:has(:disabled) { opacity: 0.45; cursor: not-allowed; }
+.nw-included { text-align: center; color: var(--text-500); }
+.nw-row > button {
+    flex: 1; min-width: 0; display: flex; align-items: center; gap: 0.625rem; height: calc(var(--nw-row) - 4px); margin-left: 0.25rem; padding-inline: 0.625rem;
+    border-radius: var(--radius-md); font-size: 0.8125rem; color: var(--text-600); transition: background-color var(--duree-courte);
+}
+.nw-row > button:hover { background: var(--surface-2); }
+.nw-row b { margin-right: auto; font-size: 0.9375rem; font-weight: 400; }
+.nw-row.is-on b { font-weight: 600; color: var(--text-900); }
+.nw-row > button > :not(b) { flex: none; }
+.nw-row .ph-caret-right { color: var(--text-500); }
+.nw-row.is-sensitive > button > span { color: var(--nw-sensitive); }
+.nw-row .nw-take { display: inline-flex; align-items: center; gap: 0.25rem; color: var(--accent-text); }
+/* The chosen row and its settings are one surface. */
+.nw-row.is-open > button { margin-right: -1.5rem; padding-right: 2.125rem; border-radius: var(--radius-md) 0 0 var(--radius-md); background: var(--surface-3); }
+.nw-row.is-open .ph-caret-right { color: var(--accent-text); }
+.nw-row.is-allowed > button { background: color-mix(in srgb, var(--ok-text) 16%, transparent); }
+.nw-row.is-refused > button { background: color-mix(in srgb, var(--danger-text) 16%, transparent); }
+
+/* ── Settings: the height of the drawing, or of the window when it is longer; long lists scroll inside ── */
+.nw-side {
+    position: sticky; top: 1.25rem; align-self: start; display: flex; flex-direction: column; min-width: 0; height: 0; min-height: min(100%, max(28rem, 100dvh - 12rem));
+    padding: 1rem 1.25rem; border-radius: var(--radius-lg); background: var(--surface-3); font-size: 0.875rem; color: var(--text-700);
+    animation: nw-in var(--duree) var(--courbe-entree);
+}
+@keyframes nw-in { from { opacity: 0; translate: -0.625rem 0; } }
+.nw-side > * { flex: none; }
+.nw-removed { padding-bottom: 0.75rem; color: var(--text-900); }
+.nw-removed > .adm-link { margin-left: 0.5rem; }
+
+.nw-side > header { display: flex; align-items: center; gap: 0.5rem; height: 2.25rem; margin-bottom: 0.75rem; }
+.nw-side > header > h2 { flex: 1; font-size: 1.125rem; font-weight: 600; color: var(--text-900); }
+.nw-name { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; margin-left: calc(-0.5rem - 1px); }
+.nw-name > input {
+    flex: 1; min-width: 0; height: 2.25rem; padding: 0 2rem 0 0.5rem; border: 1px solid transparent; border-radius: var(--radius-md);
+    background: none; font-size: 1.125rem; font-weight: 600; color: var(--text-900); outline: none; text-overflow: ellipsis;
+}
+.nw-name:hover > input { border-color: var(--border); }
+.nw-name > input:focus { border-color: var(--accent-ring); background: var(--surface); }
+.nw-name > .ph { position: absolute; right: 0.625rem; color: var(--text-500); pointer-events: none; }
+.nw-side > footer { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-top: auto; padding-top: 0.75rem; }
+.nw-help { font-size: 0.8125rem; line-height: 1.25rem; color: var(--text-600); }
+.nw-side > .nw-help { padding-bottom: 0.75rem; }
+.nw-side .set-input { width: 100%; height: 2.125rem; padding-block: 0; background: var(--surface); color: var(--text-900); }
+.nw-side .set-input[aria-invalid] { border-color: var(--danger-text); }
+.nw-remove { display: inline-flex; align-items: center; gap: 0.375rem; font-size: 0.8125rem; color: var(--text-600); }
+.nw-remove:hover { color: var(--danger-text); }
+.nw-side > .nw-choice { align-self: flex-start; margin-bottom: 0.75rem; padding: 0.375rem 0.625rem; font-size: 0.8125rem; }
+
+/* Addresses of a group, Git servers of a profile. */
+.nw-add { display: flex; gap: 0.5rem; }
+.nw-note { min-height: 2.125rem; padding-block: 0.4375rem; box-sizing: border-box; font-size: 0.8125rem; line-height: 1.25rem; overflow-wrap: anywhere; color: var(--text-600); }
+.nw-note > .adm-link { margin-left: 0.5rem; }
+.nw-side .is-wrong { color: var(--nw-refused); }
+.nw-side > :is(.nw-values, .nw-accounts) { flex: 1; min-height: 0; overflow-y: auto; }
+.nw-values { border-top: 1px solid var(--border); }
+.nw-values > li { display: flex; align-items: center; gap: 0.75rem; height: 2.25rem; border-bottom: 1px solid var(--border-soft); color: var(--text-900); }
+.nw-values > li > span { margin-right: auto; }
+.nw-values em { flex: none; display: inline-flex; align-items: center; gap: 0.25rem; font-size: 0.75rem; font-style: normal; color: var(--nw-sensitive); }
+.nw-values em.is-lost { color: var(--nw-refused); }
+.nw-values .adm-btn { flex: none; }
+.nw-values > .nw-help { border: 0; color: var(--text-600); }
+.nw-values > .is-new { animation: nw-new 1.6s ease-out; }
+@keyframes nw-new { from { background: color-mix(in srgb, var(--accent-ring) 24%, transparent); } }
+
+/* Accounts of a profile, by the way it came to them. */
+.nw-side .nw-description { margin-bottom: 0.75rem; }
+.nw-accounts > section { padding-block: 0.25rem 0.5rem; }
+.nw-accounts h3 { font-size: 0.8125rem; font-weight: 600; line-height: 1.25rem; color: var(--text-700); }
+.nw-accounts h3 > span { font-weight: 400; color: var(--text-600); }
+.nw-accounts ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr)); column-gap: 0.75rem; line-height: 1.625rem; color: var(--text-900); }
+
+/* Ports, DNS, test of an access. */
+.nw-field { display: grid; gap: 0.25rem; padding-bottom: 0.75rem; font-size: 0.8125rem; }
+.nw-field > small { font-size: 0.8125rem; line-height: 1.125rem; color: var(--text-600); }
+.nw-field--test { padding: 0.875rem 0 0.75rem; border-top: 1px solid var(--border); }
+.nw-answer { display: grid; justify-items: start; gap: 0.625rem; }
+.nw-answer > p { display: flex; gap: 0.375rem; line-height: 1.25rem; }
+.nw-answer .ph { flex: none; font-size: 1.125rem; line-height: 1.25rem; }
+.nw-answer .is-allowed :is(b, .ph) { color: var(--nw-allowed); }
+.nw-answer .is-refused :is(b, .ph) { color: var(--nw-refused); }
+
+/* Accesses added to an open profile. */
+.nw-accesses { margin-bottom: 0.75rem; border-bottom: 1px solid var(--border-soft); }
+.nw-accesses > li { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-block: 0.5rem; border-top: 1px solid var(--border-soft); }
+.nw-accesses > li > span { display: grid; }
+.nw-accesses label { gap: 0; }
+.nw-accesses b { font-size: 0.9375rem; font-weight: 600; color: var(--text-900); }
+.nw-accesses small { font-size: 0.8125rem; color: var(--text-600); }
+
+/* ── Narrower: the settings go under the drawing, then the drawing becomes a list ── */
+@container nw (max-width: 60rem) {
+    .nw-in { grid-template: none / minmax(0, 1fr); padding-top: 0.25rem; }
+    .nw-side { position: static; height: auto; min-height: 0; }
+    .nw-side > :is(.nw-values, .nw-accounts) { flex: none; max-height: 24rem; }
+    .nw-row.is-open > button { margin-right: 0; padding-right: 0.625rem; border-radius: var(--radius-md); }
+}
+@container nw (max-width: 38rem) {
+    .nw-drawing { display: grid; gap: 1rem; width: 100%; height: auto !important; }
+    .nw-drawing > :is(svg, .nw-dot) { display: none; }
+    .nw-drawing > :is(.nw-profiles, .nw-gate, .nw-destinations) { position: static; width: 100%; }
+    .nw-profiles header { margin-top: 0.5rem; }
+    .nw-destinations header { margin-top: 0; }
+    /* Elpis is a row between the two lists. */
+    .nw-gate { display: flex; align-items: center; gap: 0.625rem; padding-right: 0.375rem; }
+    .nw-gate > span { width: 2.25rem; height: 2.25rem; border-radius: var(--radius-md); font-size: 1.25rem; }
+    .nw-gate > b { margin: 0 auto 0 0; }
+    .nw-side { padding-inline: 0.75rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .nw * { animation: none !important; transition: none !important; }
+    .nw-dot { display: none; }
+}

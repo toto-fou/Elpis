@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/llm/sonde-moteur.ts — sonde du moteur déclaré (démarrage, bouton « Tester ») : adresses du profil, version, modèle servi, contexte, métriques, options manquantes et drapeau exact à ajouter. */
+/** apps/core/src/llm/sonde-moteur.ts — probe of the declared engine (start-up, "Test" button): addresses of the profile, version, served model, context, metrics, missing options and the exact flag to add. */
 import { estDict, warnThrottled } from "@elpis/common";
 import { config } from "@elpis/config";
 import { ADDRESS_ROLES } from "@elpis/contracts";
@@ -28,14 +28,14 @@ import type { TypeMoteur } from "./profils";
 
 const log = journal("moteur");
 
-/** Ce qu'un moteur dit de lui-même hors `/v1/models` (`/props`, `/version`, `/server_info`) ; champs choisis, jamais la réponse brute. */
+/** What an engine says of itself outside `/v1/models` (`/props`, `/version`, `/server_info`); chosen fields, never the raw answer. */
 interface InfosServeur {
   version: string | null;
   contexte: number | null;
   capaciteKv: number | null;
   maxRequetes: number | null;
   jetonsEnCacheActifs: boolean | null;
-  /** `undefined` = le moteur ne l'expose pas ; `null` = aucun parseur. */
+  /** `undefined` = the engine does not expose it; `null` = no parser. */
   parseurReflexion: string | null | undefined;
   parseurOutils: string | null | undefined;
 }
@@ -48,7 +48,6 @@ const INFOS_TTL_S = 300.0;
 const INFOS_ECHEC_TTL_S = 30.0;
 const infos = new Map<string, { t: number; ttl: number; valeur: InfosServeur }>();
 const observations = new Map<string, Set<string>>();
-let dernierRapport: RapportMoteur | null = null;
 
 const VIDE: InfosServeur = {
   version: null,
@@ -65,7 +64,7 @@ function entetes(engine: EngineRef): Record<string, string> | null {
   return Object.keys(h).length > 0 ? h : null;
 }
 
-/** Champs utiles d'une réponse d'information selon le type ; tout le reste (clé d'API de SGLang comprise) est ignoré. */
+/** Useful fields of an information answer according to the type; everything else (SGLang's API key included) is ignored. */
 export function lireInfos(type: TypeMoteur, corps: unknown): InfosServeur {
   if (type === "llamacpp") {
     const props = parseLlamaProps(corps);
@@ -95,7 +94,7 @@ export function lireInfos(type: TypeMoteur, corps: unknown): InfosServeur {
   };
 }
 
-/** Informations du moteur (`/props`, `/version`, `/server_info`), mémorisées 5 min (30 s après un échec) par serveur. */
+/** Engine information (`/props`, `/version`, `/server_info`), cached for 5 min (30 s after a failure) per server. */
 export async function infosServeur(engine: EngineRef): Promise<InfosServeur> {
   const profil = engine.profil;
   const chemin = profil.chemins.infos ?? profil.chemins.version;
@@ -118,13 +117,13 @@ export async function infosServeur(engine: EngineRef): Promise<InfosServeur> {
   return valeur;
 }
 
-/** Le moteur dit n'avoir aucun parseur d'appels d'outils (SGLang lancé sans `--tool-call-parser`) : ses appels n'arrivent qu'en texte. */
+/** The engine says it has no tool call parser (SGLang started without `--tool-call-parser`): its calls only arrive as text. */
 export async function outilsEnTexteDeclares(engine: EngineRef): Promise<boolean> {
   if (engine.profil.type !== "sglang") return false;
   return (await infosServeur(engine)).parseurOutils === null;
 }
 
-/** Capacité du cache KV en jetons quand le moteur la donne hors métriques (SGLang : `max_total_num_tokens`) ; 0 sinon. */
+/** KV cache capacity in tokens when the engine gives it outside the metrics (SGLang: `max_total_num_tokens`); 0 otherwise. */
 export async function capaciteKvConnue(engine: EngineRef): Promise<number> {
   if (engine.profil.type !== "sglang") return 0;
   try {
@@ -135,7 +134,7 @@ export async function capaciteKvConnue(engine: EngineRef): Promise<number> {
   }
 }
 
-/** Ce que le flux révèle d'une option manquante (réflexion en balises, appels d'outils en texte), retenu par serveur. */
+/** What the stream reveals of a missing option (thinking in tags, tool calls as text), kept per server. */
 type ObservationMoteur =
   "reflexion_en_ligne" | "outils_en_texte" | "outils_avales" | "jetons_en_cache_absents";
 
@@ -162,7 +161,7 @@ export function noterObservation(engine: EngineRef, code: ObservationMoteur): vo
   );
 }
 
-/** Parseurs d'appels d'outils SGLang attendus d'après le nom du modèle, pour les formats sans ambiguïté ; `null` = rien à conclure. */
+/** SGLang tool call parsers expected from the model name, for unambiguous formats; `null` = nothing to conclude. */
 export function parseursOutilsAttendus(modele: string | null | undefined): string[] | null {
   const m = (modele || "").toLowerCase();
   const coder = (segment: string): boolean => {
@@ -178,7 +177,7 @@ export function parseursOutilsAttendus(modele: string | null | undefined): strin
   return null;
 }
 
-/** Usage d'une réponse de vLLM sans `prompt_tokens_details` : serveur lancé sans l'option des jetons en cache (observé une fois). */
+/** Usage of a vLLM answer without `prompt_tokens_details`: server started without the cached tokens option (noted once). */
 export function observerUsage(usage: unknown): void {
   if (!estDict(usage) || Object.keys(usage).length === 0 || usageHasTokenDetails(usage)) return;
   let engine: EngineRef;
@@ -191,22 +190,10 @@ export function observerUsage(usage: unknown): void {
   if (engine.profil.type === "vllm") noterObservation(engine, "jetons_en_cache_absents");
 }
 
-/** Oublie les sondes et observations mémorisées (tests, connecteur modifié). */
+/** Forgets the cached probes and observations (tests, connector changed). */
 export function oublierSondes(): void {
   infos.clear();
   observations.clear();
-  dernierRapport = null;
-}
-
-/** Dernier rapport du serveur intégré (démarrage ou « Tester »), conseils mis à jour des observations depuis ; `null` avant la première sonde. */
-export function dernierRapportIntegre(): RapportMoteur | null {
-  if (dernierRapport === null) return null;
-  const engine = builtinEngine();
-  const observees = observations.get(engine.key) ?? new Set<string>();
-  const r = { ...dernierRapport };
-  if (r.jetons_en_cache === null && observees.has("jetons_en_cache_absents")) r.jetons_en_cache = false;
-  r.conseils = conseils(engine, r, observees);
-  return r;
 }
 
 function lireModeles(corps: unknown): { id: string; max_model_len: number | null }[] {
@@ -216,7 +203,7 @@ function lireModeles(corps: unknown): { id: string; max_model_len: number | null
   }));
 }
 
-/** `prompt_tokens_details` présent sur une complétion d'un jeton (vLLM ne le rend qu'avec l'option du serveur). */
+/** `prompt_tokens_details` present on a one-token completion (vLLM only returns it with the server option). */
 async function testerJetonsEnCache(engine: EngineRef, modele: string): Promise<boolean | null> {
   try {
     const r = await getAdminClient().post(engine.url(engine.profil.chemins.chat), {
@@ -282,8 +269,8 @@ function conseils(engine: EngineRef, r: RapportMoteur, observees: ReadonlySet<st
         path: a.chemin,
         role: t(ADDRESS_ROLES[a.role]),
         result: a.statut
-          ? t("admin:engines.capabilities.http_status", { status: a.statut })
-          : t("admin:engines.capabilities.no_response"),
+          ? t("admin:engines.http_status", { status: a.statut })
+          : t("admin:engines.no_response"),
       }),
     );
   }
@@ -355,7 +342,7 @@ function conseils(engine: EngineRef, r: RapportMoteur, observees: ReadonlySet<st
   return out;
 }
 
-/** Sonde complète d'un moteur d'après son profil (métriques d'un routeur llama.cpp : celles du modèle chargé) ; `generation` autorise une complétion d'un jeton. */
+/** Full probe of an engine according to its profile (metrics of a llama.cpp router: those of the loaded model); `generation` allows a one-token completion. */
 export async function sonderMoteur(
   engine: EngineRef,
   options: { generation?: boolean; modele?: string } = {},
@@ -467,8 +454,9 @@ export async function sonderMoteur(
       rapport.jetons_en_cache = await testerJetonsEnCache(engine, rapport.modele_servi);
   }
   const observees = observations.get(engine.key) ?? new Set<string>();
+  if (rapport.jetons_en_cache === null && observees.has("jetons_en_cache_absents"))
+    rapport.jetons_en_cache = false;
   rapport.conseils = conseils(engine, rapport, observees);
-  if (engine.isBuiltin) dernierRapport = rapport;
   return rapport;
 }
 

@@ -1,14 +1,18 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/src/rest/admin-llm.ts — console: shared LLM connectors, allowed providers, built-in engine report, debuggable traffic. */
+/** packages/contracts/src/rest/admin-llm.ts — console: shared LLM connectors, built-in engine report, debuggable traffic. */
 import { z } from "zod";
 
 import { entier, horodatage } from "./commun";
-import { schemaConnecteurLlm, schemaPresetFournisseur, schemaRapportMoteur } from "./llm";
+import {
+  schemaConnecteurLlm,
+  schemaPresetFournisseur,
+  schemaRapportMoteur,
+  schemaReponseTestConnecteurLlm,
+} from "./llm";
 
 export const schemaReponseConnecteursPartages = z.object({
   connectors: z.array(schemaConnecteurLlm),
   presets: z.record(z.string(), schemaPresetFournisseur),
-  all_provider_types: z.array(z.string()),
 });
 export type ReponseConnecteursPartages = z.infer<typeof schemaReponseConnecteursPartages>;
 
@@ -26,19 +30,26 @@ export const schemaCorpsMajConnecteurPartage = schemaCorpsConnecteurPartage
   .partial()
   .extend({ enabled: z.boolean().optional() });
 
-export const schemaReponseFournisseursAutorises = z.object({
-  allowed: z.array(z.string()),
-  cloud_provider_types: z.array(z.string()),
-  presets: z.record(z.string(), schemaPresetFournisseur),
+/** An engine as it is being typed; `engine`: its key once saved (`builtin`, `conn:<id>`), whose stored API key serves when `api_key` is absent. */
+export const schemaCorpsSondeMoteur = z.object({
+  engine: z.string().optional(),
+  address: z.string(),
+  api_key: z.string().optional(),
+  model: z.string().optional(),
+  type: z.string().optional(),
+  /** Also asks for one token of answer. */
+  full: z.boolean().optional(),
 });
-export const schemaCorpsFournisseursAutorises = z.object({ allowed: z.array(z.string()) });
-export const schemaReponseFournisseursEcrits = z.object({
-  ok: z.literal(true),
-  allowed: z.array(z.string()),
+/** What was found: `address` as typed, or completed when only the completed one answers; `recognized` when the engine said its type itself; `report` unless it speaks another dialect than OpenAI's. */
+export const schemaReponseSondeMoteur = schemaReponseTestConnecteurLlm.extend({
+  address: z.string(),
+  type: z.string(),
+  label: z.string(),
+  recognized: z.boolean(),
+  models: z.array(z.string()),
+  report: schemaRapportMoteur.nullable(),
 });
-
-/** Moteur intégré : dernier rapport de sonde (démarrage ou « Tester »), `null` avant la première. */
-export const schemaReponseRapportMoteur = z.object({ rapport: schemaRapportMoteur.nullable() });
+export type ReponseSondeMoteur = z.infer<typeof schemaReponseSondeMoteur>;
 
 export const schemaResumeEchangeLlm = z.object({
   id: entier,
@@ -63,7 +74,7 @@ export const schemaReponseTraficLlm = z.object({
   enabled: z.boolean(),
   max_entries: entier,
 });
-/** Détail : le résumé, sans les charges brutes, plus la requête et la réponse décodées (texte brut si illisibles). */
+/** Detail: the summary, without the raw payloads, plus the decoded request and response (raw text if unreadable). */
 export const schemaDetailEchangeLlm = z.looseObject({
   id: entier,
   ts: horodatage,

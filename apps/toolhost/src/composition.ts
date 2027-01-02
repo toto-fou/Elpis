@@ -198,7 +198,7 @@ export function compose(tc: ToolhostConfig, o: CompositionOptions): Composition 
       creerFamilleTerminal({
         terminaux: terminals,
         sessions,
-        base: db,
+        rappel: callback,
         journal: o.journal,
         arret: cycle?.signalArret,
       }),

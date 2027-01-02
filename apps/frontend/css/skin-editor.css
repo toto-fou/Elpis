@@ -5,20 +5,10 @@
  *  INLINE style: everything below only reads var(), the page itself is
  *  untouched.
  */
-.skn-ed { display: grid; grid-template-columns: minmax(0, 1fr) 22rem; gap: 1.25rem; padding: 1rem 1.25rem 1.25rem; }
-@media (max-width: 1100px) { .skn-ed { grid-template-columns: minmax(0, 1fr); } }
-.skn-ed__side { position: sticky; top: 1rem; align-self: start; }
-.skn-form { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); gap: 0.5rem 0.75rem; align-items: center; max-width: 36rem; }
-.skn-form__lbl { font-size: 0.75rem; font-weight: 500; color: var(--text-600); }
-.skn-toks { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 0.375rem 1rem; }
+.skn-toks { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 0.375rem 1.25rem; padding: 0.375rem 0 0.75rem; }
 .skn-tok { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
-.skn-tok__lbl { width: 5.5rem; flex: none; font-size: 0.75rem; color: var(--text-600); }
-.skn-tok__val { flex: 1 1 auto; min-width: 0; font-family: ui-monospace, monospace; font-size: 0.75rem; }
-.skn-color {
-    width: 1.75rem; height: 1.75rem; flex: none; padding: 0; cursor: pointer;
-    border: 1px solid var(--border); border-radius: var(--radius-sm); background: none;
-}
-.skn-css textarea { width: 100%; }
+.skn-tok > label { width: 6rem; flex: none; font-size: 0.8125rem; color: var(--text-700); }
+.skn-tok > .set-input { flex: 1; min-width: 0; padding: 0.3125rem 0.5rem; }
 .skn-prev {
     display: flex; min-height: 16rem; overflow: hidden;
     border: 1px solid var(--border); border-radius: var(--radius-xl);
@@ -78,7 +68,6 @@ body:has([data-studio-create]) .elpis-toasts { bottom: 10.5rem; }
 }
 .elpis-img-chip--icon { width: 1.875rem; padding: 0; justify-content: center; }
 .elpis-img-chip .ph { font-size: 0.95rem; }
-.elpis-img-chip__x { font-size: 0.7rem !important; opacity: .7; }
 .elpis-img-select { appearance: auto; padding-right: 0.25rem; font-variant-numeric: tabular-nums; }
 .elpis-img-ratio {
     display: inline-block; flex: none; border: 1.5px solid currentColor; border-radius: 2px;
@@ -293,14 +282,6 @@ body:has([data-studio-create]) .elpis-toasts { bottom: 10.5rem; }
     .elpis-img-reveal { animation: fadeIn 150ms ease-out !important; }
 }
 
-/* Console › Images: status line of the test, deleted group. */
-.elpis-img-status { font-size: 0.75rem; color: var(--text-500); }
-.elpis-img-status.is-ok { color: var(--ok-text-strong); }
-.elpis-img-status.is-err { color: var(--danger-text); }
-.elpis-img-status.is-warn { color: var(--warn-text-strong); }
-.elpis-img-chip.is-gone { border-style: dashed; color: var(--text-400); }
-.elpis-img-chip.is-gone .elpis-img-chip__x { border: 0; background: none; padding: 0; cursor: pointer; color: inherit; }
-
 /* Studio: open tile ringed, tile actions shown on hover or focus, drop zone; overlays on the image keep fixed colors (an image has no theme). */
 .elpis-studio-cell.is-selected, .elpis-studio-thumb.is-selected {
     box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent-ring);
@@ -470,9 +451,10 @@ select.elpis-mcp-champ { padding-right: 0.375rem; cursor: pointer; }
 }
 
 /* Filters and list */
+.sup-secu-aide { max-width: none; margin: 0; padding: 0.75rem 1rem 0; }
 .sup-secu-filtres { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.625rem 1rem; border-bottom: 1px solid var(--border-soft); }
 .sup-secu-filtres__ligne { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
-.sup-secu-filtres .set-input, .sup-secu-filtres .set-select, .sup-outils-carte .set-input, .sup-outils-carte .set-select { width: auto; padding: 0.375rem 0.625rem; font-size: 0.8125rem; }
+.sup-secu-filtres .set-input, .sup-secu-filtres .set-select { width: auto; padding: 0.375rem 0.625rem; font-size: 0.8125rem; }
 .sup-secu-filtres .sup-secu-f-action { width: 13rem; }
 .sup-secu-filtres .sup-secu-f-compte { width: 9.5rem; }
 .sup-secu-filtres .sup-secu-f-ip { width: 8.5rem; font-variant-numeric: tabular-nums; }
@@ -490,7 +472,6 @@ select.elpis-mcp-champ { padding-right: 0.375rem; cursor: pointer; }
 .sup-secu-partiel { display: flex; align-items: flex-start; gap: 0.5rem; padding: 0.5rem 1rem; border-bottom: 1px solid var(--warn-border); background: var(--warn-surface); color: var(--warn-text-strong); font-size: 0.8125rem; }
 .sup-secu-partiel.is-erreur { border-bottom-color: var(--danger-border); background: var(--danger-surface); color: var(--danger-text); }
 .sup-secu-partiel .ph { font-size: 1rem; margin-top: 0.0625rem; }
-.sup-secu-pill-warn { color: var(--warn-text-strong); border-color: var(--warn-border); background: var(--warn-surface); }
 @media (max-width: 1279px) {
     .sup-secu-col-service { display: none; }
     .sup-secu-ip-sous { display: block; }
@@ -509,8 +490,6 @@ select.elpis-mcp-champ { padding-right: 0.375rem; cursor: pointer; }
 .sup-champs--tiroir { grid-template-columns: 7rem minmax(0, 1fr); gap: 0.375rem 1rem; }
 .sup-champs--tiroir dt { font-size: 0.75rem; padding-top: 0.0625rem; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .sup-champs--tiroir dd .adm-muted { font-size: 0.75rem; }
-.sup-champs--page { grid-template-columns: 9rem minmax(0, 1fr); gap: 0.5rem 1.25rem; }
-.sup-champs--page .adm-status { font-size: 0.8125rem; }
 .sup-secu-bloc-titre { margin-bottom: 0.5rem; font-size: 0.8125rem; font-weight: 600; color: var(--text-900); }
 .sup-secu-json { margin: 0; padding: 0.75rem 0.875rem; max-height: 22rem; overflow: auto; background: var(--surface-2); border: 1px solid var(--border-soft); border-radius: var(--radius-md); font: 0.75rem/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--text-800); white-space: pre-wrap; overflow-wrap: anywhere; }
 
@@ -542,30 +521,11 @@ select.elpis-mcp-champ { padding-right: 0.375rem; cursor: pointer; }
 .sup-secu-modale__erreur { margin: 0 0 0.75rem; font-size: 0.8125rem; color: var(--danger-text); }
 
 
-/* ── Activity (Monitoring): sort, pages, search, status dots ── */
-.sup-tri {
-    display: inline-flex; align-items: center; gap: 0.25rem;
-    font: inherit; color: inherit; cursor: pointer; border-radius: var(--radius-sm);
-}
-.sup-tri:hover { color: var(--text-900); }
-.sup-tri:focus-visible { outline: 2px solid var(--accent-ring); outline-offset: 2px; }
-.sup-tri .ph { font-size: 0.75rem; opacity: .35; }
-th[aria-sort] .sup-tri { color: var(--text-800); }
-th[aria-sort] .sup-tri .ph { opacity: 1; color: var(--accent-text); }
-.text-right .sup-tri { flex-direction: row-reverse; }
+/* ── Security log: rows, pages, search ── */
 .adm-table tbody tr.is-sel td { background: var(--accent-surface); }
-.adm-table tbody tr.is-flash td { animation: sup-flash 1.6s ease-out; }
-@keyframes sup-flash { 0%, 50% { background: var(--accent-surface-2); } 100% { background: transparent; } }
-@media (prefers-reduced-motion: reduce) { .adm-table tbody tr.is-flash td { animation: none; } }
 .adm-table tr.sup-ligne { cursor: pointer; }
 .adm-table tr.sup-ligne:focus-visible td { outline: none; background: var(--surface-3); }
 .adm-table tr.sup-ligne:focus-visible td:first-child { box-shadow: inset 2px 0 0 var(--accent-ring); }
-.sup-lien-run {
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.75rem;
-    color: var(--accent-text); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px;
-}
-.sup-lien-run:hover { color: var(--accent-text-strong); }
-.sup-lien-run:focus-visible { outline: 2px solid var(--accent-ring); outline-offset: 2px; border-radius: var(--radius-sm); }
 .sup-pied {
     display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem 0.75rem;
     padding: 0.5rem 1rem; border-top: 1px solid var(--border-soft);
@@ -574,14 +534,9 @@ th[aria-sort] .sup-tri .ph { opacity: 1; color: var(--accent-text); }
 .sup-pied__fin { margin-left: auto; display: flex; align-items: center; gap: 0.375rem; }
 .sup-pied b { font-weight: 600; color: var(--text-700); }
 .sup-liste { max-height: calc(100vh - 21rem); min-height: 16rem; overflow: auto; position: relative; }
-.sup-outils-carte { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; padding: 0.625rem 1rem; border-bottom: 1px solid var(--border-soft); }
 .sup-recherche { position: relative; display: inline-flex; align-items: center; }
 .sup-recherche > .ph { position: absolute; left: 0.625rem; font-size: 0.875rem; color: var(--text-400); pointer-events: none; }
 .sup-recherche .set-input { padding-left: 1.875rem; }
-.sup-outils-carte .sup-recherche .set-input { width: 15rem; }
-.sup-puces { display: inline-flex; gap: 0.25rem; flex-wrap: wrap; }
-.sup-puces .adm-chip { min-height: 1.625rem; padding: 0 0.625rem; font-size: 0.75rem; display: inline-flex; align-items: center; gap: 0.25rem; }
-.sup-puces .adm-chip b { font-weight: 600; }
 .sup-effacer { margin-left: auto; }
 .sup-etat {
     display: inline-flex; align-items: center; gap: 0.25rem;
@@ -589,33 +544,16 @@ th[aria-sort] .sup-tri .ph { opacity: 1; color: var(--accent-text); }
     font-size: 0.6875rem; font-weight: 600; line-height: 1.125rem;
     background: var(--surface-3); color: var(--text-600);
 }
-.sup-etat--danger { background: var(--danger-surface); color: var(--danger-text); }
-.sup-etat--warn { background: var(--warn-surface-2); color: var(--warn-text-strong); }
-.sup-etat--info { background: var(--accent-surface); color: var(--accent-text); }
 .sup-quand { white-space: nowrap; font-variant-numeric: tabular-nums; font-size: 0.75rem; color: var(--text-600); }
 .sup-quand time { cursor: help; text-decoration: underline dotted var(--text-300); text-underline-offset: 3px; text-decoration-thickness: 1px; }
 .sup-mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.75rem; }
 .sup-liste .adm-skeleton { margin: 0.25rem 0; }
 .sup-hint-large { max-width: none; }
 
-/* System › Logging: status grid, test code, active freeze, writers. */
-.jnl-champ-err { margin-top: 0.25rem; font-size: 0.75rem; color: var(--danger-text); }
-.jnl-avertir { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.25rem; font-size: 0.75rem; color: var(--warn-text-strong); }
-.jnl-nonce {
-    display: flex; align-items: center; gap: 0.625rem; flex-wrap: wrap; margin-top: 0.5rem; padding: 0.5rem 0.75rem;
-    border: 1px solid var(--ok-border); border-radius: var(--radius-lg); background: var(--ok-surface); font-size: 0.8125rem; color: var(--text-800);
-}
-.jnl-nonce code { font: 600 0.8125rem ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--text-900); letter-spacing: .02em; }
-.jnl-nonce .ph-check-circle { color: var(--ok-text); }
-.jnl-gel-actif { display: flex; align-items: flex-start; gap: 0.5rem; padding: 0.5rem 0.75rem; border: 1px solid var(--accent-border); border-radius: var(--radius-lg); background: var(--accent-surface); font-size: 0.8125rem; color: var(--text-800); }
-.jnl-gel-actif .ph { color: var(--accent-text); font-size: 1rem; margin-top: 0.0625rem; }
-.jnl-ecrivains td, .jnl-ecrivains th { padding-inline: 1.25rem; }
-@media (max-width: 640px) { .sup-champs--page { grid-template-columns: minmax(0, 1fr); gap: 0.125rem; } .sup-champs--page dd { margin-bottom: 0.5rem; } }
-
 /* "Secrets" vault (Settings › Secrets, console › Secrets): table of four fixed columns, names, sites and
    identifiers written in full; under 36rem wide, user and last use go under the name. */
 .elpis-secrets { container-type: inline-size; }
-.adm-card.elpis-secrets-carte { overflow: visible; }
+.adm-card:has(.elpis-secrets-carte) { overflow: visible; }
 .elpis-secrets__table { table-layout: fixed; font-size: 0.75rem; }
 .elpis-secrets__table th,
 .elpis-secrets__table td { padding: 0.5rem 0.375rem; vertical-align: top; white-space: normal; }

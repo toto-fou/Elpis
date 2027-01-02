@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** packages/db/src/schema/tables.ts — the ordered reference table list (order = creation order, kept identical to the former schema.gen.ts) and the baseline constants. */
 import type { Table } from "./model";
-import { users, groups, revokedSessions, userGroups } from "./accounts";
+import { accessRules, users, groups, revokedSessions, userGroups } from "./accounts";
 import {
   oauthClients,
   oauthCodes,
@@ -23,7 +23,7 @@ import {
   sessionMessages,
   sharedPrompts,
 } from "./chats";
-import { gitConnectors, llmConnectors, llmEnginePolicies, mcpSharedServers } from "./connectors";
+import { gitConnectors, llmConnectors, mcpSharedServers } from "./connectors";
 import { editorActionCache, editorRoutines, editorRoutineRuns, editorWebhookDeliveries } from "./editor";
 import { generatedImages, shellJobs, shellJobEvents } from "./jobs";
 import { runs, sandboxPlacements, terminalSessions, toolTokens } from "./runs";
@@ -48,7 +48,6 @@ export const TABLES: readonly Table[] = [
   groups,
   llmCalls,
   llmConnectors,
-  llmEnginePolicies,
   mcpSharedServers,
   metricEvents,
   notifications,
@@ -67,6 +66,7 @@ export const TABLES: readonly Table[] = [
   oauthTokens,
   usageEvents,
   userGroups,
+  accessRules,
   generatedImages,
   shellJobs,
   shellJobEvents,

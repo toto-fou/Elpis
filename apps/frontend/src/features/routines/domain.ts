@@ -32,7 +32,8 @@ interface RoutinesRoot {
   mcpUserCategories: McpCategory[];
   pinnedServers: PinnedServer[];
   pickerConnectors: ConnectorChoice[];
-  builtinAllowed: Record<string, boolean>;
+  builtinAllowed: boolean;
+  modelChoice: boolean;
   features: { agents?: boolean; [key: string]: unknown } | null;
   settings: { custom_agents?: PersonalAgent[]; [key: string]: unknown };
   renderMarkdown(source: string): string;

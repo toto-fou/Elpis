@@ -2,7 +2,7 @@
 /** packages/contracts/src/rest/config.ts — public configuration of the instance (`/api/public-config`). */
 import { z } from "zod";
 
-/** Blocs libres venus de `config.json` (`welcome`, `app_info`, `login_page`) : les clés listées sont celles du défaut. */
+/** Free-form blocks from `config.json` (`welcome`, `app_info`, `login_page`): the keys listed are those of the default. */
 export const schemaAccueilPublic = z.looseObject({
   type: z.string(),
   icon: z.string(),
@@ -39,7 +39,7 @@ export const schemaPageConnexion = z.looseObject({
 export const schemaReponseConfigPublique = z.object({
   welcome: schemaAccueilPublic,
   app_info: schemaInfosApplication,
-  /** Logo de l'application et avatar de l'assistant : `/api/app-logo?v=<empreinte>` si l'administrateur en a chargé un, sinon celui d'Elpis. */
+  /** Application logo and assistant avatar: `/api/app-logo?v=<hash>` if the administrator uploaded one, else Elpis's. */
   app_logo_url: z.string(),
   login_page: schemaPageConnexion,
   /** Interface language of the instance and whether languages in progress are offered. */
@@ -47,13 +47,12 @@ export const schemaReponseConfigPublique = z.object({
   admin_url: z.string(),
   main_url: z.string(),
   app_mode: z.enum(["main", "admin"]),
-  /** Fournisseurs SSO actifs : identifiant et libellé, rien d'autre ; absent sans fournisseur. */
+  /** Active SSO providers: id and label, nothing else; absent without a provider. */
   login_methods: z.array(z.object({ id: z.string(), label: z.string() })).optional(),
-  /** Origine de l'adresse publique réglée, présente seulement quand un fournisseur SSO est actif. */
+  /** Origin of the configured public address, present only when an SSO provider is active. */
   auth_origin: z.string().optional(),
   features: z.object({
     agents: z.boolean(),
-    office_preview: z.boolean(),
     voice_stt: z.boolean(),
     voice_tts: z.boolean(),
   }),

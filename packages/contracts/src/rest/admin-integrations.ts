@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/src/rest/admin-integrations.ts — console : voix, prompts système, manifeste MCP. */
+/** packages/contracts/src/rest/admin-integrations.ts — console: voice, system prompts, MCP manifest. */
 import { z } from "zod";
 
 import { dictionnaire, entier, horodatage } from "./commun";
@@ -10,11 +10,7 @@ export const schemaReponseEssaiVoix = z.looseObject({
   ok: z.boolean(),
   stt: schemaEssaiMoteurVoix,
   tts: schemaEssaiMoteurVoix,
-  enabled: z.boolean(),
-  saved_matches_form: z.boolean(),
-  unsaved: z.array(z.string()),
-  flags: z.object({ stt: z.boolean(), tts: z.boolean() }),
-  https: z.boolean(),
+  /** What still keeps the voice from working. */
   warnings: z.array(z.string()),
 });
 export const schemaCorpsModelesVoix = z.looseObject({ section: z.enum(["stt", "tts"]).optional() });
@@ -36,7 +32,6 @@ export const schemaPromptSysteme = z.object({
 });
 export const schemaReponsePromptsSysteme = z.object({
   directory: z.string(),
-  template_exists: z.boolean(),
   items: z.array(schemaPromptSysteme),
 });
 export const schemaReponsePromptSysteme = z.looseObject({ category: z.string(), content: z.string() });
@@ -50,7 +45,7 @@ export const schemaReponseEcriturePromptSysteme = z.object({
 /** Back to the shipped text of a prompt. */
 export const schemaReponseRetourPromptSysteme = z.object({ ok: z.literal(true), category: z.string() });
 
-/** Façons de joindre l'entrée depuis un applicatif tiers : HTTP streamable, SSE, repli stdio. */
+/** Ways to reach the entry from a third-party application: streamable HTTP, SSE, stdio fallback. */
 const schemaPointsAcces = z.looseObject({
   http: z.string().optional(),
   sse: z.string().optional(),
@@ -89,7 +84,7 @@ export const schemaReponseManifesteAdmin = z.object({
     schema_path: z.string(),
   }),
 });
-/** `omis` : entrées sans le transport demandé ; le jeton de service n'est inclus que sur `with_token=1`. */
+/** `omis`: entries without the requested transport; the service token is included only with `with_token=1`. */
 export const schemaReponseExportManifeste = z.looseObject({
   ok: z.literal(true),
   transport: z.string(),

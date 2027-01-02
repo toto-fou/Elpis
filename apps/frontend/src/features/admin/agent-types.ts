@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/admin/agent-types.ts — the subagent types of the console with their label and help; also read by admin-fields.mts, which unfolds the rows repeated over them. */
+/** apps/frontend/src/features/admin/agent-types.ts — the subagent types of the console: their name and what they do. */
 export const AGENT_TYPES = {
   explore: { label: "admin:subagents.types.explore", hint: "admin:subagents.types.explore_help" },
   implement: { label: "admin:subagents.types.implement", hint: "admin:subagents.types.implement_help" },

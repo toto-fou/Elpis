@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/memory/http-routes.ts — AX memory of the sites (interfaces learnt by the browser): reading for every account (the identifiers of a site read in its « Secrets » vault), purges for the staff, full wipe for the admin. */
+/** apps/core/src/memory/http-routes.ts — AX memory of the sites (interfaces learnt by the browser): reading for every account (the credentials of a site read in the account's "Secrets" vault), purges for the staff, full wipe for the admin. */
 import { ligneUtilisateur } from "@elpis/auth";
 import { HttpError } from "@elpis/common";
 import { schemaCorpsLotAx } from "@elpis/contracts";
@@ -9,8 +9,6 @@ import type { FastifyRequest } from "fastify";
 import { journal } from "../journal";
 import { auditerRefus } from "../audit-log/auditer";
 import {
-  deleteCredentials,
-  deleteSite,
   deleteSitesBulk,
   listSitesWithStats,
   markSiteStale,
@@ -26,7 +24,7 @@ import { genreAttachable } from "../secrets/attache";
 import { listOrigins } from "../secrets/scope";
 import { listerSecrets } from "../secrets/stockage";
 import { requestAccountId } from "../accounts/routes";
-import { boolParam, parseBody, parseParams, textParam } from "@elpis/http";
+import { parseBody, parseParams, textParam } from "@elpis/http";
 import type { CoreModule } from "../core-module";
 
 interface DependancesAx {
@@ -54,7 +52,7 @@ async function exigerRole(
 const exigerEquipe = (base: Base, req: FastifyRequest): Promise<number> =>
   exigerRole(base, req, [1, 2], "Admin or moderator required");
 
-/** Identifiants des sites du compte de la session, lus dans son coffre (`web-login`, `http-auth`, vérifiés d'abord puis les plus récemment utilisés) : nom de connexion, origine, usages ; jamais de valeur. */
+/** Credentials of the sites of the session's account, read from its vault (`web-login`, `http-auth`, verified first then the most recently used): login name, origin, uses; never a value. */
 async function identifiantsDuCoffre(base: Base, req: FastifyRequest): Promise<SiteCredentials> {
   const uid = req.utilisateur?.id;
   if (!uid) return () => undefined;
@@ -101,31 +99,11 @@ export function creerFamilleAx(dep: DependancesAx): Famille {
         if (!(await siteKnown(base, s))) throw introuvable(s);
         return { site: s, ascii: "(no DOM recorded yet)" };
       }),
-      bothSession("DELETE", "/api/ax/sites/:site", async (req) => {
-        await exigerEquipe(base, req);
-        const { path, query } = parseParams(req, {
-          path: { site: textParam() },
-          query: { include_credentials: boolParam().default(false) },
-        });
-        const r = await deleteSite(base, path.site, query.include_credentials);
-        if ("error" in r) throw new HttpError(500, r.error);
-        return r;
-      }),
-      bothSession("DELETE", "/api/ax/sites/:site/credentials", async (req) => {
-        await exigerEquipe(base, req);
-        return { deleted: (await deleteCredentials(base, site(req))) ? 1 : 0 };
-      }),
-      bothSession("POST", "/api/ax/sites/:site/mark-stale", async (req) => {
-        await exigerEquipe(base, req);
-        const r = await markSiteStale(base, site(req));
-        if ("error" in r) throw new HttpError(500, r.error);
-        return r;
-      }),
       bothSession("POST", "/api/ax/bulk-delete", async (req) => {
         await exigerEquipe(base, req);
         const corps = parseBody(req, schemaCorpsLotAx);
         if (corps.sites.length === 0) throw new HttpError(400, "No sites provided");
-        return deleteSitesBulk(base, corps.sites, corps.include_credentials ?? false);
+        return deleteSitesBulk(base, corps.sites);
       }),
       bothSession("POST", "/api/ax/bulk-mark-stale", async (req) => {
         await exigerEquipe(base, req);

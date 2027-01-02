@@ -81,8 +81,7 @@
   },
   "language": {
     "label": "Langue de l'interface",
-    "hint": "Menus, boutons et messages de l'application.",
-    "menu": "Langue"
+    "hint": "Menus, boutons et messages de l'application."
   },
   "rail": {
     "search": {

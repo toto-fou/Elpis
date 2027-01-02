@@ -25,7 +25,7 @@ routines…) and `src/entries/admin.ts` (console), preceded by
 | `src/components/chat/`                                                                       | Chat SFCs: column (`ChatPage`), sidebar, message, windows (`modals/`)                                                                                                                                                                                                                                                                    |
 | `src/features/editor/`, `src/components/editor/`                                             | Editor: Monaco (ESM, workers), tree, tabs, split view, save (409/412/503), Git, terminal, previews, Office; `src/features/terminal/` (xterm, sessions)                                                                                                                                                                                   |
 | `src/features/web-preview/`, `webview.html`                                                  | Servers of the sandbox in the editor: the page of Elpis around the isolated frame (`wrapper.ts`, entry `webview.ts`), and the script the core writes at the start of each page of the server, in one file (the rest of the folder, entry `webview-page.ts`)                                                                              |
-| `src/features/admin/`, `src/components/admin/`                                               | Console: page registry (`registry.ts`), navigation, per-page saving, Ctrl+K palette (`virtual:admin-fields`, built from the pages), pages as SFCs (`*Page.vue`)                                                                                                                                                                          |
+| `src/features/admin/`, `src/components/admin/`                                               | Console: page registry (`registry.ts`), settings of the pages (`settings/`, one line each), navigation, per-page saving, Ctrl+K palette, pages as SFCs (`*Page.vue`)                                                                                                                                                                     |
 | `src/features/settings/`, `src/components/settings/`                                         | Settings: appearance and skins, prompts, archives, MCP servers, connectors, sampling, memory                                                                                                                                                                                                                                             |
 | `src/features/templates/`, `src/components/templates/`                                       | Prompt templates: variables of the text (reading, mistakes, writing), form with the list at the cursor and the sheet of a variable; the fill window belongs to the chat                                                                                                                                                                  |
 | `src/features/{routines,images,voice,mascot,skills}/` and `src/components/` of the same name | Routines, image generation, voice (AudioWorklet), mascots, skills                                                                                                                                                                                                                                                                        |
@@ -33,7 +33,7 @@ routines…) and `src/entries/admin.ts` (console), preceded by
 | `src/features/desktop/`                                                                      | Desktop machines of the account and the active one (Settings › Tools)                                                                                                                                                                                                                                                                    |
 | `src/utils/`                                                                                 | Pure functions (JSON, ANSI, line diff, minimal edit, Office model)                                                                                                                                                                                                                                                                       |
 | `src/app/root/`, `src/components/root/`                                                      | Roots of the two pages: `createRoot()` (chat: shared state, module mounting) and `createConsoleRoot()` (console) on a common base (session and HTTP, toasts, confirmation windows), keyboard of each page (focus trap, Esc cascade, shortcuts); of the chat page alone: context menu, outside click, thread scrolling, tab resume; `App.vue` (chat) and `AppConsole.vue` (console)|
-| `apps/frontend/test/`                                                                        | Vitest tests (`web` project, happy-dom), same layout                                                                                                                                                                                                                                                                                     |
+| `apps/frontend/test/`                                                                        | Vitest tests (`web` project, happy-dom), same layout; `devs/main` only                                                                                                                                                                                                                                                                   |
 
 ### Architecture rules
 
@@ -59,7 +59,7 @@ routines…) and `src/entries/admin.ts` (console), preceded by
 - **Sanitized HTML rendering**: Markdown, SVG and previews go through DOMPurify;
   no `v-html` on unsanitized content.
 - **Offline**: no external resource; Monaco and xterm are chunks
-  loaded on open, Mermaid, ECharts, Chart.js and highlight.js use their
+  loaded on open, Mermaid, ECharts and highlight.js use their
   distribution files copied by Vite and loaded on demand
   (`apps/frontend/vendor.config.mts`, `src/platform/vendor.ts`).
 
@@ -95,7 +95,7 @@ routines…) and `src/entries/admin.ts` (console), preceded by
   build time; a maintainers' test fails if the compiler comes back into a
   chunk.
 - **On-demand loading.** `src/platform/vendor.ts` (`ensureVendor`)
-  loads Mermaid, highlight.js, Chart.js and ECharts from their hashed
+  loads Mermaid, highlight.js and ECharts from their hashed
   files (`virtual:elpis-vendor` map set by the entry point); Monaco, xterm and
   the welcome engine are imported chunks.
 
@@ -142,10 +142,12 @@ inherits this policy: its inline scripts are blocked there. Two cases:
   `document.write`.
 - **PDF export** (`features/chat/export.ts`): the print window
   contains no script; the page calls `print()` once its document
-  is loaded. Report in the browser checks:
-  `ELPIS_CSP_JOURNAL=<file>`;
-  `ELPIS_CSP=report-only` to report without blocking; `ELPIS_CSP_POLITIQUE` sets
-  the policy on the pages of the fake servers.
+  is loaded.
+- **Report**: `security.csp: "report-only"` in `config.json` reports without
+  blocking ([startup.md](configuration/startup.md)). In the browser checks of the
+  test kit (`devs/main`), `ELPIS_CSP_JOURNAL=<file>` writes the violations,
+  `ELPIS_CSP=report-only` does not block, and `ELPIS_CSP_POLITIQUE` sets the
+  policy on the pages of the fake servers.
 
 ### Known pitfalls
 
@@ -157,15 +159,15 @@ inherits this policy: its inline scripts are blocked there. Two cases:
   is not enough, you must insert into the cascade of the page:
   `src/app/root/keyboard.ts` (chat) or `console-keys.ts` (console).
 - A resource of a new type (font, worker, iframe from another origin,
-  image or its `blob:`) must pass the CSP: report it (`ELPIS_CSP_JOURNAL`)
+  image or its `blob:`) must pass the CSP: report it (see above)
   before opening a directive in `POLITIQUE_CSP`.
 
 ### Styles
 
-`style.css` carries the tokens (AA verified), code blocks, tabs,
-scrollbars, animations (with a
-`prefers-reduced-motion` alternative) and the Markdown prose styles. A **single** blue accent;
-the other colors are semantic (status).
+`style.css` imports the sheets of `css/`, in the order of the cascade: the tokens
+(`tokens.css`, AA verified), code blocks, tabs, scrollbars, animations (with a
+`prefers-reduced-motion` alternative), the Markdown prose styles. A **single** accent, blue in
+the default skin; the other colors are semantic (status).
 
 ### Skins
 
@@ -220,7 +222,7 @@ darkBase, swatch, tokens: {light, dark}, css?, brand?`), optional `skin.css` and
   `GET /api/skins/{id}/assets/{nom}`, on `main` and the console; a disabled skin
   is read only in the console, by an administrator;
   `/api/admin/skins` (`GET`, `PUT` state, `POST` form, `POST /import`,
-  `GET /{id}/export`, `DELETE /{id}`), console only, page _System › Appearance_.
+  `GET /{id}`, `GET /{id}/export`, `DELETE /{id}`), console only, page _Appearance › Skins_.
 - **Two worlds.** The account has its own skin only in `main`: `/api/skins/perso*`
   is mounted only there, the console lists only instance skins and resets a
   `perso:<id>` to the default on read, without touching the stored value, and refuses it on
@@ -273,10 +275,10 @@ owner, and the chat of another account is answered as a missing one.
 
 One list, `BETA_FEATURES` (`packages/contracts/src/rest/reglages.ts`): `{ <id>: { accountDefault } }`.
 A feature in it gets the "Beta" badge (`components/common/BetaBadge.vue`) next to
-its name (settings menu entry, console row) and two switches:
+its settings menu entry and two switches:
 
-- the admin makes it available to every account: Console › Rights › Beta features, `features.<id>` of
-  `config.json`, on by default; off, its settings entry disappears and the feature does nothing;
+- the admin makes it available to every account: Console › Beta features (one switch per entry of the list,
+  `features/admin/settings/beta.ts`), `features.<id>` of `config.json`, on by default; off, its settings entry disappears and the feature does nothing;
 - each account turns it on or off (`beta_features`, else `accountDefault`), from a switch in its tab (`setBeta`).
 
 `GET /api/settings` gives `beta: { <id>: { available, enabled } }`; the front reads it with
@@ -287,9 +289,11 @@ To add a feature:
 
 1. a line in `BETA_FEATURES`, with `accountDefault: false`: a beta is off until the account turns it on;
 2. `beta: "<id>"` on its entry of the settings rail (`features/settings/rail.ts`): badge, and hidden while unavailable;
-3. its row in the Beta features card of `components/admin/GeneralPage.vue`, written out (static `data-field`) so
-   the console search indexes it;
+3. its name and description in `features/admin/settings/beta.ts`: the page and the console search show it;
 4. `isBetaActive(settings.beta_features, uid, "<id>")` where the server acts.
+
+Projects have no switch of the account: where the server acts, `projectsAvailable()` (`apps/core/src/projects/store.ts`)
+is enough.
 
 Leaving beta = removing the line (and the checks it guarded).
 

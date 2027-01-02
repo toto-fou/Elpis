@@ -3,85 +3,64 @@
 import {
   adminRoutineEnabledSchema,
   adminRoutinesResponseSchema,
-  ROUTINE_SLOTS_BOUNDS,
-  ROUTINE_WAIT_MINUTES_BOUNDS,
   routinesSettingsResponseSchema,
   routinesSettingsSavedSchema,
-  schemaReponseCategoriesMcp,
 } from "@elpis/contracts";
 import type { AdminRoutine, RoutinesSettings } from "@elpis/contracts";
 
-import { reportFailure, send, whileBusy } from "./failure";
-import { trackLoading } from "./load-tracking";
-import type { BaseAdmin } from "./state";
-import { t } from "../../platform/i18n";
+import { saveBlock, send } from "./failure";
+import { pageReader } from "./load-tracking";
+import { takeBlock } from "./state";
+import type { BaseAdmin, Saved } from "./state";
 
 /** Time for the runs of a routine turned off to stop before the list is read again. */
 const STOP_SETTLE_MS = 1500;
 
 export function createRoutinesAdmin(b: BaseAdmin) {
-  const { vue, ctx, e, links, http } = b;
+  const { vue, e, http } = b;
   const { ref } = vue;
-  const routinesSaving = ref(false);
-  const adminRoutines = ref<AdminRoutine[]>([]);
-  const adminRoutinesLoading = ref(false);
-  const adminRoutinesFailed = ref(false);
-  /** Local tool categories that can be denied to routines (hidden ones excluded). */
-  const toolCategories = ref<{ name: string; label: string; icon: string }[]>([]);
+  /** `null` until they are read. */
+  const adminRoutines = ref<AdminRoutine[] | null>(null);
+  /** Tool categories that can be denied to routines. */
+  const toolCategories = ref<{ name: string; label: string }[]>([]);
 
-  /** A failed load is shown on the page (with a retry), never the defaults as if they were the policy. */
-  async function loadRoutinesConfig(): Promise<void> {
-    await trackLoading(
-      "loadRoutinesConfig",
-      async () => {
-        const r = await http.get("/api/admin/routines/settings", routinesSettingsResponseSchema);
-        if (r.type !== "ok") return false;
-        e.routinesConfig.value = r.value.config;
-        links.markAdminStoreClean("routines");
-        const cats = await http.get("/api/mcp/categories", schemaReponseCategoriesMcp);
-        if (cats.type === "ok")
-          toolCategories.value = cats.value.categories
-            .filter((c) => !c.hidden)
-            .map((c) => ({ name: c.name, label: c.label, icon: c.icon }));
-        return true;
+  const loadRoutinesConfig = pageReader(
+    http,
+    "loadRoutinesConfig",
+    "/api/admin/routines/settings",
+    routinesSettingsResponseSchema,
+    (reply) => {
+      takeBlock(e, "routines", e.routinesConfig, reply.config);
+      toolCategories.value = reply.categories;
+    },
+  );
+
+  const saveRoutinesConfig = (): Promise<Saved> =>
+    saveBlock(
+      b,
+      "routines",
+      {
+        url: "/api/admin/routines/settings",
+        json: { routines: e.routinesConfig.value },
+        schema: routinesSettingsSavedSchema,
       },
-      () => void loadRoutinesConfig(),
+      (reply, untouched) => {
+        if (untouched) e.routinesConfig.value = reply.config;
+      },
     );
-  }
 
-  /** Whole section sent; a value out of bounds or an unknown group is refused by the core (400). */
-  async function saveRoutinesConfig(): Promise<boolean> {
-    if (routinesSaving.value) return false;
-    return whileBusy(routinesSaving, async () => {
-      const r = await http.post(
-        "/api/admin/routines/settings",
-        { routines: e.routinesConfig.value },
-        routinesSettingsSavedSchema,
-      );
-      if (r.type === "ok") {
-        e.routinesConfig.value = r.value.config;
-        return true;
-      }
-      const detail =
-        r.type === "rejected" || r.type === "forbidden" || r.type === "conflict" ? r.error.detail : null;
-      if (detail !== null) ctx.showToast(t("admin:routines.save_refused", { detail }), "error");
-      else reportFailure(ctx, r, t("admin:routines.save_failed"));
-      return false;
-    });
-  }
-
-  async function loadAdminRoutines(): Promise<void> {
-    adminRoutinesLoading.value = true;
-    const r = await http.get("/api/admin/routines", adminRoutinesResponseSchema);
-    adminRoutinesLoading.value = false;
-    adminRoutinesFailed.value = r.type !== "ok";
-    if (r.type === "ok") adminRoutines.value = r.value.items;
-  }
+  const loadAdminRoutines = pageReader(
+    http,
+    "loadAdminRoutines",
+    "/api/admin/routines",
+    adminRoutinesResponseSchema,
+    (reply) => (adminRoutines.value = reply.items),
+  );
 
   async function setAdminRoutineEnabled(routine: AdminRoutine, enabled: boolean): Promise<void> {
     const action = enabled ? "enable" : "disable";
     const url = `/api/admin/routines/${encodeURIComponent(String(routine.id))}/${action}`;
-    const r = await send(b, "POST", url, "admin:routines.list.toggle_failed", {
+    const r = await send(b, "POST", url, "admin:routines.toggle_failed", {
       schema: adminRoutineEnabledSchema,
     });
     if (!r) return;
@@ -90,41 +69,20 @@ export function createRoutinesAdmin(b: BaseAdmin) {
       setTimeout(() => void loadAdminRoutines(), STOP_SETTLE_MS);
   }
 
-  /** Removing the last group keeps routines to administrators (`[0]`); "All" is its own choice. */
-  function toggleRoutinesGroup(id: number): void {
-    const groups = e.routinesConfig.value.groups.filter((g) => g > 0);
-    const next = groups.includes(id) ? groups.filter((g) => g !== id) : [...groups, id];
-    e.routinesConfig.value.groups = next.length ? next : [0];
-  }
-
-  function toggleDeniedCategory(name: string): void {
-    const denied = e.routinesConfig.value.denied_tool_categories;
-    e.routinesConfig.value.denied_tool_categories = denied.includes(name)
-      ? denied.filter((c) => c !== name)
-      : [...denied, name];
-  }
-
   return {
     routinesConfig: e.routinesConfig,
-    routinesSlotsBounds: ROUTINE_SLOTS_BOUNDS,
-    routinesWaitBounds: ROUTINE_WAIT_MINUTES_BOUNDS,
     toolCategories,
     adminRoutines,
-    adminRoutinesLoading,
-    adminRoutinesFailed,
     loadRoutinesConfig,
     saveRoutinesConfig,
     loadAdminRoutines,
     setAdminRoutineEnabled,
-    toggleRoutinesGroup,
-    toggleDeniedCategory,
   };
 }
 
 /** Defaults shown before the section is read: the core's own defaults. */
 export function defaultRoutinesSettings(): RoutinesSettings {
   return {
-    groups: [],
     slots_per_account: 5,
     wait_max_minutes: 15,
     public_webhooks: true,

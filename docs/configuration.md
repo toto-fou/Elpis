@@ -11,6 +11,7 @@
 - [OpenID Connect single sign-on (`auth`)](configuration/sso.md)
 - [Production mode (systemd)](configuration/production-mode.md)
 - [Configuration](configuration/config-file.md)
+- [Rights of the accounts and groups](configuration/rights.md)
 - [Subagents: publication and thinking](configuration/subagents.md)
 - [Declared inference engine and cloud providers](configuration/llm-engine.md)
 - [Environment variables](configuration/environment-variables.md)

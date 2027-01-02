@@ -12,18 +12,14 @@ interface ConsoleKeysState {
     SurfaceAdmin,
     | "paletteOpen"
     | "closePalette"
-    | "adminMeOpen"
-    | "dashMenu"
     | "adminTab"
     | "secretsInstance"
-    | "engineDrawer"
-    | "closeEngineDrawer"
-    | "resetTarget"
     | "transferModal"
     | "closeTransferModal"
+    | "accountWindow"
+    | "detachTarget"
   >;
   readonly modalState: Ref<ModalState>;
-  readonly showNewUserModal: Ref<boolean>;
   readonly showHelpModal: Ref<boolean>;
   readonly runDetails: Ref<unknown>;
   closeRunDetails(): void;
@@ -34,7 +30,7 @@ interface ConsoleKeysState {
 export function createConsoleKeys(s: ConsoleKeysState): (e: KeyboardEvent) => void {
   const a = s.admin;
   const largeWindowOpen = (): boolean =>
-    s.showHelpModal.value || !!s.runDetails.value || !!a.resetTarget.value || s.showNewUserModal.value;
+    s.showHelpModal.value || !!(s.runDetails.value ?? a.accountWindow.value ?? a.detachTarget.value);
   holdFocus(largeWindowOpen);
 
   const layers: readonly (() => boolean)[] = [
@@ -47,22 +43,8 @@ export function createConsoleKeys(s: ConsoleKeysState): (e: KeyboardEvent) => vo
       () => a.paletteOpen.value,
       () => a.closePalette(),
     ),
-    flagLayer(() => a.adminMeOpen),
-    layer(
-      () => a.dashMenu.value,
-      () => (a.dashMenu.value = null),
-    ),
     // Secrets table (⋯ menu, confirmation, panel, creation): closed before its page.
     () => a.adminTab.value === "secrets" && a.secretsInstance.closeLayer(),
-    layer(
-      () => a.engineDrawer.value,
-      () => a.closeEngineDrawer(),
-    ),
-    layer(
-      () => a.resetTarget.value,
-      () => (a.resetTarget.value = null),
-    ),
-    flagLayer(() => s.showNewUserModal),
     layer(
       () => s.runDetails.value,
       () => s.closeRunDetails(),

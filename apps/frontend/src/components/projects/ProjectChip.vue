@@ -5,7 +5,7 @@ import { nextTick, ref, useTemplateRef } from "vue";
 
 import { MENU_ITEM } from "../../features/chat/page/chat-menu";
 import { useDomain } from "../../features/chat/page/domains";
-import { focusFirst, navigateMenu } from "../../features/chat/page/menu-keyboard";
+import { focusFirst, navigateMenu } from "../../utils/menu-keyboard";
 import { PROJECTS_KEY } from "../../features/projects/projects";
 import { t } from "../../platform/i18n";
 import TransitionMenu from "../common/TransitionMenu.vue";

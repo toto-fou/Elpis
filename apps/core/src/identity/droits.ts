@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/identity/droits.ts — application du rôle et des groupes Elpis d'après les groupes du jeton SSO, en une écriture à la connexion, sessions coupées à la rétrogradation, audit des changements. */
+/** apps/core/src/identity/droits.ts — applies the Elpis role and groups from the groups of the SSO token, in one write at sign-in, sessions cut on demotion, audit of the changes. */
 import { leverMinSession } from "@elpis/auth";
 import { HttpError } from "@elpis/common";
 import type { Base, Executeur } from "@elpis/db";
 import { auditEvent } from "@elpis/security";
 
+import { rulesChanged } from "../accounts/rights";
 import type { Journal } from "../journal";
 import {
   adminAdmis,
@@ -22,10 +23,10 @@ import type { Fournisseur } from "./reglages";
 
 export interface DependancesDroits {
   readonly base: Base;
-  /** Secondes. */
+  /** Seconds. */
   readonly maintenant: () => number;
   readonly journal: Journal;
-  /** Flux coupés et exécutions du compte arrêtées, dans tous les process (rétrogradation). */
+  /** Streams cut and runs of the account stopped, in every process (demotion). */
   readonly publierSuspension: (uid: number) => Promise<unknown>;
 }
 
@@ -43,7 +44,7 @@ interface EtatDroits {
 
 const disparus = new WeakMap<Base, Set<string>>();
 
-/** Avertit une fois par base ouverte qu'un groupe cité par un fournisseur n'existe plus. */
+/** Warns once per open database that a group quoted by a provider no longer exists. */
 function signalerGroupeDisparu(dep: DependancesDroits, fournisseur: string, groupe: number): void {
   const vus = disparus.get(dep.base) ?? new Set<string>();
   disparus.set(dep.base, vus);
@@ -55,7 +56,7 @@ function signalerGroupeDisparu(dep: DependancesDroits, fournisseur: string, grou
 
 const RIEN: BilanDroits = { role: null, ajoutes: [], retires: [] };
 
-/** Identifiants des fournisseurs dont l'option des rôles est allumée : le rôle de leurs comptes ne se modifie pas à la main. */
+/** Ids of the providers whose roles option is on: the role of their accounts is not changed by hand. */
 export function fournisseursAuRoleGere(): ReadonlySet<string> {
   return new Set(
     lireReglagesAuth()
@@ -68,7 +69,7 @@ const donneAdmin = (f: Fournisseur): boolean => f.roles.enabled && f.roles.admin
 
 const trier = (l: readonly string[]): string[] => [...l].sort();
 
-/** Ce qui fait le sens d'une correspondance d'administrateurs : les groupes et la façon de les lire. */
+/** What gives an administrator mapping its meaning: the groups and how they are read. */
 function sensAdmin(f: Fournisseur): string {
   return JSON.stringify([
     trier(f.roles.admin_groups),
@@ -76,7 +77,7 @@ function sensAdmin(f: Fournisseur): string {
   ]);
 }
 
-/** 409 si l'enregistrement donne le rôle d'administrateur sans second facteur exigé ou, quand le sens de la correspondance d'administrateurs est nouveau ou changé, sans confirmation explicite. */
+/** 400 when the saved provider gives the administrator role without an enforced second factor; 409 when the meaning of the administrator mapping is new or changed and not explicitly confirmed. */
 export function exigerConfirmationAdmin(
   actuel: Fournisseur | null,
   nouveau: Fournisseur,
@@ -95,16 +96,16 @@ export function exigerConfirmationAdmin(
     throw new HttpError(409, "Confirm that the members of these groups become administrators.");
 }
 
-/** Applique les groupes du jeton au compte `uid` rattaché au fournisseur ; `connexion` peut monter et ajouter, `retrait` seulement rétrograder et retirer (première connexion d'un compte rattaché par preuve) ; des groupes illisibles ne changent rien. */
+/** Applies the token's groups to account `uid` linked to the provider; `connexion` may promote and add, `retrait` only demote and remove (first sign-in of an account linked by proof); unreadable groups change nothing. */
 export async function appliquerDroits(
   dep: DependancesDroits,
   e: {
     readonly fournisseur: Fournisseur;
     readonly uid: number;
-    /** Groupes du jeton ; `null` : illisibles. */
+    /** Groups of the token; `null`: unreadable. */
     readonly groupes: readonly string[] | null;
     readonly mode: "connexion" | "retrait";
-    /** Faux : le jeton reçu ne prouve pas de second facteur ; un groupe d'administrateurs reçu ne change alors rien. */
+    /** False: the token received does not prove a second factor; an administrator group received then changes nothing. */
     readonly secondFacteur?: boolean;
     readonly ip?: string | null;
   },
@@ -197,6 +198,7 @@ export async function appliquerDroits(
     return { bilan: { role, ajoutes, retires }, nom: String(l.username) };
   });
   if (bilan.role === null && bilan.ajoutes.length === 0 && bilan.retires.length === 0) return bilan;
+  rulesChanged(dep.base);
   const base = { target_user_id: e.uid, provider_id: f.id };
   if (bilan.role !== null)
     auditEvent({

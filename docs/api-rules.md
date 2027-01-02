@@ -9,9 +9,12 @@ CSRF, sessions and security headers: [Cross-cutting security](architecture.md#cr
 
 ## Conventions
 
-- All routes require a valid session, except `/api/login-lite`,
-  `/api/public-config`, `/api/health`, the CLI distribution routes
-  (public, LAN use) and `/api/webhooks/*` (authenticated by secret).
+- Each route declares who may call it (`Acces`, `apps/core/src/routes.ts`): a
+  session, a role, a service of Elpis, or nobody in particular (`public`).
+  Public: sign-in and sign-out, what the sign-in page shows, static files,
+  `/api/health`, the installers of the desktop agent, and the routes that check
+  a secret or a token of their own (webhooks, MCP clients and their OAuth,
+  OpenAPI tools, web previews, Prometheus export).
 - The frontend manages the cookie automatically (`credentials: include`).
 
 ## Errors
@@ -147,24 +150,24 @@ loaded (`apps/core/src/llm/scheduler/process.ts`).
 `/props?model=` to the **built-in** server with the remote model's name — on a
 llama.cpp router, naming a model loads it (autoload): two servers with the same
 model names, and the built-in one loaded the homonymous model on every turn. The
-maintainers' tests guard against this regression.
+tests guard against this regression.
 
 The chat route resolves the target **strictly**: connector deleted, disabled,
-unreadable, of a cloud type that `llm.allowed_provider_types` does not open to
-non-admin accounts (PERSONAL connectors) or refused by the access policy
-⇒ `409 {code: engine_unavailable}`,
+unreadable, of a cloud type the account may not add with its own key (PERSONAL
+connectors) or a server its [rights](configuration/rights.md) do not open ⇒ `409 {code: engine_unavailable}`,
 never a silent fallback to the built-in server.
 
 **What carries the chosen server**: the chat (`connector_id` of the POST),
 manual compaction (it reuses the chat's server), and **routines** via their `connector_id` column — validated
-at save time (existence, activation, owner's access policy) and
+at save time (existence, activation, owner's rights) and
 set in the task context at run time, so it is followed by the probes
 and the calls.
 
-Access policies (`apps/core/src/llm/acces-moteurs.ts`): a 3 s per-process
-cache, **plus** a shared fingerprint (mtime of a marker in the runtime
-directory) touched on every policy write or group change —
-main and admin reload on the next read instead of waiting for the TTL.
+Rights (`apps/core/src/accounts/rights.ts`, applied to the servers by
+`apps/core/src/llm/engine-access.ts`): a 3 s per-process cache, **plus** a shared
+fingerprint (mtime of a marker in the runtime directory) touched on every change of a
+rule, a group or a role — main and admin reload on the next read instead of waiting for
+the TTL.
 
 ## User configuration
 
@@ -232,10 +235,11 @@ SSE events emitted:
 data: {"type": "log", "message": "12:00:00 - INFO - ...", "level": "INFO"}
 data: {"type": "restart", "reason": "...", "started_at": 1700000000.0}
 data: {"type": "restart_notice", "at": 1700000120.0}
-data: {"type": "cache_invalidated", "by": "alice"}
 data: {"type": "worker_recycling"}
-data: {"type": "code.event", ...}
+data: {"type": "chat_run", ...}
 ```
+
+Every type and its fields: `packages/contracts/src/systeme.ts`.
 
 > ⚠ In headless mode, the `events` loop may return an **empty** stream: do not
 > conclude from this that the bus is broken.

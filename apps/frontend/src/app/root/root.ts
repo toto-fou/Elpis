@@ -56,7 +56,6 @@ type RootSettings = Required<
 > & {
   chat_width: number;
   image_prefs?: unknown;
-  enable_model_selector: boolean;
   assistant_name: string;
   mcp_servers: unknown[];
   sandbox_path_display: string;
@@ -403,6 +402,10 @@ function createCtx(l: CtxLinks) {
       const byConnector = (m.chat.pickerConnModels.value || {}) as Record<string, unknown[] | undefined>;
       return byConnector[String(connector)] || [];
     },
+    /** Server of a new routine: the main one, or the first shared for an account without access to it. */
+    firstEngine(): string | number | null {
+      return m.chat && !m.chat.builtinAllowed.value ? (m.chat.pickerConnectors.value[0]?.id ?? null) : null;
+    },
     _lockAutoScroll(): void {
       l.scrollLock.apply();
     },
@@ -432,7 +435,6 @@ export function createRoot(options: RootOptions = {}) {
     system_prompt: "",
     mcp_servers: [],
     sandbox_path_display: "",
-    enable_model_selector: false,
   });
   const config = ref<RootConfig>({
     active_mcp_ids: [],
@@ -468,7 +470,6 @@ export function createRoot(options: RootOptions = {}) {
   // Instance flags (/api/public-config); voice is false by default (no button that appears then disappears).
   const features = ref<Record<string, boolean>>({
     agents: true,
-    office_preview: true,
     voice_stt: false,
     voice_tts: false,
   });
@@ -784,7 +785,14 @@ export function createRoot(options: RootOptions = {}) {
   });
 
   const chatHistory = computed(() =>
-    m.chat ? listedChats(m.chat.chats.value, m.chat.chatSearch.value, m.chat.foundChats.value) : [],
+    m.chat
+      ? listedChats(
+          m.chat.chats.value,
+          m.chat.chatSearch.value,
+          m.chat.foundChats.value,
+          m.projects?.projectsAvailable.value,
+        )
+      : [],
   );
 
   // Wanted order: low-priority modules first, the root's own state last (it always wins).

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/src/rest/registre.ts — registre des routes REST sous contrat : méthode, chemin, corps attendu, réponse de succès. */
+/** packages/contracts/src/rest/registre.ts — registry of the REST routes under contract: method, path, expected body, success response. */
 export type { ContratRoute, Methode } from "./contrat";
 import { contractLookup } from "./contrat";
 import type { ContratRoute } from "./contrat";
@@ -8,7 +8,9 @@ import { routes as usage } from "./routes/usage";
 import { routes as apercuBac } from "./routes/apercu-bac";
 import { routes as git } from "./routes/git";
 import { routes as jetons } from "./routes/jetons";
-import { routes as adminMetriques } from "./routes/admin-metriques";
+import { routes as adminMetrics } from "./routes/admin-metrics";
+import { routes as adminFolders } from "./routes/admin-folders";
+import { routes as adminHistory } from "./routes/admin-history";
 import { routes as session } from "./routes/session";
 import { routes as chats } from "./routes/chats";
 import { routes as projects } from "./routes/projects";
@@ -26,8 +28,9 @@ import { routes as adminSecrets } from "./routes/admin-secrets";
 import { routes as mcp } from "./routes/mcp";
 import { routes as llm } from "./routes/llm";
 import { routes as adminConfig } from "./routes/admin-config";
-import { routes as adminVue } from "./routes/admin-vue";
+import { routes as adminOverview } from "./routes/admin-overview";
 import { routes as adminComptes } from "./routes/admin-comptes";
+import { routes as adminRights } from "./routes/admin-rights";
 import { routes as adminSecurite } from "./routes/admin-securite";
 import { routes as adminAudit } from "./routes/admin-audit";
 import { routes as adminIdentite } from "./routes/admin-identite";
@@ -56,7 +59,9 @@ export const CONTRATS_REST: readonly ContratRoute[] = [
   apercuBac,
   git,
   jetons,
-  adminMetriques,
+  adminMetrics,
+  adminFolders,
+  adminHistory,
   session,
   chats,
   projects,
@@ -74,8 +79,9 @@ export const CONTRATS_REST: readonly ContratRoute[] = [
   mcp,
   llm,
   adminConfig,
-  adminVue,
+  adminOverview,
   adminComptes,
+  adminRights,
   adminSecurite,
   adminAudit,
   adminIdentite,

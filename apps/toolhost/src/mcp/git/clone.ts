@@ -88,6 +88,7 @@ export async function gitClone(c: GitAccount, a: CloneRequest): Promise<Dict> {
       return gitError("clone_failed", `git clone failed: ${reason}. ${advice}`, {
         remote: url,
         credentialed: c.credentialed,
+        ...(typeof r["returncode"] === "number" ? { returncode: r["returncode"] } : {}),
       });
     }
     return ok({

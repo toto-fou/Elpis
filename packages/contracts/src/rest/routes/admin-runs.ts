@@ -5,8 +5,8 @@ import * as runs from "../runs";
 import { contracts } from "../contrat";
 
 export const routes = contracts("admin-runs", {
-  "GET /api/admin/runs/accounts": adminRuns.schemaReponseExecutionsParCompte,
-  "GET /api/admin/runs": adminRuns.schemaReponseExecutionsConsole,
+  "GET /api/admin/runs": adminRuns.runListSchema,
+  "GET /api/admin/tool-failures": adminRuns.toolFailuresSchema,
   "GET /api/admin/runs/:run_id/timeline": runs.schemaChronologie,
   "GET /api/admin/runs/:run_id/export": runs.schemaExportExecution,
 });

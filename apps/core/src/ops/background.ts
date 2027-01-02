@@ -8,7 +8,6 @@ import { pruneActionCache } from "../bureau";
 import type { CoreModule } from "../core-module";
 import { sweepOrphans } from "../images/magasin";
 import type { Journal } from "../journal";
-import { cheminExecution } from "../llm/acces-moteurs";
 import { sonderAuDemarrage } from "../llm/sonde-moteur";
 import { purgeToolCallMetrics } from "../observability/outils-metriques";
 import { purgeUsageEvents } from "../observability/usage-registre";
@@ -17,13 +16,14 @@ import { backupLoop } from "./remote-backup";
 import { purgeRoutineRuns, purgeWebhookDeliveries } from "../routines/store";
 import { processLeader } from "../routines/leader";
 import { purgerJournalSecurite } from "../audit-log/retention";
+import { runtimePath } from "../runtime-files";
 
-/** `try_acquire_cron_lock` : le leader unique du process (planificateur des routines) ; sans lui, ce process. */
+/** Whether this process holds the single leadership (that of the routine scheduler); true without a leader. */
 function estMeneur(): Promise<boolean> {
   return processLeader()?.tryAcquire() ?? Promise.resolve(true);
 }
 
-/** Purges et balayages de l'entretien quotidien (le dossier des bacs est balayé par l'hôte d'outils) ; `metric_events` reste à `nettoyerAuDemarrage` (B1-32). */
+/** Purges and sweeps of the daily maintenance (the sandbox folder is swept by the tool host); `metric_events` stays with `nettoyerAuDemarrage`. */
 function inscrirePurges(base: Base, journal: Journal): void {
   inscrirePurge("usage_events", (jours) => purgeUsageEvents(base, jours));
   inscrirePurge("tool_call_metrics", (jours) => purgeToolCallMetrics(base, jours));
@@ -33,7 +33,7 @@ function inscrirePurges(base: Base, journal: Journal): void {
   inscrirePurge("action_cache", () => pruneActionCache(base));
   inscrirePurge("generated_images", () => sweepOrphans(base));
   inscrirePurge("stale_locks", () =>
-    balayerVerrousPerimes([cheminExecution("chat_locks", "ELPIS_CHAT_LOCK_DIR", "/tmp/elpis_chat_locks")]),
+    balayerVerrousPerimes([runtimePath("chat_locks", "ELPIS_CHAT_LOCK_DIR", "/tmp/elpis_chat_locks")]),
   );
   inscrirePurge("audit_files", async () => (await purgerJournalSecurite({ journal })).supprimes);
 }

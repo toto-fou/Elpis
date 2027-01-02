@@ -33,7 +33,6 @@ export interface CtxAuth {
   loadSettingsData?(): unknown;
   loadChatsList?(): unknown;
   loadSandboxFiles?(): unknown;
-  loadUsers?(): unknown;
   /** Unsaved files set aside, before the server is asked to end the session. */
   rescueEditorBuffers?(): unknown;
   /** The signed-out account's work leaves the page, its running generation stopped. */
@@ -102,8 +101,6 @@ export function setupAuth(refs: AuthRefs, ctx: CtxAuth, dep: AuthDeps) {
   const sessionPending = ref(true);
   const mustChangePassword = ref(false);
   const newPasswordForce = ref("");
-  const showNewUserModal = ref(false);
-  const newUserForm = ref({ username: "", password: "", role: "user" });
   const welcomeConfig = ref<Record<string, unknown>>({
     type: "image",
     icon: "ph-sparkle text-blue-500",
@@ -169,7 +166,6 @@ export function setupAuth(refs: AuthRefs, ctx: CtxAuth, dep: AuthDeps) {
       const f = data.features;
       ctx.features.value = {
         agents: f.agents !== false,
-        office_preview: f.office_preview !== false,
         voice_stt: f.voice_stt === true,
         voice_tts: f.voice_tts === true,
       };
@@ -253,19 +249,16 @@ export function setupAuth(refs: AuthRefs, ctx: CtxAuth, dep: AuthDeps) {
         }
         await checkAuth();
         showToast(t("auth:toast.welcome"));
-        if (pageWin().__ADMIN_ONLY_MODE__) {
-          if (data.is_admin) runInBackground(ctx.loadUsers);
-          else {
-            showToast(t("auth:toast.admin_required"), "error");
-            const loggedOut = await http.request(
-              "/api/logout-lite",
-              { method: "POST" },
-              { schema: schemaReponseDeconnexion.optional(), ignore401: true },
-            );
-            session.end("logout");
-            user.value = null;
-            leaveProvider(loggedOut);
-          }
+        if (pageWin().__ADMIN_ONLY_MODE__ && !data.is_admin) {
+          showToast(t("auth:toast.admin_required"), "error");
+          const loggedOut = await http.request(
+            "/api/logout-lite",
+            { method: "POST" },
+            { schema: schemaReponseDeconnexion.optional(), ignore401: true },
+          );
+          session.end("logout");
+          user.value = null;
+          leaveProvider(loggedOut);
         }
       } else if (r.type === "network") {
         loginError.value = t("auth:errors.offline");
@@ -291,9 +284,6 @@ export function setupAuth(refs: AuthRefs, ctx: CtxAuth, dep: AuthDeps) {
         newPasswordForce.value = "";
         await checkAuth();
         showToast(t("auth:toast.password_updated"));
-        if (pageWin().__ADMIN_ONLY_MODE__) {
-          if (user.value && user.value.is_admin) runInBackground(ctx.loadUsers);
-        }
       } else if (r.type === "expired") {
         // No signed-in session to announce here: the sign-in card takes over, with its message.
         mustChangePassword.value = false;
@@ -304,19 +294,6 @@ export function setupAuth(refs: AuthRefs, ctx: CtxAuth, dep: AuthDeps) {
       }
     } finally {
       isLoading.value = false;
-    }
-  }
-
-  async function createUserAdmin(): Promise<void> {
-    if (!newUserForm.value.username || !newUserForm.value.password) return;
-    const r = await http.post("/api/admin/users/new", newUserForm.value);
-    if (r.type === "ok") {
-      showToast(t("auth:toast.user_created"));
-      showNewUserModal.value = false;
-      newUserForm.value = { username: "", password: "", role: "user" };
-      runInBackground(ctx.loadUsers);
-    } else {
-      reportFailure(showToast, r, t("auth:errors.user_create_failed"), { detail: true });
     }
   }
 
@@ -374,8 +351,6 @@ export function setupAuth(refs: AuthRefs, ctx: CtxAuth, dep: AuthDeps) {
     sessionPending,
     mustChangePassword,
     newPasswordForce,
-    showNewUserModal,
-    newUserForm,
     welcomeConfig,
     loadPublicConfig,
     checkAuth,
@@ -383,7 +358,6 @@ export function setupAuth(refs: AuthRefs, ctx: CtxAuth, dep: AuthDeps) {
     loginConfig,
     ...sso,
     submitForcePasswordChange,
-    createUserAdmin,
     logout,
   };
 }

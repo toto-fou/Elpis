@@ -23,8 +23,8 @@ Image generation keeps its own slots per OpenAI image service: `max_concurrent` 
 the next ones in the order they arrive (`takeSlot`, `apps/core/src/images/service.ts`).
 
 **Error taxonomy** (`llmErrorKind`, `apps/core/src/llm/reprises.ts`): each failure is classified as
-`context_overflow`, `invalid_request`, `rate_limited`, `refused`, `loading`, `unreachable`,
-`timeout`, `unknown`. Each kind has a dedicated user message and its own
+`context_overflow`, `invalid_request`, `forbidden`, `rate_limited`, `refused`, `loading`,
+`unreachable`, `timeout`, `unknown`. Each kind has a dedicated user message and its own
 retry policy (full-jitter exponential backoff capped at
 `LLAMA_RETRY_BACKOFF_CAP_S`). A 503 "model loading" on a local server
 does not burn retries: `/health` is polled up to
@@ -52,12 +52,11 @@ propagates to async tasks, with no need to pass it through N signatures.
 ```mermaid
 flowchart LR
     Req["chat request<br/>(connector_id?)"] --> Res{"connector?"}
-    Res -- no --> Def["default LlmTarget<br/>is_default=True · LLAMA_URL"]
+    Res -- no --> Def["default LlmTarget<br/>isDefault = true<br/>LLAMA_URL"]
     Res -- yes --> Conn["database resolution<br/>+ key decryption"]
-    Def --> W1["wire openai"]
-    Conn --> W2{"wire"}
-    W2 -- openai --> P1["fournisseurs/openai-compat"]
-    W2 -- anthropic --> P2["fournisseurs/anthropic (/v1/messages)"]
+    Def --> P1["wire <b>openai</b><br/>providers/openai-compat"]
+    Conn -- openai --> P1
+    Conn -- anthropic --> P2["wire <b>anthropic</b><br/>providers/anthropic<br/>(/v1/messages)"]
 ```
 
 - **`isDefault`** = local engine (`LLAMA_URL`), whatever its type.
@@ -77,9 +76,9 @@ flowchart LR
   `sglang`, `openai`, `anthropic`, `mistral`, `groq`, `openrouter`, `deepseek`,
   `moonshot`, `opencode`, `generic`. The local types (`llamacpp`, `vllm`,
   `sglang`, `generic`) are reserved for shared connectors. A non-admin
-  account can only plug in the cloud types of
-  `llm.allowed_provider_types`: absent or empty, **none**; an admin
-  account is not affected. The list is rechecked at each
+  account can only plug in the cloud types its
+  [rights](configuration/rights.md) open (`own_keys`): **none** by default; an admin
+  account is not affected. They are rechecked at each
   resolution: a personal connector of a closed type is no longer used. The
   `base_url` of a user connector comes from the preset (anti-SSRF); only the
   admin enters a free one.
@@ -107,11 +106,11 @@ flowchart LR
   `error.message`, one line, 220 characters, never an HTML page). Without that,
   a specific refusal arrived as "generation failed for an unexpected
   reason".
-- **Admin console › Models & services › Inference**: the engines are a
-  LIST of rows (built-in + shared connectors), not a drop-down menu —
-  each row shows the address, the key state and carries its actions
-  (test, delete). Same grammar as the archive list of the
-  Settings modal.
+- **Admin console › Models › Engines**: one line per engine (the main one,
+  then the shared connectors) with its name, its address and its state,
+  which unfolds to its settings. The address is tried as it is typed
+  (`llm/engine-probe.ts`): the type, the models and the exact address come
+  from the engine's answer.
 - The **(connector, model) pair is atomic** — it is impossible to route an
   Anthropic model to an OpenAI endpoint by mistake.
 
@@ -132,9 +131,9 @@ the slots of a model.
    via `default_generation_settings.params.*` (router mode) or
    `.default_generation_settings.*` (single model). Falls back to the values of
    the configuration if `/props` is unavailable.
-2. **Task profile** — each request type can override (the `tools` profile
-   forces a low temperature for deterministic calls; profiles live in
-   `context_config.json › model_profiles`).
+2. **Task profile** — each request type can override (`TASK_PROFILES`,
+   `apps/core/src/llm/parametres.ts`; today, only the length of `infill` and
+   `debug`).
 3. **User override** — Generation panel. Empty fields are ignored.
 
 > ⚠ **`GET /props?model=X` LOADS the model X** on the router side. Never probe

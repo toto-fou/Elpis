@@ -26,8 +26,11 @@ import type { FastifyRequest } from "fastify";
 
 import { auditerRequete as auditer } from "../audit-log/auditer";
 import { readConfigToRewrite } from "../ops/config-file";
+import { diffConfig } from "./config-diff";
+import { modifierConfigJson } from "./config-sous-verrou";
 import {
   caddyEcoute,
+  certificateOf,
   hoteDEcoute,
   hotePublicDe,
   modeEcoute,
@@ -55,6 +58,8 @@ interface AdminSecurityDependencies {
   readonly cycleVie?: PortCycleVie;
   /** TCP probe of a Caddy front-end port (tests). */
   readonly sonderPort?: (port: number) => Promise<boolean>;
+  /** Certificate of the front end (tests). */
+  readonly certificate?: typeof certificateOf;
 }
 
 const SESSIONS_REVOKED_GRANTS_KEPT =
@@ -125,7 +130,6 @@ export function createAdminSecurityFamily(deps: AdminSecurityDependencies): Fami
         https_only: sess.https_only,
         global_min_ts: sess.global_min_ts,
       },
-      revoked_user_count: revoked.length,
       revoked_users: revoked,
     };
   }
@@ -133,11 +137,8 @@ export function createAdminSecurityFamily(deps: AdminSecurityDependencies): Fami
   async function revokeAll(req: FastifyRequest): Promise<Dict> {
     const operator = requestAccountId(req);
     const t = now();
-    await sousVerrouConfigJson(() => {
-      const cfg = readConfigToRewrite();
-      const sess = sectionDict(sectionDict(cfg, "security"), "session");
-      sess["global_min_ts"] = t;
-      writeConfigJson(cfg);
+    await modifierConfigJson((cfg) => {
+      sectionDict(sectionDict(cfg, "security"), "session")["global_min_ts"] = t;
     });
     deps.journal.warn(
       `[security] global session revocation issued by uid=${operator}, new global_min_ts=${String(t)}`,
@@ -200,6 +201,7 @@ export function createAdminSecurityFamily(deps: AdminSecurityDependencies): Fami
       listen: modeEcoute(readConfigJson()),
       client_local: isLocalClient(req),
       ...(accountMode() === null ? {} : { service_accounts: accountMode() }),
+      certificate: active ? (deps.certificate ?? certificateOf)() : undefined,
     };
   }
 
@@ -243,7 +245,12 @@ export function createAdminSecurityFamily(deps: AdminSecurityDependencies): Fami
     deps.journal.warn(
       `[security] HTTPS mode ${active ? "ENABLED" : "DISABLED"} by uid=${operator} (binds ${host}, cookie https_only=${active ? "True" : "False"})`,
     );
-    auditer(req, "admin.security.https", { before: previous, after: active });
+    auditer(req, "admin.security.https", {
+      ...diffConfig(
+        { security: { https: { enabled: previous } } },
+        { security: { https: { enabled: active } } },
+      ),
+    });
     const ok = await redemarrerApp(restart, active ? "https_on" : "https_off");
     return { ok, enabled: active, urls: urlsHttps(hotePublicDe(req), active, ports), main_restarted: ok };
   }
@@ -264,7 +271,9 @@ export function createAdminSecurityFamily(deps: AdminSecurityDependencies): Fami
       return hoteDEcoute(cfg);
     });
     deps.journal.warn(`[security] listen=${listen} by uid=${operator} (binds ${host})`);
-    auditer(req, "admin.security.listen", { before: previous, after: listen });
+    auditer(req, "admin.security.listen", {
+      ...diffConfig({ security: { listen: previous } }, { security: { listen } }),
+    });
     const ok = await redemarrerApp(restart, listen === "lan" ? "listen_lan" : "listen_local");
     return { ok, listen, main_restarted: ok };
   }

@@ -5,11 +5,10 @@ import { X509Certificate } from "node:crypto";
 import { readdir, readFile, stat, statfs } from "node:fs/promises";
 import { basename, join } from "node:path";
 
-import { bestEffort, isErrno, scaledSize, warnThrottled, trimEndChars } from "@elpis/common";
+import { bestEffort, isErrno, warnThrottled, trimEndChars } from "@elpis/common";
 import { config } from "@elpis/config";
 import type { EtatJournal } from "@elpis/contracts";
 import { formatsFor } from "@elpis/i18n";
-import type { TextKey } from "@elpis/i18n";
 import { auditWriteState, AUDIT_FILE } from "@elpis/security";
 
 import { detecterCentralisation, lireFichierBorne } from "./centralisation";
@@ -18,7 +17,7 @@ import type { EtatCentralisation } from "./centralisation";
 import { lireReglagesJournal, vueReglages } from "./reglages";
 import type { ReglagesJournalLus } from "./reglages";
 import { jourLimite } from "./retention";
-import { currentLanguage, t } from "../language";
+import { currentLanguage, formatSize, t } from "../language";
 
 const CACHE_TTL_MS = 60_000;
 const STAT_BATCH = 64;
@@ -166,24 +165,6 @@ const inDays = (n: number): string =>
 /** Day of an ISO instant, in the server's local time (like the page, which shows the browser's local date). */
 const readableDate = (iso: string): string => formatsFor(currentLanguage()).date(iso);
 
-const UNITS: readonly TextKey[] = [
-  "admin:common.units.byte",
-  "admin:common.units.kibibyte",
-  "admin:common.units.mebibyte",
-  "admin:common.units.gibibyte",
-  "admin:common.units.tebibyte",
-];
-
-/** A size in binary units as the language writes it, one decimal under 10. */
-function binarySize(bytes: number): string {
-  const { value, rank } = scaledSize(bytes);
-  const text = formatsFor(currentLanguage()).number(value, {
-    maximumFractionDigits: value < 10 && rank > 0 ? 1 : 0,
-    useGrouping: false,
-  });
-  return `${text} ${t(UNITS[rank] ?? "admin:common.units.byte")}`;
-}
-
 /** Alerts of a state (stable ids and levels, texts in the language of who reads them). */
 export function alertsOf(e: Omit<AuditLogState, "alerts">, nowS: number): LogAlert[] {
   const a: LogAlert[] = [];
@@ -194,7 +175,7 @@ export function alertsOf(e: Omit<AuditLogState, "alerts">, nowS: number): LogAle
       "audit-fallback",
       "warn",
       t("server:security_log.fallback"),
-      t("server:security_log.fallback_detail", { directory: e.directory }),
+      t("server:security_log.fallback_detail"),
     );
   if (e.world_readable) push("audit-perms", "danger", t("server:security_log.world_readable"), e.directory);
   if (!e.signed)
@@ -213,7 +194,7 @@ export function alertsOf(e: Omit<AuditLogState, "alerts">, nowS: number): LogAle
       t("server:security_log.disk_full_soon"),
       t("server:security_log.disk_full_soon_detail", {
         when: inDays(e.disk.days_left),
-        size: binarySize(e.disk.free_bytes),
+        size: formatSize(e.disk.free_bytes),
       }),
     );
   else if (e.disk && e.disk.total_bytes > 0 && e.disk.free_bytes / e.disk.total_bytes < 0.05)
@@ -242,17 +223,10 @@ export function alertsOf(e: Omit<AuditLogState, "alerts">, nowS: number): LogAle
         c.days_left < 0
           ? t("server:security_log.certificate_expired")
           : t("server:security_log.certificate_expires_soon"),
-        c.days_left < 0
-          ? t("server:security_log.certificate_expired_detail", {
-              count: -c.days_left,
-              file: basename(c.path),
-              date: readableDate(c.expires_at ?? ""),
-            })
-          : t("server:security_log.certificate_expires_detail", {
-              file: basename(c.path),
-              date: readableDate(c.expires_at ?? ""),
-              when: inDays(c.days_left),
-            }),
+        t("server:security_log.certificate_detail", {
+          file: basename(c.path),
+          date: readableDate(c.expires_at ?? ""),
+        }),
       );
   for (const w of e.writers)
     if (!w.stopped && nowS - w.last_ts > WRITER_SILENCE_S)

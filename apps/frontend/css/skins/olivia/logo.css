@@ -43,6 +43,8 @@ body.elpis-skin-olivia .elpis-login-logo {
     box-shadow: none !important;
 }
 body.elpis-skin-olivia .elpis-login-logo > img { content: url(mark.svg); width: 56px; height: 56px; }
+/* Console: what the pages above show, in small. */
+body.elpis-skin-olivia .sv-preview img { content: url(mark.svg); }
 body.elpis-skin-olivia .elpis-login-logo::after {
     content: "";
     width: 86px;

@@ -1,22 +1,22 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/terminal/quota.ts — base des sessions (celle de l'hôte), port de la jauge d'occupation du bac et plafond de quota du compte (réglages, puis config.json). */
-import { readUserSettings } from "@elpis/auth";
+/** apps/toolhost/src/terminal/quota.ts — database of the sessions (the host's), port of the sandbox usage gauge and quota cap of the account. */
 import { warnThrottled } from "@elpis/common";
-import { configFile } from "@elpis/config";
 import type { Base } from "@elpis/db";
 
 import { baseHote } from "../base-hote";
+import { quotaMb } from "../files";
+import type { QuotaSource } from "../files";
 import { redactedCause } from "../redacted-cause";
 
 const QUOTA_DEFAUT_MO = 5120;
 const MIO = 1024 * 1024;
 
-/** `sandbox_usage_bytes(uid, racine, quota_bytes=…)` : occupation du dossier de travail, recalculée exactement près du plafond. */
+/** Usage of the work folder, recomputed exactly when close to the cap. */
 export type MesureUsage = (uid: number, racine: string, quotaOctets: number) => Promise<number>;
 
 let mesure: MesureUsage | null = null;
 
-/** Mesure branchée (avertissement au démarrage sinon). */
+/** The measurement is wired (otherwise a warning at startup). */
 export function usageBranchee(): boolean {
   return mesure !== null;
 }
@@ -34,17 +34,16 @@ export function installerUsageTerminal(f: MesureUsage | null): void {
   mesure = f;
 }
 
-/** Occupation du bac ; lève si la mesure n'est pas branchée ou échoue (l'appelant laisse alors le shell ouvert). */
+/** Usage of the sandbox; throws if the measurement is not wired or fails (the caller then leaves the shell open). */
 export async function usageBac(uid: number, racine: string, quotaOctets: number): Promise<number> {
   if (mesure === null) throw new Error("usage reading not wired");
   return mesure(uid, racine, quotaOctets);
 }
 
-/** Plafond en octets : réglage du compte, sinon `app.sandbox_quota_mb` de config.json, sinon 5 120 Mio ; toute erreur : 5 120 Mio. */
-export async function quotaOctets(base: () => Promise<Base>, uid: number): Promise<number> {
+/** Quota of the account in bytes, 0 without limit; unknown: 5,120 MiB. */
+export async function quotaOctets(rappel: QuotaSource, uid: number): Promise<number> {
   try {
-    const compte = (await readUserSettings(await base(), uid)).sandbox_quota_mb;
-    return (compte ?? configFile().app.sandbox_quota_mb) * MIO;
+    return (await quotaMb(rappel, uid)) * MIO;
   } catch (e) {
     warnThrottled("terminal: reading the quota", redactedCause(e));
     return QUOTA_DEFAUT_MO * MIO;

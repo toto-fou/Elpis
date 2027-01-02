@@ -51,7 +51,7 @@ restarted, then delete the fallback:
 ```bash
 ./elpis vault rekey --from user_db/.vault.key
 ./elpis vault status          # exit code 0: every secret uses the current key
-rm user_db/.vault.key
+rm "$(./elpis data-dir)/user_db/.vault.key"
 ```
 
 `rekey` also renews the test fingerprints of the OpenID Connect single sign-on providers whose registered
@@ -83,8 +83,8 @@ Set the key up **before** that restart (`sudo ./elpis vault setup`), so that the
 - at the next starts, `main` retries what is left (kept keys, MCP values not moved yet, former AX
   credentials) under the schema lock, writes nothing when nothing is left, and compacts again only
   after a retry that removed old values;
-- **rotate the provider keys afterwards** (in the provider's console, then in Administration ›
-  Connexions and Images): the backups taken before the update still hold the old keys, encrypted
+- **rotate the provider keys afterwards** (in the provider's console, then in Admin console ›
+  Models › **Engines** and **Images**): the backups taken before the update still hold the old keys, encrypted
   with the Fernet key, which they or the machine may also hold. The update removes them from the
   database file (`secure_delete` and the compaction), from `config.json` and from
   `config.json.bak`.
@@ -127,7 +127,7 @@ warns while it is in use.
 
 4. `./elpis vault status` reports no secret under another key: destroy the old copy.
 
-A relative `--from` path is read from the Elpis folder.
+A relative `--from` path is read from the data folder (`./elpis data-dir`).
 
 ## Commands
 

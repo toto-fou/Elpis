@@ -4,6 +4,7 @@ import { groupConcat } from "@elpis/db";
 import type { Base, Executeur } from "@elpis/db";
 import { completerCoutRefus, hachageAJour, hashPassword, tokenHex, verifyPassword } from "@elpis/security";
 
+import { writeUserGroups } from "./groupes";
 import type { LigneUtilisateur } from "./session";
 import { reglagesDepuis, storedSettingsFromText } from "./stored-settings-schema";
 import type { StoredSettings } from "./stored-settings-schema";
@@ -111,19 +112,25 @@ export async function validerNomUtilisateur(x: Executeur, username: string): Pro
   }
 }
 
-/** `create_user`: hash computed outside the transaction, validation and insert under the same write lock. */
+/** Adds an account, in its groups: its password is hashed before the write, which checks the name then writes it all. */
 export async function createUser(
   base: Base,
   username: string,
   password: string,
-  options: { isAdmin?: number; mustChangePwd?: number; maintenant?: number; sansMotDePasse?: boolean } = {},
+  options: {
+    isAdmin?: number;
+    mustChangePwd?: number;
+    maintenant?: number;
+    sansMotDePasse?: boolean;
+    groupIds?: readonly number[] | undefined;
+  } = {},
 ): Promise<number> {
   const sel = tokenHex(16);
   const empreinte =
     options.sansMotDePasse === true ? MARQUEUR_SANS_MOT_DE_PASSE : await hashPassword(password, sel);
   return base.ecriture(async (x) => {
     await validerNomUtilisateur(x, username);
-    return x.insertId(
+    const id = await x.insertId(
       "INSERT INTO users(username, pass_salt, pass_hash, created_at, is_admin, settings_json, must_change_pwd) VALUES(?,?,?,?,?,?,?)",
       [
         username,
@@ -135,6 +142,8 @@ export async function createUser(
         options.mustChangePwd ?? 0,
       ],
     );
+    if (options.groupIds?.length) await writeUserGroups(x, id, options.groupIds);
+    return id;
   });
 }
 

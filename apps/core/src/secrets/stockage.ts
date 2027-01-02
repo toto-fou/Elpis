@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/secrets/stockage.ts — table `vault_secrets` : création, modification (« vide = inchangé »), rotation, vérification, suppression et liste, valeur chiffrée jamais relue par l'API et liée aux colonnes qui décident de son usage ; chaque écriture au journal de sécurité, sans valeur. */
+/** apps/core/src/secrets/stockage.ts — table `vault_secrets`: creation, change ("empty = unchanged"), rotation, check, deletion and list, the encrypted value never read back by the API and bound to the columns that decide its use; every write goes to the security log, without the value. */
 import { nowSeconds, warnThrottled } from "@elpis/common";
 import { POLITIQUE_SECRET_DEFAUT, SECRETS_PAR_PROPRIETAIRE_MAX } from "@elpis/contracts";
 import type { EtatSecret, GenreSecret, PolitiqueSecret, PorteeSecret, Secret } from "@elpis/contracts";
@@ -34,10 +34,10 @@ import {
 } from "./scope";
 import type { BoundColumns } from "./scope";
 
-/** Propriétaire d'un secret : un compte, ou `null` pour un secret d'instance (connecteurs partagés, moteur d'images). */
+/** Owner of a secret: an account, or `null` for an instance secret (shared connectors, image engine). */
 export type Proprietaire = number | null;
 
-/** Qui agit, pour le journal de sécurité (compte de la session, de l'enveloppe signée, ou `null` pour la ligne de commande). */
+/** Who acts, for the security log (account of the session or of the signed envelope, or `null` for the command line). */
 export interface Acteur {
   userId: number | null;
   username: string | null;
@@ -67,12 +67,12 @@ export interface LigneSecret {
 export const COLONNES_SECRET =
   "id, user_id, kind, name, scope_json, username, secret_enc, kid, version, state, policy_json, meta_json, created_at, updated_at, rotated_at, last_used_at, use_count";
 
-/** Clause SQL du propriétaire. */
+/** SQL clause of the owner. */
 function clauseProprietaire(p: Proprietaire): { sql: string; params: Valeur[] } {
   return p === null ? { sql: "user_id IS NULL", params: [] } : { sql: "user_id = ?", params: [p] };
 }
 
-/** Une ligne au journal de sécurité ; jamais de valeur ni de chiffré dans `details`. */
+/** One line in the security log; never a value or an encrypted value in `details`. */
 export function journaliser(
   acteur: Acteur,
   action: string,
@@ -89,7 +89,7 @@ export function journaliser(
   });
 }
 
-/** Changement d'un secret au journal de sécurité, écrit une fois la transaction englobante validée ; annulée, rien n'est écrit. */
+/** A secret's change in the security log, written once the enclosing transaction commits; rolled back, nothing is written. */
 function journaliserChangement(
   base: Base,
   acteur: Acteur,
@@ -99,7 +99,7 @@ function journaliserChangement(
   apresValidation(base, () => journaliser(acteur, action, details));
 }
 
-/** `kid` de la clé courante, `null` sans clé ou si elle est illisible (la liste reste lisible). */
+/** `kid` of the current key, `null` without a key or when it cannot be read (the list stays readable). */
 function kidCourant(): string | null {
   try {
     return kidCoffre();
@@ -116,7 +116,7 @@ function genreDe(l: LigneSecret): GenreSecret {
   return l.kind;
 }
 
-/** Portée enregistrée relue selon le genre ; illisible : `{}`. */
+/** Stored scope read back according to the kind; unreadable: `{}`. */
 export function porteeDe(l: LigneSecret): PorteeSecret {
   try {
     return normalizeScope(genreDe(l), parseJsonObject(l.scope_json), {
@@ -130,7 +130,7 @@ export function porteeDe(l: LigneSecret): PorteeSecret {
   }
 }
 
-/** Vue publique d'une ligne : métadonnées seules. */
+/** Public view of a row: metadata only. */
 export function vueSecret(l: LigneSecret, kid: string | null = kidCourant()): Secret {
   return {
     id: Number(l.id),
@@ -176,7 +176,7 @@ export async function lireLigneParNom(
   );
 }
 
-/** Lignes d'un propriétaire, par nom ; les genres inconnus de cette version sont omis. */
+/** An owner's rows, by name; kinds unknown to this version are left out. */
 export async function lignesDe(x: Executeur, p: Proprietaire, genre?: GenreSecret): Promise<LigneSecret[]> {
   const c = clauseProprietaire(p);
   const lignes = await x.all<LigneSecret & Record<string, unknown>>(
@@ -186,7 +186,7 @@ export async function lignesDe(x: Executeur, p: Proprietaire, genre?: GenreSecre
   return lignes.filter((l) => isSecretKind(l.kind));
 }
 
-/** `listerSecrets` : métadonnées des secrets d'un compte (ou de l'instance), sans valeur ni chiffré. */
+/** `listerSecrets`: metadata of an account's secrets (or of the instance's), without value or encrypted value. */
 export async function listerSecrets(x: Executeur, p: Proprietaire): Promise<Secret[]> {
   const kid = kidCourant();
   return (await lignesDe(x, p)).map((l) => vueSecret(l, kid));
@@ -196,7 +196,7 @@ function introuvable(): ErreurSecret {
   return new ErreurSecret(404, "secret_unknown", "Secret not found.");
 }
 
-/** Secret d'instance d'un fournisseur d'identité : invisible des routes ordinaires du coffre. */
+/** Instance secret of an identity provider: invisible to the ordinary vault routes. */
 function estSecretAuth(l: Pick<LigneSecret, "user_id" | "name">): boolean {
   return l.user_id === null && isReservedAuthName(l.name);
 }
@@ -211,17 +211,17 @@ function nomPris(nom: string): ErreurSecret {
 
 const proprio = (p: Proprietaire): "user" | "instance" => (p === null ? "instance" : "user");
 
-/** AAD d'une ligne telle qu'enregistrée : propriétaire, genre, nom et colonnes liées. */
+/** AAD of a row as stored: owner, kind, name and bound columns. */
 export function aadLigne(l: LigneSecret): string {
   return secretAad(l.user_id, genreDe(l), l.name, l);
 }
 
-/** Colonne des secrets de webhook des routines posée (absente entre la mise à jour du code et le redémarrage qui pose le schéma) ; lue sans requête en échec, qui romprait une transaction PostgreSQL. */
+/** Whether the column of routine webhook secrets is there (absent between the code update and the restart that applies the schema); read without a failing query, which would break a PostgreSQL transaction. */
 export async function colonneWebhooks(x: Executeur): Promise<boolean> {
   return (await tableColumns(x, "editor_routines")).includes("webhook_secret_enc");
 }
 
-/** Chiffrés posés par la clé du coffre : secrets du coffre et secrets de webhook des routines. */
+/** Values encrypted with the vault key: vault secrets and routine webhook secrets. */
 export async function chiffresExistants(x: Executeur): Promise<number> {
   const n = await x.get<{ n: number }>("SELECT COUNT(*) AS n FROM vault_secrets");
   const w = (await colonneWebhooks(x))
@@ -232,7 +232,7 @@ export async function chiffresExistants(x: Executeur): Promise<number> {
   return Number(n?.n ?? 0) + Number(w?.n ?? 0);
 }
 
-/** Clé pour chiffrer : la courante ; à défaut, la clé de repli n'est posée que sur un coffre vide (secrets de webhook des routines compris), sinon ses secrets resteraient illisibles (refus 503). */
+/** Key to encrypt with: the current one; failing that, the fallback key is created only on an empty vault (routine webhook secrets included), else its secrets would stay unreadable (refused with 503). */
 export async function cleDeChiffrement(x: Executeur): Promise<CleCoffre> {
   try {
     const cle = cleCoffre();
@@ -250,7 +250,7 @@ export async function cleDeChiffrement(x: Executeur): Promise<CleCoffre> {
   }
 }
 
-/** Chiffrement d'une valeur liée à son propriétaire, son genre, son nom et ses colonnes liées. */
+/** Encrypts a value bound to its owner, kind, name and bound columns. */
 function chiffrer(
   valeur: string,
   cle: CleCoffre,
@@ -266,7 +266,7 @@ function chiffrer(
   }
 }
 
-/** Valeur claire d'une ligne (rechiffrement, résolution) ; une colonne liée changée hors du module, un autre chiffré ou une autre clé : refus `secret_undecryptable` ; sans clé : `secret_key_unavailable`. */
+/** Clear value of a row (re-encryption, resolution); a bound column changed outside the module, another encrypted value or another key: refused with `secret_undecryptable`; without a key: `secret_key_unavailable`. */
 export function dechiffrerLigne(l: LigneSecret): string {
   try {
     return dechiffrerSecret(l.secret_enc, aadLigne(l));
@@ -283,7 +283,7 @@ export interface DonneesSecret {
   value: unknown;
   policy?: Partial<PolitiqueSecret> | undefined;
   meta?: unknown;
-  /** `unverified` pour un secret importé (reprise des anciens identifiants). */
+  /** `unverified` for an imported secret (takeover of the former credentials). */
   state?: EtatSecret;
 }
 
@@ -296,7 +296,7 @@ async function exigerNomLibre(x: Executeur, p: Proprietaire, nom: string, saufId
   if (pris) throw nomPris(nom);
 }
 
-/** Violation d'unicité (SQLite ou PostgreSQL 23505). */
+/** Uniqueness violation (SQLite or PostgreSQL 23505). */
 function estDoublon(e: unknown): boolean {
   if (!(e instanceof ErreurIntegrite)) return false;
   return (
@@ -304,7 +304,7 @@ function estDoublon(e: unknown): boolean {
   );
 }
 
-/** Écriture en base ; un nom pris entre-temps (index unique) devient `secret_name_taken`. */
+/** Database write; a name taken in the meantime (unique index) becomes `secret_name_taken`. */
 async function ecrire<T>(base: Base, nom: string, f: (x: Executeur) => Promise<T>): Promise<T> {
   try {
     return await base.ecriture(f);
@@ -314,7 +314,7 @@ async function ecrire<T>(base: Base, nom: string, f: (x: Executeur) => Promise<T
   }
 }
 
-/** `creerSecret` : nom libre, portée normalisée, politique complétée par les défauts, valeur chiffrée (clé de repli posée seulement sur un coffre vide) ; 200 secrets au plus par propriétaire. */
+/** `creerSecret`: free name, normalised scope, policy completed by the defaults, value encrypted (fallback key created only on an empty vault); at most 200 secrets per owner. */
 export async function creerSecret(
   base: Base,
   p: Proprietaire,
@@ -382,13 +382,13 @@ export interface ModifSecret {
   name?: unknown;
   scope?: unknown;
   username?: unknown;
-  /** Absente ou vide : inchangée. */
+  /** Absent or empty: unchanged. */
   value?: unknown;
   policy?: Partial<PolitiqueSecret> | undefined;
   meta?: unknown;
 }
 
-/** `modifierSecret` : champs absents inchangés, valeur vide inchangée ; élargir la portée ou passer en TLS non vérifié exige la valeur ; une colonne liée changée (nom, portée, politique, identifiant) rechiffre ; une nouvelle valeur fait passer `version` à n+1. */
+/** `modifierSecret`: absent fields unchanged, empty value unchanged; widening the scope or switching to unverified TLS requires the value; a changed bound column (name, scope, policy, username) re-encrypts; a new value moves `version` to n+1. */
 export async function modifierSecret(
   base: Base,
   p: Proprietaire,
@@ -510,16 +510,16 @@ export async function storeInstanceToken(
   });
 }
 
-/** Secret tenu par un connecteur (clé LLM, jeton Git, serveur MCP, clé du moteur d'images) : où le gérer, en anglais ; `null` pour un secret libre. */
+/** Secret held by a connector (LLM key, Git token, MCP server, image engine key): where to manage it, in English; `null` for a free secret. */
 function gereParConnecteur(l: Pick<LigneSecret, "kind" | "user_id" | "name">): string | null {
   if (l.kind === "llm")
-    return "This secret is the key of an LLM connector: change or delete it with the connector (Settings › AI models; Administration › Models and services for a shared connector).";
+    return "This secret is the key of an LLM connector: change or delete it with the connector (Settings › AI models; Administration › Models › Engines for a shared connector).";
   if (l.kind === "git")
     return "This secret is the token of a Git account: change or delete it with the account (Settings › Secrets › Git accounts).";
   if (l.kind === "mcp")
-    return "This secret holds the credentials of an MCP server: change or delete them with the server (MCP servers; Administration › Models and services › MCP for a shared server).";
+    return "This secret holds the credentials of an MCP server: change or delete them with the server (MCP servers; Administration › Assistant › MCP servers for a shared server).";
   if (l.kind === "token" && l.user_id === null && l.name === NOM_CLE_IMAGES)
-    return "This secret is the image engine key: change or delete it in Administration › Models and services › Images.";
+    return "This secret is the image engine key: change or delete it in Administration › Models › Images.";
   return null;
 }
 
@@ -528,7 +528,7 @@ interface OptionsRoute {
   readonly refuserGeres?: boolean;
 }
 
-/** `rotation` : nouvelle valeur, `version` à n+1, `rotated_at` posé ; depuis les routes, un secret MCP (JSON du serveur) est refusé (`secret_managed`). */
+/** `rotation`: new value, `version` to n+1, `rotated_at` set; from the routes, an MCP secret (the server's JSON) is refused (`secret_managed`). */
 export async function rotation(
   base: Base,
   p: Proprietaire,
@@ -566,7 +566,7 @@ export async function rotation(
   return vueSecret(ligne);
 }
 
-/** `verifierSecret` : un secret importé (`unverified`) devient utilisable (`active`), rechiffré pour son nouvel état ; déjà actif, rien ne change ; illisible : `secret_undecryptable` (le tourner). */
+/** `verifierSecret`: an imported secret (`unverified`) becomes usable (`active`), re-encrypted for its new state; already active, nothing changes; unreadable: `secret_undecryptable` (rotate it). */
 export async function verifierSecret(
   base: Base,
   p: Proprietaire,
@@ -596,7 +596,7 @@ export async function verifierSecret(
   return vueSecret(r.ligne);
 }
 
-/** `supprimerSecret` : la ligne et son chiffré disparaissent ; depuis les routes, un secret tenu par un connecteur est refusé (`secret_managed`), le connecteur le supprime avec lui. */
+/** `supprimerSecret`: the row and its encrypted value disappear; from the routes, a secret held by a connector is refused (`secret_managed`), the connector deletes it along with itself. */
 export async function supprimerSecret(
   base: Base,
   p: Proprietaire,

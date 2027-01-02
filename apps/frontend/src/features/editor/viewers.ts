@@ -59,9 +59,13 @@ interface Tab {
 interface ViewerRefs {
   openTabs: Ref<Tab[]>;
   activeTabPath: Ref<string | null>;
-  settings: Ref<{ enable_editor?: boolean; auto_open_editor_on_write?: boolean; [key: string]: unknown }>;
+  settings: Ref<{
+    enable_editor?: boolean;
+    auto_open_editor_on_write?: boolean;
+    office_preview?: boolean;
+    [key: string]: unknown;
+  }>;
   showEditor: Ref<boolean>;
-  features?: Ref<{ office_preview?: boolean; [key: string]: unknown } | null | undefined> | undefined;
   readonly monacoRef: { instance: EditorReadOnly | null };
 }
 
@@ -112,13 +116,9 @@ export function setupEditorViewers(refs: ViewerRefs, ctx: ViewerContext, r: View
   const readOnlyTabs = ref<Set<string>>(new Set());
   const _binaryRefused = new Set<string>();
 
-  function _officeFeatureOn(): boolean {
-    const f = refs.features?.value;
-    return !f || f.office_preview !== false;
-  }
   function _resolveFileViewMode(path: string | null | undefined): ViewMode {
     return viewModeForPath(path ?? "", {
-      officeEnabled: _officeFeatureOn(),
+      officeEnabled: refs.settings.value.office_preview !== false,
       binaryPaths: binaryPaths.value,
       textFallback: officeTextFallback.value,
     });

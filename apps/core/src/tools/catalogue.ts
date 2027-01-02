@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/tools/catalogue.ts — catalogue d'outils d'un tour : outils de tous les serveurs MCP et outils intégrés, filtrés (refus, catégories, lecture seule, mémoire). */
+/** apps/core/src/tools/catalogue.ts — tool catalogue of a turn: tools of all MCP servers and built-in tools, filtered (refusals, categories, read-only, memory). */
 import { estDict, warnThrottled } from "@elpis/common";
 import { BUILTIN_SENTINEL, builtinClientCfgs, raisonAnnulation, sharedId } from "@elpis/mcp";
 import type { McpConfig, PoolMcp } from "@elpis/mcp";
@@ -19,7 +19,7 @@ import { toolTraits } from "./traits";
 
 const log = journal("_collect_mcp_tools");
 
-/** Outils de la mémoire, gouvernés par un interrupteur du compte (désactivé par défaut). */
+/** Memory tools, governed by a switch of the account (off by default). */
 const MEMORY_TOOL_NAMES: ReadonlySet<string> = new Set(["memory", "session_search"]);
 
 /** Core built-in tools that touch none of the user's data: read-only for approvals (ask the user, the chat's todo list, read a subagent). */
@@ -28,24 +28,24 @@ const HARMLESS_BUILTINS: ReadonlySet<string> = new Set(["ask_user", "todowrite",
 type Evenement = Dict;
 type SurEvenement = ((e: Evenement) => unknown) | null | undefined;
 
-/** Le run qui appelle `task`, lu à la demande le temps de l'appel : ce qu'un enfant hérite (`inherit`) et ce que le modèle a déjà sous les yeux. */
+/** The run that calls `task`, read on demand for the duration of the call: what a child inherits (`inherit`) and what the model already has in view. */
 export interface ContexteParent {
-  /** Dernière demande de l'utilisateur dans ce run (texte, sans les blocs que le harnais y ajoute). */
+  /** Last request of the user in this run (text, without the blocks the harness adds to it). */
   demande: string;
-  /** Messages envoyés au dernier appel du moteur ; vide sans appel. */
+  /** Messages sent at the last call of the engine; empty without a call. */
   envoye: readonly Dict[];
-  /** Appels d'outils du tour et leurs résultats, dans l'ordre. */
+  /** Tool calls of the turn and their results, in order. */
   outilsDuTour: readonly Dict[];
 }
 
-/** Ce que la boucle sait de l'appel d'un outil intégré. */
+/** What the loop knows of a call to a built-in tool. */
 export interface AppelIntegre {
   callId: string | null;
-  /** Contexte du run appelant, lu à la demande ; la boucle ne le transmet qu'à `task`. */
+  /** Context of the calling run, read on demand; the loop passes it to `task` only. */
   parent?: (() => ContexteParent) | null;
-  /** L'outil enregistre le résultat à rendre si le tour est annulé pendant l'appel : la boucle le dépose dans le lot partiel avant l'instantané, au lieu de la sentinelle. */
+  /** The tool registers the result to give if the turn is cancelled during the call: the loop puts it in the partial batch before the snapshot, instead of the sentinel. */
   rendreSiAnnule?: ((fournir: () => string | null) => void) | null;
-  /** Levé quand la boucle abandonne l'appel (délai de l'outil ou arrêt du tour) : l'outil cesse d'attendre et ne prend plus rien. */
+  /** Raised when the loop gives up on the call (tool timeout or turn stop): the tool stops waiting and takes nothing more. */
   signal?: AbortSignal | null;
   /** Shows a JPEG to the model once the round's results are in; absent when the model does not see images. */
   show?: ShowImage | null;
@@ -53,7 +53,7 @@ export interface AppelIntegre {
 
 type ShowImage = (caption: string, jpeg: Uint8Array) => void;
 
-/** Outil intégré construit pour l'appel (sous-agents…) : définition `tools[]` et gestionnaire. */
+/** Built-in tool built for the call (sub-agents…): `tools[]` definition and handler. */
 export interface OutilIntegre {
   definition: Dict;
   /** Changes nothing: a read-only sub-agent keeps it. */
@@ -71,7 +71,7 @@ async function emettre(surEvenement: SurEvenement, e: Evenement): Promise<void> 
   }
 }
 
-/** Retire les outils de la mémoire sans l'interrupteur, par nom et par catégorie (registre absent compris). */
+/** Removes the memory tools without the switch, by name and by category (also without a registry). */
 export function applyMemoryGate<T extends { readonly name: string }>(
   outils: readonly T[],
   memoryEnabled: boolean,
@@ -81,7 +81,7 @@ export function applyMemoryGate<T extends { readonly name: string }>(
   return outils.filter((t) => !MEMORY_TOOL_NAMES.has(t.name) && categoriser(t.name) !== "memory");
 }
 
-/** Serveur d'outils intégré (sentinelle développée ou hôte d'outils du manifeste), jamais un serveur tiers. */
+/** Built-in tool server (expanded sentinel or the manifest's tool host), never a third-party server. */
 function serveurIntegre(cfg: McpConfig): boolean {
   return cfg.command === BUILTIN_SENTINEL || cfg.identity === "meta";
 }
@@ -90,6 +90,10 @@ function serveurIntegre(cfg: McpConfig): boolean {
 function serverName(cfg: McpConfig, fallback: string): string {
   return cfg.name ?? fallback;
 }
+
+/** Name of the third-party server that gives a tool, `null` when it is built in. */
+export const toolServer = (cfg: McpConfig | undefined): string | null =>
+  cfg && !serveurIntegre(cfg) ? serverName(cfg, "") || null : null;
 
 /** Its name in a message to the person: the built-in server goes by that of the interface. */
 const shownName = (cfg: McpConfig): string =>
@@ -106,7 +110,7 @@ function allowedCategories(cfg: McpConfig): { declared: number; names: string[] 
 const estSentinelle = (cfg: McpConfig): boolean =>
   (cfg.type ?? "sse") === "stdio" && cfg.command === BUILTIN_SENTINEL;
 
-/** Développe chaque sentinelle en une config par entrée intégrée du manifeste (dédoublonnées par nom d'entrée). */
+/** Expands each sentinel into one config per built-in entry of the manifest (deduplicated by entry name). */
 export function expandBuiltinConfigs(configs: readonly McpConfig[] | null | undefined): McpConfig[] {
   const out: McpConfig[] = [];
   const vus = new Set<string>();
@@ -143,7 +147,7 @@ interface OptionsCatalogue {
   memoryEnabled?: boolean;
   denyToolNames?: Iterable<string> | null;
   readOnly?: boolean;
-  /** Sous-agent : outils hors de son périmètre retirés (même règle que la garde de l'hôte d'outils). */
+  /** Sub-agent: tools outside its scope removed (same rule as the tool host's guard). */
   sousAgent?: SousAgent | null;
   signal?: AbortSignal | undefined;
   pool?: PoolMcp;
@@ -151,7 +155,7 @@ interface OptionsCatalogue {
 
 const RETIRES_DU_SHELL = ["on_timeout", "background"];
 
-/** Définition offerte à un sous-agent : `execute_shell` sans `on_timeout` ni `background` (rien ne doit lui survivre). */
+/** Definition offered to a sub-agent: `execute_shell` without `on_timeout` or `background` (nothing must outlive it). */
 function pourSousAgent(nom: string, definition: Dict): Dict {
   if (nom !== "execute_shell") return definition;
   const fn = definition["function"];
@@ -179,7 +183,7 @@ function pourSousAgent(nom: string, definition: Dict): Dict {
 
 type RegleOutils = Pick<OptionsCatalogue, "readOnly" | "sousAgent">;
 
-/** Règle de la collecte : refus par nom, lecture seule du tour, périmètre du sous-agent. */
+/** Rule of the collection: refusal by name, read-only turn, scope of the sub-agent. */
 function retenuParRegle(
   nom: string,
   r: RegleOutils,
@@ -192,7 +196,7 @@ function retenuParRegle(
   return !r.sousAgent || outilPermisSousAgent(r.sousAgent, nom, lecture, integre);
 }
 
-/** Liste permise (`allowedToolNames`) : une catégorie cachée passe toujours. */
+/** Allowed list (`allowedToolNames`): a hidden category always passes. */
 function dansListePermise(
   nom: string,
   permis: ReadonlySet<string> | null | undefined,
@@ -201,7 +205,7 @@ function dansListePermise(
   return permis === null || permis === undefined || permis.has(nom) || cachees.has(categorize(nom));
 }
 
-/** Catégories d'un serveur : celles demandées, les cachées, et la mémoire si son interrupteur est posé. */
+/** Categories of a server: the requested ones, the hidden ones, and memory if its switch is on. */
 function ensembleCategories(
   permises: readonly string[],
   cachees: ReadonlySet<string>,
@@ -212,12 +216,12 @@ function ensembleCategories(
   return ensemble;
 }
 
-/** Annulation d'un enfant isolé (le parent annulé a déjà levé) : un serveur défaillant, pas un Stop. */
+/** Abort of one isolated child (a cancelled parent has already thrown): a failing server, not a Stop. */
 function estAbandon(e: unknown): boolean {
   return typeof e === "object" && e !== null && (e as { name?: unknown }).name === "AbortError";
 }
 
-/** Connecte chaque serveur (en parallèle), filtre leurs outils et ajoute les intégrés ; un serveur en panne est un avertissement, pas une erreur de tour. */
+/** Connects each server (in parallel), filters their tools and adds the built-in ones; a server that is down is a warning, not a turn error. */
 export async function collectMcpTools(
   configs: readonly McpConfig[] | null | undefined,
   builtinTools: ReadonlyMap<string, OutilIntegre> | Readonly<Record<string, OutilIntegre>> | null | undefined,
@@ -226,7 +230,7 @@ export async function collectMcpTools(
 ) {
   const refus = new Set(options.denyToolNames ?? []);
   const memoire = options.memoryEnabled ?? true;
-  /** Outil → config du serveur qui l'exécute. */
+  /** Tool → config of the server that runs it. */
   const toolCfgMap = new Map<string, McpConfig>();
   /** Tool → approval it waits for from the user (`_meta.policy.confirm`, `destructiveHint` of a third-party server). */
   const confirmations = new Map<string, Confirmation>();

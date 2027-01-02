@@ -45,8 +45,6 @@ export interface EditorContext {
   attachFileToChat?: (path: string) => unknown;
   handleSessionExpired?: () => unknown;
   readonly showSidebar: Ref<boolean>;
-  readonly features?:
-    Ref<{ office_preview?: boolean; [key: string]: unknown } | null | undefined> | undefined;
   readonly availableModels?: Ref<string[]> | null | undefined;
   readonly activeModelIds?: Ref<string[]> | null | undefined;
 }

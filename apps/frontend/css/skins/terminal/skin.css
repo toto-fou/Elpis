@@ -320,9 +320,7 @@ body.elpis-skin-terminal :is(.elpis-rail-account, .elpis-rail-disc, .elpis-rail-
 body.elpis-skin-terminal .elpis-rail-new { --rail-icon: var(--accent-text); height: 32px; background-color: transparent; color: var(--rail-text-strong); font-size: inherit; }
 
 /* ── The signature: the chosen line in reverse video ────────────────────── */
-body.elpis-skin-terminal .elpis-rail-row:is([aria-current], [aria-expanded="true"]),
-body.elpis-skin-terminal .adm-nav :is(.adm-nav__entry, .adm-nav__sub)[aria-current="page"],
-body.elpis-skin-terminal .adm-rail__icon.is-active,
+body.elpis-skin-terminal .elpis-rail-row:is([aria-current], :where([aria-haspopup])[aria-expanded="true"]),
 body.elpis-skin-terminal [data-rail-parametres] nav button[aria-current="page"],
 body.elpis-skin-terminal [role="menu"] :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]):is(:hover, :focus-visible),
 body.elpis-skin-terminal [role="listbox"] [role="option"]:is([aria-selected="true"], :hover) {
@@ -330,9 +328,7 @@ body.elpis-skin-terminal [role="listbox"] [role="option"]:is([aria-selected="tru
     color: var(--tm-on-cyan);
     font-weight: 600;
 }
-body.elpis-skin-terminal .elpis-rail-row:is([aria-current], [aria-expanded="true"]) *,
-body.elpis-skin-terminal .adm-nav :is(.adm-nav__entry, .adm-nav__sub)[aria-current="page"] *,
-body.elpis-skin-terminal .adm-rail__icon.is-active *,
+body.elpis-skin-terminal .elpis-rail-row:is([aria-current], :where([aria-haspopup])[aria-expanded="true"]) *,
 body.elpis-skin-terminal [data-rail-parametres] nav button[aria-current="page"] *,
 body.elpis-skin-terminal [role="menu"] :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]):is(:hover, :focus-visible) *,
 body.elpis-skin-terminal [role="listbox"] [role="option"]:is([aria-selected="true"], :hover) * { color: inherit; }
@@ -344,7 +340,6 @@ body.elpis-skin-terminal [role="menu"] :is([role="menuitem"], [role="menuitemrad
 }
 /* On the reversed line, the focus ring takes the ink of the line. */
 body.elpis-skin-terminal .elpis-rail-row[aria-current]:focus-visible,
-body.elpis-skin-terminal :is(.adm-nav__entry, .adm-nav__sub)[aria-current="page"]:focus-visible,
 body.elpis-skin-terminal [data-rail-parametres] nav button[aria-current="page"]:focus-visible {
     outline: 2px solid var(--tm-on-cyan);
     outline-offset: -4px;
@@ -674,17 +669,12 @@ body.elpis-skin-terminal :focus-visible { outline-color: var(--accent-ring); }
 body.elpis-skin-terminal [data-rail-parametres] { border-right-color: var(--tm-line); background: var(--app-bg); }
 body.elpis-skin-terminal [data-rail-parametres] nav button { border-radius: 0.125rem; }
 /* Narrow search fields: one step smaller, so that the hint fits. */
-body.elpis-skin-terminal :is([data-rail-parametres], .adm-nav-arbre__recherche) input { font-size: 0.75rem; }
+body.elpis-skin-terminal [data-rail-parametres] input { font-size: 0.75rem; }
 
 /* ── Console ────────────────────────────────────────────────────────────── */
-body.elpis-skin-terminal .adm-main { background: var(--surface); }
-body.elpis-skin-terminal .adm-page-head { background: var(--surface); border-bottom: 1px solid var(--tm-line); }
+body.elpis-skin-terminal .adm-main { --adm-ground: var(--surface); }
 body.elpis-skin-terminal .adm-card { border-color: var(--tm-line); border-radius: 0.125rem; box-shadow: none; }
 body.elpis-skin-terminal .adm-card__head { padding-block: 0.625rem; border-bottom-color: var(--tm-line); background: var(--surface-2); }
-body.elpis-skin-terminal .adm-nav :is(.adm-nav__entry, .adm-nav__sub) { border-radius: 0.125rem; }
-body.elpis-skin-terminal .adm-me__avatar { border-radius: 0.125rem; background: var(--surface-4); color: var(--text-800); }
-body.elpis-skin-terminal .adm-nav-arbre__recherche { border-color: var(--tm-line); border-radius: 0.125rem; background: var(--surface); }
-body.elpis-skin-terminal aside.elpis-slide-panel .adm-nav-arbre__recherche input { background: transparent; }
 
 /* ── Motion: sharp and short, like a text-mode program; opacity and position only ── */
 body.elpis-skin-terminal :is(.popover-enter-active, .popover-leave-active, .popover-up-enter-active, .popover-up-leave-active) {
@@ -703,6 +693,3 @@ body.elpis-skin-terminal :is(.modal-enter-active, .modal-leave-active) {
 @media (prefers-reduced-motion: no-preference) {
     body.elpis-skin-terminal :is(.modal-enter-from, .modal-leave-to) > * { transform: translateY(4px); }
 }
-
-/* Labels of the console ("Default"…): the accent meant for text, readable at a small size. */
-body.elpis-skin-terminal .adm-tag:not(.adm-tag--soft) { color: var(--accent-text); }

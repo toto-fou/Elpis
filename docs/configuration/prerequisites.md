@@ -62,16 +62,17 @@ cells; `office_export` refuses a workbook of over 100,000.
   installed". Chinese, Japanese and Korean text is not
   drawn.
 - Settings: `config.json › office_preview` (`max_mb` per format,
-  `xlsx_max_rows`, `cache_mb`, `cache_user_mb`, `cache_ttl_days`); admin
-  switch "Office preview" (`features.office_preview`). Cache:
+  `xlsx_max_rows`, `cache_mb`, `cache_user_mb`, `cache_ttl_days`); who gets it
+  is the right "Office preview" ([Rights](rights.md)). Cache:
   `user_sandboxes/.office-cache` (pruned by maintenance).
 
 ## Network of a sandbox
 
-The commands of a sandbox reach the network through the tool host
-([Network path](../sandbox.md#network-path)). Their connections leave from its machine, which
-must reach the destinations itself and resolve their names (hosts file, DNS servers, search
-domains). **No proxy**: the tool host connects directly (`*_PROXY` variables are ignored).
+The commands of a sandbox reach the network through a proxy that the tool host starts on its
+own machine ([Network path](../sandbox.md#network-path)). Their connections leave from that
+machine, which must reach the destinations itself and resolve their names (hosts file, DNS
+servers, search domains). **No outgoing web proxy**: connections are direct (`*_PROXY`
+variables are ignored).
 
 ## Git in a sandbox
 

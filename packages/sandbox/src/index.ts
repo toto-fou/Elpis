@@ -56,7 +56,6 @@ export {
   protectionsDe,
   resolveNetworkProfileIdFromSettings,
   resolveurValide,
-  serveurGitCanonique,
 } from "./profils";
 export type { Avertir, ConfigBac, ProfilReseau } from "./profils";
 export * from "./registre";

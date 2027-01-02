@@ -4,16 +4,15 @@ export {
   ACCES_GIT,
   chargerConfigBac,
   configBacDepuis,
-  DOMAIN_RE,
   gitRuleFrom,
-  ipv4Canonique,
-  networkProfileFrom,
+  groupAddress,
+  networkGroupsOf,
+  networkProfilesFrom,
   PROFILE_ID_RE,
   profilParId,
   protectionsDe,
   resolveNetworkProfileIdFromSettings,
   resolveurValide,
-  serveurGitCanonique,
 } from "./profils";
 export { DEFAULT_IMAGE, effectiveImage } from "./image";
 export { egressJudge } from "./egress-rule";

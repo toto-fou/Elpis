@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/src/rest/admin-images.ts — console : moteur de génération d'images (test, modèles, clé d'API scellée). */
+/** packages/contracts/src/rest/admin-images.ts — console: engines of pictures and videos (test, models), sealed API key of the first. */
 import { z } from "zod";
 
 import { dictionnaire, entier } from "./commun";
@@ -14,18 +14,13 @@ export const schemaCorpsEssaiImages = z.object({
   api_key: z.string().nullable().optional(),
 });
 export const schemaEtatCleImages = z.object({ has_key: z.boolean(), stale: z.boolean() });
-/** Un test raté reste un 200 : `ok` faux et `error` ; les champs de mesure n'existent qu'après une réponse du moteur. */
-export const schemaReponseEssaiImages = schemaEtatCleImages.extend({
+/** A failed test stays a 200: `ok` false and `error`; the rest only comes with an answer of the engine. */
+export const schemaReponseEssaiImages = z.object({
   ok: z.boolean(),
-  provider: z.string(),
-  enabled: z.boolean(),
-  ready: z.boolean(),
   error: z.string().optional(),
   latency_ms: entier.optional(),
   model: z.string().optional(),
-  mode: z.string().optional(),
   limits: dictionnaire.optional(),
-  defaults: dictionnaire.optional(),
   warnings: z.array(z.string()).optional(),
 });
 export const schemaReponseModelesImages = z.object({

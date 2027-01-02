@@ -1,337 +1,231 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/admin/saving.ts — unified saving per page: clean snapshots of the blocks, field-by-field diff, save bar, leave guard and Ctrl+S shortcut. */
+/** apps/frontend/src/features/admin/saving.ts — save bar of a page: its changed settings, one line each whatever they write, the way back of each, the guard on leaving and Ctrl+S. */
 import { CHEMINS_SECRETS_CONFIG } from "@elpis/contracts";
 
-import { pendingDrafts } from "./drafts";
-import { BLOCK_IDS, diffLeaves, writePath } from "./state";
-import type { BaseAdmin, BlockId } from "./state";
-import type { ChangedLeaf } from "./state";
-import { log } from "../../platform/log";
 import { t } from "../../platform/i18n";
-import type { TextKey } from "../../platform/i18n";
+import { log } from "../../platform/log";
+import { pendingDrafts } from "./drafts";
+import { whileBusy } from "./failure";
+import { NEW_ROW } from "./form-list";
+import { SETUP_PAGES } from "./overview";
+import { promptName } from "./prompts";
+import { settingAt, settingName } from "./settings";
+import type { Setting } from "./settings";
+import type { Settings } from "./settings/values";
+import { diffLeaves, documentOf, writePath } from "./state";
+import type { BaseAdmin, BlockId, ChangedLeaf, Saved } from "./state";
 
-type IdStore = BlockId | "prompt";
-
-interface PageChange {
-  store: IdStore;
-  path: string;
-  before: unknown;
-  after: unknown;
-  removed?: boolean;
+/** One line of the bar: a setting and all it writes, or a value no setting holds. */
+export interface PageChange {
+  readonly key: string;
+  readonly store: BlockId;
+  readonly setting?: Setting;
+  readonly leaves: readonly ChangedLeaf[];
 }
+/** What a line says: the values, or a word when they are not to be shown. */
+type ChangeText = { readonly note: string } | { readonly before: string; readonly after: string };
 
-interface Bloc {
-  label: TextKey;
-  snapshot(): string | null;
-  save(): Promise<boolean>;
-  reload(): Promise<void>;
-}
-
-const LABEL_BLOCKS: Readonly<Record<string, TextKey>> = {
-  allowed: "admin:general.changes.blocks.allowed",
-};
-
-const isBlockReversible = (c: PageChange): boolean =>
-  c.store === "config" ||
-  c.store === "compression" ||
-  c.store === "allowed" ||
-  c.store === "agents" ||
-  c.store === "routines" ||
-  c.store === "audit" ||
-  (c.store === "exec" && !/^network_profiles/.test(c.path));
-
-const RE_SECRET_KEY = /(^|[_-])(api_?key(_enc)?|encryption_key|token|secret|password|passwd|jeton)$/iu;
-
-/** Secret of the server-shared list, or a last segment naming one (`voice.stt.token`): its value is never shown; `max_tokens` is not one. */
-const isSecretKey = (path: string): boolean =>
+const SECRET_KEY = /(^|[_-])(api_?key(_enc)?|encryption_key|token|secret|password|passwd|jeton)$/iu;
+/** Named by the list shared with the server, or by its last key (`voice.stt.token`); `max_tokens` is not one. */
+const isSecret = (path: string): boolean =>
   (CHEMINS_SECRETS_CONFIG as readonly string[]).includes(path) ||
-  RE_SECRET_KEY.test(path.split(".").pop() ?? "");
+  SECRET_KEY.test(path.split(".").pop() ?? "");
+/** A row being added to a list: one line, whatever it holds. */
+const isAdded = (key: string): boolean => key.endsWith(`:${NEW_ROW}`);
+/** Beyond, a value says nothing in one line. */
+const LONGEST_VALUE = 60;
 
-export function createSaving(b: BaseAdmin) {
+export function createSaving(
+  b: BaseAdmin,
+  { readField, savedBlock, savedValue, settingText, settingShown, settingProblem, refusedSettings }: Settings,
+) {
   const { vue, ctx, e, nav, links } = b;
   const { computed, ref } = vue;
 
-  /** Blocks saved by a page bar, with their read, write and reload. */
-  const BLOCKS: Record<BlockId, Bloc> = {
-    config: {
-      label: "admin:general.changes.blocks.settings",
-      snapshot: () => (e.configForm.value ? JSON.stringify(e.configForm.value) : null),
-      save: () => links.saveConfigStore(),
-      reload: () => {
-        e.adminPristine.value.config = null;
-        return links.loadAdminConfig("main");
-      },
-    },
-    compression: {
-      label: "admin:general.changes.blocks.compression",
-      snapshot: () => (e.compressionCfg.value ? JSON.stringify(e.compressionCfg.value) : null),
-      save: () => links.saveCompressionCfg(),
-      reload: () => links.loadCompressionCfg(),
-    },
-    allowed: {
-      label: "admin:general.changes.blocks.allowed_lower",
-      snapshot: () => JSON.stringify(e.admLlmAllowed.value || []),
-      save: () => links.saveAdmAllowed(),
-      reload: () => links.loadAdminLlmConnectors(),
-    },
-    exec: {
-      label: "admin:general.changes.blocks.sandbox",
-      snapshot: () => (e.execConfig.value ? JSON.stringify(links.execConfigPayload()) : null),
-      save: () => links.saveExecConfig(),
-      reload: () => links.loadExecConfig(),
-    },
-    agents: {
-      label: "admin:general.changes.blocks.subagents",
-      snapshot: () => JSON.stringify(e.agentsConfig.value),
-      save: () => links.saveAgentsConfig(),
-      reload: () => links.loadAgentsConfig(),
-    },
-    routines: {
-      label: "admin:general.changes.blocks.routines",
-      snapshot: () => JSON.stringify(e.routinesConfig.value),
-      save: () => links.saveRoutinesConfig(),
-      reload: () => links.loadRoutinesConfig(),
-    },
-    audit: {
-      label: "admin:general.changes.blocks.logging",
-      snapshot: () => (e.auditForm.value ? JSON.stringify(e.auditForm.value) : null),
-      save: () => links.saveAuditSettings(),
-      reload: () => {
-        e.adminPristine.value.audit = null;
-        return links.loadAuditStatus();
-      },
-    },
+  const SAVES: Readonly<Record<BlockId, () => Promise<Saved>>> = {
+    config: () => links.saveConfigStore(),
+    compression: () => links.saveCompressionCfg(),
+    engines: () => links.saveEngines(),
+    servers: () => links.saveServers(),
+    rights: () => links.saveRights(),
+    accounts: () => links.saveAccounts(),
+    exec: () => links.saveExecConfig(),
+    agents: () => links.saveAgentsConfig(),
+    routines: () => links.saveRoutinesConfig(),
+    audit: () => links.saveAuditSettings(),
+    prompts: () => links.savePrompts(),
   };
 
-  const BLOCKS_BY_PAGE: Readonly<Record<string, readonly string[]>> = Object.freeze(
-    Object.fromEntries(
-      Object.values(nav.pages)
-        .filter((p) => p.stores.length)
-        .map((p) => [p.id, p.stores]),
-    ),
-  );
-  const blocksOf = (page: string): BlockId[] =>
-    (BLOCKS_BY_PAGE[page] ?? []).filter((id): id is BlockId => (BLOCK_IDS as readonly string[]).includes(id));
-
+  const editedBlock = (id: BlockId): unknown =>
+    id === "exec" ? links.execConfigPayload() : documentOf(e, id);
   function storeSnapshot(id: BlockId): string | null {
-    try {
-      return BLOCKS[id].snapshot();
-    } catch (err) {
-      log.warn(`[admin-save] snapshot failed for ${id}`, err);
-      return null;
-    }
+    const edited = editedBlock(id);
+    return edited ? JSON.stringify(edited) : null;
   }
   function markAdminStoreClean(id: BlockId): void {
     e.adminPristine.value[id] = storeSnapshot(id);
   }
 
-  /** Changed rows of the open page; the snapshot is read before the reference test to keep the dependency. */
+  /** Pages whose settings are on screen: the one opened, or those the first steps gather on the home page. */
+  const shown = computed(() =>
+    e.adminTab.value === "overview" && links.setupUnderway() ? SETUP_PAGES : [e.adminTab.value],
+  );
   const adminPageChanges = computed<PageChange[]>(() => {
-    const out: PageChange[] = [];
-    for (const id of blocksOf(e.adminTab.value)) {
-      const snap = storeSnapshot(id);
-      const base = e.adminPristine.value[id];
-      if (base === null || base === undefined || snap === base) continue;
-      let lines: (ChangedLeaf | { path: string; before: unknown; after: unknown })[];
-      try {
-        if (id === "allowed")
-          lines = [
-            {
-              path: "allowed_provider_types",
-              before: JSON.parse(base) as unknown,
-              after: JSON.parse(snap ?? "[]") as unknown,
-            },
-          ];
-        else lines = diffLeaves(JSON.parse(base), JSON.parse(snap ?? "null"));
-      } catch {
-        lines = [{ path: id, before: null, after: null }];
+    const lines = new Map<string, PageChange & { leaves: ChangedLeaf[] }>();
+    for (const store of new Set(shown.value.flatMap((page) => nav.pages[page]?.stores ?? []))) {
+      const edited = editedBlock(store);
+      const saved = savedBlock(store);
+      if (!edited || !saved) continue;
+      for (const leaf of diffLeaves(saved, edited)) {
+        const setting = settingAt(store, leaf.path);
+        const key = setting && !setting.field.includes("*") ? setting.field : `${store}:${leaf.path}`;
+        const line = lines.get(key);
+        if (line) line.leaves.push(leaf);
+        else lines.set(key, { key, store, setting, leaves: [leaf] });
       }
-      for (const r of lines) out.push({ store: id, ...r });
     }
-    if (e.adminTab.value === "prompts" && e.promptsEditorDirty.value) {
-      out.push({ store: "prompt", path: e.promptsSelected.value || "prompt", before: null, after: null });
-    }
-    return out;
+    return [...lines.values()];
   });
-  const adminDirtyCount = computed(() => adminPageChanges.value.length);
-  const adminDirtyStores = computed<IdStore[]>(() => [
-    ...new Set(adminPageChanges.value.map((c) => c.store)),
-  ]);
+  const adminDrafts = computed(() => shown.value.flatMap(pendingDrafts));
+  const adminDirtyCount = computed(() => adminPageChanges.value.length + adminDrafts.value.length);
   const isSavingAdminPage = ref(false);
 
-  /** Label of a change: that of the row holding the field (`data-field`), refined by the aria-label. */
-  function adminChangeLabel(c: Pick<PageChange, "store" | "path">): string {
-    if (c.store === "prompt") return t("admin:general.changes.prompt_label", { name: c.path });
-    const fixed = LABEL_BLOCKS[c.store];
-    if (fixed) return t(fixed);
-    if (c.store === "exec" && /^network_profiles/.test(c.path))
-      return t("admin:general.changes.network_profiles");
-    try {
-      const el = document.querySelector('[data-field="' + c.store + ":" + c.path + '"]');
-      if (el) {
-        const row = el.closest(".adm-row");
-        const lbl = row?.querySelector(".adm-row__label");
-        const main = lbl?.textContent?.trim() ?? "";
-        const aria = (el.getAttribute("aria-label") || "").trim();
-        if (main && aria && aria !== main) return main + " › " + aria;
-        if (main || aria) return main || aria;
-      }
-    } catch (err) {
-      log.debug("[admin-save] label lookup failed", err);
-    }
-    const last = String(c.path).split(".").pop() || c.path;
-    return last.charAt(0).toUpperCase() + last.slice(1).replace(/_/g, " ");
+  function adminChangeLabel({ key, store, leaves }: PageChange): string {
+    const path = leaves[0]?.path ?? "";
+    if (store === "prompts") return promptName(path);
+    const name = settingName(store, path);
+    const owner = {
+      engines: links.engineName,
+      servers: links.serverName,
+      rights: links.holderName,
+      accounts: links.accountName,
+    }[store as string];
+    return owner && !isAdded(key) ? `${owner(path.slice(0, path.indexOf(".")))} · ${name}` : name;
   }
-
-  /** Secret change: the bar says "key changed" without showing the old or new value. */
-  const adminChangeSecret = (c: Pick<PageChange, "path">): boolean => isSecretKey(c.path);
-
-  function adminChangeValue(v: unknown): string {
-    if (v === undefined || v === null || v === "") return t("admin:general.changes.empty");
-    if (v === true) return t("admin:fields.on");
-    if (v === false) return t("admin:fields.off");
-    if (Array.isArray(v))
-      return v.length
-        ? t("admin:general.changes.items", { count: v.length })
-        : t("admin:general.changes.none");
-    if (typeof v === "object") return t("admin:general.changes.modified");
-    const text = String(v);
-    return text.length > 42 ? text.slice(0, 41) + "…" : text;
+  function adminChangeText({ key, setting, leaves }: PageChange): ChangeText {
+    if (isAdded(key)) return { note: t("admin:shell.savebar.added") };
+    if (setting?.kind === "secret" || leaves.some(({ path }) => isSecret(path)))
+      return { note: t("admin:shell.savebar.key_changed") };
+    const [leaf, ...others] = leaves;
+    const changed = { note: t("admin:shell.savebar.changed") };
+    if (!setting || !leaf || (setting.kind === "own" && others.length)) return changed;
+    const values =
+      setting.kind === "own" || setting.field.includes("*")
+        ? [leaf.before, leaf.after]
+        : [savedValue(setting.field), readField(setting.field)];
+    if (values.some((v) => Array.isArray(v) && v.some((item) => typeof item === "object"))) return changed;
+    const [before = "", after = ""] = values.map(
+      (v) => settingText(setting, v) || t("admin:shell.savebar.empty"),
+    );
+    return before.length > LONGEST_VALUE || after.length > LONGEST_VALUE ? changed : { before, after };
   }
+  const adminChangeNeedsRestart = ({ store, leaves }: PageChange): boolean =>
+    store === "config" && leaves.some(({ path }) => e.restartPaths.value.has(path));
 
-  /** Reverts one field; network profiles and prompt are restored as a whole by "Cancel". */
-  function revertAdminChange(c: PageChange): void {
-    if (!isBlockReversible(c)) return;
-    if (c.store === "config" && e.configForm.value) writePath(e.configForm.value, c.path, c.before);
-    else if (c.store === "compression" && e.compressionCfg.value)
-      writePath(e.compressionCfg.value, c.path, c.before);
-    else if (c.store === "allowed")
-      e.admLlmAllowed.value = Array.isArray(c.before) ? [...(c.before as string[])] : [];
-    else if (c.store === "exec" && e.execConfig.value) writePath(e.execConfig.value, c.path, c.before);
-    else if (c.store === "agents") writePath(e.agentsConfig.value, c.path, c.before);
-    else if (c.store === "routines") writePath(e.routinesConfig.value, c.path, c.before);
-    else if (c.store === "audit" && e.auditForm.value) writePath(e.auditForm.value, c.path, c.before);
+  /** The network profiles are edited in another shape than they are saved, and name the groups: only "Cancel" takes both back. */
+  const adminChangeRevertible = ({ key }: PageChange): boolean => !key.startsWith("exec:network_");
+  function revertAdminChange({ store, leaves }: PageChange): void {
+    const edited = documentOf(e, store);
+    for (const { path, before } of leaves) writePath(edited, path, before);
     void ctx.nextTick().then(() => {
       if (!adminDirtyCount.value) e.adminChangesOpen.value = false;
     });
   }
 
-  /** Saves the changed blocks of the page, one by one (config.json first); true if all went through. */
+  /** Saves the page, its blocks one after the other then its drafts; true when nothing is left to save. */
   async function saveAdminPage(): Promise<boolean> {
     if (isSavingAdminPage.value) return false;
-    const dirty = adminDirtyStores.value.slice();
-    if (!dirty.length) return true;
-    isSavingAdminPage.value = true;
-    const failures: string[] = [];
-    try {
-      for (const id of dirty) {
-        let ok = false;
-        try {
-          ok = id === "prompt" ? !!(await links.savePrompt()) : await BLOCKS[id].save();
-        } catch (err) {
-          log.warn(`[admin-save] save failed for ${id}`, err);
-          ok = false;
+    if (!adminDirtyCount.value) return true;
+    // A page that gathers the changes of others, as the history does, has no settings of its own.
+    const changed = adminPageChanges.value.flatMap(({ setting }) => setting ?? []);
+    const wrong =
+      shown.value.flatMap(refusedSettings)[0] ??
+      changed.find((s) => !s.field.includes("*") && settingShown(s) && settingProblem(s));
+    if (wrong) {
+      ctx.showToast(
+        t("admin:shell.savebar.refused", { name: t(wrong.label), reason: settingProblem(wrong) }),
+        "error",
+      );
+      void links.revealField(wrong.field);
+      return false;
+    }
+    const refused = await whileBusy(isSavingAdminPage, async () => {
+      // An address just typed is being tried: what is found there is saved with it.
+      await Promise.all([links.enginesTried(), links.serversTried()]);
+      let count = 0;
+      const blocks = new Set(adminPageChanges.value.map((c) => c.store));
+      for (const id of blocks) {
+        const outcome = await SAVES[id]().catch((err: unknown): Saved => {
+          log.warn(`[admin] block ${id} not saved`, err);
+          return { refusal: t("admin:common.network_error") };
+        });
+        if ("held" in outcome) e.adminPristine.value[id] = outcome.held;
+        else {
+          count += 1;
+          if (outcome.refusal) ctx.showToast(outcome.refusal, "error");
         }
-        if (ok && id !== "prompt") markAdminStoreClean(id);
-        if (!ok) failures.push(id === "prompt" ? "prompt" : t(BLOCKS[id].label));
       }
-    } finally {
-      isSavingAdminPage.value = false;
-    }
-    if (!failures.length) {
-      ctx.showToast(t("admin:general.changes.saved"), "success");
-      e.adminChangesOpen.value = false;
-    } else if (failures.length === dirty.length) {
-      ctx.showToast(t("admin:general.changes.save_failed", { names: failures.join(", ") }), "error");
-    } else {
-      ctx.showToast(t("admin:general.changes.save_partial", { names: failures.join(", ") }), "warning");
-    }
-    return !failures.length;
-  }
-
-  /** Discards the changes: the blocks are re-read from the server, without confirmation. */
-  async function discardAdminPage(silent?: unknown): Promise<void> {
-    const dirty = adminDirtyStores.value.slice();
+      // Read again as the server shows it: a key just written is no longer in the form.
+      if (blocks.has("config")) void links.loadAdminConfig();
+      for (const draft of adminDrafts.value) if (!(await draft.save())) count += 1;
+      return count;
+    });
+    if (refused) return false;
+    ctx.showToast(t("admin:shell.savebar.saved"), "success");
     e.adminChangesOpen.value = false;
-    if (!dirty.length) return;
-    let failures = 0;
-    for (const id of dirty) {
-      if (id === "prompt") {
-        try {
-          await links.reloadPrompt();
-        } catch (err) {
-          log.warn("[admin-save] prompt reload failed", err);
-          failures += 1;
-        }
-        continue;
-      }
-      try {
-        await BLOCKS[id].reload();
-      } catch (err) {
-        log.warn(`[admin-save] reload failed for ${id}`, err);
-        failures += 1;
-      }
-      markAdminStoreClean(id);
-    }
-    if (failures) {
-      ctx.showToast(t("admin:general.changes.reload_failed"), "error");
-    } else if (silent !== true) ctx.showToast(t("admin:general.changes.discarded"));
+    return true;
   }
 
-  /** Leave guard: true if the page can be left. */
-  const adminDrafts = computed(() => pendingDrafts(e.adminTab.value));
+  /** Goes back to what is saved, without confirmation. */
+  function discardAdminPage(): void {
+    e.adminChangesOpen.value = false;
+    for (const draft of adminDrafts.value) draft.discard();
+    const changes = adminPageChanges.value;
+    for (const change of changes) if (adminChangeRevertible(change)) revertAdminChange(change);
+    if (!changes.every(adminChangeRevertible)) links.restoreExecConfig();
+  }
 
+  /** Guard on leaving: true if the page can be left. */
   async function adminConfirmLeave(): Promise<boolean> {
-    const n = adminDirtyCount.value;
-    const drafts = adminDrafts.value.slice();
-    if (!n && !drafts.length) return true;
+    const count = adminDirtyCount.value;
+    if (!count) return true;
     const page = nav.pages[e.adminTab.value];
-    const lines: string[] = [];
-    if (n) lines.push(t("admin:general.changes.pending", { count: n, page: page?.label ?? "" }));
-    if (drafts.length)
-      lines.push(t("admin:general.changes.draft_outside", { labels: drafts.map((x) => x.label).join(", ") }));
     const choice = await ctx.openChoice(
-      t("admin:general.changes.leave_title"),
-      lines.join(". ") + ".",
+      t("admin:shell.savebar.label"),
+      t("admin:shell.savebar.pending", { count, page: page ? t(page.labelKey) : "" }),
       [
-        { id: "discard", label: t("admin:general.changes.discard"), tone: "neutral" },
+        { id: "discard", label: t("admin:shell.savebar.discard"), tone: "neutral" },
         { id: "save", label: t("common:actions.save"), tone: "primary" },
       ],
-      t("admin:general.changes.stay"),
+      t("admin:shell.savebar.stay"),
     );
-    if (choice === "save") {
-      let ok = n ? await saveAdminPage() : true;
-      for (const x of drafts) ok = (await x.save()) && ok;
-      return ok;
-    }
-    if (choice === "discard") {
-      await discardAdminPage(true);
-      for (const x of drafts) x.discard();
-      return true;
-    }
-    return false;
+    if (choice === "discard") discardAdminPage();
+    return choice === "discard" || (choice === "save" && (await saveAdminPage()));
   }
 
   const adminViewActive = (): boolean => !b.refs.isAdminView || b.refs.isAdminView.value;
 
   function guardBeforeUnload(ev: BeforeUnloadEvent): string | undefined {
-    if (!adminViewActive() || (!adminDirtyCount.value && !adminDrafts.value.length)) return undefined;
+    if (!adminViewActive() || !adminDirtyCount.value) return undefined;
     ev.preventDefault();
     ev.returnValue = "";
     return "";
   }
-  /** Ctrl+S (⌘S) saves the console page if it is changed. */
-  function shortcutSave(ev: KeyboardEvent): void {
-    if (!(ev.ctrlKey || ev.metaKey) || ev.altKey || String(ev.key).toLowerCase() !== "s") return;
-    if (!adminViewActive() || !adminDirtyCount.value) return;
+  /** Ctrl+S (⌘S) saves the page; what is being typed counts, even in a field that is only read once left. */
+  async function shortcutSave(ev: KeyboardEvent): Promise<void> {
+    if (!(ev.ctrlKey || ev.metaKey) || ev.altKey || ev.key.toLowerCase() !== "s" || !adminViewActive())
+      return;
     ev.preventDefault();
-    void saveAdminPage();
+    document.activeElement?.dispatchEvent(new Event("change", { bubbles: true }));
+    await ctx.nextTick();
+    await saveAdminPage();
   }
+  const onKey = (ev: KeyboardEvent): void => void shortcutSave(ev);
   window.addEventListener("beforeunload", guardBeforeUnload);
-  document.addEventListener("keydown", shortcutSave);
+  document.addEventListener("keydown", onKey);
   const release = (): void => {
     window.removeEventListener("beforeunload", guardBeforeUnload);
-    document.removeEventListener("keydown", shortcutSave);
+    document.removeEventListener("keydown", onKey);
   };
 
   return {
@@ -340,9 +234,9 @@ export function createSaving(b: BaseAdmin) {
     isSavingAdminPage,
     adminPageChanges,
     adminChangeLabel,
-    adminChangeValue,
-    adminChangeSecret,
-    adminChangeRevertible: isBlockReversible,
+    adminChangeText,
+    adminChangeNeedsRestart,
+    adminChangeRevertible,
     revertAdminChange,
     adminConfirmLeave,
     saveAdminPage,

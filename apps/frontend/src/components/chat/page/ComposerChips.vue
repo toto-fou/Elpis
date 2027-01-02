@@ -27,7 +27,7 @@ const chip = computed(() => (pref.context === "tokens" ? null : contextChip(mod.
 const tasks = computed(() => countTasks(p.todoList ?? []));
 // Chosen before the first message; afterwards the chat moves by its menu.
 const projects = useProjects();
-const startsIn = computed(() => !!projects && !p.currentChatId && !p.messages.length);
+const startsIn = computed(() => !!projects?.projectsAvailable && !p.currentChatId && !p.messages.length);
 const visible = computed(
   () =>
     p.approvalsOn || startsIn.value || p.planMode || tasks.value.total > 0 || !!chip.value || tokens.value,

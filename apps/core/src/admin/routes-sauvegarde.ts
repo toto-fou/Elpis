@@ -4,14 +4,13 @@ import { randomUUID } from "node:crypto";
 import { rmSync, statSync } from "node:fs";
 import { basename, dirname } from "node:path";
 
-import { isDeepStrictEqual } from "node:util";
-
 import { ErreurZip, HttpError } from "@elpis/common";
 import { envInt } from "@elpis/config";
 import type { Dict } from "@elpis/common";
 import {
   schemaCorpsCleSauvegarde,
   schemaCorpsEnvoiSauvegarde,
+  schemaCorpsEssaiSauvegarde,
   schemaCorpsMotDePasseSauvegarde,
   schemaCorpsSauvegardeDistante,
   schemaCorpsTacheSauvegarde,
@@ -46,11 +45,19 @@ import {
   storeSshKey,
   validateRemoteConfig,
 } from "../ops/remote-backup";
+import { diffConfig } from "./config-diff";
 import { exigerLectureConsole } from "./garde-console";
 
 const MO = 1024 * 1024;
 /** A built archive waits this long for its download, then is removed. */
 const GARDE_ARCHIVE_MS = 60 * 60 * 1000;
+/** What the console reads of the remote backup besides its settings. */
+const COMPUTED: ReadonlySet<string> = new Set([
+  "key_present",
+  "password_present",
+  "next_run_at",
+  "last_send",
+]);
 
 /** The console's backup: one at a time, built in the background, its archive kept until downloaded, cancelled, replaced or expired. */
 interface Tache {
@@ -99,9 +106,9 @@ function oublierArchive(t: Tache): void {
 interface DependancesSauvegarde {
   readonly base: Base;
   readonly journal?: Journal;
-  /** Environnement relu à chaque restauration (`APP_MAX_RESTORE_MB`). */
+  /** Environment read again at each restore (`APP_MAX_RESTORE_MB`). */
   readonly env?: NodeJS.ProcessEnv;
-  /** Dossiers de l'instance (tests) ; défaut : ceux de la configuration. */
+  /** Folders of the instance (tests); default: those of the configuration. */
   readonly dossiers?: () => RestoreFolders;
 }
 
@@ -242,7 +249,7 @@ export function creerFamilleSauvegarde(dep: DependancesSauvegarde): Famille {
     return rep.code(r.statusCode).headers(entetes).send(r.stream);
   };
 
-  /** `file: UploadFile = File(...)`, `scope: str = Form("full")` ; fichier borné par `APP_MAX_RESTORE_MB`, restauration hors archive illisible. */
+  /** Form fields `file` and `scope` (default "full"); file limited by `APP_MAX_RESTORE_MB`, an unreadable archive is refused. */
   const restaurer = async (req: FastifyRequest, rep: FastifyReply): Promise<FastifyReply> => {
     const max = (envInt(env(), "APP_MAX_RESTORE_MB") ?? 500) * MO;
     const formulaire = await lireFormulaire(req, { limiteFichier: Math.max(0, max) + 1 });
@@ -291,13 +298,12 @@ export function creerFamilleSauvegarde(dep: DependancesSauvegarde): Famille {
     const corps = parseBody(req, schemaCorpsSauvegardeDistante);
     const [ok, err] = validateRemoteConfig(normalizeRemoteConfig(corps));
     if (!ok && corps.enabled === true) throw new HttpError(400, err);
-    const avant = getRemoteConfig();
+    const before = getRemoteConfig();
     const config = await saveRemoteConfig(corps);
-    const calcules = new Set(["key_present", "password_present", "next_run_at", "last_send"]);
-    const changed = Object.keys(config)
-      .filter((k) => !calcules.has(k) && !isDeepStrictEqual(avant[k], config[k]))
-      .sort();
-    auditerRequete(req, "admin.backup.remote.update", { changed });
+    const written = (read: Dict): Dict => ({
+      backup: { remote: Object.fromEntries(Object.entries(read).filter(([k]) => !COMPUTED.has(k))) },
+    });
+    auditerRequete(req, "admin.backup.remote.update", { ...diffConfig(written(before), written(config)) });
     return { ok: true, config };
   };
 
@@ -325,8 +331,13 @@ export function creerFamilleSauvegarde(dep: DependancesSauvegarde): Famille {
   };
 
   const tester = async (req: FastifyRequest): Promise<Dict> => {
-    const res = await runTest();
-    auditerRequete(req, "admin.backup.remote.test", { ok: res["ok"] === true });
+    const { password, ...form } = parseBody(req, schemaCorpsEssaiSauvegarde) ?? {};
+    const tried = Object.keys(form).length ? form : undefined;
+    const res = await runTest(tried, password);
+    auditerRequete(req, "admin.backup.remote.test", {
+      ok: res["ok"] === true,
+      ...(tried ? { host: tried.host ?? "" } : {}),
+    });
     return res;
   };
 

@@ -14,10 +14,10 @@ folder. syslog-ng works the same way (file inputs plus the journal).
 | Service stderr | journald | `elpis-main`, `elpis-admin`, `elpis-toolhost`… | Technical messages |
 
 `sudo ./elpis audit setup` (also run by `install.sh` and `sudo ./elpis service install`) creates
-both folders with mode 2750, owned by the account the services run as (`User=` of the installed
-systemd units) and the group `elpis-journal`, adds the `syslog` account to that group when it
-exists, and creates the signing key `/etc/elpis/audit.key` (0440, root and a group holding the
-service account only: its own primary group, or `elpis-cle`, `ELPIS_GROUPE_CLE`). The folders are never readable by
+both folders for the group `elpis-journal` (with one account per service: mode 2770, owned by root;
+otherwise 2750, owned by the account the services run as), adds the `syslog` account to that group
+when it exists, and creates the signing key
+([Setting up the journal](../../docs/operations/security-journal.md#setting-up-the-journal)). The folders are never readable by
 everyone (ANSSI R26/R27). `ELPIS_GROUPE_JOURNAL=adm` uses the `adm` group instead. Stop the services
 first when moving an existing `logs/audit`: while they run, the files of the current and previous
 day stay where they are.
@@ -31,8 +31,7 @@ report a missing TLS driver (the connection then simply never opens); `./elpis d
 ## Certificates
 
 Mutual TLS is required: each Elpis host needs a client certificate issued by the internal CA, and the
-collector a server certificate. Keep them in `/etc/rsyslog.d/keys/`, not in `/etc/elpis` (which only
-the Elpis service account may read): Ubuntu 24.04 confines rsyslogd with AppArmor, which allows
+collector a server certificate. Keep them in `/etc/rsyslog.d/keys/`, not in `/etc/elpis`: Ubuntu 24.04 confines rsyslogd with AppArmor, which allows
 `/etc/rsyslog.d/**` and no other folder of `/etc`.
 
 | File | Owner and mode |

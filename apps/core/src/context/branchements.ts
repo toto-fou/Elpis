@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/context/branchements.ts — ports du contexte posés au démarrage : profil réseau du compte, mémoire AX des sites, compte et index des sessions du compresseur. */
+/** apps/core/src/context/branchements.ts — context ports set at start-up: the account's network profile, AX memory of the sites, account and session index of the compressor. */
 import { getUser, readUserSettings } from "@elpis/auth";
-import { chargerConfigBac, profilParId, resolveNetworkProfileIdFromSettings } from "@elpis/sandbox/shared";
+import { chargerConfigBac, profilParId } from "@elpis/sandbox/shared";
 import { estDict } from "@elpis/common";
 import type { Base, Executeur } from "@elpis/db";
 import {
@@ -12,6 +12,7 @@ import {
 } from "@elpis/browser/shared";
 import type { LireUrlSession } from "@elpis/browser/shared";
 
+import { accountRules, networkProfileId } from "../accounts/rights";
 import { callHost } from "../sandbox";
 import { sessionIndexMessages } from "../memory/sessions";
 import { recordTurnUsage, usageScope } from "../observability/usage-contexte";
@@ -19,21 +20,19 @@ import { sandboxHostFor } from "../relay/hotes";
 import { installerMemoireAx, installerPortCompresseur, installerProfilReseau } from "./ports";
 import type { PortCompresseur, PortMemoireAx, PortProfilReseau } from "./ports";
 
-/** Profil appliqué au bac du compte : celui de ses réglages (imposé, sinon choisi), « isolated » pour un compte ou un profil inconnu. */
+/** Network profile of an account's sandbox; an unknown account or profile is isolated. */
 export function profilReseauDuProcess(base: Executeur): PortProfilReseau {
   return {
     async profilReseau(username) {
-      const ligne = await getUser(base, username);
-      const id =
-        ligne === undefined
-          ? "isolated"
-          : resolveNetworkProfileIdFromSettings(await readUserSettings(base, Number(ligne.id)));
-      return profilParId(chargerConfigBac(), id);
+      const uid = Number((await getUser(base, username))?.id ?? 0);
+      if (uid === 0) return profilParId(chargerConfigBac(), "isolated");
+      const { network_profile_id: chosen } = await readUserSettings(base, uid);
+      return profilParId(chargerConfigBac(), networkProfileId(await accountRules(base, uid), chosen));
     },
   };
 }
 
-/** Lecteur d'URL de session : l'hôte d'outils du compte `owner` la lit au service de son bac (2 s) ; `null` sans compte, sans hôte ou en cas de refus. */
+/** Session URL reader: the tool host of account `owner` reads it from its sandbox's service (2 s); `null` without an account, without a host or on refusal. */
 function urlDeSessionParHote(base: Executeur, owner: string): LireUrlSession {
   return async (sessionId) => {
     const ligne = await getUser(base, owner);
@@ -65,7 +64,7 @@ function memoireAxDuProcess(base: Executeur): PortMemoireAx {
   };
 }
 
-/** Compresseur du process ; l'endpoint dédié verse son tour au registre d'usage sous la source « compression ». */
+/** Compressor of the process; the dedicated endpoint records its turn in the usage registry under the source "compression". */
 export function compresseurDuProcess(base: Base): PortCompresseur {
   return {
     async userIdParNom(username) {

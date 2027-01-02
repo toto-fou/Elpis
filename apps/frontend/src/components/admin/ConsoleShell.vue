@@ -1,71 +1,149 @@
 <!-- SPDX-License-Identifier: MIT -->
 <!-- apps/frontend/src/components/admin/ConsoleShell.vue — console shell: sidebar, header, pages, save bar and Ctrl+K search. -->
 <script setup lang="ts">
-import { defineAsyncComponent } from "vue";
+import { computed, defineAsyncComponent, useTemplateRef } from "vue";
+import type { Component } from "vue";
 
 import { useAdminDomain } from "../../features/admin/domain";
+import { RECALLED } from "../../features/admin/folders";
 import { dateFormatter } from "../../features/admin/timestamps";
+import { followSlidePanels } from "../../features/common/glide";
 import TransitionMenu from "../common/TransitionMenu.vue";
-import ConsoleSidebar from "./ConsoleSidebar.vue";
-import ConsoleHeader from "./ConsoleHeader.vue";
-import OverviewPage from "./OverviewPage.vue";
-import MetricsPage from "./MetricsPage.vue";
-import ToolCallsTab from "./ToolCallsTab.vue";
-import RunsTab from "./RunsTab.vue";
-import TechnicalLogTab from "./TechnicalLogTab.vue";
-import TabsPage from "./TabsPage.vue";
-import GeneralPage from "./GeneralPage.vue";
-import AppearancePage from "./AppearancePage.vue";
-import ConnectionsPage from "./ConnectionsPage.vue";
-import ModelsPage from "./ModelsPage.vue";
-import SecurityPage from "./SecurityPage.vue";
 import AccountsPage from "./AccountsPage.vue";
-import PromptsPage from "./PromptsPage.vue";
-import SecretsPage from "./SecretsPage.vue";
-import SandboxPage from "./SandboxPage.vue";
-import SubagentsPage from "./SubagentsPage.vue";
-import RoutinesAdminPage from "./RoutinesAdminPage.vue";
-import MaintenancePage from "./MaintenancePage.vue";
-import DataPage from "./DataPage.vue";
+import BackupPage from "./BackupPage.vue";
+import BetaPage from "./BetaPage.vue";
+import ConsoleHeader from "./ConsoleHeader.vue";
 import ConsoleModals from "./ConsoleModals.vue";
+import ConsoleSidebar from "./ConsoleSidebar.vue";
+import ChangedSettingsPage from "./ChangedSettingsPage.vue";
+import ContainersPage from "./ContainersPage.vue";
+import DatabasePage from "./DatabasePage.vue";
+import EnginesPage from "./EnginesPage.vue";
+import ExternalAccessPage from "./ExternalAccessPage.vue";
+import FoldersPage from "./FoldersPage.vue";
+import HistoryPage from "./HistoryPage.vue";
+import HomePage from "./HomePage.vue";
+import HttpsPage from "./HttpsPage.vue";
+import IdentityPage from "./IdentityPage.vue";
 import LoadError from "./LoadError.vue";
+import MachinesPage from "./MachinesPage.vue";
+import McpServersPage from "./McpServersPage.vue";
+import MetricsPage from "./MetricsPage.vue";
+import PasswordPolicyPage from "./PasswordPolicyPage.vue";
+import PromptsPage from "./PromptsPage.vue";
+import RetentionPage from "./RetentionPage.vue";
+import RightsPage from "./RightsPage.vue";
+import RoutinesAdminPage from "./RoutinesAdminPage.vue";
+import RunsPage from "./RunsPage.vue";
+import SandboxPage from "./SandboxPage.vue";
+import SecretsPage from "./SecretsPage.vue";
+import ServerPlaces from "./ServerPlaces.vue";
+import ServicePage from "./ServicePage.vue";
+import SessionsPage from "./SessionsPage.vue";
+import SignInScreenPage from "./SignInScreenPage.vue";
+import SkinsPage from "./SkinsPage.vue";
+import SubagentsPage from "./SubagentsPage.vue";
+import TechnicalLogPage from "./TechnicalLogPage.vue";
+import ToolCallsPage from "./ToolCallsPage.vue";
+import ToolHostsPage from "./ToolHostsPage.vue";
+import VersionPage from "./VersionPage.vue";
 import { t } from "../../platform/i18n";
+import { useLayer } from "../../utils/layers";
 
 const adm = useAdminDomain();
+useLayer(
+  () => adm.adminChangesOpen,
+  () => (adm.adminChangesOpen = false),
+);
 
-/** Admin-only views, loaded on first open: they stay out of the chat pages chunk. */
-const SecurityLogTab = defineAsyncComponent({
-  loader: () => import("./SecurityLogTab.vue"),
-  errorComponent: LoadError,
-  delay: 200,
-});
-const LoggingPage = defineAsyncComponent({
-  loader: () => import("./LoggingPage.vue"),
-  errorComponent: LoadError,
-  delay: 200,
-});
+/** Heavy pages, loaded when they are first opened. */
+const later = (loader: () => Promise<Component>): Component =>
+  defineAsyncComponent({ loader, errorComponent: LoadError, delay: 200 });
+const SecurityLogPage = later(() => import("./SecurityLogPage.vue"));
+const LoggingPage = later(() => import("./LoggingPage.vue"));
+const SsoPage = later(() => import("./SsoPage.vue"));
+const NetworkPage = later(() => import("./NetworkPage.vue"));
 
-const EnterpriseSignInPage = defineAsyncComponent({
-  loader: () => import("./EnterpriseSignInPage.vue"),
-  errorComponent: LoadError,
-  delay: 200,
-});
+/** Pages with something of their own; every other one is made of its settings alone. */
+const PAGES: Readonly<Record<string, Component>> = {
+  overview: HomePage,
+  metrics: MetricsPage,
+  runs: RunsPage,
+  "tool-calls": ToolCallsPage,
+  "technical-log": TechnicalLogPage,
+  "security-log": SecurityLogPage,
+  inference: EnginesPage,
+  mcp: McpServersPage,
+  "sandbox-agents": SubagentsPage,
+  routines: RoutinesAdminPage,
+  prompts: PromptsPage,
+  vision: MachinesPage,
+  "sandbox-limits": SandboxPage,
+  "sandbox-network": NetworkPage,
+  "sandbox-jobs": SandboxPage,
+  "sandbox-containers": ContainersPage,
+  "sandbox-toolhosts": ToolHostsPage,
+  accounts: AccountsPage,
+  rights: RightsPage,
+  "password-policy": PasswordPolicyPage,
+  sessions: SessionsPage,
+  oidc: SsoPage,
+  "external-access": ExternalAccessPage,
+  identity: IdentityPage,
+  welcome: IdentityPage,
+  "login-page": SignInScreenPage,
+  skins: SkinsPage,
+  beta: BetaPage,
+  backup: BackupPage,
+  database: DatabasePage,
+  retention: RetentionPage,
+  "audit-logging": LoggingPage,
+  folders: FoldersPage,
+  https: HttpsPage,
+  secrets: SecretsPage,
+  version: VersionPage,
+  "changed-settings": ChangedSettingsPage,
+  history: HistoryPage,
+};
+
+/** Lines of the save bar, written once each. */
+const changes = computed(() =>
+  adm.adminPageChanges.map((change) => ({
+    change,
+    label: adm.adminChangeLabel(change),
+    text: adm.adminChangeText(change),
+  })),
+);
+
+/** The first steps save by themselves. */
+const saves = computed(() => adm.adminTab === "overview" && adm.setupSteps !== null);
 
 const hour = dateFormatter({ timeStyle: "short" });
+
+const restartColumn = useTemplateRef<HTMLElement>("restartColumn");
+const pageColumn = useTemplateRef<HTMLElement>("pageColumn");
+const saveColumn = useTemplateRef<HTMLElement>("saveColumn");
+// The columns glide with the panel: by their left edge while they fill the page, by their centre once at their full width.
+for (const column of [restartColumn, pageColumn, saveColumn])
+  followSlidePanels({
+    block: () => column.value,
+    anchor: () => {
+      const { offsetWidth = 0, parentElement } = column.value ?? {};
+      return offsetWidth < (parentElement?.clientWidth ?? 0) ? "center" : "left";
+    },
+  });
 </script>
 
 <template>
   <ConsoleSidebar />
 
   <div class="adm-main flex-1 flex flex-col min-w-0">
-    <ConsoleHeader />
-
     <div
       v-if="adm.adminIsAdmin && adm.restartPending.length && adm.adminTab !== 'overview'"
       class="adm-restartbar"
       role="status"
     >
-      <div class="adm-col adm-restartbar__in" :class="{ 'adm-col--wide': adm.adminPage.wide }">
+      <div ref="restartColumn" class="adm-col adm-restartbar__in">
         <i class="ph ph-arrow-clockwise" aria-hidden="true"></i>
         <span
           ><b>{{ t("admin:shell.restart.needed") }}</b> ·
@@ -91,7 +169,8 @@ const hour = dateFormatter({ timeStyle: "short" });
       class="adm-scroller custom-scrollbar"
       tabindex="-1"
     >
-      <div class="adm-col adm-page" :class="{ 'adm-col--wide': adm.adminPage.wide }">
+      <div ref="pageColumn" class="adm-col adm-page">
+        <ConsoleHeader />
         <div
           v-if="adm.pageLoading.failures.length"
           class="adm-load-error"
@@ -114,44 +193,34 @@ const hour = dateFormatter({ timeStyle: "short" });
             {{ t("common:actions.retry") }}
           </button>
         </div>
-        <OverviewPage />
-
-        <MetricsPage />
-        <TabsPage v-slot="{ tabId }" page="activity" :label="t('admin:nav.pages.activity.label')">
-          <RunsTab v-if="tabId === 'runs'" />
-          <ToolCallsTab v-else-if="tabId === 'tool-calls'" />
-        </TabsPage>
-        <TabsPage v-slot="{ tabId }" page="logs" :label="t('admin:nav.pages.logs.label')">
-          <TechnicalLogTab v-if="tabId === 'technical'" />
-          <SecurityLogTab v-else-if="tabId === 'security'" />
-        </TabsPage>
-
-        <GeneralPage />
-        <AppearancePage />
-        <ConnectionsPage />
-        <ModelsPage />
-        <SecurityPage />
-        <AccountsPage />
-        <PromptsPage />
-        <SecretsPage />
-        <SandboxPage />
-        <SubagentsPage />
-        <RoutinesAdminPage />
-        <MaintenancePage />
-        <DataPage />
-        <EnterpriseSignInPage v-if="adm.adminTab === 'oidc'" />
-        <LoggingPage v-if="adm.adminTab === 'audit-logging'" />
+        <template v-if="adm.pageReady">
+          <component :is="PAGES[adm.adminTab] ?? ServicePage" :key="adm.adminTab" />
+          <ServerPlaces
+            v-if="adm.adminIsAdmin && RECALLED.has(adm.adminTab)"
+            :key="`places-${adm.adminTab}`"
+          />
+        </template>
+        <div v-else-if="!adm.pageLoading.failures.length" class="adm-card" aria-busy="true">
+          <span class="sr-only" role="status">{{ t("common:states.loading") }}</span>
+          <div class="adm-card__head"><div class="adm-skeleton w-40"></div></div>
+          <div class="adm-rows">
+            <div v-for="n in 4" :key="n" class="adm-row">
+              <div class="adm-skeleton w-32"></div>
+              <div class="adm-skeleton w-full"></div>
+            </div>
+          </div>
+        </div>
       </div>
     </main>
 
     <transition name="adm-bar">
       <div
-        v-if="adm.adminDirtyCount"
+        v-if="adm.adminDirtyCount && !saves"
         class="adm-savebar"
         role="region"
         :aria-label="t('admin:shell.savebar.label')"
       >
-        <div class="adm-col adm-savebar__in" :class="{ 'adm-col--wide': adm.adminPage.wide }">
+        <div ref="saveColumn" class="adm-col adm-savebar__in">
           <span class="adm-savebar__count" aria-live="polite">
             <span class="adm-savebar__dot" aria-hidden="true"></span
             >{{ t("admin:shell.savebar.changes", { count: adm.adminDirtyCount }) }}
@@ -199,30 +268,42 @@ const hour = dateFormatter({ timeStyle: "short" });
               :aria-label="t('admin:shell.savebar.details')"
             >
               <ul>
-                <li v-for="c in adm.adminPageChanges" :key="c.store + ':' + c.path" class="adm-changes__row">
+                <li v-for="c in changes" :key="c.change.key" class="adm-changes__row">
                   <span class="adm-changes__lbl"
-                    >{{ adm.adminChangeLabel(c)
+                    >{{ c.label
                     }}<i
-                      v-if="adm.adminChangeNeedsRestart(c)"
+                      v-if="adm.adminChangeNeedsRestart(c.change)"
                       class="ph ph-arrow-clockwise adm-changes__restart"
                       :title="t('admin:shell.savebar.restart_needed')"
                       :aria-label="t('admin:shell.savebar.restart_needed')"
                     ></i
                   ></span>
-                  <span v-if="adm.adminChangeSecret(c)" class="adm-changes__vals">{{
-                    t("admin:shell.savebar.key_changed")
-                  }}</span>
-                  <span v-else-if="c.store !== 'prompt'" class="adm-changes__vals">
-                    <s>{{ adm.adminChangeValue(c.before) }}</s> → <b>{{ adm.adminChangeValue(c.after) }}</b>
+                  <span class="adm-changes__vals">
+                    <template v-if="'note' in c.text">{{ c.text.note }}</template>
+                    <template v-else
+                      ><s>{{ c.text.before }}</s> → <b>{{ c.text.after }}</b></template
+                    >
                   </span>
-                  <span v-else class="adm-changes__vals">{{ t("admin:shell.savebar.text_changed") }}</span>
                   <button
-                    v-if="adm.adminChangeRevertible(c)"
+                    v-if="adm.adminChangeRevertible(c.change)"
                     type="button"
                     class="adm-btn adm-btn--icon"
-                    :title="t('admin:shell.savebar.revert', { name: adm.adminChangeLabel(c) })"
-                    :aria-label="t('admin:shell.savebar.revert', { name: adm.adminChangeLabel(c) })"
-                    @click="adm.revertAdminChange(c)"
+                    :title="t('admin:shell.savebar.revert', { name: c.label })"
+                    :aria-label="t('admin:shell.savebar.revert', { name: c.label })"
+                    @click="adm.revertAdminChange(c.change)"
+                  >
+                    <i class="ph ph-arrow-counter-clockwise" aria-hidden="true"></i>
+                  </button>
+                </li>
+                <li v-for="draft in adm.adminDrafts" :key="draft.id" class="adm-changes__row">
+                  <span class="adm-changes__lbl">{{ draft.label }}</span>
+                  <span class="adm-changes__vals">{{ t("admin:shell.savebar.changed") }}</span>
+                  <button
+                    type="button"
+                    class="adm-btn adm-btn--icon"
+                    :title="t('admin:shell.savebar.revert', { name: draft.label })"
+                    :aria-label="t('admin:shell.savebar.revert', { name: draft.label })"
+                    @click="draft.discard()"
                   >
                     <i class="ph ph-arrow-counter-clockwise" aria-hidden="true"></i>
                   </button>
@@ -234,12 +315,6 @@ const hour = dateFormatter({ timeStyle: "short" });
       </div>
     </transition>
   </div>
-
-  <div
-    v-if="adm.showSidebar"
-    class="fixed inset-0 bg-black/40 z-40 lg:hidden"
-    @click="adm.showSidebar = false"
-  ></div>
 
   <ConsoleModals />
 

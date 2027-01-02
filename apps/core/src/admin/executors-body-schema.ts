@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/admin/executors-body-schema.ts — the `executors` object of `POST /api/admin/executors`, read once per profile and for the sandbox limits: a malformed field is a 400 that names it. */
+/** apps/core/src/admin/executors-body-schema.ts — the `executors` object of `POST /api/admin/executors`, read once per group and per profile and for the sandbox limits: a malformed field is a 400 that names it. */
 import { HttpError, integerFromText } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { z } from "zod";
@@ -28,11 +28,15 @@ const flag = (unset: boolean) =>
 /** The two fields that decide whether a profile entry is read at all (an entry without id or name is skipped). */
 const profileHeadSchema = z.object({ id: text, name: text });
 
+const groupSchema = z.object(
+  { id: text, name: text, addresses: textList },
+  { error: "must be a list of objects" },
+);
+
 const profileSchema = z.object({
   mode: z.unknown().optional(),
   description: text,
-  ips: textList,
-  domains: textList,
+  groups: textList,
   dns: textList,
   ports: z.array(z.unknown(), { error: "must be a list" }).nullish(),
   block_metadata: flag(true),
@@ -45,6 +49,7 @@ const profileSchema = z.object({
     .transform((items) => (items ?? []).map((x) => x.trim()).filter((x) => x !== "")),
 });
 
+type GroupBody = z.infer<typeof groupSchema>;
 type ProfileHead = z.infer<typeof profileHeadSchema>;
 export type ProfileBody = z.infer<typeof profileSchema>;
 
@@ -52,6 +57,16 @@ function refusal(prefix: string, error: z.ZodError): HttpError {
   const issue = error.issues[0];
   const path = (issue?.path ?? []).filter((p) => typeof p === "string").join(".");
   return new HttpError(400, `${prefix}${path === "" ? "" : `${path} `}${issue?.message ?? "invalid"}`);
+}
+
+/** The groups of the body, `null` when it does not name them; anything but a list of groups is refused. */
+export function readGroups(executors: Dict): GroupBody[] | null {
+  const parsed = z
+    .array(groupSchema, { error: "must be a list" })
+    .nullish()
+    .safeParse(executors["network_groups"]);
+  if (!parsed.success) throw refusal("network_groups ", parsed.error);
+  return parsed.data ?? null;
 }
 
 /** The profile entries of the body: `null` and absent are none; anything but a list is refused. */

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/projects/store.ts — projects of an account: name, instructions and sandbox folder shared by their chats, block shown to the model. */
+import { featureEnabled } from "@elpis/config";
 import type { Project, projectUpdateSchema } from "@elpis/contracts";
 import { newProjectId } from "@elpis/db";
 import type { Base, Executeur } from "@elpis/db";
@@ -15,9 +16,13 @@ export type StoredProject = Project & { readonly key: number };
 
 const COLUMNS = "id AS key, public_id AS id, name, instructions, folder, updated_at";
 
+/** Made available by the admin; otherwise the chats are ordinary ones, and what the projects hold stays stored. */
+export const projectsAvailable = (): boolean => featureEnabled("projects");
+
 export const sentProject = ({ key: _key, ...p }: StoredProject): Project => p;
 
 export async function listProjects(x: Executeur, uid: number): Promise<StoredProject[]> {
+  if (!projectsAvailable()) return [];
   return x.all<StoredProject>(`SELECT ${COLUMNS} FROM projects WHERE user_id=? ORDER BY name`, [uid]);
 }
 
@@ -27,6 +32,7 @@ export async function getProject(
   uid: number,
   id: string | number,
 ): Promise<StoredProject | null> {
+  if (!projectsAvailable()) return null;
   const column = typeof id === "string" ? "public_id" : "id";
   const r = await x.get<StoredProject>(`SELECT ${COLUMNS} FROM projects WHERE ${column}=? AND user_id=?`, [
     id,
@@ -116,6 +122,7 @@ export async function setChatProject(
 
 /** Number of the project of a chat of the account, `null` when it has none. */
 export async function projectOfChat(x: Executeur, uid: number, chatId: string): Promise<number | null> {
+  if (!projectsAvailable()) return null;
   const r = await x.get<{ project_id: number | null }>(
     "SELECT project_id FROM chats WHERE id=? AND user_id=?",
     [chatId, uid],

@@ -355,7 +355,7 @@ async function toSkillAssistant(): Promise<void> {
     </section>
     <section v-else-if="rt.routineEditTab === 'tools'" class="space-y-5" data-routine-section="tools">
       <h4 class="text-[17px] font-semibold text-slate-900">{{ t("routines:tabs.tools") }}</h4>
-      <div class="grid grid-cols-2 gap-3">
+      <div v-if="rt.modelChoice" class="grid grid-cols-2 gap-3">
         <div>
           <label :class="LABEL">{{ t("routines:form.task.server") }}</label>
           <select

@@ -243,7 +243,8 @@ them must let other accounts through (`chmod o+x`), or `service install` and `sa
 before changing anything; `./elpis doctor` names the closed folder.
 
 Units of a previous version with one account for every service (`ELPIS_COMPTES=unique` or
-`repli`) keep running after an upgrade, and `./elpis doctor` warns about them: `sudo ./elpis
-service install` moves them to one account per service and takes over the files of the former
-account. To run Elpis under one account, run it without systemd (`./elpis start`, after
+`repli`) move to one account per service during `./elpis upgrade`, which asks first. If you
+refuse, or if the folder is closed to the other accounts, they keep running and `./elpis doctor`
+warns about them: `sudo ./elpis service install` moves them and takes over the files of the
+former account. To run Elpis under one account, run it without systemd (`./elpis start`, after
 `sudo ./elpis service remove`). `service remove` keeps the accounts and groups.

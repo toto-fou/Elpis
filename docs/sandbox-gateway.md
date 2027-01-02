@@ -36,7 +36,9 @@ Host exceptions, none of which reads file contents:
 - cleanup of abandoned uploads: by the root of each running container
   (`find -mmin`), no longer by the host;
 - creation of `P/work` and migration of an old tree (`ensureWorkSubdir`,
-  `packages/sandbox/src/work.ts`), before any use of the container.
+  `packages/sandbox/src/work.ts`), before any use of the container;
+- paths closed to the assistant: `lstat` only, to see that they still are
+  (`packages/sandbox/src/closed.ts`).
 
 The parts of `P` that belong to the host (skills mirror, memory, snapshot
 store — outside the mount) are walked with descriptors, without following
@@ -57,10 +59,12 @@ links (`packages/security/src/confinement.ts`).
   (`apps/toolhost/src/files/agent.ts`).
 - Passive call (editor polling): does not restart a stopped container and
   does not count as sandbox activity.
-- `/v1` API: `hello`, `stat`, `read`, `list`, `grep`, `readmany`, `write`,
-  `append`, `fsop` (`mkdir`, `remove`, `rename`, `copy`, `chmod`, `clear`,
-  `du`), `changes/begin` and `changes/end`, `archive`, `extract`, `git`,
-  `shutdown`; the details are at the top of `server.py`.
+- `/v1` API: `hello`, `stat`, `read`, `list`, `tree`, `grep`, `readmany`,
+  `write`, `append`, `fsop` (`mkdir`, `remove`, `rename`, `copy`, `chmod`,
+  `clear`, `du`), `changes/begin` and `changes/end`, `archive`, `extract`,
+  `git`, `jobs/start`, `jobs/kill`, `jobs/status`, `jobs/list`, `jobs/watch`
+  (background tasks), `ports`, `shutdown`, and `CONNECT` to a server of the
+  sandbox (web preview); the details are at the top of `server.py`.
 - File names: UTF-8. A name that is not valid UTF-8 (a file created by a
   third-party tool in the sandbox) does not appear in the editor; rename or
   delete it from the sandbox terminal.
@@ -104,7 +108,8 @@ links (`packages/security/src/confinement.ts`).
 - What the assistant is told (`<runtime_context>`,
   `apps/core/src/context/reseau.ts`): the sandbox's real network (none; the
   allowed domains and ports, with the number of address ranges and DNS
-  resolvers; or full access minus the profile's protections; on both, TCP over
+  resolvers; or full access minus the profile's protections, with what its groups
+  open all the same; on both, TCP over
   IPv4 only for the shell, where every port looks open, and the browser relay's
   own refusals) and the
   profile's Git rule, with the refusals this relay applies on a protected
@@ -163,7 +168,7 @@ Latency per agent operation (median of 20, same machine):
 
 ## Tests
 
-The gateway is covered by the maintainers' tests (development repository):
+The gateway is covered by the tests of the `devs/main` branch ([testing.md](testing.md)):
 agent and client, Git and relay end to end (with `git http-backend`), editor
 flows without following links, archives, a guard that fails any test where host
 code touches `/work`, and, on request, an adversarial pass in a real container

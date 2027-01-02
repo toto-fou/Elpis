@@ -6,7 +6,6 @@ import { fileURLToPath } from "node:url";
 import vue from "@vitejs/plugin-vue";
 import { defineConfig, type Plugin } from "vite";
 
-import { adminFieldsPlugin } from "./admin-fields.mts";
 import { precompression } from "./precompression.mts";
 import { vendorElpis } from "./vendor.config.mts";
 
@@ -36,7 +35,7 @@ export default defineConfig({
   root: HERE,
   base: "./",
   publicDir: false,
-  plugins: [vue(), dompurifyMonaco(), vendorElpis(), adminFieldsPlugin(), precompression()],
+  plugins: [vue(), dompurifyMonaco(), vendorElpis(), precompression()],
   resolve: {
     // Runtime build: every template is an SFC compiled at build time (apps/frontend/test/build/no-compiler.test.ts).
     alias: [{ find: /^vue$/, replacement: "vue/dist/vue.runtime.esm-bundler.js" }],

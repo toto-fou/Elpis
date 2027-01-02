@@ -42,7 +42,7 @@ export async function listGroups(x: Executeur): Promise<Dict[]> {
   }));
 }
 
-/** `get_group` : la ligne entière (`SELECT *`), ou null. */
+/** The group's whole row, or null. */
 export async function getGroup(x: Executeur, groupId: number): Promise<Dict | null> {
   const r = await x.get('SELECT id, name, description, created_at FROM "groups" WHERE id=?', [groupId]);
   const g = r ? readOne(groupRowSchema, r, "[auth] group row refused") : null;
@@ -63,7 +63,7 @@ export async function updateGroup(
   );
 }
 
-/** `delete_group` : appartenances, puis `purger` (politiques d'accès du groupe) et le groupe, dans la même transaction. */
+/** Memberships, then `purger` (the group's access policies) and the group, in the same transaction. */
 export async function deleteGroup(
   base: Base,
   groupId: number,
@@ -76,29 +76,33 @@ export async function deleteGroup(
   });
 }
 
-/** `set_user_groups` : tout ou rien ; un groupe inconnu lève ErreurGroupe sans toucher à l'appartenance existante. */
-export async function setUserGroups(base: Base, userId: number, groupIds: readonly number[]): Promise<void> {
-  await base.ecriture(async (x) => {
-    if (groupIds.length) {
-      const marques = groupIds.map(() => "?").join(",");
-      const connus = new Set(
-        (await x.valeurs<[unknown]>(`SELECT id FROM "groups" WHERE id IN (${marques})`, groupIds)).map(
-          ([g]) => Number(g),
-        ),
-      );
-      const inconnus = groupIds.filter((g) => !connus.has(g));
-      if (inconnus.length) throw new ErreurGroupe(`Group not found: ${inconnus.join(", ")}`);
-    }
-    await x.run("DELETE FROM user_groups WHERE user_id=?", [userId]);
-    for (const gid of new Set(groupIds))
-      await x.run("INSERT INTO user_groups(user_id, group_id) VALUES(?,?)", [userId, gid]);
-  });
+/** Replaces the groups of an account within a write; an unknown group throws ErreurGroupe and changes nothing. */
+export async function writeUserGroups(
+  x: Executeur,
+  userId: number,
+  groupIds: readonly number[],
+): Promise<void> {
+  if (groupIds.length) {
+    const marques = groupIds.map(() => "?").join(",");
+    const connus = new Set(
+      (await x.valeurs<[unknown]>(`SELECT id FROM "groups" WHERE id IN (${marques})`, groupIds)).map(([g]) =>
+        Number(g),
+      ),
+    );
+    const inconnus = groupIds.filter((g) => !connus.has(g));
+    if (inconnus.length) throw new ErreurGroupe(`Group not found: ${inconnus.join(", ")}`);
+  }
+  await x.run("DELETE FROM user_groups WHERE user_id=?", [userId]);
+  for (const gid of new Set(groupIds))
+    await x.run("INSERT INTO user_groups(user_id, group_id) VALUES(?,?)", [userId, gid]);
 }
+export const setUserGroups = (base: Base, userId: number, groupIds: readonly number[]): Promise<void> =>
+  base.ecriture((x) => writeUserGroups(x, userId, groupIds));
 
-/** `get_all_users_with_groups` : vue de la console, réglages lus par leur schéma sous la clé privée `settings` (le JSON brut n'est jamais exposé). */
-export async function getAllUsersWithGroups(x: Executeur): Promise<Dict[]> {
+/** Every account with its groups, by name; `settings`: read through their schema, not to be sent as they are. */
+export async function getAllUsersWithGroups(x: Executeur) {
   const lignes = await x.all(
-    `SELECT u.id, u.username, u.is_admin, u.created_at, u.avatar, u.settings_json, u.suspended_at, u.suspended_by, ` +
+    `SELECT u.id, u.username, u.is_admin, u.created_at, u.avatar, u.settings_json, u.suspended_at, u.suspended_by, u.last_login_at, ` +
       `${groupConcat("g.name", x.dialecte, ", ")} as group_names, ${groupConcat("g.id", x.dialecte, ",")} as group_ids ` +
       `FROM users u LEFT JOIN user_groups ug ON u.id = ug.user_id LEFT JOIN "groups" g ON ug.group_id = g.id ` +
       `GROUP BY u.id ORDER BY u.username ASC`,
@@ -111,6 +115,7 @@ export async function getAllUsersWithGroups(x: Executeur): Promise<Dict[]> {
     avatar: r.avatar,
     suspended_at: r.suspended_at,
     suspended_by: r.suspended_by,
+    last_login_at: r.last_login_at,
     group_names: r.group_names,
     group_ids: r.group_ids,
     settings: storedSettingsFromText(r.settings_json, r.id),

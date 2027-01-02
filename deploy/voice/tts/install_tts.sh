@@ -46,7 +46,7 @@ if [ ! -s "$DEST/tts/token.env" ]; then
     ( umask 077; printf 'ELPIS_TTS_TOKEN=%s\n' \
         "$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')" > "$DEST/tts/token.env" )
     echo "  token generated: $DEST/tts/token.env"
-    echo "  Copy it into the Elpis admin console (Models & services > Voice > Synthesis > Token)."
+    echo "  Copy it into the Elpis admin console (Models > Voice > Read-aloud token)."
     echo "  Leave the field empty on the Elpis side if you prefer a service open on the LAN:"
     echo "  in that case, delete $DEST/tts/token.env and restart the service."
 fi

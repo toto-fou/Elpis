@@ -12,6 +12,10 @@ export const routes = contracts("admin-executeurs", {
   ],
   "GET /api/admin/executors/healthcheck": adminExecuteurs.schemaReponseSanteDocker,
   "GET /api/admin/executors/status": adminExecuteurs.schemaReponseEtatExecuteurs,
+  "POST /api/admin/executors/network-test": [
+    adminExecuteurs.networkTestReplySchema,
+    adminExecuteurs.networkTestBodySchema,
+  ],
   "GET /api/admin/sandbox/containers": adminExecuteurs.schemaReponseConteneurs,
   "POST /api/admin/sandbox/containers/:user_id/stop": schemaOk,
   "DELETE /api/admin/sandbox/containers/:user_id": schemaOk,

@@ -12,10 +12,10 @@ waits up to 5 min for the package lists to be unlocked;
 and installs the first one the repositories offer: Docker CE instead of
 `docker.io`, Docker client in `docker.io` on Debian 12 and Ubuntu 24.04,
 libraries without the `t64` suffix on Debian 12. With a sandbox (not with
-`--sandbox none`), the `docker` service is enabled and the application account
-joins the `docker` group: the installation builds the image under sudo,
-`--start` goes through `sg docker`, and the systemd services get the group
-automatically; for your own `docker` commands, sign in again.
+`--sandbox none`), the `docker` service is enabled and the installation builds
+the image under sudo. As services, only the unit of the tool host gets the
+`docker` group. Without them, the application account joins it: `--start` goes
+through `sg docker`; for your own `docker` commands, sign in again.
 
 Without administrator rights, with `--no-apt` (check only), or if apt fails,
 `install.sh` stops: it lists the missing packages, prints the apt command to

@@ -2,7 +2,6 @@
 /** apps/toolhost/src/office/previews/routes.ts — Office and PDF previews of the editor: made on demand (POST, under the CSRF check of main), then their PDF and grid chunks served from the cache. */
 import { estErreurAgent } from "@elpis/sandbox";
 import { HttpError } from "@elpis/common";
-import { featureEnabled } from "@elpis/config";
 import { schemaCorpsPreparerApercu } from "@elpis/contracts";
 import { intParam, parseBody, parseParams, reponseFichier, textParam } from "@elpis/http";
 import type { FastifyReply, FastifyRequest } from "fastify";
@@ -55,7 +54,7 @@ async function send(...args: Parameters<typeof reponseFichier>): Promise<Fastify
 
 /** What a model is told when the pages of a file cannot be shown; what is wrong in its request is told as it is. */
 const TOLD: Readonly<Record<string, string>> = {
-  disabled: "the previews of Office files are turned off on this server",
+  disabled: "the previews of Office files are turned off for this account",
   unsupported: "this format has no pages to show",
   not_found: "file not found",
   too_large: "the file is too large to be shown",
@@ -73,6 +72,13 @@ async function accountDir(ctx: FilesContext, uid: number): Promise<string> {
   return path.basename(path.dirname(await ctx.bac.racine(uid)));
 }
 
+/** Refuses Office files to an account whose rights do not open them, or are not known now. */
+async function requireOffice(ctx: FilesContext, uid: number): Promise<void> {
+  const account = await ctx.rappel.accountOf(uid);
+  if (account === undefined) throw new PreviewError("timeout", 503, "The core does not answer");
+  if (!account?.office_preview) throw new PreviewError("disabled", 403, "Office preview turned off");
+}
+
 /** The preview of a file of an account, made when the cache does not hold it; `assistant`: for it, within what it can read. */
 async function previewOf(
   ctx: FilesContext,
@@ -83,8 +89,7 @@ async function previewOf(
 ) {
   const kind = kindOf(file);
   if (kind === null) throw new PreviewError("unsupported", 415, "Format not supported");
-  if (kind !== "pdf" && !featureEnabled("office_preview"))
-    throw new PreviewError("disabled", 403, "Office preview turned off");
+  if (kind !== "pdf") await requireOffice(ctx, uid);
   const root = await ctx.bac.racine(uid);
   const agent = await ctx.bac.agent(uid, { assistant }).catch((e: unknown) => {
     throw estErreurAgent(e) ? agentRefusal(e) : e;
@@ -130,7 +135,10 @@ async function sheetPart(
 ): Promise<FastifyReply> {
   const uid = uidDe(request);
   const p = parseParams(request, { path: { key: textParam(), sheet: intParam(), chunk: intParam() } }).path;
-  const made = await translated(async () => sheetChunk(await accountDir(ctx, uid), p.key, p.sheet, p.chunk));
+  const made = await translated(async () => {
+    await requireOffice(ctx, uid);
+    return sheetChunk(await accountDir(ctx, uid), p.key, p.sheet, p.chunk);
+  });
   if (made === null) throw http(new PreviewError("expired", 404, "Preview expired"));
   const headers = {
     ...CACHE_HEADERS,

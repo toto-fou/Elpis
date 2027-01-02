@@ -1,28 +1,28 @@
-/* Graphiques du chat (graphiques.ts) : entre deux redessins, le dessin ECharts (racine et calques) s'étire à la largeur de son hôte. */
+/* Chat charts (charts.ts): between two redraws, the ECharts drawing (root and layers) stretches to the width of its host. */
 .elpis-graphique > div:first-child,
 .elpis-graphique > div:first-child > canvas { width: 100% !important; }
 
-/* ─── Éditeur plein écran ─────────────────────────────────────────────
-   La classe ne fait que retirer la bordure et monter le z-index ; la largeur
-   et flex-grow passent par le :style du gabarit.
+/* ─── Full-screen editor ──────────────────────────────────────────────
+   The class only removes the border and raises the z-index; width
+   and flex-grow go through the template's :style.
    ──────────────────────────────────────────────────────────────────── */
 .editor-fullscreen {
     border: none;
     z-index: 60;
 }
 
-/* ─── Modal entrée/sortie fluide ──────────────────────────────────────
-   Les modaux utilisent `animate-[fadeIn_...]` / `animate-[slideUp_...]`
-   qui ne jouent qu'à l'ouverture. À la fermeture, `v-if=false` supprime
-   l'élément instantanément → effet "paf, disparu".
+/* ─── Modal: smooth enter and leave ───────────────────────────────────
+   The modals use `animate-[fadeIn_...]` / `animate-[slideUp_...]`,
+   which only play on opening. On closing, `v-if=false` removes
+   the element at once: it just vanishes.
 
-   On fournit des classes Vue <Transition> réutilisables. Les templates
-   peuvent wrapper n'importe quel modal dans :
+   Reusable Vue <Transition> classes are provided. Templates
+   can wrap any modal in:
      <Transition name="modal">
        <div v-if="showX" class="...">...</div>
      </Transition>
 
-   et l'entrée ET la sortie seront animées (fade + légère remontée).
+   and both the entrance AND the exit are animated (fade + slight rise).
    ──────────────────────────────────────────────────────────────────── */
 .modal-enter-active,
 .modal-leave-active {
@@ -47,8 +47,8 @@
     }
 }
 
-/* Fenêtre « Ajouter un dépôt » : ancrée en haut (sa hauteur change sans qu'elle se déplace), liste de
-   hauteur fixe (chargement, erreur ou dépôts : même place), récapitulatif libellé / valeur. */
+/* "Add a repository" window: anchored at the top (its height changes without it moving), list of
+   fixed height (loading, error or repositories: same place), label / value summary. */
 .elpis-clone-fond { align-items: flex-start; overflow-y: auto; padding: min(12vh, 7rem) 1rem 1rem; }
 .elpis-clone-compte { min-height: 2.625rem; }
 .elpis-clone-liste { height: 13rem; }
@@ -56,18 +56,18 @@
 .elpis-clone-recap > [data-identifiants] { grid-column-start: 2; }
 .elpis-clone-recap > p { overflow-wrap: anywhere; }
 
-/* ─── Menus flottants : transitions « popover » et « popover-up » (<TransitionMenu>) ───
-   Menus déroulants et contextuels, listes de choix, sous-menus, palettes et petits flottants.
-   « popover » s'ouvre vers le bas depuis le bord haut de son ancre, « popover-up » (menu posé
-   au-dessus de son bouton) vers le haut depuis le bord bas ; `.menu-ancre-gauche` ou
-   `.menu-ancre-droite` place l'origine au coin de l'ancre. Entrée : fondu, glissement de
-   `--menu-glisse` et échelle `--menu-echelle`, décélérés ; @starting-style la fait partir
-   dès la première image du menu (Vue n'ôte `-enter-from` que deux images plus tard). Sortie
-   plus brève : son état final est posé dès `-leave-active` (départ à la première image) et le
-   menu qui part ne prend plus ni clic ni focus. Les deux partent avec une image d'avance
-   (`--duree-image`) : sans elle, la première image d'une transition jouée par le compositeur
-   montre encore l'état de départ. Opacité et transform seulement ; un skin règle durées,
-   courbes, glissement et échelle en surchargeant ces variables sur ces classes. */
+/* ─── Floating menus: "popover" and "popover-up" transitions (<TransitionMenu>) ────────
+   Dropdown and context menus, choice lists, submenus, palettes and small floating boxes.
+   "popover" opens downwards from the top edge of its anchor, "popover-up" (menu placed
+   above its button) upwards from the bottom edge; `.menu-ancre-gauche` or
+   `.menu-ancre-droite` puts the origin at the anchor's corner. Entrance: fade, slide of
+   `--menu-glisse` and scale `--menu-echelle`, decelerated; @starting-style starts it
+   from the menu's first frame (Vue removes `-enter-from` only two frames later). The exit
+   is shorter: its final state is set as soon as `-leave-active` (start at the first frame) and the
+   leaving menu takes neither click nor focus any more. Both start one frame ahead
+   (`--duree-image`): without it, the first frame of a transition run by the compositor
+   still shows the starting state. Opacity and transform only; a skin sets durations,
+   curves, slide and scale by overriding these variables on these classes. */
 :is(.popover-enter-active, .popover-leave-active, .popover-up-enter-active, .popover-up-leave-active) {
     --menu-glisse: 6px;
     --menu-echelle: 0.97;
@@ -99,21 +99,21 @@
     .popover-leave-active { transform: translateY(calc(-1 * var(--menu-glisse))) scale(var(--menu-echelle)); }
     .popover-up-leave-active { transform: translateY(var(--menu-glisse)) scale(var(--menu-echelle)); }
 }
-/* Un menu ou une fenêtre qui S'EN VA reste dans le DOM le temps de sa sortie : sans ça, il
-   continue d'intercepter le clic suivant — et l'utilisateur qui referme un menu pour
-   cliquer derrière retombe dessus. */
+/* A menu or window that is LEAVING stays in the DOM while it exits: without this, it
+   keeps intercepting the next click, and a user who closes a menu to click
+   behind it lands on it again. */
 .popover-leave-active,
 .popover-up-leave-active,
 .modal-leave-active {
     pointer-events: none;
 }
 
-/* ─── Transition « model-load » : la barre de chargement rend sa place ─────
-   La barre de progression du chargement d'un modèle vit DANS la barre de
-   prompt : quand elle disparaît, tout ce qui la suit se décale d'un coup —
-   un « saut » signalé en usage. On fait donc collapser sa largeur au lieu de
-   la retirer sèchement. `max-width` plutôt que `width` : le contenu garde sa
-   taille naturelle pendant l'animation. */
+/* ─── "model-load" transition: the loading bar gives its place back ────────
+   The progress bar of a model load lives INSIDE the prompt
+   bar: when it disappears, everything after it shifts at once,
+   a "jump" reported in use. So its width is collapsed instead of
+   removing it abruptly. `max-width` rather than `width`: the content keeps
+   its natural size during the animation. */
 .model-load-enter-active,
 .model-load-leave-active {
     transition: opacity var(--duree) var(--courbe-fondu), max-width var(--duree) var(--courbe-fondu), gap var(--duree) var(--courbe-fondu);
@@ -132,11 +132,11 @@
     }
 }
 
-/* ─── Transition « toast » ─────────────────────────────────────────────────
-   Ancrage bas-droite, empilement en colonne : on entre par le bas (sens de
-   la pile) et on sort par la droite (sens de la sortie d'écran). `.toast-move`
-   existe pour que les toasts restants GLISSENT vers leur nouvelle place
-   quand l'un d'eux part, au lieu de sauter. */
+/* ─── "toast" transition ───────────────────────────────────────────────────
+   Anchored bottom right, stacked in a column: they come in from below (the
+   direction of the stack) and leave to the right (the way off screen). `.toast-move`
+   is there so that the remaining toasts SLIDE to their new place
+   when one of them leaves, instead of jumping. */
 .toast-enter-active,
 .toast-leave-active {
     transition: opacity var(--duree) var(--courbe-fondu), transform var(--duree) var(--courbe-entree);
@@ -157,20 +157,20 @@
     }
 }
 
-/* ─── Mouvement réduit (prefers-reduced-motion: reduce) ──────────────
-   Ce que la préférence vise (WCAG 2.3.3) est le mouvement : déplacement,
-   échelle, taille, rotation décorative. Un fondu d'opacité ou de couleur
-   n'en est pas un, et un indicateur figé se lit comme un gel de l'app. Règle :
-   - gardés : fondus d'opacité et de couleur, 150 ms au plus ; pouls d'opacité
-     des indicateurs d'activité, ralentis ;
-   - retirés : transform, largeur, hauteur, marges, position ; rotation décorative
-     (la roue de chargement tourne, ralentie : une roue figée se lit comme un gel).
-   Chaque transition Vue nommée est citée ici : elle ne matche aucun sélecteur
-   générique ([class*=…]). Ses décalages d'entrée sont posés hors de ce mode
-   (@media no-preference), l'élément apparaît donc à sa place finale.
+/* ─── Reduced motion (prefers-reduced-motion: reduce) ────────────────
+   What the preference targets (WCAG 2.3.3) is motion: movement,
+   scale, size, decorative rotation. A fade of opacity or colour is
+   not one, and a frozen indicator reads as a frozen app. Rule:
+   - kept: opacity and colour fades, 150 ms at most; opacity pulse
+     of activity indicators, slowed down;
+   - removed: transform, width, height, margins, position; decorative rotation
+     (the loading spinner turns, slowed down: a still spinner reads as a freeze).
+   Every named Vue transition is listed here: it matches no generic
+   selector ([class*=…]). Its entrance offsets are set outside this mode
+   (@media no-preference), so the element appears at its final place.
    ──────────────────────────────────────────────────────────────────── */
 @media (prefers-reduced-motion: reduce) {
-    /* Utilitaires de transition : couleur et opacité seulement. */
+    /* Transition utilities: colour and opacity only. */
     .transition:not(.transition-none),
     .transition-all,
     [class*="transition-"]:not(.transition-none),
@@ -178,9 +178,9 @@
         transition-property: color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow !important;
         transition-duration: 150ms !important;
     }
-    /* Éditeur de code : son volet de recherche se pose sans glisser (défilement et curseur : options de Monaco, instances.ts). */
+    /* Code editor: its find widget appears without sliding (scrolling and cursor: Monaco options, instances.ts). */
     .monaco-editor .find-widget { transition: none !important; }
-    /* Transitions Vue nommées : fondu d'opacité seul, à la durée de leur jeton si elle est plus courte que 150 ms. */
+    /* Named Vue transitions: opacity fade alone, at their token's duration if it is shorter than 150 ms. */
     .popover-leave-active, .popover-up-leave-active,
     .tool-detail-enter-active,
     .volet-enter-active, .volet-leave-active {
@@ -205,17 +205,14 @@
         transition-duration: min(var(--duree-courte), 150ms) !important;
     }
     .toast-move, .elpis-ligne-move { transition: none !important; }
-    /* Transitions écrites à la main qui déplacent, tournent ou redimensionnent. */
+    /* Hand-written transitions that move, rotate or resize. */
     .elpis-zoom-btn,
     .set-switch-track::after,
-    .adm-details > summary::before,
-    .np-card__chev,
-    .np-depli,
     .elpis-effect-caret,
     .elpis-img-tile__fill { transition: none !important; }
     .adm-progression { transition-duration: 150ms !important; }
-    /* Animations Tailwind : retirées (spinners plein écran, apparitions), sauf ce qui suit.
-       .animate-[fadeIn_…] est un fondu : gardé, court. .animate-[slideUp_…] devient ce fondu. */
+    /* Tailwind animations: removed (full-screen spinners, appearances), except what follows.
+       .animate-[fadeIn_…] is a fade: kept, short. .animate-[slideUp_…] becomes that fade. */
     [class*="animate-"],
     .elpis-changed-line-highlight,
     .elpis-changed-line-gutter {
@@ -223,34 +220,32 @@
     }
     [class*="animate-[fadeIn_"],
     [class*="animate-[slideUp_"] { animation: fadeIn 150ms ease-out !important; }
-    /* Indicateurs d'activité, ralentis. Roue de chargement : rotation à 2 s/tour au lieu de 1 s.
-       Keyframes à nous : l'ordre d'injection de la feuille Tailwind n'y change rien. */
+    /* Activity indicators, slowed down. Loading spinner: one turn in 2 s instead of 1 s.
+       Our own keyframes: the injection order of the Tailwind sheet changes nothing here. */
     .animate-spin { animation: elpisSpinReduced 2s linear infinite !important; }
     @keyframes elpisSpinReduced { to { transform: rotate(360deg); } }
-    /* Pouls d'opacité (point, étape d'outil, jauge). Une classe motion-reduce:animate-none du markup garde le dernier mot. */
+    /* Opacity pulse (dot, tool step, gauge). A motion-reduce:animate-none class in the markup keeps the last word. */
     .animate-pulse:not(.motion-reduce\:animate-none) { animation: elpisPulseReduced 3s ease-in-out infinite !important; }
     @keyframes elpisPulseReduced { 50% { opacity: 0.4; } }
-    /* Halo « ping » : l'échelle disparaît, le halo reste agrandi et respire en opacité autour de son point. */
+    /* "ping" halo: the scaling goes, the halo stays enlarged and breathes in opacity around its dot. */
     .animate-ping:not(.motion-reduce\:animate-none) { transform: scale(1.8); animation: elpisPingReduced 2.4s ease-in-out infinite !important; }
     @keyframes elpisPingReduced { 0%, 100% { opacity: 0; } 50% { opacity: 0.6; } }
-    /* Point d'activité + curseur du terminal en direct : une commande tourne. */
+    /* Activity dot + cursor of the live terminal: a command is running. */
     .shell-live-dot.is-running { animation: shellDotPulse 3s ease-in-out infinite !important; }
     .shell-live-body .sh-cursor { animation: shellDotPulse 3s ease-in-out infinite !important; }
-    /* Éclat des libellés vivants. */
+    /* Shimmer of the live labels. */
     .mem-wave-fenetre, .mem-wave-copie { animation-duration: 3.4s !important; }
     .editor-fullscreen { animation: none !important; }
-    /* Profils réseau : la carte s'ouvre d'un coup, la vue d'un onglet s'affiche sans fondu. */
-    .np-fondu { animation: none !important; }
     /* Running compaction marker: the line sweep stops, the icon pulse slows down. */
     .elpis-compaction.is-running::before, .elpis-compaction.is-running::after { animation: none !important; }
     .elpis-compaction.is-running .elpis-compaction__label > .ph { animation-duration: 2.8s !important; }
-    /* Flash de saut (outline / recherche) — pas de pulsation animée. */
+    /* Jump flash (outline / search): no animated pulse. */
     .vs-jump-flash { animation: none !important; background-color: color-mix(in srgb, var(--accent-500) 10%, transparent) !important; }
 }
 
-/* ─── Flash de cible après scrollToMessage (sommaire, recherche) ──────
-   Surlignage bref du message vers lequel on a sauté.
-   Posé/retiré par le défilement virtuel (classe .vs-jump-flash, 1,2 s). */
+/* ─── Target flash after scrollToMessage (table of contents, search) ───
+   Brief highlight of the message that was jumped to.
+   Set and removed by the virtual scroll (.vs-jump-flash class, 1.2 s). */
 @keyframes elpisJumpFlash {
     0%   { background-color: color-mix(in srgb, var(--accent-500) 16%, transparent); }
     100% { background-color: transparent; }
@@ -260,12 +255,12 @@
     border-radius: 0.5rem;
 }
 
-/* ─── Flash de renommage de chat (titre auto-généré par le modèle) ────
-   Posé 1,6 s sur le titre du header ET l'entrée sidebar
-   quand l'event 'final' porte un `title` (re)généré — feedback visuel du
-   renommage. Même famille que .vs-jump-flash (pulse de fond, pas de
-   transform → sans danger vestibulaire ; version statique en
-   reduced-motion, la classe étant retirée par JS le fond se nettoie). */
+/* ─── Chat rename flash (title generated by the model) ────────────────
+   Set for 1.6 s on the header title AND the sidebar entry
+   when the 'final' event carries a (re)generated `title`: visual feedback
+   of the rename. Same family as .vs-jump-flash (background pulse, no
+   transform → no vestibular risk; static version under
+   reduced-motion, and as JS removes the class the background clears itself). */
 @keyframes elpisTitleFlash {
     0%   { background-color: color-mix(in srgb, var(--accent-500) 30%, transparent); }
     100% { background-color: transparent; }

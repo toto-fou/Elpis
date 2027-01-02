@@ -37,11 +37,10 @@ Since the version where the sandbox agent alone writes to `/work`, the files
 in `/work` belong to the container user, with no write access for others: the
 old version, which wrote from the host, redoes its own permission repair at
 first startup (the new version's markers are removed for this). Restart the
-sandbox containers after the rollback (Admin console › Sandbox › Containers › Active
-containers).
+sandbox containers after the rollback (Admin console › Sandbox › Containers).
 
 The rest of the archive (sandboxes, `user_db/`, skills…) is restored from
-Admin console › System › Data › Restore, within the limit of 500 MB per upload
+the backup page of the admin console (**Restore**), within the limit of 500 MB per upload
 (`APP_MAX_RESTORE_MB`), or unpacked by hand with services stopped. Database on
 a PostgreSQL server: restore it with the server's tools, or start again from
 the backup's SQLite snapshot (see [Recovering from an

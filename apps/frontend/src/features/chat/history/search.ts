@@ -51,15 +51,17 @@ export function titleMatches(title: string, input: string): boolean {
     .every((word) => plain.includes(word));
 }
 
-/** Rows of the sidebar, newest first: the active chats but the older ones of a project, which its page lists; during a search, those whose title matches, then the others the server found. */
+/** Rows of the sidebar, newest first: the active chats but the older ones of a project, when its page lists them (`projectPages`); during a search, those whose title matches, then the others the server found. */
 export function listedChats(
   chats: readonly SavedChat[],
   input: string,
   found: FoundChats,
+  projectPages = true,
 ): (SavedChat & Pick<FoundChat, "excerpt">)[] {
   const rows = chats.toSorted((a, b) => Number(b.updated_at) - Number(a.updated_at));
   const active = rows.filter((c) => !c.archived);
-  if (!input.trim()) return active.filter((c, i) => i < RECENT_ROWS || (c.project_id ?? null) === null);
+  if (!input.trim())
+    return active.filter((c, i) => !projectPages || i < RECENT_ROWS || (c.project_id ?? null) === null);
   const titled = new Set(active.filter((c) => titleMatches(chatTitle(c.title), input)));
   const others = rows.filter((c) => !titled.has(c) && found.has(c.id));
   return [...titled, ...others.map((c) => ({ ...c, excerpt: found.get(c.id) }))];

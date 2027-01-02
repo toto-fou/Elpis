@@ -1,11 +1,8 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/admin/transfers.ts — console transfer modal (backup followed on the server, restore, exports) with real progress, and remote backup (SFTP, mounted folder, rsync). */
+/** apps/frontend/src/features/admin/transfers.ts — console transfer modal: backup followed on the server, restore and exports, with real progress. */
 import {
   schemaReponseAnnulationSauvegarde,
-  schemaReponseCleSauvegarde,
   schemaReponseDebutSauvegarde,
-  schemaReponseMotDePasseSauvegarde,
-  schemaReponseSauvegardeDistante,
   schemaReponseTacheSauvegarde,
 } from "@elpis/contracts";
 import type { BackupStep } from "@elpis/contracts";
@@ -14,24 +11,24 @@ import type { z } from "zod";
 import { formatNumber } from "../../platform/format";
 import { t } from "../../platform/i18n";
 import type { TextKey } from "../../platform/i18n";
+import { downloadBlob } from "../../utils/download";
 import { asNumber, asObject, asString } from "../../utils/json-read";
-import { declareDraft } from "./drafts";
-import { objectSchema, reportReadFailure, failureText, send, whileBusy } from "./failure";
+import { failureText } from "./failure";
 import type { BaseAdmin } from "./state";
-import { dateFormatter } from "./timestamps";
-import { fmtBytes } from "./prompts";
-import { safely, log } from "../../platform/log";
+import { formatBytes } from "./formats";
+import { safely } from "../../platform/log";
 import { failureMessage, legacyErrorMessage } from "../../platform/http/result";
 import type { ApiResult } from "../../platform/http/result";
 
-const dayHour = dateFormatter({ day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+/** What a backup holds. */
+export type BackupScope = "full" | "db" | "sandboxes";
 
-const BACKUP_TITLES: Readonly<Record<string, TextKey>> = Object.freeze({
+const BACKUP_TITLES: Readonly<Record<BackupScope, TextKey>> = Object.freeze({
   full: "admin:transfers.backup.title_full",
   db: "admin:transfers.backup.title_db",
   sandboxes: "admin:transfers.backup.title_sandboxes",
 });
-const RESTORE_TITLES: Readonly<Record<string, TextKey>> = Object.freeze({
+const RESTORE_TITLES: Readonly<Record<BackupScope, TextKey>> = Object.freeze({
   full: "admin:transfers.restore.title_full",
   db: "admin:transfers.restore.title_db",
   sandboxes: "admin:transfers.restore.title_sandboxes",
@@ -93,13 +90,13 @@ export function backupProgressLabel(task: BackupTask): string {
       account: task.account ?? "",
     }),
     files: t("admin:transfers.files", { count: task.files, n: formatNumber(task.files) }),
-    size: fmtBytes(task.bytes),
+    size: formatBytes(task.bytes),
   });
 }
 
 export function createTransfers(b: BaseAdmin) {
-  const { vue, ctx, http } = b;
-  const { computed, ref } = vue;
+  const { vue, ctx, http, links } = b;
+  const { ref } = vue;
   const { showToast } = ctx;
   const transferModal = ref(emptyTransfer());
   let cancel: (() => void) | null = null;
@@ -204,13 +201,7 @@ export function createTransfers(b: BaseAdmin) {
         blob = await res.blob();
       }
       progression(blob.size, blob.size);
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = transferModal.value.filename || fallback || "export.bin";
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+      downloadBlob(blob, transferModal.value.filename || fallback || "export.bin");
       transferModal.value.done = true;
     } catch (err) {
       failWith(err);
@@ -263,18 +254,9 @@ export function createTransfers(b: BaseAdmin) {
     });
   }
 
-  const exportMetrics = (days = 7): Promise<void> =>
-    downloadWithModal(
-      `/api/admin/export-metrics?days=${days}`,
-      t("admin:transfers.metrics_export"),
-      `metrics-${days}j.csv`,
-    );
-
   /** Backup built by the server and followed every second (part, files, bytes read), then downloaded; "Cancel" stops it there; one already running is followed, and said so if it was cancelled elsewhere. */
-  async function downloadBackup(scope = "full"): Promise<void> {
-    const title = BACKUP_TITLES[scope]
-      ? t(BACKUP_TITLES[scope])
-      : t("admin:transfers.backup.title_unknown_scope", { scope });
+  async function downloadBackup(scope: BackupScope): Promise<void> {
+    const title = t(BACKUP_TITLES[scope]);
     const file = `backup-${scope}.zip`;
     openTransfer("download", title, file);
     wait(t("admin:transfers.preparing_wait"));
@@ -321,17 +303,12 @@ export function createTransfers(b: BaseAdmin) {
       return;
     }
     await downloadWithModal("/api/admin/backup/job/archive", title, file);
+    void links.loadOverview(true);
   }
 
-  // ── Restauration ─────────────────────────────────────────────────────────
-  const restoreScope = ref("full");
-  async function triggerRestore(scope: string): Promise<void> {
-    const entry = document.getElementById("restore-file-input");
-    if (!(entry instanceof HTMLInputElement)) return;
-    entry.value = "";
-    const restoreTitle = RESTORE_TITLES[scope]
-      ? t(RESTORE_TITLES[scope])
-      : t("admin:transfers.restore.title_unknown_scope", { scope });
+  /** Asks for the word, then for the archive, and puts it back in place of the data. */
+  async function triggerRestore(scope: BackupScope): Promise<void> {
+    const restoreTitle = t(RESTORE_TITLES[scope]);
     const base = scope === "db" || scope === "full";
     const warning =
       t("admin:transfers.restore.warning") + (base ? " " + t("admin:transfers.restore.warning_base") : "");
@@ -342,10 +319,12 @@ export function createTransfers(b: BaseAdmin) {
       t("admin:transfers.restore.choose"),
     );
     if (!confirmed) return;
-    entry.onchange = async (ev: Event) => {
-      const file = ev.target instanceof HTMLInputElement ? ev.target.files?.[0] : undefined;
+    const entry = document.createElement("input");
+    entry.type = "file";
+    entry.accept = ".zip,application/zip";
+    entry.onchange = async () => {
+      const file = entry.files?.[0];
       if (!file) return;
-      entry.onchange = null;
       const formData = new FormData();
       formData.append("file", file);
       formData.append("scope", scope);
@@ -386,191 +365,11 @@ export function createTransfers(b: BaseAdmin) {
     entry.click();
   }
 
-  // ── Sauvegarde distante ──────────────────────────────────────────────────
-  const remoteBackup = ref({
-    enabled: false,
-    connector: "sftp",
-    scope: "full",
-    host: "",
-    port: 22,
-    user: "",
-    remote_path: "",
-    dest_path: "",
-    strict_host_key_checking: true,
-    key_present: false,
-    last_send: null as { at?: number; [key: string]: unknown } | null,
-    password_present: false,
-    schedule_enabled: false,
-    schedule_every: 1,
-    schedule_unit: "days",
-    next_run_at: null as number | null,
-  });
-  const remoteKeyFp = ref("");
-  const remoteBackupBusy = ref(false);
-  const remoteRsyncPassword = ref("");
-
-  function remoteDateLabel(ts: unknown): string {
-    if (!ts) return "";
-    try {
-      return dayHour(Number(ts) * 1000);
-    } catch (err) {
-      log.debug("[admin-transferts] date label failed", err);
-      return "";
-    }
-  }
-  const remoteNextRunLabel = computed(() => {
-    const r = remoteBackup.value;
-    if (!r.schedule_enabled) return t("admin:transfers.remote.schedule_off");
-    if (!r.enabled) return t("admin:transfers.remote.enable_first");
-    if (!r.next_run_at) return t("admin:transfers.remote.save_first");
-    if (r.next_run_at * 1000 <= Date.now() + 60000) return t("admin:transfers.remote.next_soon");
-    return t("admin:transfers.remote.next_at", { date: remoteDateLabel(r.next_run_at) });
-  });
-
-  let ownRemoteBackup = "";
-  async function loadRemoteBackup(): Promise<void> {
-    const r = await http.get("/api/admin/backup/remote", schemaReponseSauvegardeDistante);
-    if (r.type !== "ok") {
-      reportReadFailure(ctx, r, t("admin:transfers.remote.unavailable"));
-      return;
-    }
-    remoteBackup.value = r.value as unknown as typeof remoteBackup.value;
-    remoteKeyFp.value = remoteBackup.value.key_present ? t("admin:data.remote.key_installed") : "";
-    ownRemoteBackup = JSON.stringify(remoteBackup.value);
-  }
-  declareDraft({
-    id: "sauvegarde-distante",
-    page: "data",
-    get label() {
-      return t("admin:data.remote.title");
-    },
-    inProgress: () =>
-      !!remoteRsyncPassword.value ||
-      (ownRemoteBackup !== "" && JSON.stringify(remoteBackup.value) !== ownRemoteBackup),
-    save: async () => {
-      await saveRemoteBackup();
-      return !remoteRsyncPassword.value && JSON.stringify(remoteBackup.value) === ownRemoteBackup;
-    },
-    discard: () => {
-      remoteRsyncPassword.value = "";
-      if (ownRemoteBackup) remoteBackup.value = JSON.parse(ownRemoteBackup) as typeof remoteBackup.value;
-    },
-  });
-  async function storeRsyncPassword(password: string): Promise<boolean> {
-    const url = "/api/admin/backup/remote/password";
-    const r = await send(b, "POST", url, "admin:transfers.remote.password_refused", {
-      json: { password },
-      schema: schemaReponseMotDePasseSauvegarde,
-      detail: true,
-    });
-    if (r) remoteBackup.value.password_present = !!r.value.password_present;
-    return !!r;
-  }
-  async function saveRemoteBackup(): Promise<void> {
-    await whileBusy(remoteBackupBusy, async () => {
-      const r = await send(b, "POST", "/api/admin/backup/remote", "admin:transfers.remote.save_failed", {
-        json: remoteBackup.value,
-        detail: true,
-        unconfirmed: "admin:transfers.remote.save_unconfirmed",
-      });
-      if (!r) return;
-      if (remoteBackup.value.connector === "rsync" && remoteRsyncPassword.value) {
-        if (!(await storeRsyncPassword(remoteRsyncPassword.value))) return;
-        remoteRsyncPassword.value = "";
-      }
-      showToast(t("admin:transfers.remote.config_saved"), "success");
-      await loadRemoteBackup();
-    });
-  }
-  async function clearRsyncPassword(): Promise<void> {
-    await whileBusy(remoteBackupBusy, async () => {
-      if (await storeRsyncPassword("")) showToast(t("admin:transfers.remote.password_removed"), "success");
-    });
-  }
-  async function uploadBackupKey(ev: Event): Promise<void> {
-    const target = ev.target instanceof HTMLInputElement ? ev.target : null;
-    const file = target?.files?.[0];
-    if (!target || !file) return;
-    target.value = "";
-    const key = await file.text();
-    await whileBusy(remoteBackupBusy, async () => {
-      const url = "/api/admin/backup/remote/key";
-      const r = await send(b, "POST", url, "admin:transfers.remote.key_refused", {
-        json: { key },
-        schema: schemaReponseCleSauvegarde,
-        detail: true,
-      });
-      if (!r) return;
-      const d = r.value;
-      remoteKeyFp.value =
-        typeof d.fingerprint === "string" && d.fingerprint
-          ? d.fingerprint
-          : t("admin:data.remote.key_installed");
-      remoteBackup.value.key_present = true;
-      showToast(t("admin:transfers.remote.key_installed"), "success");
-    });
-  }
-  async function testRemoteBackup(): Promise<void> {
-    await whileBusy(remoteBackupBusy, async () => {
-      await saveRemoteBackup();
-      const r = await http.post("/api/admin/backup/remote/test", undefined, objectSchema);
-      if (r.type !== "ok") {
-        const failure = failureText(r, t("admin:common.ask_admin"));
-        if (failure !== null) showToast(t("admin:transfers.failed", { detail: failure }), "error");
-        return;
-      }
-      const d = r.value;
-      const ok = !!d["ok"];
-      const message = ok
-        ? t("admin:transfers.remote.connection_ok")
-        : t("admin:transfers.failed", { detail: asString(d["error"]) });
-      showToast(message, ok ? "success" : "error");
-    });
-  }
-  async function sendRemoteBackup(): Promise<void> {
-    await whileBusy(remoteBackupBusy, async () => {
-      await saveRemoteBackup();
-      showToast(t("admin:transfers.remote.sending"), "info");
-      const r = await http.post(
-        "/api/admin/backup/remote/send",
-        { scope: remoteBackup.value.scope },
-        objectSchema,
-      );
-      if (r.type !== "ok") {
-        const failure = failureText(r, t("admin:common.ask_admin"));
-        if (failure === null) return;
-        showToast(t("admin:transfers.failed", { detail: failure }), "error");
-      } else {
-        const d = r.value;
-        const ok = !!d["ok"];
-        const message = ok
-          ? t("admin:transfers.remote.sent", { name: asString(d["filename"]) })
-          : t("admin:transfers.failed", { detail: asString(d["error"]) });
-        showToast(message, ok ? "success" : "error");
-      }
-      await loadRemoteBackup();
-    });
-  }
-
   return {
     transferModal,
     closeTransferModal,
     downloadWithModal,
-    exportMetrics,
     downloadBackup,
-    restoreScope,
     triggerRestore,
-    remoteBackup,
-    remoteKeyFp,
-    remoteBackupBusy,
-    remoteRsyncPassword,
-    clearRsyncPassword,
-    remoteNextRunLabel,
-    remoteDateLabel,
-    loadRemoteBackup,
-    saveRemoteBackup,
-    uploadBackupKey,
-    testRemoteBackup,
-    sendRemoteBackup,
   };
 }

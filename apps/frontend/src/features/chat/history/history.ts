@@ -26,6 +26,7 @@ import type { ApiResult } from "../../../platform/http/result";
 import { t } from "../../../platform/i18n";
 import { safely, safelyOrWarn, log } from "../../../platform/log";
 import { captureSession } from "../../auth/session-guard";
+import { isNarrow } from "../../../utils/dom";
 import { toggleItem } from "../../../utils/pure-utils";
 
 export interface SavedChat {
@@ -147,13 +148,11 @@ interface ChatHistoryApi {
 }
 
 // `globalThis` rather than `window`: the module also loads in Node (legacy script harness).
-const globals = (): Partial<Pick<Window, "innerWidth" | "addEventListener">> => globalThis;
+const globals = (): Partial<Pick<Window, "addEventListener">> => globalThis;
 /** Wait after which the delete confirms without the background-task count (it stops them anyway). */
 export const TASKS_DELAY_MS = 3000;
 // One unload listener per page, whatever the number of history instances created.
 let unloadListening = false;
-/** Window where the sidebar is a drawer over the page. */
-export const isNarrow = (): boolean => (globals().innerWidth ?? 1024) < 1024;
 
 function callSafe(f: Callback | null | undefined): void {
   if (typeof f !== "function") return;

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/sandbox/console.ts — internal routes `/api/internal/sandboxes/*` of the console: health of the daemon, containers of the accounts, stop, destruction and cleaning of the idle ones; only the host runs docker. */
-import { lstatSync, readdirSync, statSync } from "node:fs";
+import { lstatSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 
 import {
@@ -15,15 +15,7 @@ import {
   sousVerrouDeCycle,
   which,
 } from "@elpis/sandbox";
-import {
-  bestEffort,
-  estDict,
-  HttpError,
-  integerFromText,
-  journalDe,
-  safeSlice,
-  warnThrottled,
-} from "@elpis/common";
+import { bestEffort, HttpError, integerFromText, journalDe, safeSlice, warnThrottled } from "@elpis/common";
 import { config, safeSandboxName } from "@elpis/config";
 import { numberParam, parseParams, textParam } from "@elpis/http";
 import { z } from "zod";
@@ -40,15 +32,18 @@ import { warnUnlessAbsent } from "../redacted-cause";
 const log = journalDe("sandbox");
 /** Docker's output read as strict UTF-8: an invalid byte throws. */
 const strictUtf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
-/** A line of `docker ps --format` JSON: only the container name is read, the rest is forwarded as it came. */
-const containerLineSchema = z.object({ name: z.string() });
+/** A line of `docker ps --format` JSON: the labels are read, the rest is forwarded as it came. */
+const containerLineSchema = z.looseObject({ id: z.string(), user_id: z.string(), username: z.string() });
 const DAEMON_HINT =
   "The Docker daemon cannot be reached. Check:\n  • sudo systemctl status docker\n  • Is the " +
   "application's user allowed to use it (docker group)?\n  • Does the socket /var/run/docker.sock " +
   "exist?";
 const FORMAT_PS =
   '{"id":"{{.ID}}","name":"{{.Names}}","image":"{{.Image}}",' +
-  '"state":"{{.State}}","status":"{{.Status}}","created":"{{.CreatedAt}}"}';
+  '"state":"{{.State}}","status":"{{.Status}}","created":"{{.CreatedAt}}",' +
+  `"user_id":"${labelTpl("user_id", true)}","username":"${labelTpl("username", true)}"}`;
+/** Id of a container, then when it started, or stopped. */
+const FORMAT_SINCE = "{{.Id}} {{if .State.Running}}{{.State.StartedAt}}{{else}}{{.State.FinishedAt}}{{end}}";
 
 /** Times of the Docker calls (ms) and budget of the cleaning (below the core's own time), tuned by the tests. */
 export const dockerTimeouts = {
@@ -100,15 +95,45 @@ async function running(_request: FastifyRequest, reply: FastifyReply): Promise<F
   return jsonReply(reply, { containers: containers ?? [] });
 }
 
-/** Containers labelled `elpis.user_id`, account read again by `docker inspect`; 502 when `docker ps` fails. */
+/** Second when each container started, or stopped; one that never ran, or that Docker does not describe in time, is left out. */
+async function startsOf(ids: readonly string[]): Promise<Map<string, number>> {
+  const since = new Map<string, number>();
+  if (!ids.length) return since;
+  // A container gone since the list is an error of Docker, which still describes the others.
+  const r = await callDocker(["inspect", "--format", FORMAT_SINCE, ...ids], dockerTimeouts.inspect);
+  for (const line of textLines(strictUtf8.decode(r.output))) {
+    const [id = "", date = ""] = line.trim().split(" ");
+    const at = Date.parse(date) / 1000;
+    if (at > 0) since.set(id, at);
+  }
+  return since;
+}
+
+/** Where the kernel counts what the containers use; moved by the tests. */
+export const cgroups = { root: "/sys/fs/cgroup" };
+/** Memory of a container without the cache of its files, as Docker counts it; `null` when it does not run or is counted elsewhere. */
+function memoryOf(id: string): number | null {
+  for (const folder of [`system.slice/docker-${id}.scope`, `docker/${id}`]) {
+    const read = (file: string): string => readFileSync(path.join(cgroups.root, folder, file), "utf-8");
+    try {
+      const cache = /^inactive_file (\d+)$/mu.exec(read("memory.stat"))?.[1] ?? "0";
+      return Number(read("memory.current")) - Number(cache);
+    } catch (e) {
+      warnUnlessAbsent("sandbox: reading the memory of a container", e);
+    }
+  }
+  return null;
+}
+
+/** Containers labelled `elpis.user_id`: account, state, since when and memory; 502 when `docker ps` fails. */
 async function listContainers(_request: FastifyRequest, reply: FastifyReply): Promise<FastifyReply> {
   const r = await callDocker(
-    ["ps", "-a", ...labelFilter("user_id"), "--format", FORMAT_PS],
+    ["ps", "-a", "--no-trunc", ...labelFilter("user_id"), "--format", FORMAT_PS],
     dockerTimeouts.ps,
   );
   if (r.timedOut) throw new HttpError(502, "docker ps timeout");
   if (r.code !== 0) throw new HttpError(502, safeSlice(decoderRemplace(r.error).trim(), 0, 300));
-  const containers: unknown[] = [];
+  const listed: z.infer<typeof containerLineSchema>[] = [];
   for (const rawLine of textLines(strictUtf8.decode(r.output))) {
     const line = rawLine.trim();
     if (!line) continue;
@@ -120,21 +145,19 @@ async function listContainers(_request: FastifyRequest, reply: FastifyReply): Pr
       warnThrottled("sandbox: a container line was skipped", new Error("not JSON"));
       continue;
     }
-    const named = containerLineSchema.safeParse(c);
-    if (!named.success || !estDict(c)) {
-      warnThrottled("sandbox: a container line was skipped", new Error("no container name"));
-      continue;
-    }
-    const ri = await callDocker(
-      ["inspect", "--format", `${labelTpl("user_id")}|${labelTpl("username")}`, named.data.name],
-      dockerTimeouts.inspect,
-    );
-    const labels = strictUtf8.decode(ri.output).trim();
-    const i = labels.indexOf("|");
-    const [uidText, accountName] = i < 0 ? [labels, ""] : [labels.slice(0, i), labels.slice(i + 1)];
-    containers.push({ ...c, user_id: integerFromText(uidText) ?? null, username: accountName || null });
+    const container = containerLineSchema.safeParse(c);
+    if (container.success) listed.push(container.data);
+    else warnThrottled("sandbox: a container line was skipped", new Error("no container id"));
   }
-  return jsonReply(reply, { containers: containers, count: containers.length });
+  const since = await startsOf(listed.map((c) => c.id));
+  const containers = listed.map((c) => ({
+    ...c,
+    user_id: integerFromText(c.user_id) ?? null,
+    username: c.username || null,
+    since: since.get(c.id) ?? null,
+    memory_bytes: memoryOf(c.id),
+  }));
+  return jsonReply(reply, { containers, count: containers.length });
 }
 
 /** Stop or destruction of the container of the envelope's account (action of the administrator, audited as such), under the life-cycle lock; nothing to do without docker, whose result is ignored. */

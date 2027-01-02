@@ -12,7 +12,7 @@ write-only: no route returns it, except the internal resolution for the tool hos
 | Part | Where | Role |
 |---|---|---|
 | Encryption | `packages/security/src/coffre.ts` | `chiffrerSecret(clair, aad)` → `v1.<kid>.<nonce>.<ciphertext+tag>` (AES-256-GCM, random 96-bit nonce, 128-bit tag, base64url); `dechiffrerSecret(enc, aad)` throws `SecretIndechiffrable` (format, unknown `kid`, altered data or another AAD) and never returns `""`; `chargerCleCoffre()`, `cleCoffre()`, `kidCoffre()`, `etatCleCoffre()` |
-| Store | `apps/core/src/secrets/` | `creerSecret`, `modifierSecret`, `rotation`, `verifierSecret`, `supprimerSecret`, `listerSecrets` (metadata only), `lireSecretPourUsage`; `rechiffrerCoffre` for `rekey` |
+| Store | `apps/core/src/secrets/` | `creerSecret`, `modifierSecret`, `rotation`, `verifierSecret`, `supprimerSecret`, `listerSecrets` (metadata only), `readSecretForUse`; `rechiffrerCoffre` for `rekey` |
 | Routes | `apps/core/src/secrets/routes.ts` | Account, console and internal routes below; contracts in `packages/contracts/src/rest/secrets.ts` |
 | Commands | `apps/core/src/cli/coffre.ts` | `./elpis vault status\|rekey`, `./elpis secret ls`, the vault lines of `./elpis doctor`; `vault setup` is done by the launcher (root) |
 
@@ -85,7 +85,7 @@ whose scope covers the origin is used (`secret_ambiguous` when there are several
 `last_used_at` are updated and `vault.secret.used` is written, a refusal writes
 `vault.secret.refused` ([audit-events.md](audit-events.md#secrets-vault)). A ciphertext of another
 key gives `secret_undecryptable`, a missing key `secret_key_unavailable`, an `http-auth` secret
-without a user name `secret_username_required` (no use counted). `lireSecretPourUsage` derives
+without a user name `secret_username_required` (no use counted). `readSecretForUse` derives
 `exigeAttachement` from the kind, whatever the caller passes: `web-login` and `http-auth` always
 require attachment, `git`, `token` and `mcp` never (the core's connector readers have no
 conversation). When attachment is required, a name that is unknown,
@@ -235,7 +235,7 @@ key, to move the former values into the vault (migrations and startup catch-ups)
 
 ### Git accounts
 
-Settings › Secrets › Git accounts (`/api/git/connectors`). Providers: `github`, `gitlab`, `bitbucket-cloud`, `bitbucket-server`, `gitea`, `generic`; each one can open a PR/MR.
+Settings › Secrets › Git accounts (`/api/git/connectors`). Providers: `github`, `gitlab`, `bitbucket-cloud`, `bitbucket-server`, `gitea`, `generic`; each one but `generic` can open a PR/MR.
 
 - An account applies to a **host**, optionally narrowed to a **path** (`git_connectors.path`):
   `''` for the whole host, an organization (`acme`) or a repository (`acme/api`; nested groups
@@ -268,7 +268,7 @@ Settings › Secrets › Git accounts (`/api/git/connectors`). Providers: `githu
   token (`secret_value_required`, 400 on these routes). Deleting the connector deletes its
   secret. `has_token` is true only when the secret is a `git` secret for that host and path,
   active (not `unverified`) and decryptable with the current key.
-- The token is **never** returned by the listing. It is read only through `lireSecretPourUsage`
+- The token is **never** returned by the listing. It is read only through `readSecretForUse`
   (`resolveGitCredential` and `connectorToken`, `apps/core/src/git/connectors.ts`), which checks
   kind, state, scope and policy, counts the use and writes `vault.secret.used` (a refusal,
   `vault.secret.refused`); the target is `<host>/<repository path>`, so the vault itself refuses

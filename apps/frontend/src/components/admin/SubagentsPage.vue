@@ -1,174 +1,76 @@
 <!-- SPDX-License-Identifier: MIT -->
-<!-- apps/frontend/src/components/admin/SubagentsPage.vue — Sandbox › Subagents page: read-only and thinking per type, thinking budget, concurrent subagents and per-turn caps, the account web session. -->
+<!-- apps/frontend/src/components/admin/SubagentsPage.vue — Assistant › Subagents: what each type may write and whether it thinks, then the limits. -->
 <script setup lang="ts">
 import { AGENT_TYPES } from "../../features/admin/agent-types";
 import { useAdminDomain } from "../../features/admin/domain";
-import BoundedRow from "./BoundedRow.vue";
-import ConsoleCardHead from "./ConsoleCardHead.vue";
-import ConsoleRow from "./ConsoleRow.vue";
-import ConsoleSwitch from "./ConsoleSwitch.vue";
 import { t } from "../../platform/i18n";
+import ChoiceList from "./ChoiceList.vue";
+import ServicePage from "./ServicePage.vue";
 
+type AgentType = keyof typeof AGENT_TYPES;
 const adm = useAdminDomain();
+type ReadOnly = "no" | "default" | "forced";
+const READ_ONLY: { value: ReadOnly; text: string }[] = [
+  { value: "no", text: t("admin:settings.no") },
+  { value: "default", text: t("admin:subagents.by_default") },
+  { value: "forced", text: t("admin:subagents.forced") },
+];
+const THINKING = [
+  { value: "off" as const, text: t("admin:settings.no") },
+  { value: "on" as const, text: t("admin:settings.yes") },
+  { value: "inherit" as const, text: t("admin:subagents.as_chat") },
+];
+
+function readOnly(type: AgentType): ReadOnly {
+  const { defaults, forced } = adm.agentsConfig.read_only;
+  if (forced[type]) return "forced";
+  return defaults[type] ? "default" : "no";
+}
+function setReadOnly(type: AgentType, mode: ReadOnly): void {
+  const { defaults, forced } = adm.agentsConfig.read_only;
+  forced[type] = mode === "forced";
+  if (mode !== "forced") defaults[type] = mode === "default";
+}
 </script>
 
 <template>
-  <div v-if="adm.adminTab === 'sandbox-agents'" class="animate-[fadeIn_0.2s]">
-    <div class="space-y-6 min-w-0">
-      <section id="sandbox-agents-ro" class="adm-card scroll-mt-32">
-        <ConsoleCardHead
-          icon="ph-lock-simple"
-          :title="t('admin:subagents.readonly.title')"
-          :hint="t('admin:subagents.readonly.help')"
-          visible
-        />
-        <div class="adm-rows">
-          <ConsoleRow
-            v-for="(text, type) in AGENT_TYPES"
-            :key="type"
-            :mono="type !== 'custom'"
-            :label="t(text.label)"
-            :hint="t(text.hint)"
-            :data-agent-type="type"
-          >
-            <div class="flex items-center gap-6 flex-wrap">
-              <ConsoleSwitch
-                :id="`ag-ro-defaut-${type}`"
-                v-model="adm.agentsConfig.read_only.defaults[type]"
-                :data-field="`agents:read_only.defaults.${type}`"
-                :aria-label="t('admin:subagents.readonly.default_aria', { type: t(text.label) })"
-                :text="t('admin:subagents.readonly.default')"
+  <ServicePage>
+    <template #first>
+      <table class="sv-table sv-table--agents">
+        <thead>
+          <tr>
+            <th scope="col">{{ t("admin:subagents.type") }}</th>
+            <th scope="col" :title="t('admin:subagents.read_only_help')">
+              {{ t("admin:settings.agents.read_only") }}
+            </th>
+            <th scope="col" :title="t('admin:subagents.thinking_help')">
+              {{ t("admin:settings.agents.thinking") }}
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="(text, type) in AGENT_TYPES" :key="type">
+            <th scope="row">
+              {{ t(text.label) }}<span class="adm-unit">{{ t(text.hint) }}</span>
+            </th>
+            <td data-field="agents:read_only">
+              <ChoiceList
+                :aria-label="`${t('admin:settings.agents.read_only')}, ${t(text.label)}`"
+                :model-value="readOnly(type)"
+                :options="READ_ONLY"
+                @update:model-value="setReadOnly(type, $event)"
               />
-              <ConsoleSwitch
-                :id="`ag-ro-impose-${type}`"
-                v-model="adm.agentsConfig.read_only.forced[type]"
-                :data-field="`agents:read_only.forced.${type}`"
-                :aria-label="t('admin:subagents.readonly.enforce_aria', { type: t(text.label) })"
-                :text="t('admin:subagents.readonly.enforce')"
+            </td>
+            <td data-field="agents:thinking.defaults">
+              <ChoiceList
+                v-model="adm.agentsConfig.thinking.defaults[type]"
+                :aria-label="`${t('admin:settings.agents.thinking')}, ${t(text.label)}`"
+                :options="THINKING"
               />
-            </div>
-          </ConsoleRow>
-        </div>
-      </section>
-
-      <section id="sandbox-agents-thinking" class="adm-card scroll-mt-32">
-        <ConsoleCardHead
-          icon="ph-brain"
-          :title="t('admin:subagents.thinking.title')"
-          :hint="t('admin:subagents.thinking.help')"
-          visible
-        />
-        <div class="adm-rows">
-          <ConsoleRow
-            v-for="(text, type) in AGENT_TYPES"
-            :key="type"
-            :mono="type !== 'custom'"
-            :label="t(text.label)"
-            :hint="t(text.hint)"
-            :data-agent-type="type"
-          >
-            <select
-              :id="`ag-reflexion-${type}`"
-              v-model="adm.agentsConfig.thinking.defaults[type]"
-              :data-field="`agents:thinking.defaults.${type}`"
-              :data-field-control="t('admin:subagents.thinking.title')"
-              :aria-label="t('admin:subagents.thinking.aria', { type: t(text.label) })"
-              class="set-select w-fit"
-            >
-              <option value="off">{{ t("admin:subagents.thinking.off") }}</option>
-              <option value="on">{{ t("admin:subagents.thinking.on") }}</option>
-              <option value="inherit">{{ t("admin:subagents.thinking.inherited") }}</option>
-            </select>
-          </ConsoleRow>
-          <BoundedRow
-            id="ag-reflexion-budget"
-            v-model="adm.agentsConfig.thinking_budget_tokens"
-            data-field="agents:thinking_budget_tokens"
-            :label="t('admin:subagents.budget.title')"
-            :hint="t('admin:subagents.budget.help')"
-            :bounds="adm.agentsBoundsThinking"
-            unit-key="admin:subagents.limits.tokens_range"
-            error-key="admin:subagents.limits.integer_range"
-          />
-        </div>
-      </section>
-
-      <section id="sandbox-agents-plafonds" class="adm-card scroll-mt-32">
-        <ConsoleCardHead
-          icon="ph-gauge"
-          :title="t('admin:subagents.caps.title')"
-          :hint="t('admin:subagents.caps.help')"
-          visible
-        />
-        <div class="adm-rows">
-          <BoundedRow
-            id="ag-taches-tour"
-            v-model="adm.agentsConfig.max_tasks_per_turn"
-            data-field="agents:max_tasks_per_turn"
-            :label="t('admin:subagents.caps.launches')"
-            :hint="t('admin:subagents.caps.launches_help')"
-            :bounds="adm.agentsBoundsTasks"
-            unit-key="admin:subagents.limits.range"
-            error-key="admin:subagents.limits.integer_range"
-          />
-          <BoundedRow
-            id="ag-jetons-tour"
-            v-model="adm.agentsConfig.max_child_tokens_per_turn"
-            data-field="agents:max_child_tokens_per_turn"
-            :label="t('admin:subagents.caps.tokens')"
-            :hint="t('admin:subagents.caps.tokens_help')"
-            :bounds="adm.agentsBoundsTokens"
-            unit-key="admin:subagents.limits.no_cap_or_range"
-            error-key="admin:subagents.limits.no_cap_or_integer_range"
-            step="1000"
-            zero
-          />
-        </div>
-      </section>
-
-      <section id="sandbox-agents-fond" class="adm-card scroll-mt-32">
-        <ConsoleCardHead
-          icon="ph-clock-countdown"
-          :title="t('admin:subagents.background.title')"
-          :hint="t('admin:subagents.background.help')"
-          visible
-        />
-        <div class="adm-rows">
-          <BoundedRow
-            id="ag-fond-delai"
-            v-model="adm.agentsConfig.background_timeout_s"
-            data-field="agents:background_timeout_s"
-            :label="t('admin:subagents.background.timeout')"
-            :hint="t('admin:subagents.background.timeout_help')"
-            :bounds="adm.agentsBoundsBackgroundDelay"
-            unit-key="admin:subagents.limits.seconds_range"
-            error-key="admin:subagents.limits.integer_seconds_range"
-            step="60"
-          />
-        </div>
-      </section>
-      <section id="sandbox-agents-navigateur" class="adm-card scroll-mt-32">
-        <ConsoleCardHead
-          icon="ph-browser"
-          :title="t('admin:subagents.browser.title')"
-          :hint="t('admin:subagents.browser.help')"
-          visible
-        />
-        <div class="adm-rows">
-          <ConsoleRow
-            :label="t('admin:subagents.browser.session')"
-            :hint="t('admin:subagents.browser.session_help')"
-          >
-            <ConsoleSwitch
-              id="ag-session-web"
-              v-model="adm.agentsConfig.user_browser_session_allowed"
-              data-field="agents:user_browser_session_allowed"
-              :aria-label="t('admin:subagents.browser.aria')"
-              :text="t('admin:subagents.browser.allowed')"
-            />
-          </ConsoleRow>
-        </div>
-      </section>
-    </div>
-  </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </template>
+  </ServicePage>
 </template>

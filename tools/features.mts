@@ -34,6 +34,7 @@ export const APPS: Readonly<Record<string, App>> = {
           "language.ts",
           "mode.ts",
           "routes.ts",
+          "runtime-files.ts",
           "securite.ts",
           "version.ts",
         ],

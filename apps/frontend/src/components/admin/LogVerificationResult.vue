@@ -9,6 +9,7 @@ import { t } from "../../platform/i18n";
 import type { TextKey } from "../../platform/i18n";
 import { boundedAnomalies, unverifiedReasons, periodText } from "../../features/admin/security-log-display";
 
+const emit = defineEmits<{ again: [] }>();
 const adm = useAdminDomain();
 const VERIFY_COMMAND = "./elpis audit verify";
 const v = computed(() => adm.securityVerification);
@@ -145,7 +146,7 @@ const TITLES: Record<string, TextKey> = {
         </p>
       </div>
       <div v-if="v.status !== 'running'" class="adm-card__actions">
-        <button type="button" class="adm-btn adm-btn--quiet adm-btn--sm" @click="adm.checkIntegrity()">
+        <button type="button" class="adm-btn adm-btn--quiet adm-btn--sm" @click="emit('again')">
           <i class="ph ph-arrows-clockwise" aria-hidden="true"></i> {{ t("admin:security_log.verify.rerun") }}
         </button>
         <button

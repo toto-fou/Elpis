@@ -2,7 +2,7 @@
 /** apps/frontend/src/features/projects/projects.ts — projects of the account: list, open page, project of the current or next chat, moves; counts are read from the loaded chat list. */
 import { projectLeftSchema, projectListSchema, projectSchema, treeFoldersSchema } from "@elpis/contracts";
 import type { NoeudArbre, Project } from "@elpis/contracts";
-import { computed, inject, reactive, ref } from "vue";
+import { computed, inject, reactive, ref, watch } from "vue";
 import type { InjectionKey, Ref, ShallowUnwrapRef } from "vue";
 
 import type { HttpClient } from "../../platform/http/client";
@@ -23,6 +23,8 @@ interface ProjectsRefs {
 }
 
 interface ProjectsContext {
+  /** Made available by the admin. */
+  isAvailable(): boolean;
   readonly http: HttpClient;
   readonly chats: Ref<SavedChat[]> | undefined;
   showToast(
@@ -51,6 +53,11 @@ export type MoveTarget = string;
 export function createProjects(refs: ProjectsRefs, ctx: ProjectsContext) {
   const { currentView, currentChatId, chatProject } = refs;
   const { http } = ctx;
+  const projectsAvailable = computed(() => ctx.isAvailable());
+  // Known once the settings are read, maybe after an address opened the page.
+  watch(projectsAvailable, (on) => {
+    if (!on && currentView.value === "projects") currentView.value = "chat";
+  });
   const projects = ref<Project[]>([]);
   /** Project whose dialog is open; `null`: the list. */
   const openProject = ref<string | null>(null);
@@ -114,6 +121,7 @@ export function createProjects(refs: ProjectsRefs, ctx: ProjectsContext) {
 
   /** Opens the list, or the page of a project; the list is read again (another tab may have changed it). */
   function openProjectsPage(id: string | null = null): void {
+    if (!projectsAvailable.value) return;
     openProject.value = id;
     currentView.value = "projects";
     void loadProjects();
@@ -299,6 +307,7 @@ export function createProjects(refs: ProjectsRefs, ctx: ProjectsContext) {
     projectName,
     projectOf,
     loadProjects,
+    projectsAvailable,
     openProjectsPage,
     closeProject,
     leaveProjectsPage,

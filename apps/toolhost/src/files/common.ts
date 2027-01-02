@@ -44,8 +44,10 @@ export const REGISTRY_SANDBOX: FilesSandbox = {
 
 /** Callbacks to the core (`/api/internal/*`) these routes need; `CallbackClient` provides them. */
 export interface FilesCallback extends GitSource {
-  /** `sandbox_quota_mb` of the account settings, `null` without override; `undefined`: unknown (core unreachable). */
+  /** Quota of the account in megabytes, 0 without limit; `null` without a core, `undefined` when it does not answer. */
   accountQuota(uid: number): Promise<number | null | undefined>;
+  /** What the core says of an account now: `null` when it refuses it, `undefined` when it does not answer. */
+  accountOf(uid: number): Promise<{ readonly office_preview: boolean } | null | undefined>;
   /** Saves for the envelope's account the credential typed at the clone, for the repo host; true when saved. */
   saveGitCredential(
     account: { readonly user_id: number; readonly username: string },

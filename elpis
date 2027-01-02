@@ -2049,7 +2049,7 @@ print(("yes" if v is True else "no") if readable else "")' "$ROOT/config.json" 2
     open_profiles="$(conf_json 'try: p = (conf(sys.argv[1]).get("executors") or {}).get("network_profiles") or []
 except Exception: p = []
 print(" ".join(str(x.get("id")) for x in p if isinstance(x, dict) and x.get("mode") == "bridge" and all(x.get(k) is False for k in ("block_metadata", "block_lan", "block_host"))))' "$ROOT/config.json" 2>/dev/null)"  # unreadable config.json: empty value
-    [ -z "$open_profiles" ] || info "network profiles open without protection ($open_profiles): their sandboxes reach the local network, the host machine and the cloud metadata (admin console › Sandbox › Network, 'Also refuse')"
+    [ -z "$open_profiles" ] || info "network profiles open without protection ($open_profiles): their sandboxes reach the local network, the host machine and the cloud metadata (admin console › Sandbox › Network › Other destinations)"
     return 0
 }
 

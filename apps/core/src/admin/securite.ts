@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/admin/securite.ts — HTTPS mode, listening address and restart as the console sees them. */
-import { errorMessage, estDict, warnThrottled } from "@elpis/common";
+import { X509Certificate } from "node:crypto";
+import { readFileSync } from "node:fs";
+
+import { bestEffort, errorMessage, estDict, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { RestartReason } from "@elpis/contracts";
 import { portAnswers } from "@elpis/http";
@@ -9,15 +12,16 @@ import type { FastifyRequest } from "fastify";
 import { hotePourConfig } from "../ecoute";
 import { decouperHotePort } from "../web/urls-publiques";
 import type { Journal } from "../journal";
+import { estErreurOs } from "../ops/erreurs-os";
 
 const SONDE_MS = 1_500;
 const DELAI_RECHARGEMENT_S = 5;
 
-/** Ce que porte le lot du cycle de vie (B1-34) : redémarrage de main et rechargement de ce process. */
+/** Life cycle port: restart of main and reload of this process. */
 export interface PortCycleVie {
-  /** POST `/api/admin/internal/restart-self` de main en boucle locale : vrai si main a répondu 200. */
+  /** POST `/api/admin/internal/restart-self` of main over the loopback: true when main answered 200. */
   redemarrerMain(): Promise<boolean>;
-  /** `schedule_self_reload` : rechargement de ce process après `delaiS` secondes. */
+  /** Reload of this process after `delaiS` seconds. */
   programmerRechargement(delaiS: number): void;
 }
 
@@ -36,7 +40,7 @@ export function sectionDict(parent: Dict, cle: string): Dict {
   return v;
 }
 
-/** `_bind_host` : hôte d'écoute que la config donnerait ; illisible = boucle locale. */
+/** Listening host the config would give; unreadable = loopback. */
 export function hoteDEcoute(cfg: Dict): string {
   try {
     return hotePourConfig(cfg);
@@ -55,7 +59,7 @@ export function modeEcoute(cfg: Dict): string {
   return hoteDEcoute(probe) === "0.0.0.0" ? "lan" : "local";
 }
 
-/** `_public_host` : hôte (sans port) par lequel le client nous joint, X-Forwarded-Host d'abord. */
+/** Host (without port) by which the client reaches us, X-Forwarded-Host first. */
 export function hotePublicDe(requete: FastifyRequest): string {
   const premier = (nom: string): string => {
     const v = requete.headers[nom];
@@ -65,7 +69,7 @@ export function hotePublicDe(requete: FastifyRequest): string {
   return decouperHotePort(fwd || premier("host"))[0] || "127.0.0.1";
 }
 
-/** `_https_urls` : adresses d'accès après bascule (443 implicite). */
+/** Access addresses after the switch (443 implicit). */
 export function urlsHttps(hote: string, actif: boolean, ports: { main: number; admin: number }): Dict {
   if (actif) {
     const main = ports.main === 443 ? `https://${hote}/` : `https://${hote}:${ports.main}/`;
@@ -74,13 +78,27 @@ export function urlsHttps(hote: string, actif: boolean, ports: { main: number; a
   return { main: `http://${hote}:8001/`, admin: `http://${hote}:8002/admin` };
 }
 
-/** `_caddy_listening` : quelque chose écoute-t-il sur `hote:port` (1,5 s) ; `APP_HTTPS_CHECK_SKIP=1` court-circuite. */
+/** Put in place by deploy/caddy/install_caddy.sh. */
+const CADDY_CERTIFICATE = "/etc/caddy/elpis-pki/fullchain.pem";
+/** Who signed the certificate of the front end, and until when it holds; `undefined` when it cannot be read. */
+export function certificateOf(file = CADDY_CERTIFICATE): { issuer: string; valid_to: number } | undefined {
+  return bestEffort(
+    "[security/https] read certificate",
+    () => {
+      const { issuer, validTo } = new X509Certificate(readFileSync(file));
+      return { issuer: /^(?:CN|O)=(.+)$/mu.exec(issuer)?.[1] ?? "", valid_to: Date.parse(validTo) / 1000 };
+    },
+    estErreurOs,
+  );
+}
+
+/** Whether something listens on `hote:port` (1.5 s); `APP_HTTPS_CHECK_SKIP=1` bypasses. */
 export function caddyEcoute(port: number, hote = "127.0.0.1"): Promise<boolean> {
   if (process.env["APP_HTTPS_CHECK_SKIP"] === "1") return Promise.resolve(true);
   return portAnswers(hote, port, SONDE_MS);
 }
 
-/** `_restart_app` : fenêtre de maintenance diffusée, redémarrage de main puis rechargement de ce process ; faux si main n'a pas accusé, ou sans cycle de vie (rien n'est diffusé). */
+/** Maintenance window broadcast, restart of main then reload of this process; false when main did not acknowledge, or without a life cycle (nothing is broadcast). */
 export async function redemarrerApp(dep: DependancesRedemarrage, reason: RestartReason): Promise<boolean> {
   if (!dep.cycleVie) {
     dep.journal.warn("[security/https] life cycle not wired: restart the server by hand");

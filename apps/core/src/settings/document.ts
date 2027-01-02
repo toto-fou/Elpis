@@ -58,8 +58,9 @@ import type { Journal } from "../journal";
 import type { ModeApp } from "../mode";
 import { sanitizeStoredOverride } from "../llm/parametres";
 import { CustomAgentsError, validateCustomAgents } from "../tools/builtin/task/roster";
-import { refusMcpEnHttp } from "../secrets/mcp";
+import { refusMcpEnHttp } from "../secrets";
 import { betaState } from "../accounts/beta";
+import { rightOf } from "../accounts/rights";
 
 /** The only keys the admin process accepts to write ("Account and appearance" menu of the console). */
 export const ADMIN_PORT_SETTINGS: ReadonlySet<string> = new Set([
@@ -161,10 +162,6 @@ function sandboxPath(username: string): string {
   }
 }
 
-function modelSelector(): boolean {
-  return configFile().app.enable_model_selector;
-}
-
 /** `GET /api/settings`: saved settings completed with defaults and server-computed values. */
 export async function readAccountSettings(
   base: Base,
@@ -196,7 +193,8 @@ export async function readAccountSettings(
   );
   saved["mascottes_on"] = on;
   saved["sandbox_path_display"] = sandboxPath((await getUsernameById(base, uid)) || "guest");
-  saved["enable_model_selector"] = modelSelector();
+  saved["enable_model_selector"] = await rightOf(base, uid, "model_choice");
+  saved["office_preview"] = await rightOf(base, uid, "office");
   saved["tool_approvals_defaults"] = { ...config.TOOL_CONFIRM_DEFAULTS };
   // The page shows the own rules that apply: one that does not read would also block the next save.
   if (Object.hasOwn(saved, "approval_custom_rules"))

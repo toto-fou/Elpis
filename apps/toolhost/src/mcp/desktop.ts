@@ -12,6 +12,7 @@ import {
   PRIMITIVES_AGENT,
 } from "@elpis/bureau";
 import type { AncreEpinglee, PortAncres } from "@elpis/bureau";
+import { covers } from "@elpis/contracts";
 import { py } from "@elpis/http/legacy";
 import type { SchemaPy } from "@elpis/http/legacy";
 import { dimensionsImage, recadrerCapture, reduireLargeur, signatureCapture } from "@elpis/images";
@@ -34,7 +35,7 @@ export const AGENT_UTILISATEUR_HOTE = "elpis-toolhost";
 
 const GOLDENS: readonly Golden[] = [goldenDesktop as Golden, goldenBrut as Golden];
 
-/** Type pydantic d'une annotation Python des goldens (`str`, `int`, `bool`, `Optional[…]`, `List[…]`). */
+/** Schema of a Python type annotation from the goldens (`str`, `int`, `bool`, `Optional[…]`, `List[…]`). */
 function schemaPy(annotation: string): SchemaPy<unknown> {
   const optionnel = /^Optional\[(.*)\]$/u.exec(annotation);
   if (optionnel) return py.optional(schemaPy(optionnel[1] ?? ""));
@@ -46,7 +47,7 @@ function schemaPy(annotation: string): SchemaPy<unknown> {
   throw new Error(`Python annotation not supported: ${annotation}`);
 }
 
-/** Signature validée comme FastMCP : paramètres, types et défauts de la fonction Python du golden. */
+/** Signature validated as FastMCP does: parameters, types and defaults of the golden's Python function. */
 function signatureDu(parametres: readonly ParametrePython[]): DefinitionOutil["signature"] {
   return Object.fromEntries(
     parametres.map((p) => [
@@ -56,13 +57,13 @@ function signatureDu(parametres: readonly ParametrePython[]): DefinitionOutil["s
   );
 }
 
-/** `nom::cible` d'`obsKey` : compte (assaini, sans `::`) et cible. */
+/** The `nom::cible` of `obsKey`: account (sanitised, without `::`) and target. */
 function decouperPortee(scope: string): [string, string] {
   const i = scope.indexOf("::");
   return i < 0 ? [scope, ""] : [scope.slice(0, i), scope.slice(i + 2)];
 }
 
-/** Mémoire des ancres par rappel au core, au nom du compte de la portée (identité résolue puis signée). */
+/** Anchor memory through calls back to the core, on behalf of the scope's account (identity resolved then signed). */
 function ancresParRappel(rappel: CallbackClient): PortAncres {
   const compte = async (nom: string): Promise<SignedAccount | null> => {
     const id = await rappel.identityForUsername(nom);
@@ -101,12 +102,15 @@ function brancherBureau(rappel: CallbackClient): void {
   installerPrimitivesBureau(PRIMITIVES_AGENT);
   installerRechercheRegex((motif, texte) => avecFilCalcul((fil) => fil.present(regExpData(motif.re), texte)));
   installerComptesBureau({
-    estAdmin: async (nom) => (await rappel.identityForUsername(nom))?.is_admin === true,
+    async machines(username) {
+      const open = (await rappel.identityForUsername(username))?.machines ?? [];
+      return (machine) => covers(open, machine);
+    },
   });
   installerAncres(ancresParRappel(rappel));
 }
 
-/** Appel d'un outil exposé pour le compte de l'appel ; battement pendant `desktop_wait`. */
+/** Calls an exposed tool for the account of the call; heartbeat during `desktop_wait`. */
 function traiterDesktop(nom: string) {
   return async (args: Dict, ctx: ContexteAppel): Promise<Dict> => {
     const outil = outilDesktopExpose(nom);
@@ -118,7 +122,7 @@ function traiterDesktop(nom: string) {
   };
 }
 
-/** Famille `desktop` de l'hôte : outils exposés selon DESKTOP_DISABLE_SHELL et DESKTOP_EXPOSE_RAW_TOOLS, définitions et signatures des goldens. */
+/** The host's `desktop` family: tools exposed according to DESKTOP_DISABLE_SHELL and DESKTOP_EXPOSE_RAW_TOOLS, definitions and signatures from the goldens. */
 export const familleDesktop: FabriqueNative = ({ rappel }) => {
   brancherBureau(rappel);
   const outils = outilsDesktopExposes().map((o) => {

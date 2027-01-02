@@ -58,3 +58,12 @@ export const userGroups: Table = {
     { name: "idx_user_groups_user", cols: ["user_id"] },
   ],
 };
+
+/** Rules of the rights of an account (`@elpis/contracts`, rights.ts), as JSON; `holder`: `everyone`, `group:<id>` or `user:<id>`. */
+export const accessRules: Table = {
+  name: "access_rules",
+  cols: [
+    { name: "holder", type: "text", primary: true },
+    { name: "rules", type: "text", null: false },
+  ],
+};

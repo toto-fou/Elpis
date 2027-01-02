@@ -12,6 +12,8 @@ import { t } from "../../platform/i18n";
 
 const adm = useAdminDomain();
 const logState = computed(() => adm.securityState);
+/** The freeze is already a cell of its own. */
+const alerts = computed(() => (logState.value?.alerts ?? []).filter(({ id }) => id !== "audit-hold"));
 const cells = computed(() => (logState.value ? bannerCells(logState.value) : []));
 </script>
 
@@ -42,12 +44,8 @@ const cells = computed(() => (logState.value ? bannerCells(logState.value) : [])
           <div class="sup-secu-bandeau__det">{{ c.detail }}</div>
         </div>
       </div>
-      <ul
-        v-if="logState.alerts.length"
-        class="sup-secu-alertes"
-        :aria-label="t('admin:security_log.banner.alerts')"
-      >
-        <li v-for="a in logState.alerts" :key="a.id" :data-niveau="a.level">
+      <ul v-if="alerts.length" class="sup-secu-alertes" :aria-label="t('admin:security_log.banner.alerts')">
+        <li v-for="a in alerts" :key="a.id" :data-niveau="a.level">
           <i class="ph" :class="a.level === 'info' ? 'ph-info' : 'ph-warning'" aria-hidden="true"></i>
           <span
             ><b>{{ a.title }}</b> {{ a.detail }}</span

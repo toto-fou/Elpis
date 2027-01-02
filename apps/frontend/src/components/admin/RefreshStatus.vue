@@ -1,24 +1,13 @@
 <!-- SPDX-License-Identifier: MIT -->
-<!-- apps/frontend/src/components/admin/RefreshStatus.vue — refresh state of a Monitoring page: running, time of the last update or failure, automatic refresh, Refresh button. -->
+<!-- apps/frontend/src/components/admin/RefreshStatus.vue — refresh state of a Monitoring page: running, time of the last update or failure, Refresh button. -->
 <script setup lang="ts">
 import { computed } from "vue";
 
 import { dateFormatter } from "../../features/admin/timestamps";
 import { t } from "../../platform/i18n";
 
-// Explicit default: without it Vue turns a missing `auto` into `false` ("Paused" on a page with no automatic refresh).
-const props = withDefaults(
-  defineProps<{
-    loading: boolean;
-    lastUpdated: number | null;
-    failed?: boolean;
-    /** null: the page does not refresh by itself. */
-    auto?: boolean | null;
-    cadence?: string;
-  }>(),
-  { failed: false, auto: null, cadence: "" },
-);
-const emit = defineEmits<{ refresh: []; toggleAuto: [] }>();
+const props = defineProps<{ loading: boolean; lastUpdated: number | null; failed?: boolean }>();
+const emit = defineEmits<{ refresh: [] }>();
 
 const timeWithSeconds = dateFormatter({ hour: "2-digit", minute: "2-digit", second: "2-digit" });
 
@@ -47,21 +36,6 @@ const label = computed(() => {
       ></i>
       <span class="tabular-nums">{{ label }}</span>
     </span>
-    <button
-      v-if="auto !== null"
-      type="button"
-      class="adm-maj__auto"
-      :aria-pressed="auto ? 'true' : 'false'"
-      :title="
-        auto
-          ? t('admin:common.refresh.auto_on_title', { every: cadence })
-          : t('admin:common.refresh.auto_off_title')
-      "
-      @click="emit('toggleAuto')"
-    >
-      <span class="adm-maj__point" aria-hidden="true"></span>
-      {{ auto ? t("admin:common.refresh.auto_on", { every: cadence }) : t("admin:common.refresh.paused") }}
-    </button>
     <button
       type="button"
       class="adm-btn adm-btn--icon adm-tool"

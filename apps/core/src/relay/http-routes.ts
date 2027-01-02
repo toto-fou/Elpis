@@ -12,10 +12,12 @@ import type { DependancesAuth, DependancesJetons } from "@elpis/auth";
 import { base64Strict, HttpError } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { readRepoUrl } from "@elpis/common/repo-url";
-import { resolveNetworkProfileIdFromSettings, ruleCovers } from "@elpis/sandbox/shared";
+import { resolveRight } from "@elpis/contracts";
+import { ruleCovers } from "@elpis/sandbox/shared";
 import { intParam, parseBody, parseParams, textParam } from "@elpis/http";
 import type { Identity } from "@elpis/security";
 
+import { accountRules, networkProfileId } from "../accounts/rights";
 import { ancresDeLaBase, obsKey } from "../bureau";
 import { isHostRegistered, listConnectorScopes, resolveGitCredential } from "../git/connectors";
 import type { GitContext } from "../git/connectors";
@@ -53,18 +55,20 @@ async function canonicalId(base: InternalDeps["auth"]["base"], name: string): Pr
   return matches.length === 1 && matches[0] ? matches[0].id : null;
 }
 
-/** Account, effective network profile, full admin only (`is_admin == 1`); `null` when the account is missing or suspended. */
+/** Account, its network profile, the machines and the Office previews it has, full admin only; `null` when the account is missing or suspended. */
 async function identityOf(dep: InternalDeps, uid: number): Promise<Dict | null> {
   const row = await ligneUtilisateur(dep.auth.base, uid);
   if (!row || compteSuspendu(row) || typeof row.username !== "string") return null;
   const settings = await readUserSettings(dep.auth.base, uid);
-  const admin = row.is_admin as unknown;
+  const rules = await accountRules(dep.auth.base, uid, row);
   return {
     user_id: uid,
     username: row.username,
-    network_profile_id: resolveNetworkProfileIdFromSettings(settings),
+    network_profile_id: networkProfileId(rules, settings.network_profile_id),
     connections_asked: askedConnections(uid, settings),
-    is_admin: admin === 1 || admin === true || admin === 1n,
+    is_admin: rules.admin,
+    machines: resolveRight("machines", rules).value,
+    office_preview: resolveRight("office", rules).value,
   };
 }
 
@@ -187,8 +191,8 @@ export function createInternalToolhostRoutes(dep: InternalDeps): Famille {
       mainService("GET", "/api/internal/sandbox/quota", async (req) => {
         const { user_id } = parseParams(req, { query: { user_id: intParam().default(0) } }).query;
         if (!user_id) throw new HttpError(400, "user_id required");
-        // A database failure is not "no override": the host reads the 500 as an unknown quota.
-        return { ok: true, quota_mb: (await readUserSettings(base, user_id)).sandbox_quota_mb };
+        // A database failure is a 500, which the host reads as an unknown quota.
+        return { ok: true, quota_mb: resolveRight("disk", await accountRules(base, user_id)).value };
       }),
       mainService("POST", "/api/internal/git/credential", async (req) => {
         const { uid, username } = await signedAccount(dep, req);

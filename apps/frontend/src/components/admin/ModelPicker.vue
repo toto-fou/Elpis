@@ -1,63 +1,63 @@
 <!-- SPDX-License-Identifier: MIT -->
-<!-- apps/frontend/src/components/admin/ModelPicker.vue — name chosen in the list a service announces, typed when it announces none, and the button that reads the list again; id and data-field go to the control. -->
+<!-- apps/frontend/src/components/admin/ModelPicker.vue — name chosen in the list a service announces, typed when it announces none, and the button that reads the list again. -->
 <script setup lang="ts">
+import { computed } from "vue";
+
+import { useAdminDomain } from "../../features/admin/domain";
+import type { Field } from "../../features/admin/settings";
 import { t } from "../../platform/i18n";
 
-defineOptions({ inheritAttrs: false });
+const props = defineProps<{ id: string; field: Field }>();
 const value = defineModel<string>({ required: true });
-defineProps<{
-  source: { state: string; error: string; models: readonly { id: string; label?: string }[] };
-  /** Written in place of the control when the service loads its model itself. */
-  fixed?: { text: string; title: string; class?: string };
-  /** Entry of a stored name the service does not announce. */
-  absent?: string;
-  placeholder: string;
-  /** Help of a name that is always typed, without a list. */
-  typed?: string;
-  rereadLabel: string;
-}>();
-defineEmits<{ reread: [] }>();
+const adm = useAdminDomain();
+const names = computed(() => adm.namesFor(props.field));
+const models = computed(() => names.value.source.models);
+const known = computed(() => models.value.some((m) => m.id === value.value));
+/** What stands for a name out of the list: itself while the list is being read. */
+const kept = computed(() =>
+  !value.value
+    ? t("admin:probes.choose")
+    : names.value.source.busy
+      ? value.value
+      : t("admin:probes.unknown_name", { name: value.value }),
+);
 </script>
 
 <template>
-  <span v-if="fixed" class="text-sm text-slate-600" :class="fixed.class" :title="fixed.title">
-    {{ fixed.text }}
-  </span>
+  <output v-if="names.fixed" :id="id" class="sv-loaded">{{
+    models[0]?.label || models[0]?.id || names.source.error || t("admin:probes.loaded_by_service")
+  }}</output>
   <select
-    v-else-if="!typed && source.models.length"
+    v-else-if="!names.typed && (models.length || names.source.busy)"
+    :id="id"
     v-model="value"
-    v-bind="$attrs"
-    class="set-select w-full max-w-sm font-mono text-xs"
+    class="set-select sv-medium sv-code"
   >
-    <option v-if="absent && value && !source.models.some((m) => m.id === value)" :value="value">
-      {{ absent }}
+    <option v-if="!known" :value="value" :disabled="!value">
+      {{ kept }}
     </option>
-    <option v-else-if="!absent && !value" value="" disabled>
-      {{ t("admin:connections.voice.choose") }}
-    </option>
-    <option v-for="m in source.models" :key="m.id" :value="m.id">{{ m.label || m.id }}</option>
+    <option v-for="m in models" :key="m.id" :value="m.id">{{ m.label || m.id }}</option>
   </select>
   <input
     v-else
+    :id="id"
     v-model="value"
-    v-bind="$attrs"
-    :placeholder="placeholder"
-    :title="typed || source.error || t('admin:connections.voice.list_unavailable')"
-    class="set-input font-mono text-xs"
+    type="text"
+    class="set-input sv-medium sv-code"
+    :placeholder="names.placeholder"
+    :title="names.typed ? undefined : names.source.error || t('admin:probes.no_list')"
+    spellcheck="false"
+    autocomplete="off"
   />
   <button
-    v-if="!typed"
+    v-if="!names.typed"
     type="button"
-    :disabled="source.state === 'busy'"
     class="adm-btn adm-btn--icon"
-    :title="t('admin:connections.voice.reread_title')"
-    :aria-label="rereadLabel"
-    @click="$emit('reread')"
+    :disabled="names.source.busy"
+    :title="t('admin:probes.reread')"
+    :aria-label="t('admin:probes.reread')"
+    @click="names.reread()"
   >
-    <i
-      class="ph ph-arrows-clockwise"
-      :class="source.state === 'busy' ? 'animate-spin' : ''"
-      aria-hidden="true"
-    ></i>
+    <i class="ph ph-arrows-clockwise" :class="{ 'animate-spin': names.source.busy }" aria-hidden="true"></i>
   </button>
 </template>

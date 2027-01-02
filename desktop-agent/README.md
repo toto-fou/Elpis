@@ -79,7 +79,7 @@ task only launches the agent _at log on_, so it will **not** revive a process th
 why `DESKTOP_AGENT_EXIT_ON_HANG_SEC` is **off by default** (enabling it without a supervisor that relaunches
 would leave the VM with no agent).
 
-Then in the chatbot: **Admin → Models & services → Vision & machines** (control agents, VM) add a
+Then in the chatbot: **Admin console › Assistant › Controlled machines** add a
 target `{ name, os, agent_url: http://<vm-ip>:8765 }`. Verify with
 `desktop_session(action="ping", target="<name>")`.
 
@@ -92,9 +92,15 @@ target `{ name, os, agent_url: http://<vm-ip>:8765 }`. Verify with
 **Semantic (UI Automation, more reliable — Windows):**
 `POST /invoke {auto_id,name,control_type,x,y}` (InvokePattern → click_input →
 coords fallback) · `POST /set_value {auto_id,text}` (ValuePattern) ·
+`POST /element {action,auto_id,…}` (toggle, check, select, expand, scroll into view…) ·
 `POST /launch {target,args,timeout_ms}` (ShellExecute + **WaitForInputIdle**) ·
 `POST /wait_window {title_re|auto_id|class_name,ready,timeout_ms}` (waits for
 **ReadyForUserInteraction**).
+
+**Windows, clipboard, commands:**
+`GET /windows` · `POST /window_action {action,hwnd}` ·
+`POST /clipboard_get` · `POST /clipboard_set {text}` ·
+`POST /run_command {command,shell,cwd,timeout_ms}` (PowerShell on Windows, bash on Linux).
 
 Coordinates are native screen pixels. Unsupported ops (e.g. Wayland input
 blocked, or AT-SPI lacking a pattern) return `501`.

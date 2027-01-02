@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { join } from "node:path";
 
 import { asObject, HttpError, warnThrottled } from "@elpis/common";
-import { config, configFile, configView, featureEnabled, httpsEnabled, httpsPorts } from "@elpis/config";
+import { config, configFile, configView, httpsEnabled, httpsPorts } from "@elpis/config";
 import { Base64DecodeError, urlsafeB64Decode } from "@elpis/security";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
@@ -173,7 +173,6 @@ function configPublique(req: FastifyRequest, mode: ModeApp): Dict {
     app_mode: mode,
     features: {
       agents: Boolean(config.AGENTS_ENABLED),
-      office_preview: featureEnabled("office_preview"),
       voice_stt: stt,
       voice_tts: tts,
     },

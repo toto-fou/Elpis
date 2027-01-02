@@ -16,5 +16,6 @@ export type { Acteur, DonneesSecret, ModifSecret, Proprietaire } from "./stockag
 export { isAttached, readSecretForUse } from "./usage";
 export type { UsageContext, UsageRequest, ResolvedSecret } from "./usage";
 export { conversationRacine } from "./attache";
+export { refusMcpEnHttp } from "./mcp";
 export { rechiffrerCoffre, secretsParCle } from "./cle";
 export type { RapportRechiffrement } from "./cle";

@@ -59,7 +59,6 @@ export interface CtxAdmin {
   loadPublicConfig(): unknown;
   /** Factory of the live log stream (EventSource by default; replaced in the tests). */
   createLogSource?: (url: string) => EventSourceLike;
-  showNewUserModal?: Ref<boolean>;
   mainAppUrl?: Ref<string>;
   systemAlert: Ref<string>;
   readonly themeApi?: ApiTheme | null;

@@ -8,8 +8,7 @@
     "api_key": ""
   },
   "app": {
-    "session_secret": "",
-    "enable_model_selector": true
+    "session_secret": ""
   },
   "database": {
     "backend": "sqlite",

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/config/src/config-json.ts — lire-modifier-écrire de config.json sous `config.json.lock` (elpis.verrou.v1.1), relecture sur disque. */
+/** packages/config/src/config-json.ts — read-modify-write of config.json under `config.json.lock` (elpis.verrou.v1.1), read again from disk. */
 import { readFileSync, statSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 
@@ -10,19 +10,19 @@ import { avecVerrou, cheminVerrou } from "@elpis/locks";
 import { config } from "./instance";
 import { writeConfigJson } from "./live";
 
-/** Copie gardée avant chaque réécriture par la console (et l'assistant) : `Path.with_suffix(".json.bak")`, soit config.json.bak. */
+/** Copy kept before each rewrite by the console (and the assistant): config.json.bak. */
 export function cheminCopieConfigJson(chemin: string = config.CONFIG_JSON_PATH): string {
   const nom = basename(chemin);
   const point = nom.lastIndexOf(".");
   return join(dirname(chemin), `${point > 0 ? nom.slice(0, point) : nom}.json.bak`);
 }
 
-/** Exclusion inter-process du lire-modifier-écrire de config.json : `config.json.lock` au protocole elpis.verrou.v1.1. */
+/** Inter-process exclusion of the read-modify-write of config.json: `config.json.lock` with the elpis.verrou.v1.1 protocol. */
 export async function sousVerrouConfigJson<T>(f: () => T | Promise<T>): Promise<T> {
   return avecVerrou(cheminVerrou(config.CONFIG_JSON_PATH), {}, async () => f());
 }
 
-/** `_update_config` : config.json relu sur disque, modifié puis réécrit (atomique) sous le verrou ; JSON illisible : `illisible(message)` levée. */
+/** config.json read again from disk, changed then rewritten (atomically) under the lock; unreadable JSON: `illisible(message)` is thrown. */
 export async function mettreAJourConfigJson(
   mutateur: (cfg: Dict) => void,
   illisible: (message: string) => Error,
@@ -31,21 +31,21 @@ export async function mettreAJourConfigJson(
     const chemin = config.CONFIG_JSON_PATH;
     let disque: unknown = {};
     if (statSync(chemin, { throwIfNoEntry: false }) !== undefined) {
-      const texte = UTF8.strict.decode(readFileSync(chemin)) || "{}";
+      const texte = UTF8.strict.decode(readFileSync(chemin));
       try {
         disque = JSON.parse(texte);
       } catch (e) {
         if (e instanceof SyntaxError) throw illisible("config.json cannot be read: fix it before saving.");
         throw e;
       }
-      if (!estDict(disque)) disque = {};
+      if (!estDict(disque)) throw illisible("config.json cannot be read: fix it before saving.");
     }
     mutateur(disque as Dict);
     writeConfigJson(disque as Dict);
   });
 }
 
-/** config.json relu sur disque (sous `sousVerrouConfigJson`) : absent = `{}`, illisible = `null`, autre qu'un objet = `{}` ; `stricte` (purge du journal) : absent, vide, illisible ou autre qu'un objet = `null`. */
+/** config.json read again from disk (under `sousVerrouConfigJson`): absent = `{}`, unreadable = `null`, not an object = `{}`; `stricte` (log purge): absent, empty, unreadable or not an object = `null`. */
 export function lireConfigDisque(stricte = false): Dict | null {
   const chemin = config.CONFIG_JSON_PATH;
   if (statSync(chemin, { throwIfNoEntry: false }) === undefined) return stricte ? null : {};

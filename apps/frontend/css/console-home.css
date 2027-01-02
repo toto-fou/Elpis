@@ -1,0 +1,45 @@
+/* SPDX-License-Identifier: MIT */
+/* apps/frontend/css/console-home.css — Home page of the console: one line per service beside the day of the application; the first steps of a new instance. */
+.hm-columns { display: grid; grid-template-columns: minmax(0, 1fr) 17rem; align-items: start; gap: 1.5rem 2.75rem; }
+.hm-services { min-width: 0; }
+.hm-side { display: grid; gap: 1.5rem; }
+.hm-name { display: flex; align-items: center; gap: 0.625rem; min-width: 0; height: 100%; font-size: 0.875rem; font-weight: 500; text-align: left; white-space: nowrap; color: var(--text-900); }
+.hm-name > .ph { flex: none; width: 1.25rem; font-size: 1.125rem; text-align: center; color: var(--text-500); }
+.hm-name > span { overflow: hidden; text-overflow: ellipsis; }
+button.hm-name:hover { color: var(--accent-text-strong); }
+.hm-off { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.25rem; padding-top: 0.75rem; border-top: 1px solid var(--border-soft); font-size: 0.8125rem; color: var(--text-600); }
+.hm-off > .adm-link { display: inline-flex; align-items: center; gap: 0.375rem; }
+.hm-day > dl { margin: 0.5rem 0; }
+.hm-day > dl > div { display: flex; align-items: baseline; justify-content: space-between; min-height: 1.875rem; }
+.hm-day > ul { margin: 0; padding: 0; list-style: none; }
+.hm-day li { display: grid; gap: 0.125rem; padding-block: 0.5rem; font-size: 0.8125rem; justify-items: start; }
+.hm-day li + li { border-top: 1px solid var(--border-soft); }
+.hm-day li .adm-unit { margin-left: 0.375rem; }
+.hm-day li > .sv-value { color: var(--text-700); }
+.hm-day small { font-size: 0.75rem; color: var(--text-600); }
+.hm-day dt { font-size: 0.8125rem; color: var(--text-700); }
+.hm-day dd { margin: 0; font-size: 0.875rem; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text-900); }
+@media (max-width: 80rem) {
+    .hm-columns { grid-template-columns: minmax(0, 1fr); }
+    .hm-side { grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 1.5rem 2.75rem; }
+}
+
+/* ── First steps: a real sequence, the first one to settle is open ── */
+.st-guide { overflow: hidden; }
+.st-gauge { display: block; height: 0.1875rem; background: var(--surface-4); }
+.st-gauge > i { display: block; height: 100%; background: var(--accent); transform-origin: left; transition: scale var(--duree-longue) var(--courbe-entree); }
+.st-guide > ol { margin: 0; padding: 0 1.25rem; list-style: none; }
+.st-guide li + li { border-top: 1px solid var(--border-soft); }
+.st-head { display: flex; align-items: center; gap: 0.75rem; min-height: 3rem; font-size: 0.875rem; color: var(--text-600); }
+.st-head > h2 { min-width: 8rem; margin: 0; font-size: inherit; font-weight: 600; color: var(--text-900); }
+.st-mark { flex: none; display: grid; place-items: center; width: 1.5rem; height: 1.5rem; border: 1.5px solid var(--border); border-radius: 9999px; font-size: 0.75rem; font-weight: 600; color: var(--text-600); }
+[aria-current="step"] .st-mark { border-color: var(--accent); color: var(--accent-text-strong); }
+[data-state="done"] > .st-head > .st-mark { border-color: var(--ok); background: var(--ok); color: var(--ok-fg); }
+[data-state="done"] > .st-head > h2 { font-weight: 400; color: var(--text-600); }
+[data-state="later"] > .st-head > .st-mark { border-color: var(--warn-border); background: var(--warn-surface); color: var(--warn-text-strong); }
+.st-step { padding: 0 0 0.5rem 2.25rem; animation: fadeIn var(--duree) var(--courbe-fondu); }
+@media (max-width: 40rem) { .st-step { padding-left: 0; } }
+@media (prefers-reduced-motion: reduce) {
+    .st-gauge > i { transition: none; }
+    .st-step { animation: none; }
+}

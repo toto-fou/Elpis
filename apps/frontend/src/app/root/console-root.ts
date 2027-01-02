@@ -5,11 +5,11 @@ import { computed, nextTick, onMounted, onUnmounted, proxyRefs, ref, watch } fro
 
 import { setupAdmin } from "../../features/admin/console";
 import { trackConsoleLoading } from "../../features/admin/page-loaders";
-import { setupAdminRuns } from "../../features/admin/runs";
 import { setupAdminSkins } from "../../features/admin/skins";
 import { setupAuth } from "../../features/auth/auth";
 import { setupChatSystemSSE } from "../../features/auth/system-sse";
 import { setupRunDetails } from "../../features/chat/details-run";
+import { ELPIS_LOGO } from "../../features/common/logo";
 import { createAppearance } from "../../features/settings/appearance";
 import { createSettingsDocument } from "../../features/settings/document";
 import { createHelp } from "../../features/settings/help";
@@ -89,12 +89,13 @@ export function createConsoleRoot() {
   // Collapsed under 1024 px: otherwise the overlaid sidebar hides the whole page at start-up.
   const showSidebar = ref(window.innerWidth >= 1024);
   const mainAppUrl = ref(typeof window.__MAIN_APP_URL__ === "string" ? window.__MAIN_APP_URL__ : "");
+  const appInfo = ref({ logoUrl: ELPIS_LOGO });
   const isAdminView = computed(() => user.value !== null);
 
   const ctx = { ...chrome, http, nextTick, handleSessionExpired, mainAppUrl };
   const auth = setupAuth(
     { user },
-    { ...ctx, loadSettingsData: () => loadSettingsData(), loadUsers: () => admin.loadUsers() },
+    { ...ctx, appInfo, loadSettingsData: () => loadSettingsData() },
     { session, http },
   );
 
@@ -127,7 +128,6 @@ export function createConsoleRoot() {
   // ── Console modules ─────────────────────────────────────────────────────
   const adminCtx = {
     ...ctx,
-    showNewUserModal: auth.showNewUserModal,
     loadPublicConfig: auth.loadPublicConfig,
     get themeApi() {
       const { toggleThemeMode, setAppSkin, APP_SKINS } = appearance;
@@ -139,7 +139,6 @@ export function createConsoleRoot() {
   const admin = {
     ...setupAdmin(Vue, { user, isAdminView }, adminCtx, http),
     ...setupAdminSkins(adminCtx, http),
-    ...setupAdminRuns(http),
   };
   trackConsoleLoading(
     isAdminView,
@@ -157,7 +156,6 @@ export function createConsoleRoot() {
     admin,
     modalState: chrome.modalState,
     handleModalCancel: chrome.handleModalCancel,
-    showNewUserModal: auth.showNewUserModal,
     showHelpModal: help.showHelpModal,
     runDetails: runDetails.runDetails,
     closeRunDetails: runDetails.closeRunDetails,
@@ -173,19 +171,25 @@ export function createConsoleRoot() {
     document.removeEventListener("keydown", onKeydown, { capture: true });
     document.removeEventListener("visibilitychange", notifs.applyTitleBadge);
     events.disconnectSystemEvents();
-    admin.stopDashboardPolling();
-    admin.stopOverviewPolling();
+    admin.followActivity(null);
+    admin.followOverview(null);
   });
 
+  let last: number | null = null;
   // An account arrives (not a re-read of the same one): event stream. It leaves: nothing of it stays, on screen or in the tab.
   watch(
     () => user.value?.id ?? null,
     (id, before) => {
-      if (id !== null) return events.connectSystemEvents();
+      if (id !== null) {
+        // Another person in the same tab: nothing typed by the one before stays in memory.
+        if (last !== null && last !== id) return location.reload();
+        last = id;
+        return events.connectSystemEvents();
+      }
       notifs.resetNotifications();
       attempt(events.disconnectSystemEvents);
-      attempt(admin.stopDashboardPolling);
-      attempt(admin.stopOverviewPolling);
+      attempt(() => admin.followActivity(null));
+      attempt(() => admin.followOverview(null));
       base.closeOverlays();
       attempt(admin.closeTransferModal);
       purgeSession({ id: before });
@@ -203,6 +207,7 @@ export function createConsoleRoot() {
     user,
     settings,
     showSidebar,
+    appLogo: computed(() => appInfo.value.logoUrl),
     mainAppUrl,
     goToMainApp,
     appIconPresets: APP_ICON_PRESETS,

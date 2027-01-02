@@ -2,6 +2,7 @@
 <!-- apps/frontend/src/components/admin/TransferModal.vue — transfer window (import, export, backup, restore): progress in the application, server wait, error. -->
 <script setup lang="ts">
 import { useAdminDomain } from "../../features/admin/domain";
+import { formatBytes } from "../../features/admin/formats";
 import { t } from "../../platform/i18n";
 import { fmtElapsed } from "../../utils/pure-utils";
 
@@ -102,9 +103,9 @@ const adm = useAdminDomain();
             }}</span>
           </span>
           <span v-else
-            >{{ adm.fmtBytes(adm.transferModal.loaded)
+            >{{ formatBytes(adm.transferModal.loaded)
             }}<template v-if="adm.transferModal.total">
-              / {{ adm.fmtBytes(adm.transferModal.total) }}</template
+              / {{ formatBytes(adm.transferModal.total) }}</template
             ></span
           >
           <span

@@ -2,7 +2,7 @@
 /** apps/toolhost/src/callback-schema.ts — what the core answers on `/api/internal/*`, one schema per reply the host reads: a reply that does not fit is refused as a whole (the caller treats the core as unreachable) and a list of independent items is read item by item. */
 import { z } from "zod";
 
-/** `GET /api/internal/sandbox/quota`: `quota_mb` is a number of megabytes (the account setting is any number), or null (or absent) when the account has no override. */
+/** `GET /api/internal/sandbox/quota`: `quota_mb` is the number of megabytes of the account, 0 without limit. */
 export const quotaReplySchema = z.object({ quota_mb: z.number().nullish() });
 
 /** The account of `/api/internal/identity`: the id and the name the core stores. */
@@ -23,7 +23,7 @@ export const introspectReplySchema = accountReplySchema.extend({
 /** `POST /api/internal/network/approval`: whether the connection may open. */
 export const approvalReplySchema = z.object({ approved: z.boolean() });
 
-/** `GET /api/internal/identity`: the account, its network profile and whether it is a full administrator. */
+/** `GET /api/internal/identity`: the account, its network profile, whether it is a full administrator, the machines it drives (`*`: all) and whether it sees Office files. */
 export const identityReplySchema = accountReplySchema.extend({
   network_profile_id: z
     .string()
@@ -32,6 +32,14 @@ export const identityReplySchema = accountReplySchema.extend({
   /** Connections of its sandbox the core has to be asked about; absent: all. */
   connections_asked: z.enum(["none", "local", "all"]).optional(),
   is_admin: z
+    .boolean()
+    .nullish()
+    .transform((v) => v ?? false),
+  machines: z
+    .array(z.string())
+    .nullish()
+    .transform((v) => v ?? []),
+  office_preview: z
     .boolean()
     .nullish()
     .transform((v) => v ?? false),

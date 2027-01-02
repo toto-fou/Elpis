@@ -42,10 +42,10 @@ function estSousRacine(chemin: string, racine: string): boolean {
   return chemin === racine || chemin.startsWith(racine === "/" ? "/" : `${racine}/`);
 }
 
-/** `_resolve_category_path` : nom `[A-Za-z0-9_-]+`, `_…` réservés sauf gabarit, chemin résolu (liens suivis) contenu dans le dossier. */
-export function resoudreCategorie(categorie: string, avecGabarit = false): string {
+/** Path of a category: name `[A-Za-z0-9_-]+`, `_…` reserved, resolved path (links followed) contained in the folder. */
+export function resoudreCategorie(categorie: string): string {
   if (!categorie || !CATEGORY_RE.test(categorie)) throw new HttpError(400, "invalid category name");
-  if (categorie.startsWith("_") && !avecGabarit) throw new HttpError(404, "reserved name");
+  if (categorie.startsWith("_")) throw new HttpError(404, "reserved name");
   const dossier = systemPromptsDir();
   if (!estDossier(dossier)) throw new HttpError(500, `SYSTEM_P directory missing: ${dossier}`);
   const p = realpathLenient(path.posix.join(dossier, `${categorie}.md`));
@@ -87,7 +87,7 @@ function overrideFolder(): string {
   return folder;
 }
 
-/** `GET /api/admin/system-prompts` : catégories connues avec taille (octets) et date, présence du gabarit. */
+/** `GET /api/admin/system-prompts`: known categories with size (bytes) and date, presence of the template. */
 export async function listerPromptsSysteme(): Promise<Dict> {
   const dossier = systemPromptsDir();
   const items: Dict[] = [];
@@ -109,10 +109,10 @@ export async function listerPromptsSysteme(): Promise<Dict> {
       items.push({ category: cat, size_chars: 0, mtime: 0, exists: false, modified: override !== null });
     }
   }
-  return { directory: dossier, items, template_exists: estFichier(path.posix.join(dossier, "_TEMPLATE.md")) };
+  return { directory: dossier, items };
 }
 
-/** Text of a prompt file for the console editor, which shows and counts `\r\n` and `\r` as `\n`: 500 « read failed » for an I/O error; invalid UTF-8 propagates (500 too). */
+/** Text of a prompt file for the console editor, which shows and counts `\r\n` and `\r` as `\n`: 500 "read failed" for an I/O error; invalid UTF-8 propagates (500 too). */
 export function lirePrompt(chemin: string, categorie: string): Dict {
   let bytes: Buffer;
   try {
@@ -125,7 +125,7 @@ export function lirePrompt(chemin: string, categorie: string): Dict {
   return { category: categorie, content: texte, size_chars: texte.length };
 }
 
-/** `tempfile.mkstemp(dir, prefix=".<nom>.", suffix=".tmp")` : fichier temporaire unique créé en exclusivité (0600). */
+/** Unique temporary file `.<name>.<random>.tmp` beside the target, created exclusively (0600). */
 async function temporaire(cible: string): Promise<{ fichier: FileHandle; chemin: string }> {
   const dossier = path.posix.dirname(cible);
   const nom = cible.slice(cible.lastIndexOf("/") + 1);
@@ -143,14 +143,14 @@ async function temporaire(cible: string): Promise<{ fichier: FileHandle; chemin:
   }
 }
 
-/** `write failed: <OSError>` (500) : le chemin du temporaire, ou `'src' -> 'dst'` pour le remplacement, comme `str(OSError)`. */
+/** `write failed: <reason>` (500): with the path of the temporary file, or `'src' -> 'dst'` for the replacement. */
 function echecEcriture(e: unknown, chemin: string, cible?: string): never {
   if (!estErreurOs(e)) throw e;
   const message = messageErreurOs(e, chemin);
   throw new HttpError(500, `write failed: ${cible === undefined ? message : `${message} -> '${cible}'`}`);
 }
 
-/** `_write` hors de la boucle d'événements : cible confinée au dossier (revérifiée), temporaire unique, fsync (échec ignoré), droits 0644, remplacement atomique ; temporaire retiré en cas d'échec. */
+/** Writes a prompt: target confined to the folder (checked again), unique temporary file, fsync (failure ignored), mode 0644, atomic replacement; temporary file removed on failure. */
 export async function ecrirePrompt(cible: string, contenu: string): Promise<void> {
   if (path.posix.dirname(cible) !== overrideFolder()) throw new HttpError(400, "path escapes systems/");
   isRegularFileOrAbsent(cible);

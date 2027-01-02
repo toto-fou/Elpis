@@ -4,7 +4,7 @@ The type written in `config.json` is authoritative: Elpis does not try to guess 
 engine. It applies the profile of the declared type (a single table,
 `apps/core/src/llm/profils.ts`): addresses, capabilities, metrics and recommended
 launch options. An expected address that does not answer is flagged
-(startup log, Admin console › Inference › Capabilities) without changing
+(startup log, Admin console › Models › Engines) without changing
 behavior.
 
 ```json
@@ -122,7 +122,7 @@ each; its final note and `./elpis doctor` recall these flags for vLLM and SGLang
 
 **Probe.** At startup, the `main` process probes the declared engine and writes a summary line
 (`[engine] vLLM 0.31.0 at http://…, model …, context … tokens, metrics yes, exact tokenization yes, concurrency managed by the engine`),
-then each missing option with the exact flag to add. Admin console › Inference › Capabilities shows the same
+then each missing option with the exact flag to add. Admin console › Models › Engines shows the same
 report; "Test" redoes it, with a one-token response to check vLLM's cached-token details. During chat,
 thinking received in tags, tool calls received as text, an empty response after thinking when tools were
 offered, or a vLLM response with no `prompt_tokens_details` add the matching advice (log and console), once
@@ -133,7 +133,7 @@ per engine. Testing a `llamacpp`, `vllm` or `sglang` connector shows the same re
 address is the server base followed by `/v1`.
 
 **Connector keys.** The API key of a connector, personal (Settings › AI models) or shared (Admin console ›
-Connections, `./elpis configure`), is kept in the [secrets vault](environment-variables.md#secrets-vault): a
+Models › Engines, `./elpis configure`), is kept in the [secrets vault](environment-variables.md#secrets-vault): a
 secret of kind `llm` named `llm-<provider>-<id>`, owned by the account or, for a shared connector, by the
 instance, scoped to its connector. The form keeps its key field, write-only: an empty field leaves the key as
 it is, and deleting the connector deletes its secret. The key can also be rotated or deleted from the secrets
@@ -151,7 +151,9 @@ provider whoever calls it, with the connector's TLS settings.
 An account connects a cloud provider with its own key in Settings › AI
 models. `llm.allowed_provider_types` lists the types that **non-administrator**
 accounts (moderators included) can choose there: `anthropic`, `openai`,
-`mistral`, `groq`, `openrouter`, `deepseek`, `moonshot`, `opencode`.
+`mistral`, `groq`, `openrouter`, `deepseek`, `moonshot`, `opencode`, or `*`
+for all of them. A group or an account may have its own list
+([Rights](rights.md), `own_keys`).
 
 - **Missing, empty or unreadable: none** (default since 0.1.0; before, all
   cloud types were open). An item of the list that is not one of these
@@ -159,7 +161,7 @@ accounts (moderators included) can choose there: `anthropic`, `openai`,
   leave for a cloud service without an administrator decision.
 - **Administrator** accounts are not affected: their personal connectors
   keep all cloud types, and shared connectors
-  (Admin console › Models & services, including `llamacpp`, `vllm` and `generic`) do not change.
+  (Admin console › Models › Engines, including `llamacpp`, `vllm` and `generic`) do not change.
 - The local types (`llamacpp`, `vllm`, `generic`) stay reserved for shared
   connectors: a non-administrator account uses them through the servers the
   administrator shares and through the built-in engine.
@@ -168,8 +170,8 @@ accounts (moderators included) can choose there: `anthropic`, `openai`,
   in Settings, but is no longer usable ("This provider is no longer
   allowed on this instance.") until its type is reopened.
 
-Setting: Admin console › Models & services › User access › Allowed providers, or by
-hand:
+Setting: Admin console › Users › Groups and rights › Personal key, or by
+hand for all accounts:
 
 ```json
 { "llm": { "allowed_provider_types": ["anthropic", "mistral"] } }
@@ -184,9 +186,9 @@ Each user also has settings in the database (`users.settings_json`).
 > **GLOBAL feature flags** (`config.json › features`): read by
 > `featureEnabled(name)` (default `true` if missing), **re-read from disk when the
 > file changes** (no restart needed), exposed to the front end by
-> `GET /api/public-config`, and **enforced on the backend** (404). Today:
-> `office_preview`. The front end also receives `agents` (derived from `llm.task.enabled`),
-> the master switch for subagents, as well as `voice_stt` and `voice_tts`
+> `GET /api/public-config`, and **enforced on the backend**. Today: the features in beta
+> (`projects`, `approvals`) and `office_preview`, a [right](rights.md): each account reads its own in `GET /api/settings`. The front end also
+> receives `agents` (derived from `llm.task.enabled`), the master switch for subagents, as well as `voice_stt` and `voice_tts`
 > (derived from `voice.enabled` **and** from the presence of an address). These two
 > default to strict **OFF**: unlike the others, a feature that
 > opens the microphone or produces sound is not turned on for backward compatibility.

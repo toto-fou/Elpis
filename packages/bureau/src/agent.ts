@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
-/** packages/bureau/src/agent.ts — agent bureau des postes du LAN : cibles permises au compte, résolution par nom (jamais d'URL venue du client), transport HTTP et erreurs harmonisées (desktop_tools, desktop/access). */
-import { estDict } from "@elpis/common";
+/** packages/bureau/src/agent.ts — desktop agent of the LAN machines: targets the account may use, resolution by name (never a URL from the client), HTTP transport and uniform errors. */
+import { estDict, warnThrottled } from "@elpis/common";
 import { getPy, pyJsonLoads, rstripPy, stripPy, strPy, veritePy } from "@elpis/common/legacy";
 import type { Dict } from "@elpis/common";
 import { config, getDesktopTargets, reloadDesktopConfigFromDisk } from "@elpis/config";
@@ -21,9 +21,9 @@ import { getActiveTarget } from "./session";
 
 export type Cible = DesktopTarget;
 
-/** Comptes vus du bureau (`get_user` : administrateur ?) ; absent, personne n'est administrateur (le `except` de Python). */
+/** Accounts as the desktop sees them: which machines one drives. */
 export interface ComptesBureau {
-  estAdmin(nom: string): Promise<boolean>;
+  machines(username: string): Promise<(machine: string) => boolean>;
 }
 
 let comptes: ComptesBureau | null = null;
@@ -32,42 +32,25 @@ export function installerComptesBureau(port: ComptesBureau | null): void {
   comptes = port;
 }
 
-async function estAdmin(nom: string): Promise<boolean> {
-  try {
-    return comptes !== null && (await comptes.estAdmin(nom));
-  } catch {
-    return false;
-  }
-}
-
 /** `_toolkit.ok`. */
 export function ok(champs: Dict = {}): Dict {
   return { ok: true, ...champs };
 }
 
-/** `target_allowed` : `access: list` = administrateurs et `allowed_users` ; identité inconnue refusée. */
-export async function targetAllowed(
-  cible: Cible | null | undefined,
-  username: string,
-  admin: boolean | null = null,
-): Promise<boolean> {
-  if (!cible) return false;
-  if ((cible.access || "all") !== "list") return true;
-  const nom = stripPy(username || "");
-  if (!nom) return false;
-  if ((cible.allowed_users ?? []).includes(nom)) return true;
-  return admin === null ? estAdmin(nom) : admin;
-}
-
-/** `allowed_targets` : cibles permises au compte, dans l'ordre de la configuration. */
+/** The machines an account drives, in the order of the configuration: none when its rights cannot be read, those open to everyone without an account. */
 export async function allowedTargets(cibles: readonly Cible[], username: string): Promise<Cible[]> {
-  const admin = username ? await estAdmin(stripPy(username)) : false;
-  const permises: Cible[] = [];
-  for (const c of cibles) if (await targetAllowed(c, username, admin)) permises.push(c);
-  return permises;
+  const name = stripPy(username || "");
+  if (!name || comptes === null) return cibles.filter((c) => c.access !== "list");
+  try {
+    const drives = await comptes.machines(name);
+    return cibles.filter((c) => drives(c.name));
+  } catch (e) {
+    warnThrottled("[desktop] rights of the account unreadable: no machine", e);
+    return [];
+  }
 }
 
-/** `reload_desktop_config_from_disk` sans échec : la dernière configuration connue reste en place. */
+/** Reloads the targets without ever failing: the last known configuration stays in place. */
 export function rechargerCibles(): void {
   try {
     reloadDesktopConfigFromDisk();
@@ -76,7 +59,7 @@ export function rechargerCibles(): void {
   }
 }
 
-/** `_resolve_target` : nom explicite > cible active du compte > cible `default` > première permise ; `null` sans cible. */
+/** Explicit name > the account's active target > `default` target > first allowed one; `null` without a target. */
 export async function resolveTarget(name: string, username = ""): Promise<Cible | null> {
   rechargerCibles();
   let nom = name;
@@ -100,7 +83,7 @@ export function noTargetErr(): Dict {
   });
 }
 
-/** Points de terminaison en lecture pure : rejoués sur erreur réseau ; tout le reste est mutant (jamais rejoué). */
+/** Pure read endpoints: replayed on a network error; everything else mutates (never replayed). */
 export const RETRY_ON_CONN: ReadonlySet<string> = new Set([
   "/health",
   "/screenshot",
@@ -116,14 +99,14 @@ export const RETRY_ON_TIMEOUT: ReadonlySet<string> = new Set(
 const CONNEXION = new Set(["ConnectionError", "ConnectTimeout", "SSLError", "ProxyError"]);
 const DELAI = new Set(["ReadTimeout", "Timeout"]);
 
-/** Attente entre deux essais ; remplaçable par les tests. */
+/** Wait between two attempts; tests can replace it. */
 export const ATTENTE_AGENT = { dormir: (ms: number) => new Promise<void>((ok) => setTimeout(ok, ms)) };
 
 type Reponse = { statut: number; corps: Uint8Array; typeContenu: string | null };
 
 const agents = new Map<number, Agent>();
 
-/** Session réutilisée (keep-alive, 16 connexions par hôte), un pool par délai de connexion. */
+/** Reused session (keep-alive, 16 connections per host), one pool per connection timeout. */
 function agentHttp(delaiMs: number): Agent {
   let a = agents.get(delaiMs);
   if (a === undefined) {
@@ -137,7 +120,7 @@ function agentHttp(delaiMs: number): Agent {
   return a;
 }
 
-/** Ferme les connexions gardées vers les agents (arrêt du process, tests). */
+/** Closes the connections kept to the agents (process shutdown, tests). */
 export async function fermerAgentsBureau(): Promise<void> {
   const tous = [...agents.values()];
   agents.clear();
@@ -189,7 +172,7 @@ async function envoyer(
   }
 }
 
-/** `_agent_err_message` : motif d'une réponse en erreur (`detail`, `error`, `message`), sinon `null`. */
+/** Reason of an error response (`detail`, `error`, `message`), else `null`. */
 export function agentErrMessage(r: Reponse): string | null {
   let corps: unknown;
   try {
@@ -205,12 +188,12 @@ export function agentErrMessage(r: Reponse): string | null {
   return null;
 }
 
-/** Jeton de l'agent : `agent_token` de la machine, sinon `DESKTOP_AGENT_TOKEN` de l'environnement ; lu à chaque appel. */
+/** Agent token: the machine's `agent_token`, else `DESKTOP_AGENT_TOKEN` from the environment; read on each call. */
 function jetonAgent(cible: Cible): string {
   return stripPy(cible.agent_token || (process.env["DESKTOP_AGENT_TOKEN"] ?? ""));
 }
 
-/** `_agent_req` : appel de l'agent ; rejeu borné (`desktop.transport_retries`) des seules lectures sur erreur réseau, réponse JSON ou `err()` harmonisé. */
+/** Calls the agent; bounded replay (`desktop.transport_retries`) of reads only on a network error; JSON response or uniform `err()`. */
 export async function agentReq(
   cible: Cible,
   endpoint: string,

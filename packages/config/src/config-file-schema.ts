@@ -308,6 +308,12 @@ const RUN_ARGS = z.preprocess(
     .default([]),
 );
 
+/** An entry of `executors.network_groups`: sites and IPv4 addresses under one name, common to every profile. */
+const networkGroup = z.object(
+  { id: PROFILE_ID, name: PROFILE_NAME, addresses: list(TEXT_FORM, "expected text") },
+  { error: "expected an object" },
+);
+
 /** Protection of an open profile: off only when the file says so. */
 const PROTECTION = failClosed(BOOLEAN_FORMS.default(true), true);
 
@@ -318,6 +324,8 @@ const networkProfile = z.object(
     name: PROFILE_NAME,
     description: text(""),
     mode: text("none"),
+    groups: list(PROFILE_ID, "expected text"),
+    // Lists of a profile saved before the groups, read until 0.6.0 (packages/sandbox).
     ips: list(TEXT_FORM, "expected text"),
     domains: list(TEXT_FORM, "expected text"),
     dns: list(TEXT_FORM, "expected text"),
@@ -326,18 +334,24 @@ const networkProfile = z.object(
     block_lan: PROTECTION,
     block_host: PROTECTION,
     // An unreadable Git rule reaches the listed servers only; blank text is a rule the sandbox does not know.
-    git_access: failClosed(textAsWritten("servers"), "servers"),
+    git_access: failClosed(textAsWritten("none"), "servers"),
     git_servers: list(TEXT_FORM, "expected text"),
   },
   { error: "expected an object" },
 );
-/** A profile with a key this version does not know gets no network and no repository: the key may restrict it (`_…`: a comment). */
-function closedByUnknownKey(v: unknown): unknown {
-  const isKnown = (k: string): boolean => Object.hasOwn(networkProfile.shape, k) || k.startsWith("_");
-  const extra = isPlainObject(v) ? Object.keys(v).find((k) => !isKnown(k)) : undefined;
-  if (extra === undefined || !isPlainObject(v)) return emptyWhenUnset(v);
-  return { ...v, mode: `unknown key ${extra}`, git_access: "servers", git_servers: [] };
-}
+/** A profile or a group with a key this version does not know gets the values of `closed`: the key may restrict it (`_…`: a comment). */
+const closedByUnknownKey =
+  (shape: object, closed: (why: string) => object) =>
+  (v: unknown): unknown => {
+    const isKnown = (k: string): boolean => Object.hasOwn(shape, k) || k.startsWith("_");
+    const extra = isPlainObject(v) ? Object.keys(v).find((k) => !isKnown(k)) : undefined;
+    if (extra === undefined || !isPlainObject(v)) return emptyWhenUnset(v);
+    return { ...v, ...closed(`unknown key ${extra}`) };
+  };
+/** In place of the addresses of a group: one that does not read, which says why it opens nothing. */
+const readGroup = closedByUnknownKey(networkGroup.shape, (why) => ({ addresses: [why] }));
+/** In place of the network of a profile: none, no repository. */
+const readProfile = closedByUnknownKey(networkProfile.shape, (why) => ({ mode: why, git_access: "none" }));
 /** In place of a list that does not read: nothing outside, no repository. */
 const CLOSED_PROFILES = [networkProfile.parse({ id: "isolated", name: "isolated" })];
 
@@ -352,10 +366,14 @@ const executors = section({
   force_user_docker: flag(false),
   // Sudo in the sandboxes whose network is not filtered: an unreadable value refuses it.
   allow_sudo: guardFlag(true, false),
+  network_groups: z.preprocess(
+    absentWhenUnset,
+    z.array(z.preprocess(readGroup, networkGroup), { error: "expected a list" }).default([]),
+  ),
   network_profiles: failClosed(
     z.preprocess(
       absentWhenUnset,
-      z.array(z.preprocess(closedByUnknownKey, networkProfile), { error: "expected a list" }).default([]),
+      z.array(z.preprocess(readProfile, networkProfile), { error: "expected a list" }).default([]),
     ),
     CLOSED_PROFILES,
   ),
@@ -592,6 +610,8 @@ const mcpTokens = section({
 const mcp = section({
   tokens: mcpTokens,
   tools_cache_ttl_sec: decimal(360),
+  /** External entries of mcp.json that the console turned off, by name. */
+  servers_off: list(TEXT_FORM, "expected text"),
   local_host: text("127.0.0.1"),
   local_port: int(8765),
   local_servers: localServers,
@@ -664,10 +684,8 @@ const app = section({
   ax_site_aliases: table(SITE_ALIAS),
   /** AX memory: every IPv4 address stands for the same site (the port alone names it). */
   ax_dedup_any_ip: flag(false),
-  /** Megabytes a sandbox may hold when the account has no override; 0 or less is unlimited. */
+  /** Megabytes the sandbox of an account may hold, unless its rights say otherwise; 0 or less is unlimited. */
   sandbox_quota_mb: int(5120),
-  /** Whether the chat offers the model selector to every account. */
-  enable_model_selector: flag(false),
   context_config_path: text("packages/config/context_config.json"),
   system_prompts: section({
     default: text("apps/core/systems/CHATBOT_SYSTEM.md"),
@@ -986,8 +1004,8 @@ export const configFileSchema = z.object({
 
 export type ConfigFile = z.output<typeof configFileSchema>;
 export type ExecutorsSection = ConfigFile["executors"];
+export type NetworkGroupEntry = ExecutorsSection["network_groups"][number];
 export type NetworkProfileEntry = ExecutorsSection["network_profiles"][number];
-export type DesktopTargetEntry = ConfigFile["desktop"]["targets"][number];
 export type LocalToolsOverride = NonNullable<NonNullable<ConfigFile["mcp"]["local_servers"]>["local-tools"]>;
 
 /** A key that fell back: its path down to the last declared key (never a table key, never the value) and why. */

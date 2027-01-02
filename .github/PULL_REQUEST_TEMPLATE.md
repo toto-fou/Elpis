@@ -4,7 +4,7 @@
 
 ## Verified
 
-<!-- The tests live in the development repository: maintainers run the full suite before merging. -->
+<!-- The tests live on the development branch, devs/main: maintainers run the full suite there before merging. -->
 
 - [ ] `npm ci`, `npm run typecheck`, `npm run lint` and `npm run build`
 - [ ] Remaining Python touched: `venv/bin/ruff check .`

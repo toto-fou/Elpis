@@ -1,244 +1,121 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/admin/prompts.ts — console › Models & services › Prompts: system prompt files by category (grouped list, editor), taken into account without a restart. */
+/** apps/frontend/src/features/admin/prompts.ts — console › Assistant › Prompts: the texts sent to the model, each read when it is opened, then edited as one more block of the save bar; taken into account without a restart. */
 import { schemaReponsePromptSysteme, schemaReponsePromptsSysteme } from "@elpis/contracts";
 import type { Ref } from "vue";
 
-import { reportReadFailure, send, whileBusy } from "./failure";
-import type { BaseAdmin, SystemPrompt } from "./state";
-import { formatDecimals } from "../../platform/format";
 import { t } from "../../platform/i18n";
 import type { TextKey } from "../../platform/i18n";
+import { reportReadFailure, saveRefusal, send } from "./failure";
+import { pageReader } from "./load-tracking";
+import { diffLeaves } from "./state";
+import type { BaseAdmin, Saved } from "./state";
 
-interface PromptGroup {
-  id: string;
-  label: TextKey;
-  icon: string;
-}
-interface MetaPromptKeys {
-  group: string;
-  label: TextKey;
-  icon: string;
-  desc: TextKey;
-  usage: TextKey;
-}
-interface MetaPrompt {
-  group: string;
-  label: string;
-  icon: string;
-  desc: string;
-  usage: string;
-}
-
-const GROUPS: readonly PromptGroup[] = Object.freeze([
-  { id: "base", label: "admin:prompts.groups.base", icon: "ph-robot" },
-  { id: "compress", label: "admin:prompts.groups.compression", icon: "ph-arrows-in" },
-  { id: "memory", label: "admin:prompts.groups.memory", icon: "ph-brain" },
-  { id: "vision", label: "admin:prompts.groups.vision", icon: "ph-eye" },
-  { id: "other", label: "admin:prompts.groups.other", icon: "ph-file-text" },
+/** The ones an administrator may want to change, most useful first; the others go by the name of their file. */
+const USUAL: ReadonlyMap<string, { readonly name: TextKey; readonly role: TextKey }> = new Map([
+  ["CHATBOT_SYSTEM", { name: "admin:prompts.chat.name", role: "admin:prompts.chat.role" }],
+  ["COMPRESSOR_SYSTEM", { name: "admin:prompts.compaction.name", role: "admin:prompts.compaction.role" }],
+  ["AX_MEMORY_HEADER", { name: "admin:prompts.screens.name", role: "admin:prompts.screens.role" }],
+  ["VISION_READ", { name: "admin:prompts.reading.name", role: "admin:prompts.reading.role" }],
+  ["VISION_DETECT", { name: "admin:prompts.detection.name", role: "admin:prompts.detection.role" }],
 ]);
+export const promptName = (category: string): string => {
+  const usual = USUAL.get(category);
+  return usual ? t(usual.name) : category;
+};
 
-const META: Readonly<Record<string, MetaPromptKeys>> = Object.freeze({
-  CHATBOT_SYSTEM: {
-    group: "base",
-    label: "admin:prompts.meta.chatbot_system.label",
-    icon: "ph-robot",
-    desc: "admin:prompts.meta.chatbot_system.desc",
-    usage: "admin:prompts.meta.chatbot_system.usage",
-  },
-  COMPRESSOR_SYSTEM: {
-    group: "compress",
-    label: "admin:prompts.meta.compressor_system.label",
-    icon: "ph-arrows-in",
-    desc: "admin:prompts.meta.compressor_system.desc",
-    usage: "admin:prompts.meta.compressor_system.usage",
-  },
-  AX_MEMORY_HEADER: {
-    group: "memory",
-    label: "admin:prompts.meta.ax_memory_header.label",
-    icon: "ph-brain",
-    desc: "admin:prompts.meta.ax_memory_header.desc",
-    usage: "admin:prompts.meta.ax_memory_header.usage",
-  },
-  VISION_DETECT: {
-    group: "vision",
-    label: "admin:prompts.meta.vision_detect.label",
-    icon: "ph-scan",
-    desc: "admin:prompts.meta.vision_detect.desc",
-    usage: "admin:prompts.meta.vision_detect.usage",
-  },
-  VISION_DETECT_EDGE: {
-    group: "vision",
-    label: "admin:prompts.meta.vision_detect_edge.label",
-    icon: "ph-scan",
-    desc: "admin:prompts.meta.vision_detect_edge.desc",
-    usage: "admin:prompts.meta.vision_detect_edge.usage",
-  },
-  VISION_DETECT_QUERY: {
-    group: "vision",
-    label: "admin:prompts.meta.vision_detect_query.label",
-    icon: "ph-scan",
-    desc: "admin:prompts.meta.vision_detect_query.desc",
-    usage: "admin:prompts.meta.vision_detect_query.usage",
-  },
-  VISION_READ: {
-    group: "vision",
-    label: "admin:prompts.meta.vision_read.label",
-    icon: "ph-eye",
-    desc: "admin:prompts.meta.vision_read.desc",
-    usage: "admin:prompts.meta.vision_read.usage",
-  },
-});
-
-export function fmtBytes(n: unknown): string {
-  const v = Number(n) || 0;
-  if (v < 1024) return t("admin:prompts.size.bytes", { value: v });
-  if (v < 1024 * 1024) return t("admin:prompts.size.kilobytes", { value: formatDecimals(v / 1024, 1) });
-  if (v < 1024 ** 3) return t("admin:prompts.size.megabytes", { value: formatDecimals(v / 1024 / 1024, 1) });
-  return t("admin:prompts.size.gigabytes", { value: formatDecimals(v / 1024 ** 3, 2) });
+interface PromptRow {
+  readonly category: string;
+  readonly name: string;
+  readonly role: string;
+  readonly modified: boolean;
 }
+
+const urlOf = (category: string): string => `/api/admin/system-prompts/${encodeURIComponent(category)}`;
 
 export function createPrompts(b: BaseAdmin) {
   const { vue, ctx, e, http } = b;
   const { computed, ref } = vue;
-  const { showToast, openConfirm } = ctx;
-  const { promptsSelected, promptsEditorDirty } = e;
-  const promptsList: Ref<SystemPrompt[]> = ref([]);
-  const promptsEditorText = ref("");
-  const promptsLoading = ref(false);
-  const promptsCollapsed: Ref<Set<string>> = ref(new Set());
+  const listed: Ref<readonly { category: string; modified: boolean }[]> = ref([]);
+  const texts = e.promptTexts;
 
-  const promptMeta = (cat: string): MetaPrompt => {
-    const m = META[cat];
-    if (!m) return { group: "other", label: cat, icon: "ph-file-text", desc: "", usage: "" };
-    return { ...m, label: t(m.label), desc: t(m.desc), usage: t(m.usage) };
+  const rows = computed<PromptRow[]>(() =>
+    listed.value.map(({ category, modified }) => {
+      const usual = USUAL.get(category);
+      return { category, name: promptName(category), role: usual ? t(usual.role) : "", modified };
+    }),
+  );
+  const usualPrompts = computed(() =>
+    [...USUAL.keys()].flatMap((category) => rows.value.filter((row) => row.category === category)),
+  );
+  const otherPrompts = computed(() => rows.value.filter((row) => !USUAL.has(row.category)));
+
+  const loadSystemPrompts = pageReader(
+    http,
+    "loadSystemPrompts",
+    "/api/admin/system-prompts",
+    schemaReponsePromptsSysteme,
+    ({ items }) => {
+      listed.value = items.map((it) => ({ category: it.category, modified: it.modified === true }));
+    },
+  );
+
+  /** Keeps a text as the server holds it, the others being edited or not. */
+  function keepText(category: string, text: string): void {
+    const saved = JSON.parse(e.adminPristine.value.prompts ?? "{}") as Record<string, string>;
+    e.adminPristine.value.prompts = JSON.stringify({ ...saved, [category]: text });
+  }
+  const untouched = (category: string): boolean => {
+    const saved = JSON.parse(e.adminPristine.value.prompts ?? "{}") as Record<string, string>;
+    return texts.value[category] === saved[category];
   };
-  const promptsGrouped = computed(() => {
-    const perGroup: Record<string, SystemPrompt[]> = {};
-    for (const it of promptsList.value || []) (perGroup[promptMeta(it.category).group] ??= []).push(it);
-    return GROUPS.map((g) => ({ ...g, label: t(g.label), items: perGroup[g.id] ?? [] })).filter(
-      (g) => g.items.length > 0,
-    );
-  });
-  const isPromptGroupCollapsed = (id: string): boolean => promptsCollapsed.value.has(id);
-  function togglePromptGroup(id: string): void {
-    const s = new Set(promptsCollapsed.value);
-    if (s.has(id)) s.delete(id);
-    else s.add(id);
-    promptsCollapsed.value = s;
-  }
-
-  /** List of the prompts folder; the first one opens when none is selected. */
-  async function loadSystemPrompts(): Promise<void> {
-    await whileBusy(promptsLoading, async () => {
-      const r = await http.get("/api/admin/system-prompts", schemaReponsePromptsSysteme);
-      if (r.type !== "ok") {
-        reportReadFailure(ctx, r, t("admin:prompts.load_failed"));
-        return;
-      }
-      promptsList.value = r.value.items;
-      const first = promptsList.value[0];
-      if (!promptsSelected.value && first) await selectPrompt(first.category);
-    });
-  }
-
-  /** Loads a category into the editor (`_TEMPLATE` read-only); confirms dropping the local changes. */
-  async function selectPrompt(category: string): Promise<void> {
-    if (promptsEditorDirty.value) {
-      const ok = await openConfirm(
-        t("admin:prompts.discard_title"),
-        t("admin:prompts.discard_body", { name: promptsSelected.value }),
-        true,
-        t("admin:prompts.discard"),
-      );
-      if (!ok) return;
+  async function readPrompt(category: string): Promise<void> {
+    const r = await http.get(urlOf(category), schemaReponsePromptSysteme);
+    if (r.type !== "ok") {
+      reportReadFailure(ctx, r, t("admin:prompts.read_failed", { name: promptName(category) }));
+      return;
     }
-    await whileBusy(promptsLoading, async () => {
-      const url =
-        category === "_TEMPLATE"
-          ? "/api/admin/system-prompts/_template"
-          : `/api/admin/system-prompts/${encodeURIComponent(category)}`;
-      const r = await http.get(url, schemaReponsePromptSysteme);
-      if (r.type !== "ok") {
-        reportReadFailure(ctx, r, t("admin:prompts.read_failed", { category }));
-        return;
-      }
-      promptsSelected.value = category;
-      promptsEditorText.value = r.value.content || "";
-      promptsEditorDirty.value = false;
-    });
+    // Typed meanwhile: the text on screen stays.
+    if (!untouched(category)) return;
+    keepText(category, r.value.content);
+    texts.value[category] = r.value.content;
+  }
+  const showPrompt = async (category: string): Promise<void> => {
+    if (untouched(category)) await readPrompt(category);
+  };
+
+  /** Each changed text is a file of its own: one refused leaves the others saved. */
+  async function savePrompts(): Promise<Saved> {
+    const saved: unknown = JSON.parse(e.adminPristine.value.prompts ?? "{}");
+    let refusal: string | null | undefined;
+    for (const { path: category, after } of diffLeaves(saved, texts.value)) {
+      const r = await http.request(urlOf(category), { method: "PUT" }, { json: { content: after } });
+      if (r.type === "ok") keepText(category, String(after));
+      else refusal = saveRefusal(r);
+    }
+    void loadSystemPrompts();
+    return refusal === undefined ? { held: e.adminPristine.value.prompts } : { refusal };
   }
 
-  /** Saves the editor content then refreshes the list. */
-  async function savePrompt(): Promise<boolean | undefined> {
-    const cat = promptsSelected.value;
-    if (!cat || cat === "_TEMPLATE") return undefined;
-    if (!promptsEditorDirty.value) return undefined;
-    return whileBusy(promptsLoading, async () => {
-      const url = `/api/admin/system-prompts/${encodeURIComponent(cat)}`;
-      const r = await send(b, "PUT", url, "admin:prompts.save_failed", {
-        json: { content: promptsEditorText.value },
-        detail: true,
-        unconfirmed: "admin:prompts.save_unconfirmed",
-      });
-      if (!r) return false;
-      promptsEditorDirty.value = false;
-      showToast(t("admin:prompts.saved", { cat }), "success");
-      await loadSystemPrompts();
-      return true;
-    });
-  }
-
-  /** Removes the console version of the selected prompt after confirmation: the shipped text applies again. */
-  async function restorePrompt(): Promise<void> {
-    const cat = promptsSelected.value;
-    if (!cat || cat === "_TEMPLATE") return;
-    const ok = await openConfirm(
+  /** Drops the version written in the console: the text of the application applies again. */
+  async function restorePrompt(category: string): Promise<void> {
+    const ok = await ctx.openConfirm(
       t("admin:prompts.restore"),
-      t("admin:prompts.restore_body", { cat }),
+      t("admin:prompts.restore_body", { name: promptName(category) }),
       true,
       t("admin:prompts.restore"),
     );
-    if (!ok) return;
-    await whileBusy(promptsLoading, async () => {
-      const url = `/api/admin/system-prompts/${encodeURIComponent(cat)}`;
-      const r = await send(b, "DELETE", url, "admin:prompts.restore_failed", {
-        detail: true,
-        unconfirmed: "admin:prompts.restore_unconfirmed",
-      });
-      if (!r) return;
-      promptsEditorDirty.value = false;
-      showToast(t("admin:prompts.restored", { cat }), "success");
-      await selectPrompt(cat);
-      await loadSystemPrompts();
-    });
-  }
-
-  /** Whether the console version of a prompt replaces its shipped text. */
-  const isPromptModified = (cat: string | null | undefined): boolean =>
-    promptsList.value.some((it) => it.category === cat && it.modified === true);
-
-  /** Drops the local changes and reads the disk again. */
-  async function reloadPrompt(): Promise<void> {
-    if (!promptsSelected.value) return;
-    promptsEditorDirty.value = false;
-    await selectPrompt(promptsSelected.value);
+    if (!ok || !(await send(b, "DELETE", urlOf(category), "admin:prompts.restore_failed", { detail: true })))
+      return;
+    await Promise.all([readPrompt(category), loadSystemPrompts()]);
   }
 
   return {
-    promptsSelected,
-    promptsEditorText,
-    promptsEditorDirty,
-    promptsLoading,
+    promptTexts: texts,
+    usualPrompts,
+    otherPrompts,
     loadSystemPrompts,
-    selectPrompt,
-    savePrompt,
-    reloadPrompt,
+    showPrompt,
+    savePrompts,
     restorePrompt,
-    isPromptModified,
-    promptsGrouped,
-    isPromptGroupCollapsed,
-    togglePromptGroup,
-    promptMeta,
-    fmtBytes,
   };
 }

@@ -1,20 +1,26 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/admin/config.ts — instance configuration (config.json) in the console: load with defaults, field-by-field save (PATCH) and conflict resume, logos, desktop machines, install commands, home screen mascots. */
-import { BETA_FEATURE_IDS, schemaConflitConfig, schemaReponseFichierConfig } from "@elpis/contracts";
+/** apps/frontend/src/features/admin/config.ts — instance configuration (config.json) in the console: load with defaults, field-by-field save (PATCH) and conflict resume, desktop machines, install commands, home screen mascots. */
+import {
+  BETA_FEATURE_IDS,
+  covers,
+  EVERY,
+  schemaConflitConfig,
+  schemaReponseFichierConfig,
+} from "@elpis/contracts";
 import type { BetaFeature } from "@elpis/contracts";
 import { DEFAULT_INSTANCE_LANGUAGE } from "@elpis/i18n";
-import { shallowRef } from "vue";
 import type { Ref } from "vue";
 
 import { isObject, asObjectArray, asObject, asString } from "../../utils/json-read";
 import { chosenLoginColors, LOGIN_DEFAULTS } from "../common/login-colors";
+import { downloadBlob } from "../../utils/download";
 import { SHIPPED_MASCOTS } from "../../utils/look-names";
-import { objectSchema, reportFailure } from "./failure";
-import type { BaseAdmin } from "./state";
+import { objectSchema, reportReadFailure, saveRefusal } from "./failure";
+import { settingName } from "./settings";
+import type { BaseAdmin, Saved } from "./state";
 import { diffLeaves, readPath, writePath } from "./state";
 import { log } from "../../platform/log";
 import { PRODUCT_VERSION } from "../../platform/version";
-import { followHostPort } from "../../utils/llama-url";
 import { loadFailed, loadSucceeded } from "./load-tracking";
 import { trimEndChars } from "@elpis/common/text-slicing";
 import { t } from "../../platform/i18n";
@@ -46,6 +52,7 @@ interface HomeModule {
   ): PreviewScene;
 }
 
+const URL_FILE = "/api/admin/config-file?type=main";
 const BASE_MASCOT = "/static/assets/mascotte/";
 const ALL_MASCOTS = SHIPPED_MASCOTS.map((m) => m.id);
 // Beyond that, opening a settings page re-reads config.json (changed elsewhere).
@@ -63,7 +70,7 @@ interface DesktopTargetConfig {
 }
 
 /** The server's defaults, shown for each key config.json does not give: a divergent one would be written on the first "Save". The form takes its type from them. */
-const FORM_DEFAULTS = {
+export const FORM_DEFAULTS = {
   welcome: { type: "icon", icon: "ph-sparkle", width: 96, height: 96, image_b64: "" },
   maintenance: {
     hour: 6,
@@ -97,16 +104,14 @@ const FORM_DEFAULTS = {
     team_name: "",
     engine: "llama.cpp",
     description: "",
-    icon_type: "phosphor",
-    icon: "ph-robot",
-    icon_color: "#ffffff",
-    icon_bg: "#0f172a",
     logo_b64: "",
     use_welcome_image: false,
   },
   llm: { max_requests_per_user: 0 },
+  app: { max_recent_chats: 100 },
   mcp: {
-    tools_cache_ttl_sec: 0,
+    tools_cache_ttl_sec: 360,
+    servers_off: [] as string[],
     tokens: {
       tools_enabled: true,
       tools_families: "fs,shell,git,desktop,browser,skill_run",
@@ -115,10 +120,7 @@ const FORM_DEFAULTS = {
     },
     oauth: { enabled: true, dcr_enabled: true, access_ttl_s: 3600, refresh_days: 30 },
   },
-  features: {
-    office_preview: true,
-    ...(Object.fromEntries(BETA_FEATURE_IDS.map((f) => [f, true])) as Record<BetaFeature, boolean>),
-  },
+  features: Object.fromEntries(BETA_FEATURE_IDS.map((f) => [f, true])) as Record<BetaFeature, boolean>,
   skins: { user_custom: true, user_max: 10 },
   /** Interface language of the instance and whether languages in progress are offered. */
   i18n: { default_language: DEFAULT_INSTANCE_LANGUAGE, preview: false },
@@ -168,7 +170,6 @@ const FORM_DEFAULTS = {
     sizes: [] as string[],
     edit_mode: "init",
     keep_per_user: 50,
-    groups: [] as number[],
     tool_max_calls: 4,
     enhance_enabled: true,
   },
@@ -184,28 +185,28 @@ const FORM_DEFAULTS = {
   desktop: { targets: [] as DesktopTargetConfig[], screenshot_format: "png", screenshot_quality: 85 },
 };
 /** The local engine, completed only when config.json has one. */
-const ENGINE_DEFAULTS = {
+export const ENGINE_DEFAULTS = {
   engine: "llamacpp",
   url: "",
   model: "local-model",
-  retries: 1,
+  retries: 3,
   retry_backoff_sec: 0.6,
+  timeout_sec: 600,
   n_ctx: 4096,
 };
 /** Sections shown as config.json writes them, even incomplete, and their keys that are never left empty. */
 const TAKEN_AS_IS: Partial<Record<string, readonly string[]>> = {
   welcome: ["width", "height"],
   password_policy: [],
-  login_page: ["icon", "icon_color", "icon_bg"],
-  app_info: ["icon", "icon_color", "icon_bg", "engine"],
+  login_page: [],
+  app_info: ["engine"],
 };
 
 export type ConfigAdmin = typeof FORM_DEFAULTS & {
   welcome: { scene: ReturnType<typeof welcomeScene> };
   security: { https?: { enabled?: boolean } };
   /** `api_key`: `********` when a key is saved (never the value), empty otherwise. */
-  llama: typeof ENGINE_DEFAULTS & { ip: string; port: number; timeout_sec: number; api_key?: string };
-  app: { enable_model_selector?: boolean; max_recent_chats?: number };
+  llama?: typeof ENGINE_DEFAULTS & { ip: string; port: number; api_key?: string };
 };
 
 /** Object section `parent[key]`, created if needed. */
@@ -222,17 +223,20 @@ function fillMissing(target: Tree, defaults: Tree): void {
   }
 }
 
-function welcomeScene(sc: Tree) {
+export function welcomeScene(sc: Tree) {
   const active = (Array.isArray(sc["mascottes_actives"]) ? sc["mascottes_actives"] : []).filter(
     (m): m is string => typeof m === "string" && ALL_MASCOTS.includes(m),
   );
+  const offered = active.length ? active : ALL_MASCOTS;
+  const first = asString(sc["mascotte_defaut"]);
   return {
     mascottes_on: sc["mascottes_on"] !== false,
     motif: asString(sc["motif"]) || "or",
     word_scale: Number(sc["word_scale"]) || 1,
     mascot_scale: Number(sc["mascot_scale"]) || 0.78,
-    mascottes_actives: active.length ? active : ALL_MASCOTS,
-    mascotte_defaut: asString(sc["mascotte_defaut"]) || active[0] || "olivia",
+    mascottes_actives: offered,
+    // The one offered first is among those offered.
+    mascotte_defaut: offered.includes(first) ? first : (offered[0] ?? "olivia"),
   };
 }
 
@@ -242,6 +246,9 @@ function completeConfig(c: Tree): ConfigAdmin {
   fillMissing(c, FORM_DEFAULTS);
   if (c["llama"]) fillMissing(section(c, "llama"), ENGINE_DEFAULTS);
   const form = c as ConfigAdmin;
+  const { llama } = form;
+  // Host and port only serve without an address: the console edits the address alone.
+  if (llama?.ip) llama.url ||= `http://${llama.ip}:${llama.port}`;
   const { welcome, app_info, desktop } = form;
   if (typeof welcome.icon === "string" && welcome.icon.includes(" "))
     welcome.icon = welcome.icon.split(" ")[0] || "ph-sparkle";
@@ -258,28 +265,16 @@ function completeConfig(c: Tree): ConfigAdmin {
 export function createConfig(b: BaseAdmin) {
   const { vue, ctx, e, links, http } = b;
   const { computed, ref, watch } = vue;
-  const { showToast } = ctx;
   const configForm = e.configForm;
-
-  // Local engine: the full URL follows the host and port when it pointed exactly at the old host:port.
-  watch(
-    () => {
-      const l = configForm.value?.llama;
-      return l ? [l.ip, l.port] : null;
-    },
-    (next, prev) => {
-      const l = configForm.value?.llama;
-      if (!l || !next || !prev) return;
-      const url = followHostPort(l.url, prev[0], prev[1], next[0], next[1]);
-      if (url !== l.url) l.url = url;
-    },
-  );
 
   let reading: Promise<void> | null = null;
   let loadedAt = 0;
   let lastContent: string | null = null;
+  /** Saves gone through, which make an answer asked before them too old. */
+  let writes = 0;
   /** The disk changed under the form: the next entry re-reads and replaces, even for a file back to identical. */
-  const needsReread = (): void => {
+  const rereadConfig = (): void => {
+    writes += 1;
     loadedAt = 0;
     lastContent = null;
   };
@@ -289,8 +284,7 @@ export function createConfig(b: BaseAdmin) {
     JSON.stringify(configForm.value) !== e.adminPristine.value.config;
 
   /** Re-reads config.json if not loaded, older than 30 s or just saved; never over an edit in progress. */
-  function loadAdminConfig(type: string): Promise<void> {
-    if (type !== "main") return Promise.resolve();
+  function loadAdminConfig(): Promise<void> {
     if (reading) return reading;
     const fresh = e.adminPristine.value.config !== null && Date.now() - loadedAt < CONFIG_FRESH_MS;
     if (fresh || formChanged()) return Promise.resolve();
@@ -303,12 +297,15 @@ export function createConfig(b: BaseAdmin) {
   /** Replaces the form only if the file changed (or it must restart from disk) and nothing was typed meanwhile. */
   async function readConfig(): Promise<void> {
     try {
-      const r = await http.get("/api/admin/config-file?type=main", schemaReponseFichierConfig);
+      const before = writes;
+      const r = await http.get(URL_FILE, schemaReponseFichierConfig);
+      // Asked before a save: it may tell what was there before it.
+      if (before !== writes) return;
       if (r.type !== "ok") {
         loadFailed(
           "loadAdminConfig",
           r.type === "network" ? t("admin:fields.network_error") : t("admin:general.config.unavailable"),
-          () => loadAdminConfig("main"),
+          () => loadAdminConfig(),
         );
         return;
       }
@@ -330,7 +327,7 @@ export function createConfig(b: BaseAdmin) {
         e.adminPristine.value.config = null;
         lastContent = null;
         loadedAt = 0;
-        loadFailed("loadAdminConfig", t("admin:general.config.unreadable"), () => loadAdminConfig("main"));
+        loadFailed("loadAdminConfig", t("admin:general.config.unreadable"), () => loadAdminConfig());
         return;
       }
       // Copy of what is on disk, before any default is filled: this is the PATCH "from" value.
@@ -340,168 +337,91 @@ export function createConfig(b: BaseAdmin) {
       // "Clean" reference after filling defaults: any later divergence is a change.
       links.markAdminStoreClean("config");
     } catch {
-      loadFailed("loadAdminConfig", t("admin:fields.network_error"), () => loadAdminConfig("main"));
+      loadFailed("loadAdminConfig", t("admin:fields.network_error"), () => loadAdminConfig());
     }
   }
 
-  /** Probes of a page's services (voice, images), once config.json is available. */
-  async function loadServiceModels(page: "voice" | "images"): Promise<void> {
-    await loadAdminConfig("main");
-    if (page === "images") return links.loadImageModels();
-    await Promise.all([links.loadVoiceModels("stt"), links.loadVoiceModels("tts")]);
+  /** The file as the server shows it, its secrets masked. */
+  async function downloadConfig(): Promise<void> {
+    const r = await http.get(URL_FILE, schemaReponseFichierConfig);
+    if (r.type === "ok")
+      downloadBlob(new Blob([r.value.content], { type: "application/json" }), "config.json");
+    else reportReadFailure(ctx, r, t("admin:general.config.unavailable"));
   }
 
   const patchRaw = (path: string, value: unknown): void => writePath(e.configRaw, path, value);
 
   /** Field-by-field write: only changed fields are sent, each with its original value; 409 offers resume or overwrite. */
-  async function saveConfigStore(force?: boolean): Promise<boolean> {
-    if (e.isSavingAdminConfig.value) return false;
-    if (!configForm.value || e.adminPristine.value.config == null) return false;
-    const diff = diffLeaves(JSON.parse(e.adminPristine.value.config), configForm.value);
-    if (!diff.length) return true;
-    const changes = diff.map((d) => {
-      const c: Record<string, unknown> = { path: d.path };
-      if (d.removed) c["delete"] = true;
-      else c["to"] = d.after;
-      const r = readPath(e.configRaw, d.path);
-      if (r.found) c["from"] = r.value;
-      else c["from_absent"] = true;
-      return c;
+  async function saveConfigStore(force = false): Promise<Saved> {
+    const saved = e.adminPristine.value.config;
+    if (!configForm.value || saved === null) return { refusal: t("admin:general.config.unreadable") };
+    const held = JSON.stringify(configForm.value);
+    const changes = diffLeaves(JSON.parse(saved), configForm.value).map(({ path, after, removed }) => {
+      const kept = readPath(e.configRaw, path);
+      return {
+        path,
+        ...(removed ? { delete: true } : { to: after }),
+        ...(kept.found ? { from: kept.value } : { from_absent: true }),
+      };
     });
-    e.isSavingAdminConfig.value = true;
-    let r;
-    try {
-      r = await http.patch(
-        "/api/admin/config",
-        force === true ? { changes: changes, force: true } : { changes: changes },
-      );
-    } finally {
-      e.isSavingAdminConfig.value = false;
-    }
+    if (!changes.length) return { held };
+    const r = await http.patch("/api/admin/config", force ? { changes, force } : { changes });
     if (r.type === "ok") {
-      for (const c of changes) patchRaw(String(c["path"]), c["delete"] ? undefined : c["to"]);
-      needsReread();
+      for (const c of changes) patchRaw(c.path, "to" in c ? c.to : undefined);
+      rereadConfig();
       void ctx.loadPublicConfig();
       void links.loadRestartStatus();
-      if (changes.some((c) => String(c["path"]).startsWith("llama."))) void links.loadEngineReport();
-      return true;
+      return { held };
     }
     const conflict = r.type === "conflict" ? schemaConflitConfig.safeParse(r.error.raw) : null;
-    if (conflict?.success && conflict.data.conflicts.length) {
-      const names = conflict.data.conflicts
-        .map((c) => links.adminChangeLabel({ store: "config", path: c.path }))
-        .join(", ");
-      const choice = await ctx.openChoice(
-        t("admin:general.config.conflict_title"),
-        t("admin:general.config.conflict_body", { names }),
-        [
-          { id: "force", label: t("admin:general.config.overwrite"), tone: "danger" },
-          { id: "reload", label: t("admin:general.config.take_server"), tone: "primary" },
-        ],
-        t("common:actions.cancel"),
-      );
-      if (choice === "force") return saveConfigStore(true);
-      if (choice === "reload") {
-        // Adopts the server value for conflicting fields; the recomputed diff now only sends the others.
-        const clean: unknown = JSON.parse(e.adminPristine.value.config);
-        for (const c of conflict.data.conflicts) {
-          const v = c.absent ? undefined : c.current;
-          writePath(configForm.value, c.path, v);
-          writePath(clean, c.path, v);
-          patchRaw(c.path, v);
-        }
-        e.adminPristine.value.config = JSON.stringify(clean);
-        needsReread();
-        // The page watchers (URL following the host) run before the diff.
-        await ctx.nextTick();
-        return saveConfigStore();
-      }
-      return false;
+    if (!conflict?.success || !conflict.data.conflicts.length) return { refusal: saveRefusal(r) };
+    const names = conflict.data.conflicts.map((c) => settingName("config", c.path)).join(", ");
+    const choice = await ctx.openChoice(
+      t("admin:general.config.conflict_title"),
+      t("admin:general.config.conflict_body", { names }),
+      [
+        { id: "force", label: t("admin:general.config.overwrite"), tone: "danger" },
+        { id: "reload", label: t("admin:general.config.take_server"), tone: "primary" },
+      ],
+      t("common:actions.cancel"),
+    );
+    if (choice === "force") return saveConfigStore(true);
+    if (choice !== "reload") return { refusal: null };
+    // The server's value for the fields in conflict; what remains to send no longer holds them.
+    const clean: unknown = JSON.parse(saved);
+    const defaults = completeConfig({});
+    for (const c of conflict.data.conflicts) {
+      const shown = c.absent ? readPath(defaults, c.path).value : c.current;
+      writePath(configForm.value, c.path, shown);
+      writePath(clean, c.path, shown);
+      patchRaw(c.path, c.absent ? undefined : c.current);
     }
-    reportFailure(ctx, r, t("admin:general.config.save_refused"), {
-      detail: true,
-      ambigu: t("admin:general.config.save_unconfirmed"),
-    });
-    return false;
-  }
-
-  // ── Logos and home image ─────────────────────────────────────────────
-  const chosenFile = (event: Event): File | null =>
-    (event.target instanceof HTMLInputElement ? event.target.files?.[0] : undefined) ?? null;
-  function readAsData(file: File, next: (data: string) => void): void {
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") next(reader.result);
-    };
-    reader.readAsDataURL(file);
-  }
-  function handleLoginLogoUpload(event: Event): void {
-    const f = chosenFile(event);
-    if (!f) return;
-    readAsData(f, (data) => {
-      const loginPage = configForm.value?.login_page;
-      if (!loginPage) return;
-      loginPage.logo_b64 = data;
-      loginPage.icon_type = "image";
-    });
-  }
-  const logoToCrop: Ref<File | null> = shallowRef(null);
-  /** The chosen logo goes first through the crop window; the field is cleared so the same file can be picked again. */
-  function handleAppInfoLogoUpload(event: Event): void {
-    const f = chosenFile(event);
-    if (event.target instanceof HTMLInputElement) event.target.value = "";
-    if (f) logoToCrop.value = f;
-  }
-  /** Cropped logo (square, resized by the browser) set in the form, saved with it. */
-  function applyCroppedLogo(f: File): void {
-    logoToCrop.value = null;
-    readAsData(f, (data) => {
-      const ai = configForm.value?.app_info;
-      if (!ai) return;
-      ai.logo_b64 = data;
-      ai.use_welcome_image = false;
-    });
-  }
-  function cancelLogoCrop(): void {
-    logoToCrop.value = null;
-  }
-  function logoCropError(message: string): void {
-    logoToCrop.value = null;
-    showToast(message, "error");
-  }
-  function handleAdminWelcomeUpload(event: Event): void {
-    const f = chosenFile(event);
-    if (!f) return;
-    if (f.size > 1024 * 1024) showToast(t("admin:general.config.image_heavy"), "warning");
-    readAsData(f, (data) => {
-      const form = configForm.value;
-      if (!form) return;
-      form.welcome.image_b64 = data;
-      form.welcome.type = "image";
-    });
+    e.adminPristine.value.config = JSON.stringify(clean);
+    rereadConfig();
+    return saveConfigStore();
   }
 
   // ── Controllable machines ──────────────────────────────────────────────────
+  const targets = (): DesktopTargetConfig[] => configForm.value?.desktop.targets ?? [];
   function addDesktopTarget(): void {
-    const form = configForm.value;
-    if (!form) return;
-    if (!Array.isArray(form.desktop.targets)) form.desktop.targets = [];
-    form.desktop.targets.push({
+    targets().push({
       name: "",
       os: "win",
       agent_url: "",
       agent_token: "",
-      default: false,
-      access: "all",
+      default: !targets().length,
+      // Theirs too when everyone drives all the machines, those added later included.
+      access: covers(e.rights.value.everyone.machines, EVERY) ? "all" : "list",
       allowed_users: [],
     });
   }
   function removeDesktopTarget(i: number): void {
-    const targets = configForm.value?.desktop?.targets;
-    if (Array.isArray(targets)) targets.splice(i, 1);
+    const [removed] = targets().splice(i, 1);
+    const next = targets()[0];
+    if (removed?.default && next) next.default = true;
   }
   function setDefaultTarget(i: number): void {
-    configForm.value?.desktop?.targets?.forEach((target, j) => {
+    targets().forEach((target, j) => {
       target.default = j === i;
     });
   }
@@ -527,14 +447,6 @@ export function createConfig(b: BaseAdmin) {
   function downloadAgentBundle(): void {
     window.open(baseInstallation.value + "/api/desktop/agent-bundle", "_blank");
   }
-  function copyInstallCmd(cmd: string): void {
-    try {
-      void navigator.clipboard.writeText(cmd);
-      showToast(t("admin:general.config.command_copied"));
-    } catch {
-      showToast(t("admin:general.config.copy_failed"), "error");
-    }
-  }
 
   // ── Home screen mascots ───────────────────────────────────────
   const ADMIN_MASCOTS: Ref<AdminMascot[]> = ref([...SHIPPED_MASCOTS]);
@@ -549,25 +461,15 @@ export function createConfig(b: BaseAdmin) {
       }));
   })();
 
-  const activeMascot = (id: string): boolean =>
-    !!configForm.value?.welcome?.scene?.mascottes_actives?.includes(id);
-  /** Unticking the last one is refused; unticking the default moves it (a disabled default would be a misleading setting). */
-  function toggleMascot(id: string): void {
-    const sc = configForm.value?.welcome.scene;
-    if (!sc) return;
-    const active = new Set(sc.mascottes_actives || []);
-    if (active.has(id)) {
-      if (active.size <= 1) {
-        showToast(t("admin:general.config.keep_one_mascot"), "warning");
-        return;
-      }
-      active.delete(id);
-    } else {
-      active.add(id);
-    }
-    sc.mascottes_actives = ADMIN_MASCOTS.value.map((m) => m.id).filter((x) => active.has(x));
-    if (!active.has(sc.mascotte_defaut)) sc.mascotte_defaut = sc.mascottes_actives[0] ?? sc.mascotte_defaut;
-  }
+  // Still true while they are being chosen.
+  watch(
+    () => configForm.value?.welcome.scene.mascottes_actives,
+    (offered) => {
+      const scene = configForm.value?.welcome.scene;
+      if (scene && offered?.[0] && !offered.includes(scene.mascotte_defaut))
+        scene.mascotte_defaut = offered[0];
+    },
+  );
   const MASCOT_PREVIEWS = computed(() => ADMIN_MASCOTS.value.filter((m) => m.preview !== false));
   const homePreview: Ref<HTMLElement | null> = ref(null);
   const customPreview = ref("boite_or");
@@ -619,29 +521,19 @@ export function createConfig(b: BaseAdmin) {
 
   return {
     configForm,
-    isSavingAdminConfig: e.isSavingAdminConfig,
     loadAdminConfig,
-    loadServiceModels,
+    downloadConfig,
     saveConfigStore,
-    handleLoginLogoUpload,
-    handleAppInfoLogoUpload,
-    logoToCrop,
-    applyCroppedLogo,
-    cancelLogoCrop,
-    logoCropError,
-    handleAdminWelcomeUpload,
+    rereadConfig,
     addDesktopTarget,
     removeDesktopTarget,
     setDefaultTarget,
     downloadAgentBundle,
     installShCmd,
     installPs1Cmd,
-    copyInstallCmd,
     homePreview,
     customPreview,
     MASCOT_PREVIEWS,
     ADMIN_MASCOTS,
-    activeMascot,
-    toggleMascot,
   };
 }

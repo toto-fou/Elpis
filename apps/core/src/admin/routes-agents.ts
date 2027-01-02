@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/admin/routes-agents.ts — `/api/admin/agents` (propre au TS) : lecture seule et réflexion des sous-agents par type, budget de réflexion et plafonds par tour, section `agents` de config.json. */
+/** apps/core/src/admin/routes-agents.ts — `/api/admin/agents`: read-only mode and thinking of the sub-agents by type, thinking budget and per-turn caps, section `agents` of config.json. */
 import { configFileOf } from "@elpis/config";
 import type { Dict } from "@elpis/common";
 import { schemaCorpsReglagesAgents } from "@elpis/contracts";
@@ -46,20 +46,12 @@ function vue(r: ReglagesAgents): Dict {
 async function enregistrer(dep: DependancesAdminAgents, req: FastifyRequest): Promise<Dict> {
   const { agents: nouveau } = parseBody(req, schemaCorpsReglagesAgents);
   let r: ReglagesAgents | null = null;
-  await modifierConfigJson((cfg) => {
+  const saved = await modifierConfigJson((cfg) => {
     r = assainirReglagesAgents(nouveau, reglagesAgentsDepuis(configFileOf(cfg).agents));
     cfg["agents"] = r;
   });
   const ecrit = r as unknown as ReglagesAgents;
-  auditerRequete(req, "admin.agents.update", {
-    max_tasks_per_turn: ecrit.max_tasks_per_turn,
-    max_child_tokens_per_turn: ecrit.max_child_tokens_per_turn,
-    forced: ecrit.read_only.forced,
-    thinking: ecrit.thinking.defaults,
-    thinking_budget_tokens: ecrit.thinking_budget_tokens,
-    background_timeout_s: ecrit.background_timeout_s,
-    user_browser_session_allowed: ecrit.user_browser_session_allowed,
-  });
+  auditerRequete(req, "admin.agents.update", { ...saved });
   dep.journal.info(
     `[admin] subagent settings saved (max_tasks_per_turn=${ecrit.max_tasks_per_turn}, ` +
       `max_child_tokens_per_turn=${ecrit.max_child_tokens_per_turn})`,

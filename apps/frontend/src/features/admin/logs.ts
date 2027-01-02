@@ -114,6 +114,8 @@ export function createLogs(b: BaseAdmin) {
     );
   });
 
+  const logErrors = computed(() => liveLogs.value.filter((l) => l.level === "ERROR").length);
+
   /** Day, month and time with seconds, in the interface language (`07/11 20:41:05` in French). */
   function fmtLogTs(ts: number | null | undefined): string {
     return ts ? logTime(ts * 1000).replace(",", "") : "";
@@ -362,6 +364,7 @@ export function createLogs(b: BaseAdmin) {
     logAutoScroll,
     logsConsoleRef,
     filteredLogs,
+    logErrors,
     logsLoading,
     logsLastUpdate,
     logsFailure,

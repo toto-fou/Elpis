@@ -158,6 +158,14 @@ export const rowBreakdown = (r: TokenRow | null | undefined): TokenDetail =>
 /** Text folded for a search: without accents or case. */
 export const foldText = (text: string): string => text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
+/** Identifier made from a name: without accents, in lowercase, each run of other characters becomes a dash. */
+export const slugOf = (name: string, max: number): string =>
+  foldText(name)
+    .replace(/[^a-z0-9]+/gu, "-")
+    .replace(/^-+/u, "")
+    .slice(0, max)
+    .replace(/-+$/u, "");
+
 /** Accent-insensitive subsequence: { score, idx } (positions in `hay`) or null. */
 export function fuzzyMatch(needle: unknown, hay: unknown): { score: number; idx: number[] } | null {
   if (!needle) return null;

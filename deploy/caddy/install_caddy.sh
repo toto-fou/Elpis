@@ -249,5 +249,5 @@ else
 fi
 echo ""
 echo "  Then turn on HTTPS mode in the admin console"
-echo "  (Users & access › HTTPS access)."
+echo "  (System › HTTPS)."
 echo "==============================================================="

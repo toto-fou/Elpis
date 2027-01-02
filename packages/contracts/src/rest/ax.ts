@@ -26,14 +26,9 @@ export const schemaSuppressionsAx = z.object({
   transitions: entier,
   credentials: entier,
 });
-export const schemaReponseSuppressionSiteAx = z.object({ deleted: schemaSuppressionsAx });
+export const schemaReponseSuppressionToutAx = z.object({ deleted: schemaSuppressionsAx });
 export const schemaReponseSuppressionLotAx = z.object({
   deleted: schemaSuppressionsAx.extend({ sites_processed: entier }),
 });
-export const schemaReponseIdentifiantsAx = z.object({ deleted: entier });
-export const schemaReponsePerimeAx = z.object({ marked: entier });
 export const schemaReponsePerimeLotAx = z.object({ marked: entier, sites_processed: entier });
-export const schemaCorpsLotAx = z.object({
-  sites: z.array(z.string()),
-  include_credentials: z.boolean().optional(),
-});
+export const schemaCorpsLotAx = z.object({ sites: z.array(z.string()) });

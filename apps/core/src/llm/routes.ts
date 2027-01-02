@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/llm/routes.ts — `/api/llm`: the account's connectors, models and properties, health, loading, infill (shared_infra/llm/routes*.py). */
+/** apps/core/src/llm/routes.ts — `/api/llm`: the account's connectors, models and properties, health, loading, infill. */
 
 import { ligneUtilisateur, readUserSettings } from "@elpis/auth";
 import {
@@ -11,6 +11,7 @@ import {
 } from "@elpis/contracts";
 import { estDict, hasKeys, HttpError, textOf, warnThrottled, within } from "@elpis/common";
 import type { Dict } from "@elpis/common";
+import { config } from "@elpis/config";
 import type { Base } from "@elpis/db";
 
 import type { FastifyReply, FastifyRequest } from "fastify";
@@ -19,13 +20,6 @@ import { compactionActive, resolveThreshold, resumeFenetre } from "../context/po
 import type { ResumeFenetre } from "../context/porte-compaction";
 import { ABANDON, DELAI, FileAttente } from "../events/file";
 import type { Journal } from "../journal";
-import {
-  BUILTIN_KEY,
-  canManageModels,
-  connectorKey,
-  exigerMoteurOuvert,
-  filterSharedConnectors,
-} from "./acces-moteurs";
 import {
   arreterSondeModeles,
   CURRENT_LOADED_MODELS,
@@ -38,7 +32,6 @@ import {
 } from "./cache-modeles";
 import {
   champsDeCreation,
-  compteAdmin,
   deleteUserConnector,
   getSecretForUser,
   getUserSecret,
@@ -46,13 +39,14 @@ import {
   listUserConnectors,
   MAX_CHAMP,
   nettoyer,
+  ownProviderTypes,
   presetsPublics,
-  typesOuverts,
   updateUserConnector,
 } from "./connecteurs";
 import type { ChampsMiseAJour } from "./connecteurs";
 import { addConnector } from "./connector-creation";
 import { waitForSlotsIdle, loadLlmModel, unloadLlmModel } from "./cycle-modeles";
+import { canManageModels, canUseEngine, openConnectors } from "./engine-access";
 import { invalidateCache as oublierFenetres } from "./fenetre-contexte";
 import { parseModelList } from "./engine-replies-schema";
 import { decorate, fetchModels, testConnector } from "./providers/decouverte";
@@ -62,7 +56,7 @@ import { invalidateStatuses, modelStatuses, watchLoad } from "./providers/llama-
 import { llmInfill } from "./infill";
 import { getAdminClient, llamaBaseUrl, llamaGet } from "./llama-http";
 import { autoloadSuffix, getModelContextSize } from "./modeles";
-import { resolveEngineForUser, useEngine } from "./moteurs";
+import { BUILTIN_KEY, connectorKey, resolveEngineForUser, useEngine } from "./moteurs";
 import type { EngineRef } from "./moteurs";
 import { describeEffectiveParams, describeEffectiveParamsDegraded } from "./parametres";
 import { broadcast } from "./ports";
@@ -80,7 +74,7 @@ interface DependancesLlm {
   readonly base: Base;
   readonly journal: Journal;
   readonly logMetric?: (nom: string, valeur: number, etiquettes: Record<string, unknown>) => void;
-  /** Arrêt du process : les flux se ferment proprement. */
+  /** Process stop: the streams close cleanly. */
   readonly arret?: AbortSignal;
 }
 
@@ -97,19 +91,14 @@ const ENGINE_QUERY = { engine: textParam().default("") };
 const FRESH_QUERY = { fresh: boolParam().default(false) };
 const CONNECTOR_PATH = { cid: intParam() };
 
-/** Types permis aux connecteurs personnels de ce compte, liste blanche relue sur la config (`_allowed_provider_types`) ; un administrateur n'y est pas soumis. */
-async function autorises(base: Base, uid: number): Promise<string[]> {
-  return typesOuverts(await compteAdmin(base, uid));
-}
-
-// ── Serveur visé ────────────────────────────────────────────────────────────
+// ── Targeted server ─────────────────────────────────────────────────────────
 
 /** The server of `key` (empty: the built-in one); 404 unknown, 403 refused by the policy. */
 async function moteurPour(dep: DependancesLlm, uid: number, key: string): Promise<EngineRef> {
   const k = (key || BUILTIN_KEY).trim();
   const eng = await resolveEngineForUser(uid, k);
   if (eng === null) throw new HttpError(404, "Server not found");
-  if (!(await exigerMoteurOuvert(dep.base, uid, eng.key))) throw new HttpError(403, "Server not allowed");
+  if (!(await canUseEngine(dep.base, uid, eng.key))) throw new HttpError(403, "Server not allowed");
   return eng;
 }
 
@@ -127,7 +116,7 @@ function diffuserLog(message: string, level: string): void {
   broadcast({ type: "log", message, level });
 }
 
-/** `_is_local_model` : servi par le llama-server LOCAL ; ouvert tant que le cache n'est pas peuplé. */
+/** Served by the LOCAL llama-server; open while the cache is not filled. */
 function estModeleLocal(modelId: string): boolean {
   if (!modelId) return false;
   if (CURRENT_LOADED_MODELS.has(modelId)) return true;
@@ -136,20 +125,20 @@ function estModeleLocal(modelId: string): boolean {
   return locaux.includes(modelId);
 }
 
-// ── Connecteurs du compte (routes_connectors.py) ───────────────────────────
+// ── Account connectors ─────────────────────────────────────────────────────
 
 async function listerConnecteurs(dep: DependancesLlm, req: FastifyRequest): Promise<Dict> {
   const uid = requestAccountId(req);
-  const ouverts = await autorises(dep.base, uid);
+  const ouverts = await ownProviderTypes(dep.base, uid);
   const permis = new Set(ouverts);
   const propres = await listUserConnectors(dep.base, uid);
   for (const c of propres) c["provider_allowed"] = permis.has(c["provider_type"] as string);
   return {
     connectors: propres,
-    shared: await filterSharedConnectors(dep.base, uid, await listSharedConnectors(dep.base)),
+    shared: await openConnectors(dep.base, uid, await listSharedConnectors(dep.base)),
     presets: presetsPublics(),
     allowed_provider_types: ouverts,
-    builtin_allowed: await exigerMoteurOuvert(dep.base, uid, BUILTIN_KEY),
+    builtin_allowed: await canUseEngine(dep.base, uid, BUILTIN_KEY),
     can_manage_models: await canManageModels(dep.base, uid),
   };
 }
@@ -157,8 +146,8 @@ async function listerConnecteurs(dep: DependancesLlm, req: FastifyRequest): Prom
 async function creerConnecteur(dep: DependancesLlm, req: FastifyRequest): Promise<Dict> {
   const uid = requestAccountId(req);
   const data = parseBody(req, schemaCorpsCreationConnecteurLlm);
-  const ouverts = await autorises(dep.base, uid);
-  const champs = champsDeCreation(data, false, () => ouverts);
+  const ouverts = await ownProviderTypes(dep.base, uid);
+  const champs = champsDeCreation(data, ouverts);
   const apiKey = data.api_key.trim();
   if (!apiKey) throw new HttpError(400, "API key required for a cloud connector");
   return addConnector(dep.base, req, { ...champs, scope: "user", owner_user_id: uid, api_key: apiKey });
@@ -200,22 +189,17 @@ async function supprimerConnecteur(dep: DependancesLlm, req: FastifyRequest): Pr
 
 async function testerConnecteur(dep: DependancesLlm, req: FastifyRequest): Promise<Dict> {
   const uid = requestAccountId(req);
-  const { path, query } = parseParams(req, {
-    path: CONNECTOR_PATH,
-    query: { sonde: boolParam().default(false) },
-  });
-  const cid = path.cid;
+  const { cid } = parseParams(req, { path: CONNECTOR_PATH }).path;
   const ligne = await getUserSecret(dep.base, uid, cid);
   if (!ligne) throw new HttpError(404, "Connector not found");
-  const res = await testConnector(ligne, { sonde: query.sonde });
-  const ok = res["ok"] === true;
+  const found = await testConnector(ligne);
   auditerRequete(
     req,
     "llm.connector.test",
-    { connector_id: cid, ok, status: res["status"] ?? null },
-    ok ? {} : { issue: "failure" },
+    { connector_id: cid, ok: found.ok, status: found.status },
+    found.ok ? {} : { issue: "failure" },
   );
-  return res;
+  return found;
 }
 
 async function modelesDuConnecteur(dep: DependancesLlm, req: FastifyRequest): Promise<Dict> {
@@ -224,8 +208,7 @@ async function modelesDuConnecteur(dep: DependancesLlm, req: FastifyRequest): Pr
   const cid = path.cid;
   const ligne = await getSecretForUser(dep.base, uid, cid);
   if (!ligne || ligne["enabled"] !== true) throw new HttpError(404, "Connector not found");
-  if (!(await exigerMoteurOuvert(dep.base, uid, connectorKey(cid))))
-    throw new HttpError(403, "Server not allowed");
+  if (!(await canUseEngine(dep.base, uid, connectorKey(cid)))) throw new HttpError(403, "Server not allowed");
   const type = textOf(ligne["provider_type"]);
   const profil = profilDe(type || "generic");
   const out: Dict = {
@@ -264,7 +247,7 @@ async function modelesDuConnecteur(dep: DependancesLlm, req: FastifyRequest): Pr
   return { ...out, ...(await fetchModels(ligne)) };
 }
 
-/** Identifiants des modèles annoncés par une santé agrégée (`models_loaded`). */
+/** Ids of the models announced by an aggregated health (`models_loaded`). */
 function idsAnnonces(sante: Dict): string[] {
   const liste = sante["models_loaded"];
   if (!Array.isArray(liste)) return [];
@@ -283,7 +266,7 @@ function healthState(health: Dict): { server_reachable: boolean; status: string 
   };
 }
 
-/** Modèles d'un connecteur vLLM ou SGLang lus sur le moteur lui-même : tous servis donc en mémoire, fenêtre, cache KV et charge. */
+/** Models of a vLLM or SGLang connector read on the engine itself: all served, hence in memory; window, KV cache and load. */
 async function catalogueServi(uid: number, cid: number): Promise<Dict | null> {
   const eng = await resolveEngineForUser(uid, connectorKey(cid));
   if (eng === null) return null;
@@ -302,7 +285,7 @@ async function catalogueServi(uid: number, cid: number): Promise<Dict | null> {
   };
 }
 
-// ── Modèles du serveur (routes.py) ───────────────────────────────────────────
+// ── Server models ────────────────────────────────────────────────────────────
 
 const CATALOGUE_REFUSE = {
   models: [],
@@ -331,19 +314,20 @@ async function listerModeles(dep: DependancesLlm, req: FastifyRequest, rep: Fast
   const { query } = parseParams(req, { query: { ...ENGINE_QUERY, ...FRESH_QUERY } });
   void rep.headers(SANS_CACHE);
   if ((query.engine || "builtin") !== "builtin") return modelesDuServeur(dep, uid, query.engine, query.fresh);
-  if (!(await exigerMoteurOuvert(dep.base, uid, BUILTIN_KEY))) return CATALOGUE_REFUSE;
+  if (!(await canUseEngine(dep.base, uid, BUILTIN_KEY))) return CATALOGUE_REFUSE;
   ensureModelPoller();
-  if (Object.keys(modelCache).length > 0) return modelCache;
+  const catalogue = (state: Dict): Dict => ({ ...state, default_model: config.LLAMA_MODEL });
+  if (Object.keys(modelCache).length > 0) return catalogue(modelCache);
   try {
     await within(refreshModelCache(), { ms: reglagesLlm.catalogueInitialMs });
   } catch (e) {
     dep.journal.debug(`[models] refresh timed out on the first call: ${String(e)}`);
-    if (Object.keys(modelCache).length === 0) return CATALOGUE_INJOIGNABLE;
+    if (Object.keys(modelCache).length === 0) return catalogue(CATALOGUE_INJOIGNABLE);
   }
-  return modelCache;
+  return catalogue(modelCache);
 }
 
-/** `_connector_models_payload` : même forme que `/api/llm/models` pour un serveur llama.cpp nommé. */
+/** Same shape as `/api/llm/models` for a named server. */
 async function modelesDuServeur(
   dep: DependancesLlm,
   uid: number,
@@ -383,7 +367,7 @@ async function modelesDuServeur(
   return out;
 }
 
-/** Même forme que l'intégré pour un moteur qui sert ce qu'il annonce (vLLM, SGLang) : son `/v1/models`, sa santé, ses métriques. */
+/** Same shape as the built-in one for an engine that serves what it announces (vLLM, SGLang): its `/v1/models`, health and metrics. */
 async function catalogueSansChargement(eng: EngineRef, vide: Dict): Promise<Dict> {
   const sante = await getLlmHealth(eng);
   const ids = idsAnnonces(sante);
@@ -400,7 +384,7 @@ async function catalogueSansChargement(eng: EngineRef, vide: Dict): Promise<Dict
   };
 }
 
-/** Propriétés d'un modèle d'après `/v1/models` (`max_model_len` de vLLM, SGLang) et les informations du moteur ; jamais la clé d'API. */
+/** Properties of a model from `/v1/models` (`max_model_len` of vLLM, SGLang) and the engine's information; never the API key. */
 async function proprietesAnnoncees(eng: EngineRef, modelId: string): Promise<Dict> {
   const data = await llamaGet(eng.profil.chemins.modeles, 5.0, { engine: eng });
   const entrees = estDict(data) && Array.isArray(data["data"]) ? data["data"].filter(estDict) : [];
@@ -520,12 +504,12 @@ async function parametresEffectifs(
   const vue = sansReseau
     ? describeEffectiveParamsDegraded(modelId, task, eng.providerType)
     : await resoudre(eng.isBuiltin ? null : eng);
-  // Un modèle local non chargé n'est pas sondé (lire sa fenêtre le chargerait) ; `/v1/models` se lit sans risque.
+  // A local model that is not loaded is not probed (reading its window would load it); `/v1/models` is read without risk.
   const sonder = !sansReseau || eng.profil.capacites.contexte === "modeles";
   return { ...vue, context_window: await fenetreDuCompte(dep, uid, moteur, sonder ? modelId : null) };
 }
 
-/** Réserve, marge et point de compaction de ce compte pour la fenêtre du modèle (0 si inconnue). */
+/** Reserve, margin and compaction point of this account for the model's window (0 when unknown). */
 async function fenetreDuCompte(
   dep: DependancesLlm,
   uid: number,
@@ -544,7 +528,7 @@ async function fenetreDuCompte(
   return resumeFenetre(ctx, resolveThreshold(settings), compactionActive(settings));
 }
 
-// ── Cycle de vie ─────────────────────────────────────────────────────────────
+// ── Life cycle ───────────────────────────────────────────────────────────────
 
 /** The error a load or unload result names: its text, or the engine's error object as JSON. */
 function errorText(error: unknown): string {
@@ -623,7 +607,7 @@ async function dechargerModele(dep: DependancesLlm, req: FastifyRequest): Promis
   return resultat;
 }
 
-/** Chargement demandé à un moteur qui n'en a pas (vLLM, SGLang : modèle choisi au lancement du serveur). */
+/** Load asked of an engine that has none (vLLM, SGLang: model chosen when the server starts). */
 function sansChargement(eng: EngineRef): Dict {
   if (!eng.profil.capacites.modelesServisCharges)
     return { ok: false, error: "Server without model management." };
@@ -639,7 +623,7 @@ const ENTETES_PROGRESSION = {
   "x-accel-buffering": "no",
 };
 
-/** Progression réelle d'un chargement en SSE (décorative) : `{"supported": false}` pour un moteur ancien, sinon les étapes puis `done`. */
+/** Real progress of a load as SSE (decorative): `{"supported": false}` for an old engine, else the steps then `done`. */
 async function progressionChargement(
   dep: DependancesLlm,
   req: FastifyRequest,

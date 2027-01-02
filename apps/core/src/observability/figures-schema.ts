@@ -30,6 +30,7 @@ class UnreadableFigure extends Error {
 /** The figure `v` holds, `undefined` when it holds none (`null`, `undefined`) or none that reads (traced once a minute per `what`, never with the value). */
 export function storedFigure(v: unknown, what: string): number | undefined {
   if (v === null || v === undefined) return undefined;
+  if (typeof v === "number" && Number.isFinite(v)) return v;
   const parsed = figureSchema.safeParse(v);
   if (parsed.success && Number.isFinite(parsed.data)) return parsed.data;
   warnThrottled(`[observability] unreadable ${what}`, new UnreadableFigure(what));

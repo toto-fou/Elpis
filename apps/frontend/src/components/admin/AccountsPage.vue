@@ -1,887 +1,293 @@
 <!-- SPDX-License-Identifier: MIT -->
-<!-- apps/frontend/src/components/admin/AccountsPage.vue — Accounts and Groups pages. -->
+<!-- apps/frontend/src/components/admin/AccountsPage.vue — Users › Accounts: one row per account, listed by group, unfolded in place; once some are ticked, the line above says what can be done to all of them. -->
 <script setup lang="ts">
-import type { CompteConsole } from "@elpis/contracts";
 import { computed } from "vue";
 
+import { ROLE_NAMES } from "../../features/admin/accounts";
+import type { AccountFilter, AccountOrder } from "../../features/admin/accounts";
 import { useAdminDomain } from "../../features/admin/domain";
-import type { DisplayedGroup } from "../../features/admin/state";
+import { holderOfAccount } from "../../features/admin/rights";
+import { isoUtc } from "../../features/admin/timestamps";
+import { formatRelativeTime } from "../../features/routines/run-log";
 import { formatNumber } from "../../platform/format";
 import { t } from "../../platform/i18n";
 import type { TextKey } from "../../platform/i18n";
-import { profileName } from "../../utils/network-profile";
-import GroupEditor from "./GroupEditor.vue";
-import ModelAccess from "./ModelAccess.vue";
+import AccountDetail from "./AccountDetail.vue";
+import ChoiceList from "./ChoiceList.vue";
+import SideMenu from "./SideMenu.vue";
+
+/** `only`: the screens a column is left out of are too narrow for it; the unfolded account says the same. */
+const COLUMNS: readonly {
+  label: TextKey;
+  by?: AccountOrder;
+  title?: TextKey;
+  only?: "ac-mid" | "ac-wide";
+}[] = [
+  { label: "admin:accounts.col.account", by: "username" },
+  { label: "admin:accounts.col.role", by: "role" },
+  { label: "admin:accounts.col.groups", by: "groups", only: "ac-mid" },
+  { label: "admin:rights.own", title: "admin:rights.own_help", only: "ac-mid" },
+  { label: "admin:accounts.col.disk", by: "disk", title: "admin:rights.disk.name", only: "ac-wide" },
+  { label: "admin:accounts.col.last", by: "last", title: "admin:accounts.col.last_title", only: "ac-wide" },
+];
+/** Share of its room from which a sandbox is nearly full. */
+const NEARLY_FULL = 0.9;
 
 const adm = useAdminDomain();
-
-const TITLE_ORDER: TextKey = "admin:accounts.order_title";
-
-/** Groups of the SSO provider that fill each Elpis group (mappings of active or inactive sources). */
-const ssoPerGroup = computed(() => {
-  const m = new Map<number, string[]>();
-  for (const p of adm.authState?.providers ?? [])
-    if (p.group_map.enabled)
-      for (const x of p.group_map.map) m.set(x.group_id, [...(m.get(x.group_id) ?? []), x.external]);
-  return m;
+const filters = computed(() => {
+  const list: { value: AccountFilter; text: string }[] = [
+    { value: "all", text: t("admin:accounts.all") },
+    { value: "admin", text: t("admin:settings.admins") },
+    ...adm.groupsList.map(({ id, name }) => ({ value: id, text: name })),
+    { value: "none", text: t("admin:accounts.no_group") },
+  ];
+  return list
+    .map((f) => ({ ...f, count: adm.countOf(f.value) }))
+    .filter((f) => f.count || typeof f.value === "number" || f.value === adm.usersFilter)
+    .map(({ value, text, count }) => ({ value, text: `${text} (${formatNumber(count)})` }));
 });
-const ssoColumn = computed(() => ssoPerGroup.value.size > 0);
+const group = computed(() => adm.groupsList.find(({ id }) => id === adm.usersFilter));
 
-const groupServers = (g: DisplayedGroup): string =>
-  g.llm_engine_keys === null
-    ? t("admin:accounts.group_rule.none")
-    : g.llm_engine_keys.includes("*")
-      ? t("admin:accounts.access.all")
-      : g.llm_engine_keys
-          .map((k) => adm.admLlmAccessOptions.find((o) => o.key === k)?.label ?? k)
-          .join(", ") || t("admin:accounts.access.none");
-const groupModels = (g: DisplayedGroup): string =>
-  g.llm_can_manage_models === null
-    ? t("admin:accounts.group_rule.none")
-    : g.llm_can_manage_models
-      ? t("admin:accounts.access.yes")
-      : t("admin:accounts.access.no");
-
-/** "Sign-in" column: only if a provider is configured or an account has an external identity. */
-const connectionColumn = computed(
-  () => (adm.authState?.providers.length ?? 0) > 0 || adm.usersList.some((u) => u.identity),
+const gigabytes = (megabytes: number): string => formatNumber(megabytes / 1024, { maximumFractionDigits: 1 });
+const rows = computed(() =>
+  adm.pagedUsers.map((account) => {
+    const holder = holderOfAccount(account.id);
+    const { role = "user", groups = [] } = adm.accountForms[account.id] ?? {};
+    const room = Number(adm.rightOf(holder, "disk"));
+    const used = gigabytes(account.sandbox_used_mb);
+    const share = room ? Math.min(1, account.sandbox_used_mb / room) : 0;
+    return {
+      account,
+      name: account.username,
+      initials: account.username.slice(0, 2).toUpperCase(),
+      open: adm.openedAccount === account.id,
+      role,
+      roleText: t(ROLE_NAMES[role]),
+      groups: adm.groupsList
+        .filter(({ id }) => groups.includes(id))
+        .map((g) => g.name)
+        .join(", "),
+      exceptions: adm.exceptionsOf(holder),
+      share,
+      disk: room
+        ? t("admin:accounts.used", { used, room: gigabytes(room) })
+        : `${used} ${t("admin:units.gigabyte")}`,
+      last: formatRelativeTime(account.last_login_at) || t("admin:accounts.never"),
+    };
+  }),
 );
+const ariaSort = (by?: AccountOrder): "ascending" | "descending" | undefined => {
+  const sort = adm.usersSort;
+  if (!by || by !== sort.by) return undefined;
+  return sort.dir > 0 ? "ascending" : "descending";
+};
+const chosen = computed(() => adm.chosenAccounts.length);
 
-const COLUMNS = [
-  { field: "username", label: "admin:accounts.col.account", title: null },
-  { field: "role", label: "admin:accounts.col.role", title: null },
-  { field: "group_names", label: "admin:accounts.col.groups", title: null },
-  { field: "servers", label: "admin:accounts.col.servers", title: "admin:accounts.col.servers_title" },
-  { field: "models", label: "admin:accounts.col.models", title: "admin:accounts.col.models_title" },
-  { field: "sandbox", label: "admin:accounts.col.sandbox", title: null },
-  { field: "machines", label: "admin:accounts.col.machines", title: "admin:accounts.col.machines_title" },
-] as const satisfies readonly { field: string; label: TextKey; title: TextKey | null }[];
-const FILTERS = [
-  { id: "admin", label: "admin:accounts.filter.admins" },
-  { id: "sans-groupe", label: "admin:accounts.filter.no_group" },
-] as const satisfies readonly { id: string; label: TextKey }[];
-
-const ariaSort = (fieldName: string): "ascending" | "descending" | "none" =>
-  adm.usersSort.field !== fieldName ? "none" : adm.usersSort.dir > 0 ? "ascending" : "descending";
-
-/** Sign-in label: "Local", or the provider (its label, else its id) and the external id. */
-function connectionInfo(u: CompteConsole): { provider: string; id: string } {
-  const i = u.identity;
-  if (!i) return { provider: t("admin:accounts.connection.local"), id: "" };
-  const p = adm.authState?.providers.find((x) => x.id === i.provider_id);
-  return { provider: p?.label ?? i.provider_id, id: i.ext_username ?? "" };
+function fold(id: number): void {
+  adm.openedAccount = adm.openedAccount === id ? null : id;
 }
-
-function addToGroup(ev: Event): void {
-  const sel = ev.target instanceof HTMLSelectElement ? ev.target : null;
-  const id = Number(sel?.value);
-  if (sel) sel.value = "";
-  if (id) void adm.addSelectionToGroup(id);
+function join(id: number, member = true): void {
+  adm.setMembership(adm.selectedAccounts, id, member);
 }
 </script>
 
 <template>
-  <div v-if="['accounts', 'groups'].includes(adm.adminTab)" class="animate-[fadeIn_0.2s]">
-    <div class="space-y-6 min-w-0">
-      <section v-if="adm.adminTab === 'accounts'" id="accounts" class="adm-card scroll-mt-32">
-        <header class="adm-card__head">
-          <i class="ph ph-user-circle adm-card__icon" aria-hidden="true"></i>
-          <div>
-            <h3 class="adm-card__title">
-              {{ t("admin:accounts.title") }}
-              <span class="font-normal text-slate-500">· {{ adm.filteredSortedUsers.length }}</span>
-            </h3>
-          </div>
-        </header>
-
-        <div class="adm-users__outils">
-          <div class="adm-users__puces" role="group" :aria-label="t('admin:accounts.filter_label')">
+  <div class="sv-page">
+    <section class="adm-card sv-card">
+      <div class="adm-rows">
+        <div v-if="chosen" class="ac-tools" role="group" :aria-label="t('admin:accounts.bulk_actions')">
+          <b>{{ t("admin:accounts.count", { count: chosen, n: formatNumber(chosen) }) }}</b>
+          <SideMenu class="adm-btn adm-tool" :label="t('admin:accounts.add_to_group')">
+            <template #button>
+              <i class="ph ph-users-three" aria-hidden="true"></i>{{ t("admin:accounts.add_to_group") }}
+            </template>
             <button
-              v-for="f in FILTERS"
-              :key="f.id"
+              v-for="g in adm.groupsList"
+              :key="g.id"
               type="button"
-              class="adm-chip"
-              :data-filtre="f.id"
-              :aria-pressed="adm.usersFilters.includes(f.id) ? 'true' : 'false'"
-              @click="adm.toggleUsersFilter(f.id)"
+              role="menuitem"
+              class="adm-menu__item"
+              @click="join(g.id)"
             >
-              {{ t(f.label) }}
+              <span>{{ g.name }}</span>
             </button>
-          </div>
-          <div
-            v-if="adm.chosenAccounts.length"
-            class="adm-users__masse"
-            role="toolbar"
-            :aria-label="t('admin:accounts.bulk_actions')"
-            data-actions-groupees
+            <button
+              type="button"
+              role="menuitem"
+              class="adm-menu__item"
+              @click="adm.startGroup(undefined, adm.selectedAccounts)"
+            >
+              <i class="ph ph-plus" aria-hidden="true"></i><span>{{ t("admin:accounts.new_group") }}</span>
+            </button>
+          </SideMenu>
+          <button v-if="group" type="button" class="adm-btn adm-tool" @click="join(group.id, false)">
+            {{ t("admin:accounts.leave_group", { name: group.name }) }}
+          </button>
+          <button type="button" class="adm-btn adm-tool" @click="adm.revokeAccess(adm.chosenAccounts)">
+            <i class="ph ph-key" aria-hidden="true"></i>{{ t("admin:accounts.revoke_access.many") }}
+          </button>
+          <button
+            type="button"
+            class="adm-btn adm-btn--quiet adm-btn--danger-quiet"
+            @click="adm.deleteAccounts(adm.chosenAccounts)"
           >
-            <span class="text-sm" role="status">{{
-              t("admin:accounts.selected", { count: adm.chosenAccounts.length })
-            }}</span>
-            <select
-              class="set-select"
-              :aria-label="t('admin:accounts.add_to_group_label')"
-              data-masse-groupe
-              @change="addToGroup($event)"
-            >
-              <option value="">{{ t("admin:accounts.add_to_group") }}</option>
-              <option v-for="g in adm.groupsList" :key="g.id" :value="g.id">{{ g.name }}</option>
-            </select>
-            <button
-              type="button"
-              class="adm-btn adm-tool"
-              data-masse-reset
-              :disabled="
-                adm.chosenAccounts.length !== 1 || adm.chosenAccounts[0]?.has_local_password === false
-              "
-              :title="
-                adm.chosenAccounts.length !== 1
-                  ? t('admin:accounts.one_at_a_time')
-                  : adm.chosenAccounts[0]?.has_local_password === false
-                    ? t('admin:accounts.no_local_password')
-                    : undefined
-              "
-              @click="adm.resetSelection"
-            >
-              <i class="ph ph-key" aria-hidden="true"></i> {{ t("admin:accounts.reset") }}
+            <i class="ph ph-trash" aria-hidden="true"></i>{{ t("common:actions.delete") }}
+          </button>
+          <span class="ac-tools__end">
+            <button type="button" class="adm-btn adm-btn--quiet" @click="adm.selectAllAccounts()">
+              {{ t("admin:accounts.select_all") }}
             </button>
-            <button type="button" class="adm-btn adm-tool" data-masse-supprimer @click="adm.deleteSelection">
-              <i class="ph ph-trash" aria-hidden="true"></i> {{ t("common:actions.delete") }}
-            </button>
-            <button type="button" class="adm-btn adm-btn--quiet" @click="adm.clearAccountSelection">
+            <button type="button" class="adm-btn adm-btn--quiet" @click="adm.clearAccountSelection()">
               {{ t("admin:accounts.deselect") }}
             </button>
-          </div>
+          </span>
+        </div>
+        <div v-else class="ac-tools">
+          <ChoiceList
+            v-model="adm.usersFilter"
+            :options="filters"
+            :aria-label="t('admin:accounts.filter_label')"
+          />
+          <template v-if="group">
+            <button
+              type="button"
+              class="adm-btn adm-btn--icon"
+              :title="t('admin:groups.edit')"
+              :aria-label="t('admin:groups.edit')"
+              @click="adm.startGroup(group)"
+            >
+              <i class="ph ph-pencil-simple" aria-hidden="true"></i>
+            </button>
+            <button
+              type="button"
+              class="adm-btn adm-btn--icon"
+              :title="t('admin:groups.delete')"
+              :aria-label="t('admin:groups.delete')"
+              @click="adm.deleteGroup(group)"
+            >
+              <i class="ph ph-trash" aria-hidden="true"></i>
+            </button>
+          </template>
+          <button type="button" class="adm-btn adm-btn--quiet" @click="adm.startGroup()">
+            <i class="ph ph-plus" aria-hidden="true"></i>{{ t("admin:accounts.new_group") }}
+          </button>
+          <span class="ac-tools__end">
+            <input
+              v-model="adm.usersSearch"
+              type="search"
+              class="set-input"
+              :placeholder="t('admin:accounts.search')"
+              :aria-label="t('admin:accounts.search_label')"
+            />
+            <button type="button" class="adm-btn adm-btn--primary" @click="adm.startAccount()">
+              <i class="ph ph-user-plus" aria-hidden="true"></i>{{ t("admin:setup.accounts.create") }}
+            </button>
+          </span>
         </div>
 
-        <div v-if="!adm.filteredSortedUsers.length && !adm.pageLoading.failures.length" class="px-5">
-          <p class="adm-empty">
-            {{ adm.usersSearch ? t("admin:accounts.empty_filtered") : t("admin:accounts.empty") }}
-          </p>
-        </div>
-
-        <div v-else-if="adm.filteredSortedUsers.length" class="overflow-x-auto">
-          <table class="adm-users w-full text-sm text-left">
-            <thead class="text-slate-500 text-xs">
+        <p v-if="!rows.length" class="adm-empty">{{ t("admin:accounts.empty_filtered") }}</p>
+        <div v-else class="sv-scroll">
+          <table class="sv-table ac-table">
+            <thead>
               <tr>
-                <th scope="col" class="adm-users__sel">
-                  <input
-                    type="checkbox"
-                    data-comptes-tout
-                    :aria-label="t('admin:accounts.select_page')"
-                    :checked="adm.wholePageChosen"
-                    @change="adm.toggleAllChosen"
-                  />
-                </th>
                 <th
                   v-for="c in COLUMNS"
-                  :key="c.field"
+                  :key="c.label"
                   scope="col"
-                  class="px-3 py-2.5"
-                  :title="c.title ? t(c.title) : undefined"
-                  :aria-sort="ariaSort(c.field)"
+                  :class="c.only"
+                  :aria-sort="ariaSort(c.by)"
                 >
                   <button
+                    v-if="c.by"
                     type="button"
-                    class="flex items-center gap-1 hover:text-slate-800 transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500/40 rounded"
-                    :data-tri="c.field"
-                    @click="adm.toggleUsersSort(c.field)"
+                    :title="c.title && t(c.title)"
+                    @click="adm.sortUsers(c.by)"
                   >
-                    {{ t(c.label) }}
-                    <i
-                      class="ph text-[10px]"
-                      :class="
-                        adm.usersSort.field === c.field
-                          ? adm.usersSort.dir > 0
-                            ? 'ph-caret-up'
-                            : 'ph-caret-down'
-                          : 'ph-caret-up-down text-slate-300'
-                      "
-                      aria-hidden="true"
-                    ></i>
+                    {{ t(c.label) }}<i class="ph ph-caret-down" aria-hidden="true"></i>
                   </button>
+                  <span v-else :title="c.title && t(c.title)">{{ t(c.label) }}</span>
                 </th>
-                <th
-                  v-if="connectionColumn"
-                  scope="col"
-                  class="px-3 py-2.5"
-                  :title="t('admin:accounts.col.connection_title')"
-                >
-                  {{ t("admin:accounts.col.connection") }}
-                </th>
-                <th scope="col" class="px-5 py-2.5">
-                  <span class="sr-only">{{ t("admin:accounts.col.actions") }}</span>
-                </th>
+                <td></td>
               </tr>
             </thead>
-            <tbody>
-              <template v-for="u in adm.pagedUsers" :key="u.id">
-                <tr
-                  :class="adm.userEditOpen(u) ? 'adm-users__open' : 'hover:bg-slate-50'"
-                  class="transition-colors"
-                >
-                  <td class="adm-users__sel">
-                    <input
-                      type="checkbox"
-                      data-compte-choisi
-                      :aria-label="t('admin:accounts.select_of', { name: u.username })"
-                      :checked="adm.selectedAccounts.includes(u.id)"
-                      @change="adm.toggleChosenAccount(u.id)"
-                    />
-                  </td>
-                  <td class="px-3 py-2.5">
-                    <div class="flex items-center gap-3">
-                      <img
-                        v-if="u.avatar"
-                        :src="'/avatars/' + u.avatar"
-                        alt=""
-                        class="w-7 h-7 rounded-full object-cover"
+            <tbody v-for="row in rows" :key="row.account.id" :data-open="row.open || undefined">
+              <tr @click="fold(row.account.id)">
+                <th scope="row">
+                  <span class="ac-who">
+                    <label class="ac-face" @click.stop>
+                      <input
+                        v-model="adm.selectedAccounts"
+                        type="checkbox"
+                        class="sr-only"
+                        :value="row.account.id"
+                        :aria-label="t('admin:accounts.select_of', { name: row.name })"
                       />
-                      <div
-                        v-else
-                        class="w-7 h-7 rounded-full bg-blue-100 flex items-center justify-center text-[11px] font-bold text-blue-700"
-                        aria-hidden="true"
-                      >
-                        {{ u.username.substring(0, 2).toUpperCase() }}
-                      </div>
-                      <div class="min-w-0">
-                        <div class="font-medium text-slate-800 truncate">
-                          {{ u.username
-                          }}<span v-if="u.id === adm.user.id" class="adm-users__muted font-normal">
-                            · {{ t("admin:accounts.you") }}</span
-                          >
-                        </div>
-                        <div class="adm-users__muted font-mono">#{{ u.id }}</div>
-                        <span
-                          v-if="u.suspended_at"
-                          class="adm-pill adm-pill--warn"
-                          data-compte-desactive
-                          :title="adm.deactivationTitle(u)"
-                          >{{ t("admin:accounts.disabled_pill") }}</span
-                        >
-                      </div>
-                    </div>
-                  </td>
-                  <td class="px-3 py-2.5">
-                    <span v-if="u.is_admin === 1" class="adm-pill elpis-role-admin-badge">{{
-                      adm.admRoleLabel(u)
-                    }}</span>
-                    <span v-else-if="u.is_admin === 2" class="adm-pill adm-pill--mod">{{
-                      adm.admRoleLabel(u)
-                    }}</span>
-                    <span v-else class="text-xs text-slate-600">{{ adm.admRoleLabel(u) }}</span>
-                  </td>
-                  <td class="px-3 py-2.5">
-                    <div v-if="u.group_names" class="flex flex-wrap gap-1">
-                      <span v-for="g in u.group_names.split(', ')" :key="g" class="adm-pill">{{ g }}</span>
-                    </div>
-                    <span v-else class="adm-users__muted">—</span>
-                  </td>
-                  <td class="px-3 py-2.5" data-llm-servers :title="adm.admLlmAccessServersTitle(u)">
-                    <div class="adm-acces">
-                      <span class="adm-acces__val">{{ adm.admLlmAccessServersLabel(u) }}</span>
-                      <span
-                        class="adm-acces__via"
-                        :class="{ 'is-propre': u.llm_engine_source === 'user' }"
-                        data-origine
-                        >{{ adm.admLlmAccessServersVia(u) }}</span
-                      >
-                    </div>
-                  </td>
-                  <td class="px-3 py-2.5" data-llm-manage :title="adm.admLlmAccessManageTitle(u)">
-                    <div class="adm-acces">
-                      <span class="adm-acces__val">{{ adm.admLlmAccessManageLabel(u) }}</span>
-                      <span
-                        class="adm-acces__via"
-                        :class="{ 'is-propre': u.llm_manage_source === 'user' }"
-                        data-origine
-                        >{{ adm.admLlmAccessManageVia(u) }}</span
-                      >
-                    </div>
-                  </td>
-                  <td class="px-3 py-2.5 whitespace-nowrap">
-                    <div
-                      class="text-xs tabular-nums"
-                      :class="
-                        u.sandbox_quota_mb > 0 && u.sandbox_used_mb / u.sandbox_quota_mb >= 0.9
-                          ? 'text-red-600 font-semibold'
-                          : 'text-slate-700'
-                      "
+                      <img v-if="row.account.avatar" :src="`/avatars/${row.account.avatar}`" alt="" />
+                      <span v-else aria-hidden="true">{{ row.initials }}</span>
+                      <i class="ac-tick ph ph-check" aria-hidden="true"></i>
+                    </label>
+                    <button type="button" class="sv-name" :aria-expanded="row.open">{{ row.name }}</button>
+                    <span v-if="adm.isMe(row.account)" class="adm-unit">{{ t("admin:accounts.you") }}</span>
+                    <span
+                      v-if="row.account.suspended_at"
+                      class="adm-pill adm-pill--warn"
+                      :title="adm.deactivationTitle(row.account)"
+                      >{{ t("admin:accounts.disabled_pill") }}</span
                     >
-                      {{ formatNumber(u.sandbox_used_mb || 0) }} /
-                      {{
-                        u.sandbox_quota_mb > 0
-                          ? t("admin:accounts.quota_mb", { mb: u.sandbox_quota_mb })
-                          : t("admin:accounts.unlimited")
-                      }}
-                    </div>
-                    <div
-                      class="adm-users__muted flex items-center gap-1"
-                      :title="
-                        u.forced_network_profile_id
-                          ? t('admin:accounts.network.forced')
-                          : t('admin:accounts.network.chosen')
-                      "
-                    >
-                      <i
-                        v-if="u.forced_network_profile_id"
-                        class="ph ph-lock-simple"
-                        :aria-label="t('admin:accounts.network.forced_short')"
-                      ></i
-                      >{{ adm.admNetProfileName(u.network_profile_id) }}
-                    </div>
-                  </td>
-                  <td class="px-3 py-2.5" data-desktop :title="adm.admDesktopTitle(u)">
-                    <span class="adm-pill">{{ adm.admDesktopLabel(u) }}</span>
-                  </td>
-                  <td v-if="connectionColumn" class="px-3 py-2.5" data-connexion>
-                    <span v-if="!u.identity" class="text-xs text-slate-600">{{
-                      connectionInfo(u).provider
-                    }}</span>
-                    <template v-else>
-                      <span class="adm-pill">{{ connectionInfo(u).provider }}</span>
-                      <div v-if="connectionInfo(u).id" class="adm-users__muted font-mono truncate">
-                        {{ connectionInfo(u).id }}
-                      </div>
-                    </template>
-                  </td>
-                  <td class="px-5 py-2.5">
-                    <div class="flex items-center justify-end gap-1">
-                      <button
-                        type="button"
-                        class="adm-btn adm-btn--quiet"
-                        :aria-expanded="adm.userEditOpen(u) ? 'true' : 'false'"
-                        :aria-controls="'user-edit-' + u.id"
-                        @click="adm.toggleUserEdit(u)"
-                      >
-                        {{ adm.userEditOpen(u) ? t("common:actions.close") : t("common:actions.edit") }}
-                        <i
-                          class="ph text-xs"
-                          :class="adm.userEditOpen(u) ? 'ph-caret-up' : 'ph-caret-down'"
-                          aria-hidden="true"
-                        ></i>
-                      </button>
-                      <button
-                        v-if="u.has_local_password !== false"
-                        type="button"
-                        class="adm-btn adm-btn--icon"
-                        :title="t('admin:accounts.password_of', { name: u.username })"
-                        :aria-label="t('admin:accounts.reset_password_of', { name: u.username })"
-                        @click="adm.openResetModal(u)"
-                      >
-                        <i class="ph ph-key" aria-hidden="true"></i>
-                      </button>
-                      <button
-                        v-if="u.identity && u.id !== adm.user.id"
-                        type="button"
-                        class="adm-btn adm-btn--icon"
-                        data-detacher
-                        :title="t('admin:accounts.detach_title', { name: u.username })"
-                        :aria-label="t('admin:accounts.detach_of', { name: u.username })"
-                        @click="adm.detachOpen(u)"
-                      >
-                        <i class="ph ph-link-break" aria-hidden="true"></i>
-                      </button>
-                      <button
-                        v-if="u.id !== adm.user.id"
-                        type="button"
-                        class="adm-btn adm-btn--icon adm-btn--danger-hover"
-                        :title="
-                          t('admin:accounts.delete_of', { name: u.username }) +
-                          (u.identity ? '. ' + adm.deletionNote() : '')
-                        "
-                        :aria-label="t('admin:accounts.delete_of', { name: u.username })"
-                        @click="adm.deleteUser(u)"
-                      >
-                        <i class="ph ph-trash" aria-hidden="true"></i>
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-                <tr v-if="adm.userEdit && adm.userEditOpen(u)" :id="'user-edit-' + u.id">
-                  <td :colspan="connectionColumn ? 10 : 9" class="p-0">
-                    <form
-                      class="adm-user-edit"
-                      role="group"
-                      :aria-label="t('admin:accounts.settings_of', { name: u.username })"
-                      data-user-edit
-                      @submit.prevent="adm.saveUserEdit"
-                      @keydown.esc.stop="adm.closeUserEdit"
-                    >
-                      <div class="adm-user-edit__grid">
-                        <section class="adm-form" :aria-label="t('admin:accounts.col.account')">
-                          <h4 class="adm-form__tete">{{ t("admin:accounts.col.account") }}</h4>
-                          <label class="adm-form__label" :for="'ue-role-' + u.id">{{
-                            t("admin:accounts.edit.role")
-                          }}</label>
-                          <div v-if="u.role_managed" class="adm-form__ctrl" data-role-gere>
-                            <div class="adm-form__ligne">
-                              <select
-                                v-if="adm.demotableRoles(u).length > 1"
-                                :id="'ue-role-' + u.id"
-                                v-model="adm.userEdit.role"
-                                :disabled="u.id === adm.user.id"
-                                class="set-select"
-                                data-user-edit-first
-                              >
-                                <option v-for="r in adm.demotableRoles(u)" :key="r.value" :value="r.value">
-                                  {{ r.label }}
-                                </option>
-                              </select>
-                              <span v-else>{{ adm.admRoleLabel(u) }}</span>
-                              <span class="adm-pill" :title="t('admin:accounts.role_managed_title')">{{
-                                t("admin:accounts.role_managed")
-                              }}</span>
-                            </div>
-                          </div>
-                          <div v-else class="adm-form__ctrl">
-                            <select
-                              :id="'ue-role-' + u.id"
-                              v-model="adm.userEdit.role"
-                              :disabled="u.id === adm.user.id"
-                              class="set-select"
-                              data-user-edit-first
-                            >
-                              <option value="user">{{ t("admin:common.role.user") }}</option>
-                              <option value="moderator">{{ t("admin:common.role.moderator") }}</option>
-                              <option value="admin">{{ t("admin:common.role.admin") }}</option>
-                            </select>
-                          </div>
-                          <span class="adm-form__label">{{ t("admin:accounts.groups_title") }}</span>
-                          <div class="adm-form__ctrl">
-                            <input
-                              v-model="adm.userEditGroupFilter"
-                              type="search"
-                              class="set-input"
-                              :placeholder="t('admin:accounts.filter_groups_placeholder')"
-                              :aria-label="t('admin:accounts.filter_groups')"
-                            />
-                            <div
-                              class="adm-checks adm-checks--defile"
-                              role="group"
-                              :aria-label="t('admin:accounts.groups_title')"
-                              data-user-groupes
-                            >
-                              <div v-if="!adm.groupsList.length" class="adm-checks__empty">
-                                {{ t("admin:accounts.no_group") }}
-                              </div>
-                              <div v-else-if="!adm.userEditGroups.length" class="adm-checks__empty">
-                                {{ t("admin:accounts.no_group") }}
-                              </div>
-                              <label v-for="g in adm.userEditGroups" :key="g.id" class="adm-checks__item">
-                                <input
-                                  v-model="adm.userEdit.groups"
-                                  type="checkbox"
-                                  :value="g.id"
-                                  class="w-4 h-4 rounded border-slate-300 text-blue-600"
-                                />
-                                <span class="truncate">{{ g.name }}</span>
-                                <span class="adm-checks__meta" :title="adm.groupRule(g)">{{
-                                  adm.groupRule(g)
-                                }}</span>
-                              </label>
-                            </div>
-                          </div>
-                          <template v-if="u.id !== adm.user.id">
-                            <span class="adm-form__label">{{ t("admin:accounts.state") }}</span>
-                            <div class="adm-form__ctrl" data-desactivation>
-                              <div class="adm-form__ligne">
-                                <span>{{
-                                  u.suspended_at ? t("admin:accounts.disabled") : t("admin:accounts.active")
-                                }}</span>
-                                <button
-                                  v-if="!u.suspended_at"
-                                  type="button"
-                                  class="adm-btn adm-btn--danger"
-                                  data-desactiver
-                                  @click="adm.changeDeactivation(u, true)"
-                                >
-                                  <i class="ph ph-prohibit" aria-hidden="true"></i>
-                                  {{ t("admin:accounts.suspend_action") }}
-                                </button>
-                                <button
-                                  v-else
-                                  type="button"
-                                  class="adm-btn adm-tool"
-                                  data-reactiver
-                                  @click="adm.changeDeactivation(u, false)"
-                                >
-                                  <i class="ph ph-power" aria-hidden="true"></i>
-                                  {{ t("admin:accounts.unsuspend_action") }}
-                                </button>
-                              </div>
-                            </div>
-                          </template>
-                        </section>
-
-                        <section class="adm-form" :aria-label="t('admin:accounts.inference')" data-llm-access>
-                          <h4 class="adm-form__tete">{{ t("admin:accounts.inference") }}</h4>
-                          <ModelAccess />
-                          <template v-if="adm.userEditResult">
-                            <span class="adm-form__label">{{ t("admin:accounts.result_label") }}</span>
-                            <div class="adm-form__ctrl">
-                              <ul class="adm-resultat" data-resultat-acces>
-                                <li
-                                  v-for="r in adm.userEditResult.servers"
-                                  :key="r.key"
-                                  :class="{ 'is-non': !r.ok }"
-                                >
-                                  <i class="ph" :class="r.ok ? 'ph-check' : 'ph-x'" aria-hidden="true"></i>
-                                  <span class="truncate"
-                                    >{{ r.label
-                                    }}<span class="sr-only">{{
-                                      r.ok
-                                        ? t("admin:accounts.result.open")
-                                        : t("admin:accounts.result.closed")
-                                    }}</span></span
-                                  >
-                                  <span class="adm-resultat__via" :class="{ 'is-propre': r.own }">{{
-                                    r.ok ? r.via : "—"
-                                  }}</span>
-                                </li>
-                                <li :class="{ 'is-non': !adm.userEditResult.models.ok }">
-                                  <i
-                                    class="ph"
-                                    :class="adm.userEditResult.models.ok ? 'ph-check' : 'ph-x'"
-                                    aria-hidden="true"
-                                  ></i>
-                                  <span :title="t('admin:accounts.models_title')"
-                                    >{{ t("admin:accounts.col.models")
-                                    }}<span class="sr-only">{{
-                                      adm.userEditResult.models.ok
-                                        ? t("admin:accounts.result.allowed")
-                                        : t("admin:accounts.result.forbidden")
-                                    }}</span></span
-                                  >
-                                  <span
-                                    class="adm-resultat__via"
-                                    :class="{ 'is-propre': adm.userEditResult.models.own }"
-                                    >{{ adm.userEditResult.models.via }}</span
-                                  >
-                                </li>
-                              </ul>
-                              <span class="adm-ordre" :title="t(TITLE_ORDER)"
-                                ><i18next :translation="t('admin:accounts.order')">
-                                  <template #account
-                                    ><b>{{ t("admin:accounts.edit.account") }}</b></template
-                                  >
-                                  <template #groups
-                                    ><b>{{ t("admin:accounts.edit.groups") }}</b></template
-                                  >
-                                  <template #all
-                                    ><b>{{ t("admin:accounts.order_all") }}</b></template
-                                  >
-                                </i18next></span
-                              >
-                            </div>
-                          </template>
-                        </section>
-
-                        <section class="adm-form" :aria-label="t('admin:accounts.sandbox_machines')">
-                          <h4 class="adm-form__tete">{{ t("admin:accounts.sandbox_machines") }}</h4>
-                          <label class="adm-form__label" :for="'ue-quota-' + u.id">{{
-                            t("admin:accounts.quota")
-                          }}</label>
-                          <div class="adm-form__ctrl">
-                            <div class="adm-form__ligne">
-                              <input
-                                :id="'ue-quota-' + u.id"
-                                v-model.number="adm.userEdit.quota"
-                                type="number"
-                                min="0"
-                                step="512"
-                                class="set-input adm-num--sm"
-                                :title="t('admin:accounts.quota_hint')"
-                              />
-                              <span class="adm-unit">{{
-                                t("admin:accounts.quota_used", { used: u.sandbox_used_mb || 0 })
-                              }}</span>
-                            </div>
-                          </div>
-                          <label class="adm-form__label" :for="'ue-reseau-' + u.id">{{
-                            t("admin:accounts.network_label")
-                          }}</label>
-                          <div class="adm-form__ctrl">
-                            <select
-                              :id="'ue-reseau-' + u.id"
-                              v-model="adm.userEdit.network"
-                              class="set-select"
-                              :aria-label="t('admin:accounts.forced_network_profile')"
-                            >
-                              <option value="">{{ t("admin:accounts.user_choice") }}</option>
-                              <option v-for="p in adm.usersNetProfiles" :key="p.id" :value="p.id">
-                                {{ t("admin:accounts.network.profile_forced", { name: profileName(p) }) }}
-                              </option>
-                            </select>
-                          </div>
-                          <span class="adm-form__label">{{ t("admin:accounts.machines_label") }}</span>
-                          <div class="adm-form__ctrl" data-desktop-access>
-                            <div
-                              class="adm-checks"
-                              role="group"
-                              :aria-label="t('admin:accounts.machines_label')"
-                            >
-                              <div v-if="!adm.usersDesktopTargets.length" class="adm-checks__empty">
-                                {{ t("admin:accounts.no_machine_declared") }}
-                              </div>
-                              <label
-                                v-for="target in adm.usersDesktopTargets"
-                                :key="target.name"
-                                class="adm-checks__item"
-                                :class="{ 'is-locked': target.access !== 'list' }"
-                                :title="
-                                  target.access !== 'list' ? t('admin:accounts.machines.open_to_all') : ''
-                                "
-                              >
-                                <input
-                                  v-if="target.access === 'list'"
-                                  v-model="adm.userEdit.desktop"
-                                  type="checkbox"
-                                  :value="target.name"
-                                  class="w-4 h-4 rounded border-slate-300 text-blue-600"
-                                />
-                                <input
-                                  v-else
-                                  type="checkbox"
-                                  checked
-                                  disabled
-                                  class="w-4 h-4 rounded border-slate-300"
-                                />
-                                <span class="truncate">{{ target.name }}</span>
-                                <span class="adm-checks__meta">{{
-                                  target.access === "list"
-                                    ? target.os === "win"
-                                      ? t("admin:accounts.machines.windows")
-                                      : t("admin:accounts.machines.linux")
-                                    : t("admin:accounts.machines.open")
-                                }}</span>
-                              </label>
-                            </div>
-                          </div>
-                          <span class="adm-form__label" :title="t('admin:accounts.tokens_title')">{{
-                            t("admin:accounts.tokens")
-                          }}</span>
-                          <div class="adm-form__ctrl" data-user-access>
-                            <div class="adm-form__ligne">
-                              <span v-if="!adm.userEdit.access" class="adm-users__muted">{{
-                                t("common:states.loading")
-                              }}</span>
-                              <template v-else>
-                                <span
-                                  >{{
-                                    t("admin:accounts.tokens_count", {
-                                      count: adm.userEdit.access.tokens.length,
-                                      n: formatNumber(adm.userEdit.access.tokens.length),
-                                    })
-                                  }}
-                                  ·
-                                  {{
-                                    t("admin:accounts.grants_count", {
-                                      count: adm.userEdit.access.grants.length,
-                                      n: formatNumber(adm.userEdit.access.grants.length),
-                                    })
-                                  }}</span
-                                >
-                                <button
-                                  v-if="
-                                    adm.userEdit.access.tokens.length || adm.userEdit.access.grants.length
-                                  "
-                                  type="button"
-                                  class="adm-btn adm-btn--quiet"
-                                  :title="t('admin:accounts.revoke_all_title')"
-                                  @click="adm.revokeUserAccess(u)"
-                                >
-                                  {{ t("admin:accounts.revoke_all") }}
-                                </button>
-                              </template>
-                            </div>
-                          </div>
-                        </section>
-                      </div>
-                      <div class="adm-user-edit__foot">
-                        <span class="adm-users__muted">{{
-                          adm.userEdit.role === "admin"
-                            ? t("admin:accounts.access.source.admin")
-                            : adm.userEditDirty
-                              ? t("admin:shell.savebar.label")
-                              : ""
-                        }}</span>
-                        <button type="button" class="adm-btn adm-btn--quiet" @click="adm.closeUserEdit">
-                          {{ t("common:actions.cancel") }}
-                        </button>
-                        <button
-                          type="submit"
-                          class="adm-btn adm-btn--primary"
-                          :disabled="!adm.userEditDirty || adm.userEdit.saving"
-                        >
-                          {{
-                            adm.userEdit.saving ? t("admin:shell.savebar.saving") : t("common:actions.save")
-                          }}
-                        </button>
-                      </div>
-                    </form>
-                  </td>
-                </tr>
-              </template>
-            </tbody>
-          </table>
-        </div>
-
-        <div
-          v-if="adm.usersPageCount > 1"
-          class="px-5 py-2.5 border-t border-slate-100 flex items-center justify-between"
-        >
-          <span class="text-xs text-slate-500">{{
-            t("admin:common.pager.page", {
-              page: Math.min(adm.usersPage, adm.usersPageCount),
-              pages: adm.usersPageCount,
-            })
-          }}</span>
-          <div class="flex gap-1.5">
-            <button
-              :disabled="Math.min(adm.usersPage, adm.usersPageCount) <= 1"
-              :aria-label="t('admin:accounts.previous_page')"
-              type="button"
-              class="adm-btn adm-btn--icon adm-tool"
-              @click="adm.usersPage = Math.max(1, Math.min(adm.usersPage, adm.usersPageCount) - 1)"
-            >
-              <i class="ph ph-caret-left text-xs" aria-hidden="true"></i>
-            </button>
-            <button
-              :disabled="Math.min(adm.usersPage, adm.usersPageCount) >= adm.usersPageCount"
-              :aria-label="t('admin:accounts.next_page')"
-              type="button"
-              class="adm-btn adm-btn--icon adm-tool"
-              @click="
-                adm.usersPage = Math.min(adm.usersPageCount, Math.min(adm.usersPage, adm.usersPageCount) + 1)
-              "
-            >
-              <i class="ph ph-caret-right text-xs" aria-hidden="true"></i>
-            </button>
-          </div>
-        </div>
-      </section>
-
-      <section v-if="adm.adminTab === 'groups'" id="groups" class="adm-card scroll-mt-32">
-        <header class="adm-card__head">
-          <i class="ph ph-users-three adm-card__icon" aria-hidden="true"></i>
-          <div class="min-w-0">
-            <h3 class="adm-card__title">
-              {{ t("admin:accounts.groups_title") }}
-              <span v-if="adm.groupsList.length" class="font-normal text-slate-500"
-                >· {{ adm.groupsList.length }}</span
-              >
-            </h3>
-          </div>
-          <div class="adm-card__actions">
-            <button
-              type="button"
-              class="adm-btn adm-tool"
-              :aria-expanded="adm.groupEditOpen(null) ? 'true' : 'false'"
-              aria-controls="group-edit-nouveau"
-              data-nouveau-groupe
-              @click="adm.toggleGroupEdit(null)"
-            >
-              <i class="ph ph-plus" aria-hidden="true"></i> {{ t("admin:accounts.new_group") }}
-            </button>
-          </div>
-        </header>
-
-        <div v-if="adm.groupEditOpen(null)" id="group-edit-nouveau">
-          <GroupEditor :group="null" :sso="[]" />
-        </div>
-
-        <p v-if="!adm.groupsList.length && !adm.groupEditOpen(null)" class="adm-empty px-5 py-4">
-          {{ t("admin:accounts.no_groups_yet") }}
-        </p>
-        <div v-else-if="adm.groupsList.length" class="overflow-x-auto">
-          <table class="adm-users w-full text-sm text-left">
-            <thead class="text-slate-500 text-xs">
-              <tr>
-                <th scope="col" class="px-5 py-2.5">{{ t("admin:accounts.col.group") }}</th>
-                <th scope="col" class="px-3 py-2.5">{{ t("admin:accounts.col.members") }}</th>
-                <th scope="col" class="px-3 py-2.5" :title="t('admin:accounts.col.group_servers_title')">
-                  {{ t("admin:accounts.servers_label") }}
+                  </span>
                 </th>
-                <th scope="col" class="px-3 py-2.5" :title="t('admin:accounts.models_title')">
-                  {{ t("admin:accounts.col.models") }}
-                </th>
-                <th
-                  v-if="ssoColumn"
-                  scope="col"
-                  class="px-3 py-2.5"
-                  :title="t('admin:accounts.col.sso_title')"
+                <td :data-role="row.role">{{ row.roleText }}</td>
+                <td class="ac-mid">
+                  <span class="sv-value" :title="row.groups || undefined">{{ row.groups || "–" }}</span>
+                </td>
+                <td class="ac-mid">
+                  <span v-for="x in row.exceptions" :key="x.right" class="adm-pill" :title="x.text">{{
+                    x.text
+                  }}</span>
+                </td>
+                <td class="ac-wide">
+                  <span class="ac-disk" :data-full="row.share > NEARLY_FULL || undefined"
+                    ><i :style="{ scale: `${row.share} 1` }"></i></span
+                  >{{ row.disk }}
+                </td>
+                <td
+                  class="ac-wide"
+                  :title="row.account.last_login_at ? isoUtc(row.account.last_login_at) : undefined"
                 >
-                  {{ t("admin:accounts.col.sso") }}
-                </th>
-                <th scope="col" class="px-5 py-2.5">
-                  <span class="sr-only">{{ t("admin:accounts.col.actions") }}</span>
-                </th>
+                  {{ row.last }}
+                </td>
+                <td class="sv-table__acts"><i class="ph ph-caret-down" aria-hidden="true"></i></td>
               </tr>
-            </thead>
-            <tbody>
-              <template v-for="g in adm.groupsList" :key="g.id">
-                <tr
-                  :class="adm.groupEditOpen(g) ? 'adm-users__open' : 'hover:bg-slate-50'"
-                  class="transition-colors"
-                  data-groupe
-                >
-                  <td class="px-5 py-2.5">
-                    <div class="font-medium text-slate-800">{{ g.name }}</div>
-                    <div v-if="g.description" class="adm-users__muted">{{ g.description }}</div>
-                  </td>
-                  <td class="px-3 py-2.5 tabular-nums">{{ g.member_count }}</td>
-                  <td
-                    class="px-3 py-2.5"
-                    :class="{ 'adm-users__muted': g.llm_engine_keys === null }"
-                    data-groupe-serveurs
-                  >
-                    {{ groupServers(g) }}
-                  </td>
-                  <td
-                    class="px-3 py-2.5"
-                    :class="{ 'adm-users__muted': g.llm_can_manage_models === null }"
-                    data-groupe-modeles
-                  >
-                    {{ groupModels(g) }}
-                  </td>
-                  <td v-if="ssoColumn" class="px-3 py-2.5">
-                    <div v-if="ssoPerGroup.get(g.id)" class="flex flex-wrap gap-1">
-                      <span v-for="x in ssoPerGroup.get(g.id)" :key="x" class="adm-pill font-mono">{{
-                        x
-                      }}</span>
-                    </div>
-                    <span v-else class="adm-users__muted">—</span>
-                  </td>
-                  <td class="px-5 py-2.5">
-                    <div class="flex items-center justify-end">
-                      <button
-                        type="button"
-                        class="adm-btn adm-btn--quiet"
-                        :aria-expanded="adm.groupEditOpen(g) ? 'true' : 'false'"
-                        :aria-controls="'group-edit-' + g.id"
-                        @click="adm.toggleGroupEdit(g)"
-                      >
-                        {{ adm.groupEditOpen(g) ? t("common:actions.close") : t("common:actions.edit") }}
-                        <i
-                          class="ph text-xs"
-                          :class="adm.groupEditOpen(g) ? 'ph-caret-up' : 'ph-caret-down'"
-                          aria-hidden="true"
-                        ></i>
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-                <tr v-if="adm.groupEditOpen(g)" :id="'group-edit-' + g.id">
-                  <td :colspan="ssoColumn ? 6 : 5" class="p-0">
-                    <GroupEditor :group="g" :sso="ssoPerGroup.get(g.id) ?? []" />
-                  </td>
-                </tr>
-              </template>
+              <tr v-if="row.open" class="sv-table__more">
+                <td :colspan="COLUMNS.length + 1"><AccountDetail :account="row.account" /></td>
+              </tr>
             </tbody>
           </table>
         </div>
-      </section>
-    </div>
+        <div v-if="adm.usersPageCount > 1" class="sv-foot ac-pages">
+          <button
+            type="button"
+            class="adm-btn adm-btn--icon"
+            :disabled="adm.usersPage <= 1"
+            :title="t('admin:accounts.previous_page')"
+            :aria-label="t('admin:accounts.previous_page')"
+            @click="adm.usersPage -= 1"
+          >
+            <i class="ph ph-caret-left" aria-hidden="true"></i>
+          </button>
+          <span>{{ adm.usersPage }} / {{ adm.usersPageCount }}</span>
+          <button
+            type="button"
+            class="adm-btn adm-btn--icon"
+            :disabled="adm.usersPage >= adm.usersPageCount"
+            :title="t('admin:accounts.next_page')"
+            :aria-label="t('admin:accounts.next_page')"
+            @click="adm.usersPage += 1"
+          >
+            <i class="ph ph-caret-right" aria-hidden="true"></i>
+          </button>
+        </div>
+      </div>
+    </section>
   </div>
 </template>

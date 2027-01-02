@@ -139,7 +139,6 @@ body.elpis-skin-pingouins .shadow-2xl { box-shadow: 5px 5px 0 var(--tr-yellow), 
    only: what stays in place while the list scrolls repeats it seamlessly) and
    the dashed lime edge. */
 body.elpis-skin-pingouins :is(.elpis-rail, .elpis-bubble) { --rail-fill: linear-gradient(90deg, #2b0a3d, #0a2b3d); --rail-accent: var(--accent-400); }
-body.elpis-skin-pingouins aside.adm-rail { background: linear-gradient(160deg, #2b0a3d 0%, #0a2b3d 100%); }
 body.elpis-skin-pingouins aside.elpis-slide-panel:not([inert]) { border-right: 3px dashed var(--tr-lime); }
 
 /* ───────────────────────────── TILTED BUBBLES ───────────────────────────── */

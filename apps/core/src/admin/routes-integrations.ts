@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/admin/routes-integrations.ts — `/api/admin` of the integrations (voice engine test), of the system prompts and of the MCP manifest. */
-import { encodeUtf8Strict, HttpError, warnThrottled } from "@elpis/common";
+import { bestEffort, encodeUtf8Strict, HttpError, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { schemaCorpsEssaiVoix, schemaCorpsModelesVoix, schemaCorpsPromptSysteme } from "@elpis/contracts";
 import { httpsEnabled } from "@elpis/config";
@@ -8,6 +8,7 @@ import { intParam, parseBody, parseParams, textParam } from "@elpis/http";
 import { exportServers, load, manifestPath, reload, ROLE_TOOLHOST, schemaPath } from "@elpis/mcp";
 import type { FastifyRequest } from "fastify";
 
+import { diffConfig } from "./config-diff";
 import {
   overridePath,
   ecrirePrompt,
@@ -20,7 +21,8 @@ import {
   overrideOf,
 } from "./prompts-systeme";
 import { transportsParFamille } from "./hotes-outils";
-import { modelesVoix, testerVoix } from "./voix";
+import { testVoice, voiceModels } from "./voice-test";
+import { auditerRequete } from "../audit-log/auditer";
 import type { Journal } from "../journal";
 import { getToolCategoriesDict } from "../tools/categories";
 import { isServiceReachable } from "../tools/mcp/clients";
@@ -39,11 +41,30 @@ const route = routesOf(["admin"], "admin");
 
 // ── System prompts ──────────────────────────────────────────────────────────
 
+/** The text of a prompt the assistant receives: that of the console, else the shipped one. */
+const inForce = (shipped: string, category: string): Dict =>
+  lirePrompt(overrideOf(shipped) ?? shipped, category);
+
 function lireCategorie(req: FastifyRequest): Dict {
   const { category } = parseParams(req, { path: { category: textParam() } }).path;
   const p = resoudreCategorie(category);
   if (!estFichier(p)) throw new HttpError(404, `${category}.md not found`);
-  return lirePrompt(overrideOf(p) ?? p, category);
+  return inForce(p, category);
+}
+
+/** Changes a prompt, and tells the security log what became of its text; one that cannot be read can still be replaced. */
+async function changePrompt(
+  req: FastifyRequest,
+  category: string,
+  change: () => Promise<void>,
+): Promise<void> {
+  const p = resoudreCategorie(category);
+  const text = (): Dict => ({
+    prompts: { [category]: bestEffort("[admin] prompt text", () => inForce(p, category)["content"]) },
+  });
+  const before = text();
+  await change();
+  auditerRequete(req, "admin.prompt.update", { ...diffConfig(before, text()) });
 }
 
 /** `DELETE …/{category}`: back to the shipped text (the console version is removed); 404 when the prompt is not modified. */
@@ -51,11 +72,13 @@ async function restoreCategory(req: FastifyRequest): Promise<Dict> {
   const { category } = parseParams(req, { path: { category: textParam() } }).path;
   const p = resoudreCategorie(category);
   if (!estFichier(p)) throw new HttpError(404, `${category}.md not found`);
-  if (!(await restoreShippedPrompt(p))) throw new HttpError(404, `${category}.md is not modified`);
+  await changePrompt(req, category, async () => {
+    if (!(await restoreShippedPrompt(p))) throw new HttpError(404, `${category}.md is not modified`);
+  });
   return { ok: true, category };
 }
 
-/** `PUT …/{category}` : catégorie existante seulement (404 comme le GET), texte non vide gardé tel que saisi avec un `\n` final, 50 000 octets au plus, écriture atomique sans verrou. */
+/** `PUT …/{category}`: existing category only (404 like the GET), non-empty text kept as typed with a final `\n`, 50,000 bytes at most, atomic write without a lock. */
 async function ecrireCategorie(req: FastifyRequest): Promise<Dict> {
   const { category } = parseParams(req, { path: { category: textParam() } }).path;
   const p = resoudreCategorie(category);
@@ -67,24 +90,25 @@ async function ecrireCategorie(req: FastifyRequest): Promise<Dict> {
     throw new HttpError(400, `content too large (${brut.length} chars > ${MAX_FILE_BYTES} bytes max)`);
   const contenu = brut.endsWith("\n") ? brut : `${brut}\n`;
   const target = overridePath(p);
-  await ecrirePrompt(target, contenu);
+  await changePrompt(req, category, () => ecrirePrompt(target, contenu));
   return { ok: true, category, size_chars: contenu.length, path: target };
 }
 
 // ── MCP manifest ────────────────────────────────────────────────────────────
 
-/** `GET /api/admin/mcp/manifest` : vue publique (jetons masqués), joignabilité TCP des URL réseau, familles vivantes. */
+/** `GET /api/admin/mcp/manifest`: public view (tokens masked), TCP reachability of the network URLs, live families. */
 async function vueManifeste(): Promise<Dict> {
   const m = load();
   const vue = m.toPublicDict();
   vue["loaded_at"] = m.loaded_at;
-  for (const ligne of vue["servers"] as Dict[]) {
+  const probed = (vue["servers"] as Dict[]).map(async (ligne) => {
     const url = ligne["url"];
     ligne["reachable"] =
       typeof url === "string" && url !== "" && (ligne["type"] === "http" || ligne["type"] === "sse")
         ? await isServiceReachable(url, 400)
         : null;
-  }
+  });
+  await Promise.all(probed);
   try {
     const vivantes: Dict = {};
     for (const [k, v] of Object.entries(getToolCategoriesDict())) if (v.length > 0) vivantes[k] = v.length;
@@ -149,17 +173,12 @@ export function creerFamilleAdminIntegrations(dep: DependancesAdminIntegrations)
     nom: "admin-integrations",
     routes: [
       route("POST", "/api/admin/voice/test", async (req) =>
-        testerVoix(parseBody(req, schemaCorpsEssaiVoix.optional()) ?? {}, httpsEnabled(), dep.journal),
+        testVoice(parseBody(req, schemaCorpsEssaiVoix.optional()) ?? {}, httpsEnabled(), dep.journal),
       ),
       route("POST", "/api/admin/voice/models", async (req) =>
-        modelesVoix(parseBody(req, schemaCorpsModelesVoix.optional()) ?? {}, dep.journal),
+        voiceModels(parseBody(req, schemaCorpsModelesVoix.optional()) ?? {}, dep.journal),
       ),
       route("GET", "/api/admin/system-prompts", () => listerPromptsSysteme()),
-      route("GET", "/api/admin/system-prompts/_template", () => {
-        const p = resoudreCategorie("_TEMPLATE", true);
-        if (!estFichier(p)) throw new HttpError(404, "_TEMPLATE.md not found");
-        return lirePrompt(p, "_TEMPLATE");
-      }),
       route("GET", "/api/admin/system-prompts/:category", (req) => lireCategorie(req)),
       route("PUT", "/api/admin/system-prompts/:category", (req) => ecrireCategorie(req)),
       route("DELETE", "/api/admin/system-prompts/:category", (req) => restoreCategory(req)),

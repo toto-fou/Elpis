@@ -14,7 +14,7 @@ See [the diagram](#routine-execution). Additional notes:
 | `TICK_SECONDS` | 60 |
 | `HEARTBEAT_SECONDS` | 60 |
 | `ORPHAN_STALE_AFTER_S` | 300 |
-| `RUN_MAX_ATTEMPTS` / `RUN_RETRY_BACKOFF_S` | 2 / 3.0 s |
+| `ROUTINES_RUN_MAX_ATTEMPTS` / `ROUTINES_RUN_RETRY_BACKOFF_S` | 2 / 3.0 s |
 | `ROUTINES_CHAIN_MAX_DEPTH` | 5 |
 
 - The scheduler (`apps/core/src/routines/scheduler.ts`) starts in
@@ -28,9 +28,9 @@ See [the diagram](#routine-execution). Additional notes:
   and kept by the process that received it; it starts oldest first when
   a slot frees (a new run never passes a waiting one), or is `skipped`
   after `wait_max_minutes`. A manual run is refused at once. Both values,
-  the allowed groups, public webhooks and the tool categories denied to
-  routines are set in the console
-  (Routines page, `routines` section of config.json).
+  public webhooks and the tool categories denied to routines are set in the
+  console (Routines page, `routines` section of config.json); who may have
+  routines is a [right](configuration/rights.md).
 - **Turning a routine off** (its switch, an update with `enabled: false`,
   or the console) stops its runs: waiting runs end `cancelled`, running
   runs are stopped as by their Stop button.

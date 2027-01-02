@@ -3,7 +3,7 @@
 import { nextTick, ref } from "vue";
 import type { InjectionKey } from "vue";
 
-import { focusFirst, navigateMenu } from "../../features/chat/page/menu-keyboard";
+import { focusFirst, navigateMenu } from "../../utils/menu-keyboard";
 import { focusKeeper } from "../../utils/focus";
 import { useLayer } from "../../utils/layers";
 

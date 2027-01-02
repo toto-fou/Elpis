@@ -15,8 +15,9 @@ the TypeScript core: a Node.js bundle, `apps/core/dist/main.mjs`, launched
 twice by `./elpis` with `APP_MODE=main` or `APP_MODE=admin`. The tool host is
 a second Node.js bundle (`apps/toolhost/dist/main.mjs`, service `toolhost`);
 it runs the Office engine in its own threads. Account tools (memory,
-tasks, skills, charts) are served by main itself; the browser remains
-a separate service; it runs on the core's Node.js (`node/`).
+tasks, skills, charts) are served by main itself. The browser service runs
+only inside the sandbox of each account, on the same Node.js (`node/`): the
+tool host starts it there.
 
 ## Contents
 

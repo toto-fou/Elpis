@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/loop/dispatch-outils.ts — appels d'outils de la boucle (canal natif et canal texte) : préparation, appel isolé, lot commun, post-traitement, anti-boucle. */
+/** apps/core/src/loop/dispatch-outils.ts — the loop's tool calls (native channel and text channel): preparation, single call, shared batch, post-processing, anti-loop. */
 import { mkdirSync, writeFileSync, existsSync } from "node:fs";
 import path from "node:path";
 
@@ -18,6 +18,7 @@ import {
   trimChars,
   within,
 } from "@elpis/common";
+import type { ToolFailureCause } from "@elpis/contracts";
 import type { McpConfig } from "@elpis/mcp";
 import { parseToolArguments } from "@elpis/mcp-tools";
 import { REFUS_TACHE_SOUS_AGENT, restaurerArgsOutil, sousAgentEnDict } from "@elpis/security";
@@ -100,7 +101,7 @@ function lireJson(raw: unknown): unknown {
   return parseStoredJson(raw);
 }
 
-/** Trame desktop d'un résultat : champs `screenshot_*` posés sur l'événement, propriétaire enregistré, événement `annotation_frame` rendu. */
+/** Desktop frame of a result: `screenshot_*` fields set on the event, owner recorded, `annotation_frame` event returned. */
 async function populateDesktopFrame(
   evt: Dict,
   toolName: string,
@@ -147,7 +148,7 @@ function sha(v: unknown): string | null {
   return typeof v === "string" && SHA_RE.test(v) ? v : null;
 }
 
-/** Fichiers modifiés décrits par un résultat (format compact du `tool_result`), au plus 50. */
+/** Changed files described by a result (compact format of the `tool_result`), at most 50. */
 export function changedFilesOf(res: unknown): Dict[] {
   if (!estDict(res) || res["ok"] === false || res["error"] || res["dry_run"]) return [];
   const un = (d: Dict, change: string | null = null): Dict | null => {
@@ -189,7 +190,7 @@ export function changedFilesOf(res: unknown): Dict[] {
   return [];
 }
 
-/** Champs d'un `tool_result` pour l'éditeur : fichiers modifiés, chemin muté (`repo/path` pour `git_write`), essai à blanc, empreinte finale. */
+/** Fields of a `tool_result` for the editor: changed files, mutated path (`repo/path` for `git_write`), dry run, final fingerprint. */
 export function writeEventExtra(toolName: string, finalArgs: Dict, resultStr: unknown): Dict {
   const out: Dict = {};
   let res: unknown;
@@ -235,13 +236,13 @@ export function writeEventExtra(toolName: string, finalArgs: Dict, resultStr: un
   return out;
 }
 
-/** Outil d'une catégorie cachée (aide côté modèle) : ses événements sont marqués `internal`. */
+/** Tool of a hidden category (model-side help): its events are marked `internal`. */
 function toolIsInternal(toolName: string): boolean {
   if (!toolName) return false;
   return bestEffort("[loop] tool category", () => isHidden(categorize(toolName))) ?? false;
 }
 
-/** Ligne `tool_call_metrics` best-effort (exécution courante, sinon la conversation). */
+/** Best-effort `tool_call_metrics` row (current run, else the chat). */
 export function recordToolCallMetricSafe(
   username: string,
   chatId: string | null,
@@ -250,9 +251,12 @@ export function recordToolCallMetricSafe(
   durationMs: number,
   m: {
     errorShort?: string | null;
+    server?: string | null;
     callId?: unknown;
     startedAt?: number;
     exitCode?: number | null;
+    cause?: ToolFailureCause | "";
+    errorCode?: string;
     argsBytes?: number;
     resultBytes?: number;
   } = {},
@@ -268,16 +272,19 @@ export function recordToolCallMetricSafe(
       duration_ms: Math.trunc(durationMs),
       error_short: m.errorShort ?? null,
       category: categorize(toolName),
+      server_name: m.server ?? null,
       call_id: m.callId,
       started_at: m.startedAt,
       exit_code: m.exitCode ?? null,
+      cause: m.cause ?? "",
+      error_code: m.errorCode ?? "",
       args_bytes: m.argsBytes,
       result_bytes: m.resultBytes,
     }),
   );
 }
 
-// ── Anti-boucle desktop ──────────────────────────────────────────────────────
+// ── Desktop anti-loop ────────────────────────────────────────────────────────
 
 const CYCLE_ARG_KEYS = ["op", "id", "element_id", "query", "label", "text", "keys", "x", "y", "button"];
 const CYCLE_HARDSTOP_MAX = 2;
@@ -292,7 +299,7 @@ const DESKTOP_OBSERVE_TOOLS = [
 ];
 const CYCLE_DECAY_ITERS = 15;
 
-/** Signature d'une action desktop : outil | arguments stables | empreinte de l'écran résultant. */
+/** Signature of a desktop action: tool | stable arguments | fingerprint of the resulting screen. */
 export function actionCycleSignature(toolName: string, args: Dict, frameSig: string): string {
   const parts = CYCLE_ARG_KEYS.filter(
     (k) => Object.hasOwn(args, k) && args[k] !== null && args[k] !== "",
@@ -300,7 +307,7 @@ export function actionCycleSignature(toolName: string, args: Dict, frameSig: str
   return `${toolName || ""}|${parts.join(",")}|${frameSig || ""}`;
 }
 
-/** Pousse la signature (fenêtre de 6) ; vrai si elle y paraît 3 fois (fenêtre vidée). */
+/** Pushes the signature (window of 6); true if it appears there 3 times (window emptied). */
 export function detectActionCycle(buffer: string[], signature: string, threshold = 3, window = 6): boolean {
   buffer.push(signature);
   if (buffer.length > window) buffer.splice(0, buffer.length - window);
@@ -311,7 +318,7 @@ export function detectActionCycle(buffer: string[], signature: string, threshold
   return false;
 }
 
-/** Fenêtre pleine (`true`), plafond de sortie (`false`) ou indécidable (`null`) pour une coupe `length`. */
+/** Context window full (`true`), output cap (`false`) or undecidable (`null`) for a `length` cut. */
 export function lengthCutIsCtxFull(usage: ReportedUsage, ctxSize: number | null | undefined): boolean | null {
   const window = typeof ctxSize === "number" && ctxSize > 0 ? Math.trunc(ctxSize) : 0;
   if (usage.unreadable || window <= 0 || usage.prompt <= 0) return null;
@@ -323,7 +330,7 @@ export class CycleGuard {
   detections = 0;
   cleanStreak = 0;
 
-  /** Action desktop exécutée : sa signature si elle confirme un cycle, `null` sinon (observations jamais comptées). */
+  /** Desktop action run: its signature if it confirms a cycle, else `null` (observations never counted). */
   observe(toolName: string, finalArgs: Dict, frameSig: string): string | null {
     if (!(toolName || "").startsWith("desktop_") || DESKTOP_OBSERVE_TOOLS.includes(toolName)) return null;
     const sig = actionCycleSignature(toolName, finalArgs, frameSig);
@@ -346,12 +353,12 @@ export class CycleGuard {
   }
 }
 
-// ── Appel isolé ──────────────────────────────────────────────────────────────
+// ── Single call ──────────────────────────────────────────────────────────────
 
-/** Marge (s) laissée à l'hôte d'outils pour rendre son propre délai (commande tuée, sortie gardée) avant que le core ne coupe l'appel à l'échéance. */
+/** Margin (s) left to the tool host to return its own timeout (command killed, output kept) before the core cuts the call at the deadline. */
 export const GRACE_ECHEANCE_S = 3;
 
-/** Appel d'un sous-agent coupé par son échéance souple : jamais exécuté (`demarre` faux) ou interrompu, exécution NON confirmée. */
+/** A sub-agent's call cut by its soft deadline: never run (`demarre` false) or interrupted, execution NOT confirmed. */
 function coupureEcheanceJson(toolName: string, demarre: boolean, conclu = false): string {
   const fix =
     "Do not retry it and start nothing new: write your final report now and list under 'Left open' what this call was meant to do.";
@@ -367,7 +374,7 @@ function coupureEcheanceJson(toolName: string, demarre: boolean, conclu = false)
   );
 }
 
-/** Un appel d'outil : intégré (borne et annulation) ou serveur MCP ; toujours rendu en JSON, seule l'annulation remonte. */
+/** One tool call: built-in (bounded and cancellable) or MCP server; always returned as JSON, only cancellation propagates. */
 async function appelerOutil(
   toolName: string,
   finalArgs: Dict,
@@ -415,7 +422,7 @@ async function appelerOutil(
   );
 }
 
-/** Appel d'un outil ; celui d'un sous-agent ne court pas au-delà de son échéance souple (file du pool et délai propre de l'outil compris) ni de la conclusion demandée par son parent : coupé, il suit le chemin d'une exécution non confirmée, jamais rejoué. */
+/** Calls a tool; a sub-agent's call does not run past its soft deadline (pool queue and the tool's own timeout included) nor past the wrap-up asked by its parent: cut, it follows the path of an unconfirmed execution, never replayed. */
 export async function executeSingleToolCall(
   toolName: string,
   finalArgs: Dict,
@@ -445,7 +452,7 @@ export async function executeSingleToolCall(
   }
 }
 
-/** Actif d'un hôte d'outils DISTANT rapatrié par le relais à `chemin` ; vrai s'il est présent. */
+/** Asset of a REMOTE tool host brought back through the relay to `chemin`; true if it is there. */
 async function ensureLocalAsset(
   userId: number | null,
   chemin: string,
@@ -467,7 +474,7 @@ async function ensureLocalAsset(
   );
 }
 
-/** Capture de la vision rendue par `pw_page inspect`, rapatriée par le relais et gardée pour l'image du tour ; sans elle, aucune image (jamais une périmée). */
+/** Vision capture returned by `pw_page inspect`, brought back through the relay and kept for the turn's image; without it, no image (never a stale one). */
 async function suivreVisionPw(
   port: PortVisionBureau,
   userId: number | null,
@@ -524,7 +531,7 @@ export function buildCallMeta(o: {
   return meta;
 }
 
-/** Résultat vu par un sous-agent : sans `disk_warning` (le parent le reçoit déjà). */
+/** Result as a sub-agent sees it: without `disk_warning` (the parent already gets it). */
 export function sansAlerteDisque(resultat: string): string {
   if (!resultat.includes('"disk_warning"')) return resultat;
   return editResult(resultat, (d) => {
@@ -578,7 +585,7 @@ function editResult(resultat: string, edit: (d: Dict) => Dict): string {
   return edited === d ? resultat : stringifyExactInts(edited);
 }
 
-/** Outil du serveur LOCAL, reconnu par sa configuration (jamais par son nom). */
+/** Tool of the LOCAL server, recognised by its configuration (never by its name). */
 export function isLocalTool(toolCfgMap: ReadonlyMap<string, McpConfig>, toolName: string): boolean {
   const c = toolCfgMap.get(toolName) ?? {};
   return c["command"] === "DEFAULT_LOCAL_PYTHON" || c["identity"] === "meta";
@@ -588,7 +595,7 @@ const CITATION_COUPEE =
   " This may be a false alarm: if you were only quoting or showing that text and did not decide to call a tool " +
   "yourself, do NOT call anything; continue your answer as plain text without repeating the markup.";
 
-/** Appel coupé par `finish=length` : ni exécuté ni persisté ; le texte est gardé et une relance compacte demandée. */
+/** Call cut by `finish=length`: neither run nor persisted; the text is kept and a compact retry asked. */
 async function handleTruncatedToolCall(
   ctx: RunContext,
   workingMessages: Dict[],
@@ -663,7 +670,7 @@ export class TruncationGuard {
   }
 }
 
-// ── Canaux et préparation des lots ───────────────────────────────────────────
+// ── Channels and batch preparation ───────────────────────────────────────────
 
 export interface ChannelSpec {
   name: string;
@@ -756,7 +763,7 @@ function notAnObject(toolName: string, decoded: unknown): Dict | null {
   return r.ok ? null : r.refusal;
 }
 
-/** Canal natif : message assistant du tour (reste du texte direct émis d'abord ; réflexion gardée sur le message, enregistrée et renvoyée au moteur à chaque requête suivante) et lot préparé. */
+/** Native channel: the turn's assistant message (the rest of the direct text emitted first; reasoning kept on the message, stored and sent back to the engine with each following request) and the prepared batch. */
 export async function openNativeRound(
   ctx: RunContext,
   rec: RunRecord,
@@ -839,10 +846,10 @@ export async function openNativeRound(
   return prepared;
 }
 
-/** Réponse sans `tool_calls` natifs lue comme du texte : prose (purgée si ce n'était qu'un appel inconnu) et appels vers des outils connus. */
+/** A reply without native `tool_calls` read as text: prose (purged if it was only an unknown call) and calls to known tools. */
 type TextReply = Awaited<ReturnType<typeof classifyTextReply>>;
 
-/** Seule une réponse faite d'appels en est un ; le balisage final d'une prose compte si le moteur déclare n'avoir aucun parseur d'outils. */
+/** Only a reply made of calls counts as one; markup at the end of a prose counts if the engine declares it has no tool parser. */
 export async function classifyTextReply(
   ctx: RunContext,
   live: LiveText,
@@ -880,7 +887,7 @@ export async function classifyTextReply(
   }
   if (legacy) noterObservation(currentEngine(), "outils_en_texte");
   const ouvert = legacy || Analyse.LAST_PARSE_DIAGNOSTIC ? null : Analyse.openCallAtEnd(rawText);
-  /** Le texte s'arrête dans un appel vers un outil connu sans en être un : à relancer s'il a été coupé par la longueur, jamais exécuté. */
+  /** The text stops inside a call to a known tool without being one: to be retried if it was cut by length, never run. */
   const appelOuvert = ouvert === "" || (ouvert !== null && connus.has(ouvert));
   return { rawText, iterClean, calls: legacy, appelOuvert, unknownText, unknownNames };
 }
@@ -901,7 +908,7 @@ function nudgeOutilInconnu(noms: readonly string[], tentative: string): string {
   );
 }
 
-/** Relances bornées d'une tentative d'appel qui n'a rien exécuté (illisible, outil inconnu, perdue dans le raisonnement). */
+/** Bounded retries of an attempted call that ran nothing (unreadable, unknown tool, lost in the reasoning). */
 export async function relaunchUnparsedCall(
   rec: RunRecord,
   workingMessages: Dict[],
@@ -963,7 +970,7 @@ export async function relaunchUnparsedCall(
   return [false, essais];
 }
 
-/** Canal texte : lot préparé et message assistant porteur de `tool_calls` SYNTHÉTIQUES (ids `legacy_*` uniques). */
+/** Text channel: prepared batch and assistant message carrying SYNTHETIC `tool_calls` (unique `legacy_*` ids). */
 export function openTextRound(
   ctx: RunContext,
   rec: RunRecord,
@@ -1036,7 +1043,7 @@ export function openTextRound(
   return prepared;
 }
 
-/** Événements de jobs non livrés suffixés au résultat vu par le modèle, persisté tel quel (JB-07) ; drapeau mémoire d'abord, aucune requête sinon. */
+/** Undelivered job events appended to the result the model sees, persisted as it is; in-memory flag first, no query otherwise. */
 async function avecEvenementsJobs(
   uid: number | null,
   chatId: string | null,
@@ -1071,12 +1078,12 @@ interface BatchOutcome {
   cycleHardStopped: boolean;
 }
 
-/** Ce que le run expose à `task` le temps de l'appel (cf. `ContexteParent`). */
+/** What the run exposes to `task` for the time of the call (see `ContexteParent`). */
 function contexteParent(rec: RunRecord): ContexteParent {
   return { demande: rec.demande, envoye: rec.envoye, outilsDuTour: [...rec.runToolHistory] };
 }
 
-/** Relit l'état du compte avant un outil : suspendu = arrêt comme une annulation ; une lecture en échec est journalisée, le contrôle suivant tranchera. */
+/** Reads the account's state again before a tool: suspended = stop like a cancellation; a failed read is logged and stops the run with an error. */
 async function arretSiCompteSuspendu(userId: number | null | undefined): Promise<void> {
   if (await compteSuspenduLu(userId, (m) => log.error(m))) throw new CancelledError("account suspended");
 }
@@ -1093,7 +1100,7 @@ function visionFrame(caption: string, url: string): Dict {
   };
 }
 
-/** Noyau commun aux deux canaux : annulation, `tool_call`, exécution (série ou parallèle), post-traitement dans l'ordre du modèle, anti-boucle. */
+/** Core shared by both channels: cancellation, `tool_call`, execution (serial or parallel), post-processing in the model's order, anti-loop. */
 export async function runToolBatch(
   channel: ChannelSpec,
   ctx: RunContext,

@@ -45,5 +45,6 @@ of **entries** separated by `§` (alone on its line). Two stores:
 - **Host-owned** store, outside the sandbox.
 - Per-user **opt-in** (`settings.memory_enabled`, default OFF); instance
   switch `memory.enabled`.
-- **`session_search`** queries `session_messages` + FTS5 — this is what makes
+- **`session_search`** searches the full text of `session_messages` (FTS5, or the
+  full-text search of PostgreSQL) — this is what makes
   pruning of tool outputs lossless.

@@ -14,6 +14,12 @@
 @import "templates.css";
 @import "console.css";
 @import "console-metrics.css";
+@import "console-activity.css";
+@import "console-charts.css";
+@import "console-services.css";
+@import "console-accounts.css";
+@import "console-home.css";
+@import "console-network.css";
 @import "skills.css";
 @import "subagents.css";
 @import "toasts-tabs.css";

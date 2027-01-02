@@ -629,18 +629,32 @@ function matchSegments(
 /** Path glob of the rules and sensitive files: `*` stays within a segment, `**` crosses `/`; a trailing `/` means the folder and everything under it; a pattern starting with `/` or `~/` is anchored at the root, any other matches anywhere (a name without `/`: the base name). */
 export function matchesPath(pattern: string, path: string): boolean {
   const folder = pattern.endsWith("/");
-  const body = pattern.replace(/\/+$/, "");
-  const anchored = body === "" || body.startsWith("/") || body === "~" || body.startsWith("~/");
-  const pat = (anchored ? normalizePath(body || "/") : body).split("/").filter((s) => s !== "" && s !== ".");
+  const anchored = pattern === "" || pattern === "~" || /^~?\//.test(pattern);
+  const pat = (anchored ? normalizePath(pattern || "/") : pattern)
+    .split("/")
+    .filter((s) => s !== "" && s !== ".");
   const segs = normalizePath(path)
     .split("/")
     .filter((s) => s !== "");
   return segs.length <= MAX_SEGMENTS && matchSegments(pat, segs, anchored, folder);
 }
 
+/** `glob` with each of its sets (`[a-z]`) replaced by `by`. */
+function replaceSets(glob: string, by: string): string {
+  let out = "";
+  let from = 0;
+  for (let open = glob.indexOf("["); open >= 0; open = glob.indexOf("[", from)) {
+    const close = glob.indexOf("]", open);
+    if (close < 0) break;
+    out += glob.slice(from, open) + by;
+    from = close + 1;
+  }
+  return out + glob.slice(from);
+}
+
 /** Whether the shell can expand `glob` to `path` or to something under it (a wildcard leaves out the hidden names). */
 function expandsTo(glob: string, path: string): boolean {
-  const parts = glob.replace(/\[[^\]]*\]/g, "?").split("/");
+  const parts = replaceSets(glob, "?").split("/");
   return path.split("/").every((seg, i) => {
     const part = parts[i];
     if (part === undefined || (seg.startsWith(".") && /^[*?]/.test(part))) return false;
@@ -691,7 +705,7 @@ export function matchesSensitive(pattern: string, a: CommandAnalysis): boolean {
   return [...a.paths, ...a.names].some((path) => {
     const base = baseName(path);
     if (MODEL_FILE.test(base) || (pattern.startsWith("*") && base.startsWith("."))) return false;
-    const kept = base.replace(/\[[^\]]*\]|[*?]/g, "");
+    const kept = replaceSets(base, "").replace(/[*?]/g, "");
     const wild = kept !== base && kept.length > 2 && !/[*/]/.test(pattern);
     return matchesPath(pattern, path) || (wild && expandsTo(base, pattern));
   });
